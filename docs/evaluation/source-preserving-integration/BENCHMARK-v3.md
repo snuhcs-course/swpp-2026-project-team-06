@@ -1,6 +1,8 @@
 # Source-copy benchmark v3 (DEV-452)
 
-Status: **draft, frozen when the PM approves it** (2026-11-28). Nothing below is run before that.
+Status: **frozen 2026-11-28** (PM approved). Gold is private; its hashes pin it:
+development `gold-v3.json` sha256 `10662633a68d421e9636903aebabb65da264e8c14fa2dbf27143fd99eb462a2f`,
+holdout `gold-v3.json` sha256 `1960b2ad03c4682e1160ed4c5cb4f7c0521dbfa05adddc1861b3e8700133ecf9`.
 After approval, a change to any item needs a new version and a rerun of every compared arm
 (`docs/evaluation/i4-ai/criteria.md` §5).
 
