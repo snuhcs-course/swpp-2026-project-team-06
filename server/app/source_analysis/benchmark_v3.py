@@ -17,6 +17,10 @@ _WEIGHT = re.compile(r"^\d+(?:\.\d+)?\s*(?:kg|㎏|g)$", re.I)
 _DATE = re.compile(r"^(?:\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?|\d{1,2}\s*일)$")
 _KG = re.compile(r"(\d+(?:\.\d+)?)\s*(kg|㎏|g)\b", re.I)
 _MONTH = re.compile(r"(\d{1,2})\s*월")
+_SEASON = re.compile(r"수확|출하|배송|발송|도착|판매\s*기간")
+# The app requires a delivery window before it generates a page (PM 11/27). An owner whose
+# material names no month enters the current season.
+DEFAULT_MONTHS = (12,)
 _PRICE_NOTE = re.compile(r"가격|판매\s*기록|행사|할인")
 _SENTENCE = re.compile(r"(?<=[.!?。])\s+|\n+")
 
@@ -59,12 +63,17 @@ def setup_inputs(gold_source):
                     kg = float(value) / (1000 if unit.lower() == "g" else 1)
                     if kg >= 0.5:  # a box option, not a fruit weight
                         weights.add(kg)
-            if sentence["module"] == "delivery":
-                months.update(int(m) for m in _MONTH.findall(text) if 1 <= int(m) <= 12)
+        # Months the material names for harvest, shipping or delivery, wherever the line sits.
+        line = " ".join(
+            [sentence.get("text", "")] + [w for f in sentence["facts"] for w in f["mustContain"]]
+        )
+        if sentence["module"] == "delivery" or _SEASON.search(line):
+            found = _MONTH.findall(line)
+            months.update(int(m) for m in found if 1 <= int(m) <= 12)
     weights = tuple(sorted(weights))
     return {
         **_setup_values(weights),
-        "input_months": delivery_window(months),
+        "input_months": delivery_window(months) or DEFAULT_MONTHS,
     }
 
 

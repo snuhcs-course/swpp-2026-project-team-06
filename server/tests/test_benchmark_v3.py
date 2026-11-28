@@ -153,3 +153,14 @@ def test_AC_SRC_10_a_draft_with_unread_material_counts_as_blocked():
     assert score_case(gold, plan, setup)["blocked"] == 0
     issues = [{"sourceId": "s1", "status": "FAILED"}]
     assert score_case(gold, plan, setup, processing_issues=issues)["blocked"] == 1
+
+
+def test_AC_SRC_10_delivery_window_takes_harvest_months_or_the_season():
+    harvest = {
+        "sentences": [
+            {"module": "productionProcess", "text": "1월부터 3월까지 수확해요.", "facts": []},
+            {"module": "farmStory", "text": "5월에 꽃이 펴요.", "facts": []},
+        ]
+    }
+    assert setup_inputs(harvest)["input_months"] == (1, 2, 3)
+    assert setup_inputs({"sentences": []})["input_months"] == (12,)
