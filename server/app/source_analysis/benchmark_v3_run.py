@@ -81,7 +81,20 @@ def materials(gold, split, material_dir, font=None):
     for source in gold["sources"]:
         if by_id[source["id"]]["format"] != source["format"]:
             raise CheckFailed("MATERIAL_FORMAT_DIFFERS")
+    for row in rows:
+        if row["synthetic"] and row["mime"] == "application/pdf":
+            row["data"] = fixed_pdf_dates(row["data"])
+            row["inputSha256"] = hashlib.sha256(row["data"]).hexdigest()
     return [by_id[i] for i in ids]
+
+
+_PDF_DATE = re.compile(rb"/(CreationDate|ModDate) \(D:\d{14}Z\)")
+
+
+def fixed_pdf_dates(data):
+    """A one-page synthetic PDF is stamped with the time it was drawn, so its bytes changed between
+    the 11/28 trials. A fixed stamp of the same length keeps the byte offsets valid."""
+    return _PDF_DATE.sub(lambda m: b"/" + m.group(1) + b" (D:19700101000000Z)", data)
 
 
 def material_digest(rows):

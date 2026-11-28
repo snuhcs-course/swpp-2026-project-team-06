@@ -188,3 +188,18 @@ def test_AC_SRC_10_benchmark_runner_stops_on_a_setup_gap(client, tmp_path, froze
     monkeypatch.setattr(runner, "run_case", unprepared)
     with pytest.raises(runner.CheckFailed, match="RUN_NOT_CONFIGURED"):
         runner.execute(args(tmp_path, frozen), client=client)
+
+
+def test_AC_SRC_10_benchmark_runner_draws_the_same_synthetic_pdf_in_every_trial(monkeypatch):
+    import time
+
+    from app.source_analysis.synthetic import material as draw
+
+    case = {"kind": "pdf", "text": "합성 표 자료"}
+    first = draw(case)[0]
+    later = time.gmtime(2_000_000_000)
+    monkeypatch.setattr(time, "gmtime", lambda *a: later)
+    second = draw(case)[0]
+    assert first != second  # the drawing time is in the raw bytes
+    assert runner.fixed_pdf_dates(first) == runner.fixed_pdf_dates(second)
+    assert len(runner.fixed_pdf_dates(first)) == len(first)
