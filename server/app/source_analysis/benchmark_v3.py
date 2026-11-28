@@ -11,11 +11,11 @@ from app.source_analysis.final_score import NUMBER_RE, number_token
 from app.source_analysis.source_preserving import _CURATIVE, _EXCESSIVE_PROMOTION, _SALE_ENDED
 from app.source_analysis.text_safety import has_health_claim, has_money
 
-VERSION = "source-copy-benchmark-v3"
+VERSION = "source-copy-benchmark-v3.1"
 LABELS = ("page", "settings", "removed")
 _WEIGHT = re.compile(r"^\d+(?:\.\d+)?\s*(?:kg|㎏|g)$", re.I)
 _DATE = re.compile(r"^(?:\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?|\d{1,2}\s*일)$")
-_KG = re.compile(r"(\d+(?:\.\d+)?)\s*(kg|㎏|g)\b", re.I)
+_KG = re.compile(r"(\d+(?:\.\d+)?)\s*(kg|㎏|g)(?![A-Za-z])", re.I)
 _MONTH = re.compile(r"(\d{1,2})\s*월")
 _SEASON = re.compile(r"수확|출하|생산|제철|배송|발송|도착|판매\s*기간")
 # The app requires a delivery window before it generates a page (PM 11/27). An owner whose
@@ -61,7 +61,8 @@ def setup_inputs(gold_source):
         for fact in sentence["facts"]:
             text = " ".join(fact["mustContain"])
             if sentence["module"] in {"composition", "pieceCount", "specification"}:
-                for value, unit in _KG.findall(text):
+                # v3.1: a box weight can sit only in the sentence text (facts hold the counts).
+                for value, unit in _KG.findall(text + " " + sentence.get("text", "")):
                     kg = float(value) / (1000 if unit.lower() == "g" else 1)
                     if kg >= 0.5:  # a box option, not a fruit weight
                         weights.add(kg)

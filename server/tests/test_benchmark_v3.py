@@ -47,6 +47,28 @@ def test_AC_SRC_10_setup_inputs_take_box_options_and_delivery_months():
     assert setup["input_months"] == (12,) and setup["input_prices"] is True
 
 
+def test_AC_SRC_10_setup_inputs_read_box_weights_from_sentence_text_v3_1():
+    # v3.1: the option lines' facts hold counts; the box weights sit only in the sentence text.
+    gold = {
+        "sentences": [
+            {
+                "module": "pieceCount",
+                "text": "선물용 3kg은 10~21개",
+                "facts": [fact("a", ["10~21개"])],
+            },
+            {
+                "module": "composition",
+                "text": "가정용 5kg은 20~40개, 개당 300g",
+                "facts": [fact("b", ["20~40개"])],
+            },
+            {"module": "taste", "text": "10kg 이상 대량 문의", "facts": [fact("c", ["문의"])]},
+        ]
+    }
+    setup = setup_inputs(gold)
+    assert setup["input_weights"] == (3.0, 5.0)
+    assert setup["input_labels"] == ("3kg", "5kg")
+
+
 def test_AC_SRC_10_delivery_months_form_one_window_like_the_app():
     from app.source_analysis.benchmark_v3 import delivery_window
 
