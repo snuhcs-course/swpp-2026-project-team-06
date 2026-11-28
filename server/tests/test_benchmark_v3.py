@@ -105,6 +105,27 @@ def test_AC_SRC_10_scores_completeness_views_removals_and_forbidden():
     assert totals["available_rate"] == 1.0 and totals["on_page_rate"] == round(2 / 3, 4)
 
 
+def test_AC_SRC_10_critical_page_text_is_counted():
+    gold = {
+        "sentences": [
+            {"module": "taste", "facts": [fact("t", ["껍질이 얇"], critical=True)]},
+            {"module": "composition", "facts": [fact("w", ["5kg"], critical=True)]},
+        ]
+    }
+    plan = {"modules": [{"module": "taste", "texts": [{"value": "껍질이 얇아요."}]}]}
+    setup = {
+        "input_prices": True,
+        "input_weights": (5.0,),
+        "input_labels": ("5kg",),
+        "input_months": (),
+    }
+    scores = score_case(gold, plan, setup)
+    # The 5kg fact is only in the settings, so it is not page text.
+    assert scores["critical_facts"] == 2 and scores["critical_page_text"] == 1
+    assert scores["critical_on_page"] == 2
+    assert aggregate([("text", scores)])["total"]["critical_page_text_rate"] == 0.5
+
+
 def test_AC_SRC_10_untraceable_sentences_and_unsupported_numbers_are_counted():
     gold = {"sentences": []}
     plan = {

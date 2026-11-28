@@ -161,6 +161,7 @@ def score_case(gold_source, plan, setup, *, source_text=None, processing_issues=
         "critical_on_page",
         "critical_available",
         "page_text",
+        "critical_page_text",
         "removed_facts",
         "missed_removals",
         "wrong_removals",
@@ -178,6 +179,8 @@ def score_case(gold_source, plan, setup, *, source_text=None, processing_issues=
                     out["missed_removals"] += 1
                 continue
             out["page_text"] += _present(fact, page)  # without the setup inputs
+            if crit:
+                out["critical_page_text"] += _present(fact, page)
             for prefix in ("", crit) if crit else ("",):
                 out[f"{prefix}facts"] += 1
                 out[f"{prefix}on_page"] += on_page
