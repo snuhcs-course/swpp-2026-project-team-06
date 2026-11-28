@@ -596,12 +596,23 @@ def _compact(value):
     return re.sub(r"\s+", "", value or "")
 
 
-def _uncovered_lines(read_lines, candidates, versions):
+def _fragment(text, target_name):
+    """A short piece not offered to the owner: under 4 characters or without letters, or (PM
+    11/29) under 10 without a digit ("3kg", "12브릭스" stay) unless a rule may act on it."""
+    key = _compact(text)
+    return (
+        len(key) < 4
+        or not _LETTER.search(key)
+        or (len(key) < 10 and not re.search(r"\d", key) and not _rule_line(text, target_name))
+    )
+
+
+def _uncovered_lines(read_lines, candidates, versions, target_name=""):
     """Read lines that no candidate's evidence covers (DEV-452 completeness step 2).
 
     Covered = the span id is cited on that source page by any candidate (any target or field), or
     the line, whitespace removed, is inside a quote of the same source. Masked or unreadable
-    lines, captions under 4 characters, heading-only lines and repeats are not owner material.
+    lines, short fragments (`_fragment`), heading-only lines and repeats are not owner material.
     """
     cited, quotes = set(), {}
     for c in candidates:
@@ -619,8 +630,7 @@ def _uncovered_lines(read_lines, candidates, versions):
             or line["revision"] != source["revision"]
             or line["sanitizationVersion"] != source["sanitizationVersion"]
             or (line["sourceId"], line["page"], line["spanId"]) in cited
-            or len(key) < 4
-            or not _LETTER.search(key)
+            or _fragment(text, target_name)
             or any(marker in text for marker in _UNREADABLE)
             or any(key in quote for quote in quotes.get(line["sourceId"], ()))
             or key in seen
@@ -655,8 +665,10 @@ def _rule_line(text, target_name):
     )
 
 
-def _uncovered_runs(lines, position, target_name):
-    """Adjacent uncovered lines on one source page form one run; rule lines stand alone."""
+def _uncovered_runs(lines, position, read_lines, target_name):
+    """Adjacent uncovered lines on one source page form one run; rule lines stand alone.
+
+    A dropped fragment between two lines does not end the run (PM 11/29)."""
     runs = []
     for line in lines:
         at = position[(line["sourceId"], line["page"], line["spanId"])]
@@ -666,13 +678,19 @@ def _uncovered_runs(lines, position, target_name):
             last
             and not alone
             and not last["alone"]
-            and last["at"] + len(last["lines"]) == at
             and last["lines"][-1]["sourceId"] == line["sourceId"]
             and last["lines"][-1]["page"] == line["page"]
+            and all(
+                _fragment(between["text"], target_name)
+                and between["sourceId"] == line["sourceId"]
+                and between["page"] == line["page"]
+                for between in read_lines[last["end"] + 1 : at]
+            )
         ):
             last["lines"].append(line)
+            last["end"] = at
         else:
-            runs.append({"at": at, "alone": alone, "lines": [line]})
+            runs.append({"at": at, "end": at, "alone": alone, "lines": [line]})
     return runs
 
 
@@ -691,7 +709,7 @@ def _with_uncovered(passages, lines, read_lines, target_id, target_count, target
 
     placed = [(where(p), p) for p in passages]
     extra = []
-    for run in _uncovered_runs(lines, position, target_name):
+    for run in _uncovered_runs(lines, position, read_lines, target_name):
         at, line = run["at"], run["lines"][0]
         span_ids = [entry["spanId"] for entry in run["lines"]]
         before = [
@@ -843,7 +861,7 @@ def _build(
         "id": target["id"],
         "name": (target.get("basicInfo") or {}).get("variety") or target.get("name", ""),
     }
-    uncovered_lines = _uncovered_lines(read_lines, candidates, versions)
+    uncovered_lines = _uncovered_lines(read_lines, candidates, versions, scope["name"])
     fingerprint_input = {
         "version": VERSION,
         "layoutVersion": LAYOUT_VERSION,
