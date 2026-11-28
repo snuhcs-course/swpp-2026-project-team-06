@@ -97,3 +97,14 @@ Workload and removals: reported, no line until a baseline exists.
 
 Improvement is claimed only on the same denominators, with paired fact changes shown, and only
 when **both** trials of "now" beat "before". The worse trial's number is the one reported.
+
+## Known limits
+
+- **Word matching.** A fact counts when its words appear, even in the wrong context (negated, or
+  about another product). The PM hand-checks 15 pages of one trial and reports how often the
+  match is wrong.
+- **Reading errors.** Traceability compares the page with the text the AI read, not with the
+  image. A misread number copied faithfully still traces. Reading errors are measured only on the
+  23 synthetic sources, whose text is known.
+- **Not measured.** How the page reads for a customer, whether owner questions are useful
+  (DEV-485), and limits on cost and time (reported only).
