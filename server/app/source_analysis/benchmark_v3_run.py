@@ -30,6 +30,7 @@ from app.source_analysis.final_eval import FONT, dataset, estimate
 ROOT = Path(__file__).resolve().parents[3]
 DEFINITION = ROOT / "docs/evaluation/source-preserving-integration/BENCHMARK-v3.md"
 SPLITS = ("development", "holdout")
+GOLD_VERSION = "v3.1"
 # Everything this runner spends goes to the private bench ledger; a run stops at --max-usd and the
 # ledger as a whole at this cap (one trial was about $0.9 on 11/27).
 CUMULATIVE_CAP_USD = 10
@@ -47,18 +48,21 @@ class CheckFailed(ValueError):
     pass
 
 
-def pinned_sha(split):
-    """The frozen gold hash for a split, read from the benchmark definition."""
-    found = re.search(rf"{split} `gold-v3\.json` sha256 `([0-9a-f]{{64}})`", DEFINITION.read_text())
+def pinned_sha(split, version=GOLD_VERSION):
+    """The frozen gold hash for a split and gold version, read from the benchmark definition."""
+    name = re.escape(f"gold-{version}.json")
+    found = re.search(rf"{split} `{name}` sha256 `([0-9a-f]{{64}})`", DEFINITION.read_text())
     if not found:
-        raise CheckFailed("GOLD_HASH_NOT_PINNED")
+        raise CheckFailed(
+            f"GOLD_HASH_NOT_PINNED: {split} {version} (the PM pins it in the definition)"
+        )
     return found.group(1)
 
 
-def load_gold(path, split):
+def load_gold(path, split, version=GOLD_VERSION):
     raw = Path(path).read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
-    if digest != pinned_sha(split):
+    if digest != pinned_sha(split, version):
         raise CheckFailed("GOLD_HASH_MISMATCH")
     gold = json.loads(raw)
     if gold.get("split", split) != split:
@@ -135,7 +139,7 @@ def check(args):
 
     from app.core.config import get_settings
 
-    gold, digest = load_gold(args.gold, args.split)
+    gold, digest = load_gold(args.gold, args.split, getattr(args, "gold_version", GOLD_VERSION))
     rows = materials(gold, args.split, args.material_dir, args.font)
     if any(r["mime"] != "text/plain" for r in rows):
         configure_ocr(args.ocr_model_dir)
@@ -332,20 +336,27 @@ def drain(run_id):
 
 
 def read_text(bid, run_id):
-    """The masked text the app read (redacted page spans, plus OCR spans kept on the run's items),
-    in page order, for traceability."""
+    """The masked text the app read, in the app's own line order (`read_lines`: the vision lines
+    extraction was given, else the page spans it was given), for traceability. Falls back to page
+    spans then OCR spans kept on the run's items only when `read_lines` returns nothing."""
     from sqlalchemy import select
 
     from app.core.db import get_sessionmaker
     from app.source_analysis.models import Asset, Item, Page
+    from app.source_analysis.source_copy_service import read_lines
 
     parts, seen = [], set()
     with get_sessionmaker()() as db:
-        sources = db.scalars(
-            select(Asset).where(
-                Asset.batch_id == bid, Asset.deleted.is_(False), Asset.original_photo.is_(False)
+        sources = list(
+            db.scalars(
+                select(Asset).where(
+                    Asset.batch_id == bid, Asset.deleted.is_(False), Asset.original_photo.is_(False)
+                )
             )
         )
+        ordered = [line["text"] for line in read_lines(db, sources) if line["text"]]
+        if ordered:
+            return "\n".join(ordered)
         for source in sources:
             pages = db.scalars(
                 select(Page)
@@ -464,7 +475,7 @@ def execute(args, client=None):
     out = Path(args.out).resolve()
     if out.exists() or out.is_relative_to(ROOT):
         raise CheckFailed("NEW_PRIVATE_OUTPUT_OUTSIDE_CHECKOUT_REQUIRED")
-    gold, digest = load_gold(args.gold, args.split)
+    gold, digest = load_gold(args.gold, args.split, getattr(args, "gold_version", GOLD_VERSION))
     listed = materials(gold, args.split, args.material_dir, args.font)
     rows = {r["id"]: r for r in listed}
     if client is None:
@@ -582,6 +593,7 @@ def main(argv=None):
     mode.add_argument("--execute", action="store_true")
     parser.add_argument("--split", choices=SPLITS, default="development")
     parser.add_argument("--gold", type=Path, required=True)
+    parser.add_argument("--gold-version", default=GOLD_VERSION, help="gold hash line to check")
     parser.add_argument("--material-dir", type=Path, required=True)
     parser.add_argument("--font", default=str(FONT) if FONT.exists() else None)
     parser.add_argument(

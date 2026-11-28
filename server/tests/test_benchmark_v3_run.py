@@ -62,7 +62,9 @@ def frozen(tmp_path, monkeypatch):
     path = tmp_path / "gold-v3.json"
     path.write_bytes(json.dumps(gold, ensure_ascii=False).encode())
     monkeypatch.setattr(
-        runner, "pinned_sha", lambda split: hashlib.sha256(path.read_bytes()).hexdigest()
+        runner,
+        "pinned_sha",
+        lambda split, version="v3.1": hashlib.sha256(path.read_bytes()).hexdigest(),
     )
     rows = [material("mock-ok", MOCK_TEXT), material("mock-unread", "한라봉 안내문입니다.")]
     monkeypatch.setattr(runner, "materials", lambda *a, **k: rows)
@@ -159,13 +161,19 @@ def test_AC_SRC_10_benchmark_runner_spend_gate_and_delivery_window():
 
 def test_AC_SRC_10_benchmark_pins_both_gold_hashes(tmp_path, monkeypatch):
     assert len(runner.pinned_sha("development")) == 64
-    assert len(runner.pinned_sha("holdout")) == 64
+    assert len(runner.pinned_sha("development", "v3")) == 64
+    assert len(runner.pinned_sha("holdout", "v3")) == 64
+    # The holdout v3.1 gold is produced by the PM; until its hash is pinned the runner refuses it.
+    with pytest.raises(runner.CheckFailed, match="GOLD_HASH_NOT_PINNED"):
+        runner.pinned_sha("holdout")
     path = tmp_path / "gold-v3.json"
     path.write_text('{"split": "development", "sources": []}')
     with pytest.raises(runner.CheckFailed, match="GOLD_HASH_MISMATCH"):
         runner.load_gold(path, "development")
     monkeypatch.setattr(
-        runner, "pinned_sha", lambda split: hashlib.sha256(path.read_bytes()).hexdigest()
+        runner,
+        "pinned_sha",
+        lambda split, version="v3.1": hashlib.sha256(path.read_bytes()).hexdigest(),
     )
     assert runner.load_gold(path, "development")[0]["sources"] == []
 
