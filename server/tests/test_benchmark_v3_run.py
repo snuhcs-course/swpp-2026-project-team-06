@@ -80,6 +80,7 @@ def args(tmp_path, gold, **extra):
         provider="mock",
         env_file=None,
         max_usd=1.0,
+        ocr_model_dir="",
         **extra,
     )
 
@@ -167,3 +168,23 @@ def test_AC_SRC_10_benchmark_pins_both_gold_hashes(tmp_path, monkeypatch):
         runner, "pinned_sha", lambda split: hashlib.sha256(path.read_bytes()).hexdigest()
     )
     assert runner.load_gold(path, "development")[0]["sources"] == []
+
+
+def test_AC_SRC_10_benchmark_runner_refuses_image_material_without_the_ocr_models(tmp_path):
+    # 11/28: without the local OCR models every image and PDF case failed at preparation.
+    with pytest.raises(runner.CheckFailed, match="OCR_NOT_CONFIGURED"):
+        runner.configure_ocr("")
+    with pytest.raises(runner.CheckFailed, match="OCR_NOT_CONFIGURED"):
+        runner.configure_ocr(tmp_path)
+
+
+def test_AC_SRC_10_benchmark_runner_stops_on_a_setup_gap(client, tmp_path, frozen, monkeypatch):
+    monkeypatch.setattr(runner, "ROOT", tmp_path / "checkout")
+
+    def unprepared(app, source, row):
+        issue = {"phase": "PREPARE", "status": "FAILED", "error": "OCR_NOT_CONFIGURED"}
+        return {"id": source["id"], "format": "image", "processingIssues": [issue]}
+
+    monkeypatch.setattr(runner, "run_case", unprepared)
+    with pytest.raises(runner.CheckFailed, match="RUN_NOT_CONFIGURED"):
+        runner.execute(args(tmp_path, frozen), client=client)

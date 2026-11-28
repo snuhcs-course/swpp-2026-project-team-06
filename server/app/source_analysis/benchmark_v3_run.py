@@ -90,6 +90,33 @@ def material_digest(rows):
     return hashlib.sha256("\n".join(lines).encode()).hexdigest()
 
 
+PINNED_OCR_MANIFEST = Path(__file__).with_name("ocr-manifest.json")
+
+
+def configure_ocr(model_dir):
+    """Image and PDF material are read by the app's local OCR first; without the provisioned
+    models every such case fails at preparation (OCR_NOT_CONFIGURED). The models must match the
+    manifest pinned in the repo, and the engine is loaded here, before any provider call."""
+    from PIL import Image
+
+    from app.core.config import get_settings
+    from app.source_analysis import preprocess
+
+    cfg = get_settings()
+    cfg.source_ocr_model_dir = str(Path(model_dir).resolve()) if model_dir else ""
+    cfg.source_ocr_model_sha256 = hashlib.sha256(PINNED_OCR_MANIFEST.read_bytes()).hexdigest()
+    # Parsing runs in a child process (preprocess), which reads its settings from the environment.
+    os.environ["SOURCE_OCR_MODEL_DIR"] = cfg.source_ocr_model_dir
+    os.environ["SOURCE_OCR_MODEL_SHA256"] = cfg.source_ocr_model_sha256
+    preprocess._ocr_engine.cache_clear()
+    try:
+        preprocess._ocr_engine()
+        preprocess.qr_regions(Image.new("RGB", (32, 32), "white"))
+    except preprocess.PreparationError as exc:
+        raise CheckFailed(str(exc)) from exc
+    return cfg.source_ocr_model_dir
+
+
 def check(args):
     from collections import Counter
 
@@ -97,6 +124,8 @@ def check(args):
 
     gold, digest = load_gold(args.gold, args.split)
     rows = materials(gold, args.split, args.material_dir, args.font)
+    if any(r["mime"] != "text/plain" for r in rows):
+        configure_ocr(args.ocr_model_dir)
     cfg = get_settings()
     return {
         "version": benchmark_v3.VERSION,
@@ -428,6 +457,7 @@ def execute(args, client=None):
     if client is None:
         require_bench_database()
         prepare_database()
+    ocr = any(r["mime"] != "text/plain" for r in listed) and configure_ocr(args.ocr_model_dir)
     out.mkdir(mode=0o700, parents=True)
     (out / "cases").mkdir(mode=0o700)
     cfg = configure(args, out)
@@ -448,6 +478,7 @@ def execute(args, client=None):
         "model": cfg.source_analysis_model,
         "promptVersion": PROMPT_VERSION,
         "presentationEnabled": cfg.source_presentation_enabled,
+        "ocrManifestSha256": cfg.source_ocr_model_sha256 if ocr else None,
         "maxUsd": args.max_usd,
         "ledgerCapUsd": cap,
         "ledgerBefore": before,
@@ -467,6 +498,10 @@ def execute(args, client=None):
         result = run_case(app, source, rows[source["id"]])
         write(out / "cases" / f"{source['id']}.json", result)
         cases.append(result)
+        # A setup gap is not a result: stop instead of scoring every case as blocked.
+        gaps = {i.get("error") for i in result["processingIssues"]}
+        if any((code or "").endswith("NOT_CONFIGURED") for code in gaps):
+            raise CheckFailed("RUN_NOT_CONFIGURED: " + ", ".join(sorted(filter(None, gaps))))
         print(
             json.dumps(
                 {
@@ -536,6 +571,11 @@ def main(argv=None):
     parser.add_argument("--gold", type=Path, required=True)
     parser.add_argument("--material-dir", type=Path, required=True)
     parser.add_argument("--font", default=str(FONT) if FONT.exists() else None)
+    parser.add_argument(
+        "--ocr-model-dir",
+        default=os.environ.get("SOURCE_OCR_MODEL_DIR", ""),
+        help="provisioned RapidOCR models (provision_ocr); checked against ocr-manifest.json",
+    )
     parser.add_argument("--out", type=Path)
     parser.add_argument("--trial", type=int, choices=(1, 2))
     parser.add_argument("--env-file", type=Path)
