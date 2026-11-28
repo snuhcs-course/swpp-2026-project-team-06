@@ -11,7 +11,8 @@ After approval, a change to any item needs a new version and a rerun of every co
 Found in the 11/28 paid trials, changed before any scored run (PM 11/28-29). Version string
 `source-copy-benchmark-v3.1`; the v3 hashes above stay for the record. Pinned for v3.1:
 development `gold-v3.1.json` sha256 `50e7bf0ebcb10187073f2d14e50be8713de4fbd44fbbe4ea60864c4fb153f855`,
-holdout `gold-v3.1.json` sha256 `to be pinned by the PM`.
+holdout `gold-v3.1.json` sha256 `a09a936b56fe645eb02e2a30ce54bbf87c8c439776ab96d9acd8b9253b61bb19`
+(built 2026-11-29 with the same script: no setup or label changed, so it is byte-identical to the holdout v3 gold).
 
 1. **Setup inputs read the sentence text too.** Box weights are also read from the sentence text
    of composition, pieceCount and specification lines (same 0.5 kg floor). In one development PDF
