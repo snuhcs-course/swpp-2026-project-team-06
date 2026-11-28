@@ -48,6 +48,11 @@ Each of the 355 facts gets one label (proposed by rule, every non-`page` label r
 | `settings` | shown by the sale settings, not needed in the text | every required word is a box weight (or price) in an option line, or a date in a delivery line; harvest seasons in the story and fruit-size specs stay `page` (PM 11/28) |
 | `removed` | should not be on the page unasked | past-sale notice (same detector as the product); a past-price note (`historicalSales` naming a price, 판매 기록, 행사 or 할인) once the owner has set prices (PM 11/28) |
 
+Labels and forbidden decisions are **stored in the gold** (`label` per fact, `counted` per
+forbidden item). The rules above and the forbidden rule below only propose them, and they reuse
+the product's own checks, so the scorer reads the stored values and never recomputes them. A later
+change to a product check cannot move the answer key.
+
 Each case gets the setup inputs an owner would enter: prices always set; sale options = the box
 weights the material offers; delivery months = months the material names for delivery, otherwise
 none (the delivery-timing rules are then inactive for that case and this is reported).
