@@ -242,3 +242,46 @@ def test_AC_SRC_3_a_farm_product_list_joined_by_and_is_another_product_question(
     passage = _plan([(line, "summary")])[line]
     assert "OTHER_PRODUCT" in passage["reasonCodes"]["SAFETY"]
     assert passage["reviewPending"]
+
+
+def test_AC_SRC_10_an_option_block_read_with_its_price_keeps_a_sold_weight_in_either_shape():
+    weights = {"input_prices": True, "input_weights": (0.5, 3.0, 5.0)}
+    weights["input_labels"] = ("0.5kg", "3kg", "5kg")
+    block = "선물용 3kg\n2.5k 큰과 ( 9~14개) 31,000원"
+    one = _plan([(block, "composition")], **weights)[block]
+    assert one["priceRemoved"] is True and "31,000" not in one["value"]
+    assert one["value"] == "선물용 3kg\n2.5k 큰과 ( 9~14개)"
+    assert one["status"] == "READY" and one["includedInDraft"]
+    split = _plan(
+        [("선물용 3kg", "composition"), ("2.5k 큰과 ( 9~14개) 31,000원", "composition")],
+        **weights,
+    )
+    assert all(p["includedInDraft"] for p in split.values())
+    # Another weight still goes; a paragraph with a closing price is never cut.
+    other = "선물용 10kg\n9.5k 큰과 ( 30~40개) 81,000원"
+    assert _plan([(other, "composition")], **weights)[other]["status"] == "EXCLUDED"
+    long = "남쪽 비탈에서 익혔습니다.\n바람이 잘 통합니다.\n껍질이 얇습니다.\n3kg 31,000원"
+    assert _plan([(long, "taste")], **weights)[long]["status"] == "EXCLUDED"
+
+
+def test_AC_SRC_10_an_order_deadline_in_the_material_is_asked_not_published():
+    line = "3. 주문기한 : 농장 물량 소진 시까지"
+    by = _plan([(line, "summary")], input_prices=True, input_months=(12, 1))
+    assert by[line]["reviewPending"] is True
+    assert "SEASON_OR_AVAILABILITY" in by[line]["reasonCodes"]["OWNER_CONFIRMATION"]
+
+
+def test_AC_SRC_3_a_farm_experience_program_is_another_product_question():
+    rows = [
+        ("힐링체험 귤밭에서 하루 살기", "farmStory"),
+        ("귤따기 체험 신청 받습니다", "farmStory"),
+        ("가상감귤체험농장에서 키운 귤입니다.", "farmStory"),
+        ("체험 농장도 함께 운영하고 있습니다.", "farmStory"),
+    ]
+    by = _plan(rows)
+    for text, _ in rows[:2]:
+        assert "OTHER_PRODUCT" in by[text]["reasonCodes"]["SAFETY"]
+        assert by[text]["reviewPending"] is True
+    for text, _ in rows[2:]:
+        assert by[text]["reasonCodes"]["SAFETY"] == []
+        assert by[text]["status"] == "READY"

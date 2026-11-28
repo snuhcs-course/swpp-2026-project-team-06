@@ -72,7 +72,7 @@ _OTHER_SELLER = re.compile(
 _FEE_LINE = re.compile(r"무료\s*배송|배송비|택배비|배송\s*택배|주문\s*시\s*결제|착불")
 _HISTORY = re.compile(r"작년|지난해|당시|과거|\d{4}\s*년|\d+\s*년\s*차")
 _SEASON = re.compile(
-    r"제철|시즌|한정|품절|재고|예약\s*마감|수량\s*소진|추석|명절|"
+    r"제철|시즌|한정|품절|재고|예약\s*마감|(?:수량|물량)\s*소진|주문\s*기한|추석|명절|"
     r"(?<![가-힣A-Za-z0-9])설(?:날|\s|선물|을|에|용|[),.!?]|$)|"
     r"(?<!\d)\d{1,2}\s*(?:[~–-]\s*\d{1,2}\s*)?월"
 )
@@ -84,6 +84,11 @@ _SHIP_TIMING = re.compile(
     r"|(?:주문|입금|결제)[^.\n]{0,16}(?:즉시|바로)\s*(?:발송|출고)"
     r"|[월화수목금토일]요일에\s*(?:발송|출고)"
     r"|오전\s*\d{1,2}\s*시\s*(?:이전|전|까지)[^.\n]{0,12}(?:입금|주문|결제)"
+)
+# DEV-452 v3.1 (PM decision 4, 11/28): a farm's experience program is another product. The farm's
+# name or that it runs one ("감귤체험농장", "체험 농장도 운영") is not.
+_EXPERIENCE_PROGRAM = re.compile(
+    r"(?:치유|힐링|농촌|농업|수확|따기|꺾기|만들기)\s*체험(?!\s*농장)|체험\s*(?:프로그램|신청|예약)"
 )
 _CURATIVE = re.compile(r"(?:감기|당뇨|질병|질환).{0,16}(?:치료|예방|완화)")
 # Source-copy review deliberately permits ordinary subjective promotional wording.
@@ -131,7 +136,8 @@ def _safety(value, target_name):
         (has_policy_text(value), "POLICY_TEXT"),
         (has_platform_text(value), "PLATFORM_TEXT"),
         (
-            has_product_lineup(value, target_name) and not is_target_comparison(value, target_name),
+            (has_product_lineup(value, target_name) or bool(_EXPERIENCE_PROGRAM.search(value)))
+            and not is_target_comparison(value, target_name),
             "OTHER_PRODUCT",
         ),
     ]
@@ -573,7 +579,10 @@ def season_conflict(value, input_months):
 
 def without_price(value):
     """The text with money amounts removed, or "" if nothing meaningful is left (DEV-452)."""
-    if "\n" in value.strip() or not _PRICE.search(value):
+    lines = value.strip().split("\n")
+    # DEV-452 v3.1: a short option block read as one passage ("선물용 3kg\n2.5k 중대과 (10~21개)
+    # 37,000원") loses its closing price like a one-line option; a paragraph never does.
+    if len(lines) > 3 or any(len(line) > 40 for line in lines) or not _PRICE.search(value):
         return ""
     rest = _PRICE.sub("", value)
     rest = re.sub(r"^[\s\-·•*]+|[\s,·:/-]+$", "", rest)
