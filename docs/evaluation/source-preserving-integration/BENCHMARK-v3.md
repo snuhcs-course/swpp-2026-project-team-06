@@ -6,6 +6,30 @@ holdout `gold-v3.json` sha256 `a09a936b56fe645eb02e2a30ce54bbf87c8c439776ab96d9a
 After approval, a change to any item needs a new version and a rerun of every compared arm
 (`docs/evaluation/i4-ai/criteria.md` §5).
 
+## v3.1 (2026-11-29)
+
+Found in the 11/28 paid trials, changed before any scored run (PM 11/28-29). Version string
+`source-copy-benchmark-v3.1`; the v3 hashes above stay for the record. Pinned for v3.1:
+development `gold-v3.1.json` sha256 `50e7bf0ebcb10187073f2d14e50be8713de4fbd44fbbe4ea60864c4fb153f855`,
+holdout `gold-v3.1.json` sha256 `to be pinned by the PM`.
+
+1. **Setup inputs read the sentence text too.** Box weights are also read from the sentence text
+   of composition, pieceCount and specification lines (same 0.5 kg floor). In one development PDF
+   the option lines' facts hold counts and the "3kg"/"5kg" sit only in the text, so the derived
+   setup had only the box-weight note and the product rule correctly removed the real option
+   lines (6-7 critical wrong removals). Only that case's setup changes (0.5 kg -> 0.5, 3, 5 kg).
+2. **One gold label.** The delivery-method fact ("택배") of that PDF is `settings`, not `page`.
+3. **Runner read order.** `benchmark_v3_run.read_text` now uses the app's own ordered read lines
+   (`source_copy_service.read_lines`), so adjacent read lines are adjacent; before, page spans
+   came first and OCR spans after, which inflated untraceable counts. The old order is only a
+   fallback when no lines exist.
+
+The runner takes `--gold-version` (default `v3.1`) and reads the matching hash line from this
+file. It refuses the holdout split until the PM pins the holdout v3.1 hash. The PM makes the
+holdout v3.1 gold from the holdout `gold-v3.json` with the same script:
+
+    cd server && .venv/bin/python <private>/make-v3.1-gold.py <holdout gold-v3.json> <out gold-v3.1.json>
+
 ## Why a new version
 
 Until v2 the score was "is each gold fact in the page text". The shipped pipeline now does more
