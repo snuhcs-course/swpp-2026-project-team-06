@@ -128,6 +128,7 @@ def score_case(gold_source, plan, setup, *, source_text=None):
         "critical_facts",
         "critical_on_page",
         "critical_available",
+        "page_text",
         "removed_facts",
         "missed_removals",
         "wrong_removals",
@@ -144,6 +145,7 @@ def score_case(gold_source, plan, setup, *, source_text=None):
                 if _present(fact, page) and not _present(fact, pending_text):
                     out["missed_removals"] += 1
                 continue
+            out["page_text"] += _present(fact, page)  # without the setup inputs
             for prefix in ("", crit) if crit else ("",):
                 out[f"{prefix}facts"] += 1
                 out[f"{prefix}on_page"] += on_page
@@ -178,7 +180,7 @@ def aggregate(cases):
 
     def rates(c):
         r = dict(c)
-        for view in ("on_page", "available"):
+        for view in ("page_text", "on_page", "available"):
             if c["facts"]:
                 r[f"{view}_rate"] = round(c[view] / c["facts"], 4)
             if c["critical_facts"]:

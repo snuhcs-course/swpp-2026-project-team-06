@@ -84,6 +84,8 @@ def test_AC_SRC_10_scores_completeness_views_removals_and_forbidden():
         source_text="껍질이 얇아요. 스마트스토어에서도 팔아요. 서늘한 곳에 두세요.",
     )
     assert scores["facts"] == 3 and scores["on_page"] == 2 and scores["available"] == 3
+    # The 5kg fact is only in the setup inputs, so the page text alone has one fact.
+    assert scores["page_text"] == 1
     assert scores["critical_facts"] == 1 and scores["critical_on_page"] == 1
     assert scores["wrong_removals"] == 1 and scores["missed_removals"] == 0
     assert scores["forbidden_unasked"] == 1 and scores["forbidden_platform"] == 1

@@ -63,6 +63,8 @@ Fact presence: every `mustContain` word appears in the text, ignoring whitespace
 rule; it reproduces v2's 328/355 for the saved B arm).
 
 - **Completeness**, per format and critical separately, on `page` + `settings` facts:
+  - *page text*: page text only. The setup inputs come from the gold, so this view shows the
+    page without that help;
   - *on the page*: page text, plus the setup inputs for `settings` facts;
   - *available to the owner*: also text the owner sees off the page and can put back
     (rule-removed sentences, material lines shown next to the sale settings).
