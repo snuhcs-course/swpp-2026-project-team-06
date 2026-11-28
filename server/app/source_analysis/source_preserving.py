@@ -507,6 +507,17 @@ _HEADING_LABEL = re.compile(
 _SENTENCE_END = re.compile(r"(?:다|요|죠|니다|[.!?~]|\))\s*$")
 
 
+def heading_line(first):
+    """A short line marked as a heading ("⑤ 우리 농장 이야기") or naming a known section."""
+    return (
+        len(first) <= 24
+        and not _SENTENCE_END.search(first)
+        and "," not in first
+        and not _WEIGHT.search(first)
+        and bool(_HEADING_MARK.match(first) or _HEADING_LABEL.match(first + " x"))
+    )
+
+
 def strip_heading(value):
     """Material section headings read together with the sentence after them (DEV-452 QA 11/28).
 
@@ -519,13 +530,7 @@ def strip_heading(value):
     while len(lines) > 1:
         first = lines[0].strip()
         rest = "\n".join(lines[1:]).strip()
-        heading = not first or (
-            len(first) <= 24
-            and not _SENTENCE_END.search(first)
-            and "," not in first
-            and not _WEIGHT.search(first)
-            and bool(_HEADING_MARK.match(first) or _HEADING_LABEL.match(first + " x"))
-        )
+        heading = not first or heading_line(first)
         if not heading or not rest:
             break
         lines = lines[1:]
@@ -582,6 +587,199 @@ def without_price(value):
     return rest
 
 
+UNCOVERED_RULE = "source-uncovered-lines-v1"
+_UNREADABLE = ("[가림]", "[판독불가]")
+_LETTER = re.compile(r"[가-힣A-Za-z]")
+
+
+def _compact(value):
+    return re.sub(r"\s+", "", value or "")
+
+
+def _uncovered_lines(read_lines, candidates, versions):
+    """Read lines that no candidate's evidence covers (DEV-452 completeness step 2).
+
+    Covered = the span id is cited on that source page by any candidate (any target or field), or
+    the line, whitespace removed, is inside a quote of the same source. Masked or unreadable
+    lines, captions under 4 characters, heading-only lines and repeats are not owner material.
+    """
+    cited, quotes = set(), {}
+    for c in candidates:
+        for ref in c.get("evidence") or []:
+            for sid in ref.get("spanIds") or []:
+                cited.add((ref["sourceId"], ref["page"], sid))
+            quotes.setdefault(ref["sourceId"], []).append(_compact(ref.get("quote")))
+    lines, seen = [], set()
+    for line in read_lines:
+        source = versions.get(line["sourceId"])
+        text = line["text"] if isinstance(line.get("text"), str) else ""
+        key = _compact(text)
+        if (
+            source is None
+            or line["revision"] != source["revision"]
+            or line["sanitizationVersion"] != source["sanitizationVersion"]
+            or (line["sourceId"], line["page"], line["spanId"]) in cited
+            or len(key) < 4
+            or not _LETTER.search(key)
+            or any(marker in text for marker in _UNREADABLE)
+            or any(key in quote for quote in quotes.get(line["sourceId"], ()))
+            or key in seen
+            or heading_line(text.strip())
+        ):
+            continue
+        seen.add(key)
+        lines.append(
+            {k: line[k] for k in ("sourceId", "revision", "sanitizationVersion", "page", "spanId")}
+            | {"text": text}
+        )
+    return lines
+
+
+_RULE_OWNER_CODES = {
+    "PRICE_OR_FEE",
+    "SALE_ENDED",
+    "SEASON_OR_AVAILABILITY",
+    "DISPATCH_OR_DELIVERY",
+}
+
+
+def _rule_line(text, target_name):
+    """A line some block/exclusion rule may act on; it stays its own passage (PM 11/28)."""
+    value = strip_heading(text)
+    reasons, _ = _reasons(value, False, target_name)
+    return bool(
+        reasons["SAFETY"]
+        or _RULE_OWNER_CODES.intersection(reasons["OWNER_CONFIRMATION"])
+        or _WEIGHT.search(value)
+        or _FEE_LINE.search(value)
+    )
+
+
+def _uncovered_runs(lines, position, target_name):
+    """Adjacent uncovered lines on one source page form one run; rule lines stand alone."""
+    runs = []
+    for line in lines:
+        at = position[(line["sourceId"], line["page"], line["spanId"])]
+        alone = _rule_line(line["text"], target_name)
+        last = runs[-1] if runs else None
+        if (
+            last
+            and not alone
+            and not last["alone"]
+            and last["at"] + len(last["lines"]) == at
+            and last["lines"][-1]["sourceId"] == line["sourceId"]
+            and last["lines"][-1]["page"] == line["page"]
+        ):
+            last["lines"].append(line)
+        else:
+            runs.append({"at": at, "alone": alone, "lines": [line]})
+    return runs
+
+
+def _with_uncovered(passages, lines, read_lines, target_id, target_count, target_name):
+    """Merge one owner-confirm passage per run of uncovered lines into the passages, in read
+    order (PM 11/28: one question per run, not per line)."""
+    position = {
+        (line["sourceId"], line["page"], line["spanId"]): i for i, line in enumerate(read_lines)
+    }
+
+    def where(passage):
+        ref = passage["evidence"][0]
+        found = [position.get((ref["sourceId"], ref["page"], sid)) for sid in ref["spanIds"]]
+        found = [i for i in found if i is not None]
+        return min(found) if found else None
+
+    placed = [(where(p), p) for p in passages]
+    extra = []
+    for run in _uncovered_runs(lines, position, target_name):
+        at, line = run["at"], run["lines"][0]
+        span_ids = [entry["spanId"] for entry in run["lines"]]
+        before = [
+            (i, p)
+            for i, p in placed + extra
+            if i is not None
+            and i < at
+            and p["sourceId"] == line["sourceId"]
+            and p["evidence"][0]["page"] == line["page"]
+        ]
+        neighbour = max(before, key=lambda pair: pair[0])[1]["module"] if before else None
+        raw = "\n".join(entry["text"] for entry in run["lines"])
+        value = strip_heading(raw)
+        if neighbour and neighbour not in _STRUCTURED_MODULES:
+            module = neighbour
+        elif neighbour and _WEIGHT.search(value):
+            module = "composition"
+        else:
+            module = "summary"
+        identity = {
+            "sourceId": line["sourceId"],
+            "revision": line["revision"],
+            "sanitizationVersion": line["sanitizationVersion"],
+            "page": line["page"],
+            "spanIds": span_ids,
+            "quote": raw,
+        }
+        key = _hash({"uncovered": UNCOVERED_RULE, **identity})
+        reasons, repair = _reasons(value, False, target_name)
+        reasons["OWNER_CONFIRMATION"].append("UNCOVERED_SOURCE_LINE")
+        if target_count != 1:
+            reasons["PLACEMENT"].append("COMMON_SCOPE_UNCONFIRMED")
+        if len(value) > 3000:
+            reasons["PLACEMENT"].append("FIELD_LIMIT")
+        binding = _hash(
+            {
+                "version": VERSION,
+                "uncovered": UNCOVERED_RULE,
+                "safety": SAFETY_LISTS_HASH,
+                "targetId": target_id,
+                "source": identity,
+                "targetCount": target_count,
+            }
+        )
+        extra.append(
+            (
+                at,
+                {
+                    "id": key[:24],
+                    "bindingHash": binding,
+                    "module": module,
+                    "value": value,
+                    "originalValue": raw,
+                    "sourceExact": value == raw,
+                    "candidateIds": [],
+                    "evidence": [
+                        {
+                            "sourceId": line["sourceId"],
+                            "sourceRevision": line["revision"],
+                            "page": line["page"],
+                            "spanIds": span_ids,
+                            "quote": raw,
+                        }
+                    ],
+                    "sourceId": line["sourceId"],
+                    "sourceRevision": line["revision"],
+                    "sanitizationVersion": line["sanitizationVersion"],
+                    "reasonCodes": reasons,
+                    "repairValue": repair,
+                    "decision": None,
+                    "status": "PENDING",
+                    "queueKinds": [],
+                    "grammarAssessment": "NOT_RUN",
+                    "uncovered": True,
+                },
+            )
+        )
+    # Candidate passages keep their order; each uncovered line goes before the first passage
+    # read after it.
+    merged, pending = [], sorted(extra, key=lambda pair: pair[0])
+    for at, passage in placed:
+        while at is not None and pending and pending[0][0] < at:
+            merged.append(pending.pop(0)[1])
+        merged.append(passage)
+    merged.extend(p for _, p in pending)
+    return merged
+
+
 def build_plan(
     target,
     candidates,
@@ -593,11 +791,14 @@ def build_plan(
     input_weights=(),
     input_labels=(),
     input_months=(),
+    read_lines=(),
 ):
     """Return private source wording plus separately version-bound public-review items.
 
     Candidate IDs are traceability, not part of a stable per-source decision key.
     planHash covers full current input; reviewVersion is separately fenced by API.
+    `read_lines`: the masked lines the app read (see source_copy_service.read_lines); a line no
+    candidate covers becomes an owner-confirm passage (DEV-452 completeness step 2).
     """
     try:
         return _build(
@@ -610,6 +811,7 @@ def build_plan(
             input_weights,
             input_labels,
             input_months,
+            read_lines,
         )
     except SourcePlanError:
         raise
@@ -627,6 +829,7 @@ def _build(
     input_weights=(),
     input_labels=(),
     input_months=(),
+    read_lines=(),
 ):
     if (
         not isinstance(target, dict)
@@ -640,17 +843,20 @@ def _build(
         "id": target["id"],
         "name": (target.get("basicInfo") or {}).get("variety") or target.get("name", ""),
     }
-    fingerprint = _hash(
-        {
-            "version": VERSION,
-            "layoutVersion": LAYOUT_VERSION,
-            "safety": SAFETY_LISTS_HASH,
-            "target": scope,
-            "targetCount": target_count,
-            "sources": versions,
-            "candidates": candidates,
-        }
-    )
+    uncovered_lines = _uncovered_lines(read_lines, candidates, versions)
+    fingerprint_input = {
+        "version": VERSION,
+        "layoutVersion": LAYOUT_VERSION,
+        "safety": SAFETY_LISTS_HASH,
+        "target": scope,
+        "targetCount": target_count,
+        "sources": versions,
+        "candidates": candidates,
+    }
+    if uncovered_lines:
+        # Only when there are any, so plans without uncovered lines keep their hash.
+        fingerprint_input["uncoveredLines"] = {"rule": UNCOVERED_RULE, "lines": uncovered_lines}
+    fingerprint = _hash(fingerprint_input)
     candidate_by_id = {c["id"]: c for c in candidates}
     groups, accounting = {}, []
     for c in candidates:
@@ -772,6 +978,10 @@ def _build(
                 "queueKinds": [],
                 "grammarAssessment": "NOT_RUN",
             }
+        )
+    if uncovered_lines:
+        passages = _with_uncovered(
+            passages, uncovered_lines, read_lines, target["id"], target_count, scope["name"]
         )
     # DEV-452 QA 11/28: a passage that repeats an earlier one word for word (the same sentence read
     # twice from one PDF) is dropped silently instead of being asked about twice.
@@ -951,6 +1161,11 @@ def _build(
                 else ("PENDING" if any(reasons.values()) else "READY")
             )
         passage["queueKinds"] = [kind for kind in _KINDS if reasons[kind]]
+    for passage in passages:
+        # An uncovered line is never on the page unconfirmed, whatever rule made it READY.
+        if passage.get("uncovered") and passage["status"] == "READY" and not passage["decision"]:
+            passage["status"] = "PENDING"
+            passage["queueKinds"] = [kind for kind in _KINDS if passage["reasonCodes"][kind]]
     option_units = assemble_options(
         [p for p in passages if p["status"] != "EXCLUDED" and scrub(p["value"]) == p["value"]]
     )
@@ -1034,6 +1249,11 @@ def _build(
             "ready": sum(p["status"] == "READY" for p in passages),
             "held": sum(p["status"] in {"PENDING", "BLOCKED"} for p in passages),
             "excluded": sum(p["status"] == "EXCLUDED" for p in passages),
+            **(
+                {"uncoveredLines": sum(bool(p.get("uncovered")) for p in passages)}
+                if uncovered_lines
+                else {}
+            ),
         },
         "requiresContentReview": True,
         "grammarAssessment": "NOT_RUN",

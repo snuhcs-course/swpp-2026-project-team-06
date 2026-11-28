@@ -4,7 +4,14 @@ from sqlalchemy import select
 
 from app.core.errors import conflict, invalid, not_found
 from app.source_analysis import service as s
-from app.source_analysis.models import Asset, Item, ReviewedField, Run, SourceCopyDecision
+from app.source_analysis.models import (
+    Asset,
+    Item,
+    Page,
+    ReviewedField,
+    Run,
+    SourceCopyDecision,
+)
 from app.source_analysis.refinement import current_candidates, fields, payload
 
 
@@ -89,6 +96,67 @@ def input_months(db, target):
     return tuple(months)
 
 
+def read_lines(db, sources):
+    """The masked lines extraction was given, in source order (DEV-452 completeness step 2).
+
+    Per page: the newest current item's vision ocrSpans, else the page spans the item was given.
+    Only items that finished (SUCCEEDED/PARTIAL) on the current revision and masking count.
+    """
+    by_id = {a.id: a for a in sources}
+    items = list(
+        db.scalars(
+            select(Item)
+            .join(Run, Item.run_id == Run.id)
+            .where(
+                Item.asset_id.in_(list(by_id)),
+                Item.phase == "EXTRACT",
+                Item.status.in_(("SUCCEEDED", "PARTIAL")),
+            )
+            .order_by(Run.created_at, Item.id)
+        )
+    )
+    vision, given = {}, {}
+    for item in items:
+        source = by_id[item.asset_id]
+        if item.revision != source.revision or item.sanitization_version != (
+            source.sanitization_version
+        ):
+            continue
+        for page in item.pages or []:
+            key = (source.id, page["number"])
+            if "ocrSpans" in page:
+                vision[key] = page["ocrSpans"]  # newest item wins
+            else:
+                given.setdefault(key, set()).update(page.get("spanIds") or [])
+    pages = {
+        (p.asset_id, p.number): p.redacted_spans or []
+        for p in db.scalars(select(Page).where(Page.asset_id.in_(list(by_id))))
+        if p.revision == by_id[p.asset_id].revision
+    }
+    lines = []
+    for source in sorted(sources, key=lambda a: (a.created_at, a.id)):
+        numbers = sorted({n for sid, n in {*vision, *given} if sid == source.id})
+        for number in numbers:
+            key = (source.id, number)
+            spans = (
+                vision[key]
+                if key in vision
+                else [s for s in pages.get(key, []) if s["id"] in given[key]]
+            )
+            lines.extend(
+                {
+                    "sourceId": source.id,
+                    "revision": source.revision,
+                    "sanitizationVersion": source.sanitization_version,
+                    "page": number,
+                    "spanId": span["id"],
+                    "text": span.get("text") or "",
+                }
+                for span in spans
+            )
+    return lines
+
+
 def baseline_plan(db, batch, target_id, *, choices=None):
     from app.source_analysis.source_preserving import build_plan
 
@@ -116,6 +184,7 @@ def baseline_plan(db, batch, target_id, *, choices=None):
         "input_weights": input_weights(db, target),
         "input_labels": input_labels(db, target),
         "input_months": input_months(db, target),
+        "read_lines": read_lines(db, sources),
     }
     candidates = payload(list(inventory.values()))
     base = build_plan(target, candidates, **arguments)
