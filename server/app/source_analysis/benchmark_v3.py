@@ -17,7 +17,7 @@ _WEIGHT = re.compile(r"^\d+(?:\.\d+)?\s*(?:kg|㎏|g)$", re.I)
 _DATE = re.compile(r"^(?:\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?|\d{1,2}\s*일)$")
 _KG = re.compile(r"(\d+(?:\.\d+)?)\s*(kg|㎏|g)\b", re.I)
 _MONTH = re.compile(r"(\d{1,2})\s*월")
-_SEASON = re.compile(r"수확|출하|배송|발송|도착|판매\s*기간")
+_SEASON = re.compile(r"수확|출하|생산|제철|배송|발송|도착|판매\s*기간")
 # The app requires a delivery window before it generates a page (PM 11/27). An owner whose
 # material names no month enters the current season.
 DEFAULT_MONTHS = (12,)

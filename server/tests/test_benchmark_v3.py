@@ -164,6 +164,12 @@ def test_AC_SRC_10_delivery_window_takes_harvest_months_or_the_season():
     }
     assert setup_inputs(harvest)["input_months"] == (1, 2, 3)
     assert setup_inputs({"sentences": []})["input_months"] == (12,)
+    made = {
+        "sentences": [
+            {"module": "productionProcess", "text": "10월부터 11월까지 생산해요.", "facts": []}
+        ]
+    }
+    assert setup_inputs(made)["input_months"] == (10, 11)
 
 
 def test_AC_SRC_10_material_without_a_box_weight_gets_one_common_option():
