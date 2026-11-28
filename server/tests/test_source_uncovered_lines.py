@@ -1,0 +1,301 @@
+"""DEV-452 completeness step 2: read lines no candidate covers become owner-confirm passages.
+
+All text is invented. Extraction no longer decides what the owner sees; the existing safety and
+setup-input rules still apply to these lines, and none is on the page unconfirmed.
+"""
+
+import pytest
+
+from app.ai import source_analysis as ai
+from app.source_analysis import worker
+from app.source_analysis.source_preserving import SourcePlanError, build_plan
+from tests.test_source_analysis import (  # noqa: F401
+    PREFIX,
+    create,
+    drain,
+    key,
+    source_settings,
+    start,
+    upload,
+)
+
+TARGET = {"id": "target-1", "name": "제주 감귤"}
+VERSIONS = {"source-1": {"revision": 3, "sanitizationVersion": 2}}
+
+
+def candidate(cid, span_id, quote, field="summary"):
+    return {
+        "id": cid,
+        "targetId": "target-1",
+        "fieldKey": field,
+        "value": quote,
+        "historical": False,
+        "evidence": [
+            {
+                "sourceId": "source-1",
+                "sourceRevision": 3,
+                "page": 1,
+                "spanIds": [span_id],
+                "quote": quote,
+            }
+        ],
+    }
+
+
+def lines(*texts, page=1):
+    return [
+        {
+            "sourceId": "source-1",
+            "revision": 3,
+            "sanitizationVersion": 2,
+            "page": page,
+            "spanId": f"s{i}",
+            "text": text,
+        }
+        for i, text in enumerate(texts)
+    ]
+
+
+def plan(candidates, read, **kwargs):
+    return build_plan(
+        TARGET, candidates, source_versions=VERSIONS, target_count=1, read_lines=read, **kwargs
+    )
+
+
+def uncovered(result):
+    return [p for p in result["passages"] if p.get("uncovered")]
+
+
+def test_AC_SRC_3_an_uncovered_read_line_is_an_owner_confirm_passage_in_read_order():
+    read = lines(
+        "제주산 감귤입니다.",
+        "귤밭은 바닷가 언덕에 있어 바람이 잘 통합니다.",
+        "서늘한 곳에 보관해 주세요.",
+    )
+    candidates = [
+        candidate("c1", "s0", "제주산 감귤입니다.", "summary"),
+        candidate("c2", "s2", "서늘한 곳에 보관해 주세요.", "storage"),
+    ]
+    result = plan(candidates, read)
+    assert [p["value"] for p in result["passages"]] == [line["text"] for line in read]
+    added = uncovered(result)[0]
+    assert (
+        added["value"] == added["originalValue"] == "귤밭은 바닷가 언덕에 있어 바람이 잘 통합니다."
+    )
+    assert added["sourceExact"] is True
+    assert added["candidateIds"] == []
+    assert added["evidence"][0]["spanIds"] == ["s1"]
+    assert added["module"] == "summary"  # next to the line read before it
+    assert added["status"] == "PENDING" and added["reviewPending"] is True
+    assert added["includedInDraft"] is True
+    assert "UNCOVERED_SOURCE_LINE" in added["reasonCodes"]["OWNER_CONFIRMATION"]
+    assert added["reviewPrompts"][-1]["code"] == "UNCOVERED_SOURCE_LINE"
+    assert result["summary"]["uncoveredLines"] == 1
+    # Candidate passages keep their own status.
+    assert [p["status"] for p in result["passages"] if not p.get("uncovered")] == [
+        "READY",
+        "READY",
+    ]
+
+
+def test_AC_SRC_3_adjacent_uncovered_lines_are_one_question_and_a_covered_line_splits_them():
+    texts = (
+        "귤밭은 바닷가 언덕에 있습니다.",
+        "바람이 잘 통해 껍질이 단단합니다.",
+        "아침 이슬이 마르면 하나씩 땁니다.",
+    )
+    result = plan([], lines(*texts))
+    added = uncovered(result)
+    assert len(added) == 1 and added[0]["reviewPending"] is True
+    assert added[0]["value"] == added[0]["originalValue"] == "\n".join(texts)
+    assert added[0]["evidence"][0]["spanIds"] == ["s0", "s1", "s2"]
+    assert result["summary"]["uncoveredLines"] == 1
+
+    split = plan([candidate("c1", "s1", texts[1])], lines(*texts))
+    assert [p["value"] for p in uncovered(split)] == [texts[0], texts[2]]
+    assert [p["value"] for p in split["passages"]] == list(texts)
+
+
+def test_AC_SRC_3_a_rule_line_stands_alone_so_its_neighbours_still_reach_the_owner():
+    texts = (
+        "귤밭은 바닷가 언덕에 있습니다.",
+        "올해 감귤 판매는 종료되었습니다.",
+        "아침 이슬이 마르면 하나씩 땁니다.",
+    )
+    added = uncovered(plan([], lines(*texts)))
+    assert [p["originalValue"] for p in added] == list(texts)
+    assert [p["status"] for p in added] == ["PENDING", "EXCLUDED", "PENDING"]
+    assert [p["includedInDraft"] for p in added] == [True, False, True]
+
+
+def test_AC_SRC_3_covered_lines_add_nothing_and_keep_the_plan_hash():
+    read = lines("제주산 감귤입니다.", "서늘한 곳에   보관해 주세요.")
+    candidates = [
+        candidate("c1", "s0", "제주산 감귤입니다."),
+        # Another span cites a quote that holds the second line (whitespace ignored).
+        candidate("c2", "other", "서늘한 곳에 보관해 주세요. 냉장도 괜찮습니다.", "storage"),
+    ]
+    without = build_plan(TARGET, candidates, source_versions=VERSIONS)
+    result = plan(candidates, read)
+    assert uncovered(result) == []
+    assert result["planHash"] == without["planHash"]
+    assert "uncoveredLines" not in result["summary"]
+    assert [p["bindingHash"] for p in result["passages"]] == [
+        p["bindingHash"] for p in without["passages"]
+    ]
+    added = plan(candidates, lines("제주산 감귤입니다.", "새로 읽은 다른 문장이 있습니다."))
+    assert added["planHash"] != without["planHash"]
+
+
+def test_AC_SRC_3_masked_short_heading_and_repeated_lines_are_not_added():
+    read = lines(
+        "문의 [가림]",
+        "소과",
+        "12",
+        "■ 배송 안내",
+        "생산자 이야기",
+        "껍질이 얇아 손으로 쉽게 벗겨집니다.",
+        "껍질이 얇아 손으로 쉽게 벗겨집니다.",
+    )
+    result = plan([], read)
+    assert [p["value"] for p in uncovered(result)] == ["껍질이 얇아 손으로 쉽게 벗겨집니다."]
+
+
+def test_AC_SRC_3_safety_rules_still_apply_to_uncovered_lines():
+    read = lines(
+        "감귤을 먹으면 감기 예방과 치료에 좋습니다.",
+        "세계 최고의 당도를 100% 보장합니다.",
+        "올해 감귤 판매는 종료되었습니다. 내년에 다시 찾아뵙겠습니다.",
+    )
+    result = plan([], read)
+    by_text = {p["originalValue"]: p for p in uncovered(result)}
+    health = by_text[read[0]["text"]]
+    assert health["status"] == "BLOCKED" and health["reviewPending"] is True
+    assert "HEALTH_CLAIM" in health["reasonCodes"]["SAFETY"]
+    promo = by_text[read[1]["text"]]
+    assert "EXAGGERATION" in promo["reasonCodes"]["SAFETY"] and promo["reviewPending"] is True
+    ended = by_text[read[2]["text"]]
+    assert ended["status"] == "EXCLUDED" and ended["includedInDraft"] is False
+
+
+def test_AC_SRC_3_setup_inputs_win_and_a_price_removed_line_still_waits_for_the_owner():
+    read = lines(
+        "가정용 3kg (9~12과) 32,000원",
+        "선물용 10kg 상자로도 보내드립니다.",
+        "무료배송",
+    )
+    candidates = [candidate("c0", "x0", "상자 구성 안내", "composition")]
+    result = plan(
+        candidates,
+        read,
+        input_prices=True,
+        input_weights=(3.0,),
+        input_labels=("3kg",),
+        input_months=(12,),
+    )
+    by_text = {p["originalValue"]: p for p in uncovered(result)}
+    option = by_text[read[0]["text"]]
+    assert option["priceRemoved"] is True and "32,000" not in option["value"]
+    assert option["status"] == "PENDING" and option["reviewPending"] is True
+    fee = by_text["무료배송"]
+    assert fee["status"] == "EXCLUDED" and fee["inputPreferred"] == "PRICE"
+    # No passage of an uncovered line is on the page without a pending review.
+    assert all(
+        p["reviewPending"] or not p["includedInDraft"]
+        for p in uncovered(result)
+        if not p["decision"]
+    )
+
+
+def test_AC_SRC_3_uncovered_option_line_with_an_unsold_weight_goes_next_to_the_settings():
+    read = lines("감귤 5kg 상자입니다.", "감귤 10kg 상자도 있습니다.")
+    candidates = [candidate("c1", "s0", "감귤 5kg 상자입니다.", "composition")]
+    result = plan(candidates, read, input_weights=(5.0,), input_labels=("5kg",))
+    added = uncovered(result)[0]
+    assert added["module"] == "composition"
+    assert added["status"] == "EXCLUDED" and added["inputPreferred"] == "WEIGHT"
+
+
+def test_AC_SRC_10_owner_keeps_or_omits_an_uncovered_line_with_its_own_binding():
+    read = lines("귤밭은 바닷가 언덕에 있어 바람이 잘 통합니다.")
+    first = plan([], read)
+    added = uncovered(first)[0]
+    with pytest.raises(SourcePlanError) as error:
+        plan([], read, decisions=[{"bindingHash": added["bindingHash"], "action": "KEEP"}])
+    assert error.value.reason == "NOTE_REQUIRED"
+    kept = plan(
+        [],
+        read,
+        decisions=[{"bindingHash": added["bindingHash"], "action": "KEEP", "note": "확인"}],
+    )
+    assert uncovered(kept)[0]["status"] == "READY"
+    assert uncovered(kept)[0]["reviewPending"] is False
+    omitted = plan([], read, decisions=[{"bindingHash": added["bindingHash"], "action": "OMIT"}])
+    assert uncovered(omitted)[0]["includedInDraft"] is False
+    # A candidate on the same span is a different passage; it never inherits the decision.
+    covered = plan([candidate("c1", "s0", read[0]["text"])], read)
+    assert added["bindingHash"] not in {p["bindingHash"] for p in covered["passages"]}
+
+
+def test_AC_SRC_3_uncovered_line_in_a_multi_product_batch_needs_the_owner_to_place_it():
+    read = lines("두 상품 모두 같은 밭에서 자랍니다.")
+    result = build_plan(TARGET, [], source_versions=VERSIONS, target_count=2, read_lines=read)
+    added = uncovered(result)[0]
+    assert "COMMON_SCOPE_UNCONFIRMED" in added["reasonCodes"]["PLACEMENT"]
+    assert added["reviewPending"] is True
+
+
+def test_AC_SRC_3_stale_read_lines_are_ignored():
+    stale = [{**line, "revision": 2} for line in lines("이전 판의 문장이 남아 있습니다.")]
+    other = [{**line, "sourceId": "gone"} for line in lines("지워진 자료의 문장입니다.")]
+    assert uncovered(plan([], stale + other)) == []
+
+
+def test_AC_SRC_3_service_shows_lines_extraction_left_out(client, login, monkeypatch):
+    """Through the app: a line the extraction returned no candidate for reaches the owner."""
+    extra = "귤밭은 바닷가 언덕에 있어 바람이 잘 통합니다."
+    text = ai.MOCK_TEXT + f"\n{extra}\n■ 배송 안내\n문의 010-1234-5678"
+    original = ai.extract
+
+    def partial_extract(mode, model, chunk, targets, images, **kwargs):
+        # The registered mock extracts the three known lines and nothing for the others.
+        return original(mode, model, {**chunk, "checksum": ai.MOCK_SHA}, targets, images)
+
+    monkeypatch.setattr(worker, "extract", partial_extract)
+    headers = login("u-kang")
+    batch = create(client, headers)
+    upload(client, headers, batch, text=text)
+    start(client, headers, batch["id"])
+    drain()
+    target_id = batch["targets"][0]["id"]
+    url = f"{PREFIX}/{batch['id']}/source-copy"
+    state = client.get(url, headers=headers, params={"targetId": target_id}).json()
+    added = [p for p in state["plan"]["passages"] if p.get("uncovered")]
+    assert [p["value"] for p in added] == [extra, "문의 010-1234-5678"]  # heading not added
+    assert added[0]["reviewPending"] is True and added[0]["includedInDraft"] is True
+    # An unmasked contact line keeps the privacy rule: blocked and off the draft.
+    assert added[1]["status"] == "BLOCKED" and added[1]["includedInDraft"] is False
+    assert "PRIVATE_VALUE" in added[1]["reasonCodes"]["SAFETY"]
+    assert state["plan"]["summary"]["uncoveredLines"] == 2
+
+    enabled = client.post(
+        f"{url}/enable", headers=key(headers), json={"reviewVersion": state["reviewVersion"]}
+    )
+    assert enabled.status_code == 200, enabled.text
+    state = client.get(url, headers=headers, params={"targetId": target_id}).json()
+    added = next(p for p in state["plan"]["passages"] if p.get("uncovered"))
+    saved = client.put(
+        f"{url}/{target_id}",
+        headers=key(headers),
+        json={
+            "reviewVersion": state["reviewVersion"],
+            "planHash": state["plan"]["planHash"],
+            "decisions": [
+                {"bindingHash": added["bindingHash"], "action": "KEEP", "note": "확인했어요"}
+            ],
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    state = client.get(url, headers=headers, params={"targetId": target_id}).json()
+    kept = next(p for p in state["plan"]["passages"] if p.get("uncovered"))
+    assert kept["status"] == "READY" and kept["reviewPending"] is False

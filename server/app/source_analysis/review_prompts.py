@@ -219,6 +219,16 @@ def prompts_for(value, reasons):
                 confirmation="대상 상품과 사용할 위치를 확인했어요.",
                 key="PLACEMENT",
             )
+        elif code == "UNCOVERED_SOURCE_LINE":
+            add(
+                code,
+                "자료에 있던 이 문장도 상세페이지에 남길까요?",
+                (
+                    "자료에서 읽었지만 정리할 때 빠진 원문 그대로의 문장이에요. 이 상품 "
+                    "설명에 맞으면 남기고, 필요 없으면 빼 주세요."
+                ),
+                confirmation="자료의 원문 문장을 확인했고 이 위치에 남겨도 맞아요.",
+            )
         elif code == "PRIVATE_VALUE":
             add(
                 code,
