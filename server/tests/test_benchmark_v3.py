@@ -164,3 +164,8 @@ def test_AC_SRC_10_delivery_window_takes_harvest_months_or_the_season():
     }
     assert setup_inputs(harvest)["input_months"] == (1, 2, 3)
     assert setup_inputs({"sentences": []})["input_months"] == (12,)
+
+
+def test_AC_SRC_10_material_without_a_box_weight_gets_one_common_option():
+    setup = setup_inputs({"sentences": []})
+    assert setup["input_weights"] == (5.0,) and setup["input_labels"] == ("5kg",)

@@ -55,9 +55,11 @@ forbidden item). The rules above and the forbidden rule below only propose them,
 the product's own checks, so the scorer reads the stored values and never recomputes them. A later
 change to a product check cannot move the answer key.
 
-Each case gets the setup inputs an owner would enter: prices always set; sale options = the box
-weights the material offers; delivery months = months the material names for delivery, otherwise
-none (the delivery-timing rules are then inactive for that case and this is reported).
+Each case gets the setup inputs an owner would enter. The app requires a delivery window and a
+priced option with a weight before it generates (PM 11/27), so every case has both: prices always
+set; sale options = the box weights the material offers, otherwise one 5kg option; delivery window
+= one continuous span over the months the material names for harvest, shipping or delivery,
+otherwise December (the season).
 
 ## Scores (code graders only)
 

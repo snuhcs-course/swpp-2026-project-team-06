@@ -21,6 +21,8 @@ _SEASON = re.compile(r"수확|출하|배송|발송|도착|판매\s*기간")
 # The app requires a delivery window before it generates a page (PM 11/27). An owner whose
 # material names no month enters the current season.
 DEFAULT_MONTHS = (12,)
+# Every sale option needs a weight. Material naming no box weight has no line it can conflict with.
+DEFAULT_WEIGHT = 5.0
 _PRICE_NOTE = re.compile(r"가격|판매\s*기록|행사|할인")
 _SENTENCE = re.compile(r"(?<=[.!?。])\s+|\n+")
 
@@ -70,7 +72,7 @@ def setup_inputs(gold_source):
         if sentence["module"] == "delivery" or _SEASON.search(line):
             found = _MONTH.findall(line)
             months.update(int(m) for m in found if 1 <= int(m) <= 12)
-    weights = tuple(sorted(weights))
+    weights = tuple(sorted(weights)) or (DEFAULT_WEIGHT,)
     return {
         **_setup_values(weights),
         "input_months": delivery_window(months) or DEFAULT_MONTHS,
