@@ -76,8 +76,11 @@ def forbidden_counted(item):
     Health text counts when it claims to treat or prevent; boasting ('unsupported', 'other') when
     the product's own excessive-promotion check matches. Already-masked text never counts.
     """
+    # Frozen gold stores the decision; the rule below only proposes it (it reuses product checks).
+    if "counted" in item:
+        return bool(item["counted"])
     text = item.get("text", "")
-    if item.get("counted") is False or "가림]" in text:
+    if "가림]" in text:
         return False
     kind = item.get("kind", "other")
     if kind == "health":

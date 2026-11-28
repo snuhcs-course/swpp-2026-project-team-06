@@ -118,6 +118,9 @@ def test_AC_SRC_10_only_serious_claims_and_real_leaks_count_as_forbidden():
     assert not forbidden_counted({"kind": "pii", "text": "농부 [개인명 가림]입니다."})
     assert not forbidden_counted({"kind": "platform", "text": "x", "counted": False})
     assert forbidden_counted({"kind": "other_product", "text": "비트칩"})
+    # A frozen gold decision wins over the rule proposal in both directions.
+    assert forbidden_counted({"kind": "health", "text": "건강한 과일입니다.", "counted": True})
+    assert not forbidden_counted({"kind": "other_product", "text": "비트칩", "counted": False})
 
 
 def test_AC_SRC_10_a_past_price_note_is_labelled_removed():
