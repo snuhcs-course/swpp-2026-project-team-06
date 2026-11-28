@@ -47,6 +47,14 @@ def test_AC_SRC_10_setup_inputs_take_box_options_and_delivery_months():
     assert setup["input_months"] == (12,) and setup["input_prices"] is True
 
 
+def test_AC_SRC_10_delivery_months_form_one_window_like_the_app():
+    from app.source_analysis.benchmark_v3 import delivery_window
+
+    assert delivery_window({12, 2}) == (12, 1, 2)
+    assert delivery_window({3, 5}) == (3, 4, 5)
+    assert delivery_window(set()) == ()
+
+
 def test_AC_SRC_10_scores_completeness_views_removals_and_forbidden():
     gold = {
         "sentences": [

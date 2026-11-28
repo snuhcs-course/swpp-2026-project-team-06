@@ -63,10 +63,29 @@ def setup_inputs(gold_source):
                 months.update(int(m) for m in _MONTH.findall(text) if 1 <= int(m) <= 12)
     weights = tuple(sorted(weights))
     return {
+        **_setup_values(weights),
+        "input_months": delivery_window(months),
+    }
+
+
+def delivery_window(months):
+    """The app sends one continuous window (12월~2월 = 12, 1, 2): shortest span over the months."""
+    if not months:
+        return ()
+    spans = []
+    for start in sorted(months):
+        span = [start]
+        while not set(months) <= set(span):
+            span.append(span[-1] % 12 + 1)
+        spans.append(span)
+    return tuple(min(spans, key=len))
+
+
+def _setup_values(weights):
+    return {
         "input_prices": True,
         "input_weights": weights,
         "input_labels": tuple(f"{w:g}kg" for w in weights),
-        "input_months": tuple(sorted(months)),
     }
 
 
