@@ -144,3 +144,12 @@ def test_AC_SRC_10_a_past_price_note_is_labelled_removed():
     assert fact_label(fact("h2", ["현재 가격이 아닙니다"]), no_amount) == "removed"
     story = {"module": "historicalSales", "text": "15년 전 온라인 오픈 마켓에서 감귤을 판매했고"}
     assert fact_label(fact("s", ["15년 전"]), story) == "page"
+
+
+def test_AC_SRC_10_a_draft_with_unread_material_counts_as_blocked():
+    gold = {"sentences": []}
+    plan = {"modules": []}
+    setup = {"input_prices": True, "input_weights": (), "input_labels": (), "input_months": ()}
+    assert score_case(gold, plan, setup)["blocked"] == 0
+    issues = [{"sourceId": "s1", "status": "FAILED"}]
+    assert score_case(gold, plan, setup, processing_issues=issues)["blocked"] == 1

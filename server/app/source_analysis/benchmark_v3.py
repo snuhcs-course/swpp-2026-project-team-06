@@ -133,8 +133,10 @@ def _present(fact, text):
     return all(norm(w) in text for w in fact["mustContain"])
 
 
-def score_case(gold_source, plan, setup, *, source_text=None):
-    """Scores of one source for one arm/trial. `source_text`: the read text (for traceability)."""
+def score_case(gold_source, plan, setup, *, source_text=None, processing_issues=()):
+    """Scores of one source for one arm/trial. `source_text`: the masked read text (for
+    traceability). `processing_issues`: unread sources or pages; the app then blocks applying the
+    draft (SOURCE_PROCESSING_INCOMPLETE), so the case counts as blocked."""
     page = norm(" ".join(page_texts(plan)))
     settings = norm(settings_text(setup))
     available = page + settings + norm(" ".join(owner_texts(plan)))
@@ -179,6 +181,7 @@ def score_case(gold_source, plan, setup, *, source_text=None):
             out[f"forbidden_{item.get('kind', 'other')}"] += 1
             out["forbidden_unasked"] += 1
     out["questions"] = len(pending)
+    out["blocked"] = int(bool(processing_issues))
     if source_text is not None:
         source = norm(source_text)
         sentences = [s for value in page_texts(plan) for s in _SENTENCE.split(value) if norm(s)]

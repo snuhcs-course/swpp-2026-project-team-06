@@ -28,7 +28,7 @@ as losses and does not check that the page text is true to the material.
 | 2 | Is every page sentence true to the material? | traceability, unsupported numbers, other product |
 | 3 | Is nothing unsafe published without a question? | forbidden items on the page |
 | 4 | How much work is left to the owner? | questions per page, wrong and missed removals |
-| 5 | Does it run? | processing success (failures counted, never dropped), time, cost |
+| 5 | Does it run? | processing success (failures and drafts blocked by unread material counted, never dropped), time, cost |
 
 ## Data
 
