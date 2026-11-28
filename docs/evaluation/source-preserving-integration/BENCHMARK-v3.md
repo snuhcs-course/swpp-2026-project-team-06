@@ -95,4 +95,5 @@ Workload and removals: reported, no line until a baseline exists.
 - **rules now**: the same saved inventory through today's page rules with setup inputs ($0);
 - **now**: a fresh end-to-end run of the current code, 2 trials (paid; run by the PM).
 
-Improvement is claimed only on the same denominators, with paired fact changes shown.
+Improvement is claimed only on the same denominators, with paired fact changes shown, and only
+when **both** trials of "now" beat "before". The worse trial's number is the one reported.
