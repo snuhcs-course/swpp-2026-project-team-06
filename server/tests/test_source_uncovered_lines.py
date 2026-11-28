@@ -116,6 +116,21 @@ def test_AC_SRC_3_adjacent_uncovered_lines_are_one_question_and_a_covered_line_s
     assert [p["value"] for p in split["passages"]] == list(texts)
 
 
+def test_AC_SRC_3_short_fragments_without_digits_are_not_offered_and_do_not_end_a_run():
+    first, second = "귤밭은 바닷가 언덕에 있습니다.", "아침 이슬이 마르면 하나씩 땁니다."
+    fragment = "새콤달콤한맛"  # 6 characters, no digit
+    with_digit = "3kg 박스"  # 6 characters with a digit
+    assert uncovered(plan([], lines(fragment))) == []
+    assert [p["value"] for p in uncovered(plan([], lines("한 상자 3개입")))] == ["한 상자 3개입"]
+    kept = uncovered(plan([], lines(with_digit)))
+    assert [p["originalValue"] for p in kept] == [with_digit]
+    # The dropped fragment between two long lines does not split their run.
+    run = uncovered(plan([], lines(first, fragment, second)))
+    assert len(run) == 1
+    assert run[0]["value"] == f"{first}\n{second}"
+    assert run[0]["evidence"][0]["spanIds"] == ["s0", "s2"]
+
+
 def test_AC_SRC_3_a_rule_line_stands_alone_so_its_neighbours_still_reach_the_owner():
     texts = (
         "귤밭은 바닷가 언덕에 있습니다.",
