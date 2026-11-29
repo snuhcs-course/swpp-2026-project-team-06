@@ -564,9 +564,42 @@ new-product flow against a real server (a local one is enough), not in Mock mode
 which is how a broken native upload reached ONE store review (DEV-493). Record each
 device in DEV-41 (model, OS version, install, login, problems). These builds send PostHog events
 once an update reaches them: the OneStore apps are `internal` builds on the `preview` channel, so the key is
-set in both the `production` and `preview` environments (DEV-436); use a test account so the events are left out of analysis. Known limits: the ‘카카오톡으로
+set in both the `production` and `preview` environments (DEV-436); before testing them, follow "Testing the live apps as a team" below so your events stay out of the Beta numbers. Known limits: the ‘카카오톡으로
 로그인’ button inside the auth session may not switch to the KakaoTalk app (Kakao account
 login still works); producer source documents (PDF, text) attach on the web only.
+
+**Testing the live apps as a team (DEV-500).** The OneStore apps and the official domains send PostHog
+events, and the Beta numbers must not include our own use (privacy policy Article 6: test-account records are
+left out of analysis). Before you test:
+
+1. **Choose where.** Use the Vercel default addresses (`farmclub-consumer.vercel.app`, `farmclub-producer.vercel.app`)
+   when you only need to check the web: they send nothing to PostHog. The OneStore apps and `farmclub.kr` /
+   `farm.farmclub.kr` always send.
+2. **Choose the account.** Seeded test accounts are left out automatically (`isTestAccount`). Your own Kakao or ID
+   account is a regular account, so:
+   - add its user ID (`u-…`, shown on the admin `/users` page or on your person in PostHog → People) to PostHog →
+     Settings → **Filter out internal and test users** → the `User ID ≠` filter. Filters there describe the users to
+     **keep**: always use `≠` / "is not"; a yellow "inclusive filter" warning means the operator is wrong;
+   - mark the account 「테스트로 표시」 on the admin `/users` page, so its orders count as test orders.
+   DEV-504 will make the admin mark enough on its own.
+3. **Don't create real data on real farms.** Order, report transfers and post only on the labeled test farm (DEV-428).
+4. **Get the latest app code.** After a JS change is published (`eas update --channel preview`), open the app, wait
+   about 15 seconds, close it fully and open it again; the update applies from the second launch, and sometimes
+   needs one more.
+5. **See your own events.** PostHog → Activity, filter Library = `posthog-react-native` (apps), and leave the
+   **Filter out internal and test users** switch **off**, or your events are hidden. Expect `Application Opened`,
+   `$screen` with the app's paths, and `Identify` after login. Events before login show an anonymous ID
+   (`01a2…`); PostHog merges it into your user ID at `Identify` (the "+1" on the person page). Each account is a
+   separate person.
+6. **For numbers, switch the filter on.** Every insight and dashboard for Alpha/Beta keeps "Filter out internal
+   and test users" on (new insights start with it on). The project time zone is Asia/Seoul, so days and the Beta
+   cut-off are in Korean time.
+
+Publishing a JS update to the store apps (needs Expo `snu-omm` access): from a clean, up-to-date `main`, run
+`npx eas-cli@latest update --channel preview --environment preview --message "<what>"` in `apps/consumer` and
+`apps/producer`, and check that the Android runtime version matches the store build (consumer v12 `9c96d63c…`,
+producer v9 `0a8bf0cf…`). A different runtime means the update cannot reach the store app (a native change needs a
+new build and OneStore review, DEV-497). `make eas-env ENV=preview` lists the variable names (never values).
 
 After `eas credentials` the Android keystore has a SHA-256 fingerprint and the Apple account a
 Team ID. Put them into `apps/<app>/public/.well-known/assetlinks.json` and
