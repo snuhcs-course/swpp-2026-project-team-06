@@ -9,11 +9,15 @@ import {
   PRODUCTION_HOSTS,
   allowedProps,
   cleanProps,
+  crashEnvironment,
+  crashReportingOptions,
   errorArea,
   isAllowedHost,
   isPrivatePath,
   parseHosts,
   maskText,
+  scrubCrashBreadcrumb,
+  scrubCrashEvent,
   scrubErrorText,
   scrubException,
   scrubUrls,
@@ -402,3 +406,106 @@ test("DEV-492: error notices report only the screen group, never the full addres
     { area: "orders", boundary: "screen" },
   );
 });
+
+// DEV-497 Sentry(앱 ANR·네이티브 크래시). SDK 없이 옵션·정리 규칙만 본다(privacy.ts)
+const DSN = "https://public@o0.ingest.example.invalid/0";
+
+test("DEV-497: no DSN means Sentry is never initialised (local, Mock, web, CI)", () => {
+  for (const dsn of [undefined, "", "   "])
+    assert.equal(crashReportingOptions({ dsn, app: "consumer", dev: false, channel: "preview" }), null);
+  assert.equal(crashReportingOptions({ dsn: ` ${DSN} `, app: "consumer", dev: false, channel: "preview" }).dsn, DSN);
+});
+
+test("DEV-497 N-05: default PII, screenshots, view hierarchy, replay and tracing are off; native crash and ANR are on", () => {
+  const o = crashReportingOptions({ dsn: DSN, app: "producer", dev: false, channel: "production" });
+  assert.equal(o.sendDefaultPii, false);
+  assert.equal(o.attachScreenshot, false);
+  assert.equal(o.attachViewHierarchy, false);
+  assert.equal(o.enableCaptureFailedRequests, false);
+  assert.equal(o.enableAutoPerformanceTracing, false);
+  // ANR(AnrIntegration)·Java 크래시·NDK 크래시는 네이티브 SDK가 잡는다. enableNativeCrashHandling이 false면 ANR 감지가 빠진다
+  assert.equal(o.enableNative, true);
+  assert.equal(o.enableNativeCrashHandling, true);
+  assert.equal(o.enableNdk, true);
+  assert.equal(o.enableAutoSessionTracking, true, "release health 세션이 ANR rate 분모");
+  // 키가 있기만 해도 켜지는 옵션은 아예 두지 않는다(트레이싱·프로파일링·리플레이·통합 추가)
+  for (const key of ["tracesSampleRate", "tracesSampler", "profilesSampleRate", "replaysSessionSampleRate", "replaysOnErrorSampleRate", "integrations", "enableLogs"])
+    assert.ok(!(key in o), key);
+  // release·dist는 SDK가 네이티브 값(<패키지>@<버전>+<빌드>, dist=<빌드>)으로 채운다
+  assert.ok(!("release" in o) && !("dist" in o));
+  assert.deepEqual(o.initialScope, { tags: { app: "producer" } });
+  assert.equal(o.beforeSend, scrubCrashEvent);
+  assert.equal(o.beforeBreadcrumb, scrubCrashBreadcrumb);
+});
+
+test("DEV-497: environment follows the build: development, then the EAS Update channel", () => {
+  assert.equal(crashEnvironment(true, "preview"), "development");
+  assert.equal(crashEnvironment(false, "preview"), "preview");
+  assert.equal(crashEnvironment(false, "production"), "production");
+  assert.equal(crashEnvironment(false, null), "local");
+  assert.equal(crashEnvironment(false, " "), "local");
+  assert.equal(crashReportingOptions({ dsn: DSN, app: "consumer", dev: false, channel: "preview" }).environment, "preview");
+});
+
+test("DEV-497 N-05: JS error events keep type and code location, lose PII in messages, URLs, request and user", () => {
+  const event = {
+    message: "login failed for kim@example.com",
+    logentry: { message: "call 010-1234-5678", params: ["김귤"] },
+    exception: {
+      values: [
+        {
+          type: "TypeError",
+          value: "order 20261128 for 010-9876-5432 failed",
+          stacktrace: { frames: [{ filename: "app:///index.android.bundle?token=abc", function: "submit", lineno: 10 }] },
+        },
+      ],
+    },
+    request: { url: "https://api.farmclub.kr/orders?phone=01012345678", headers: { Authorization: "Bearer x" }, cookies: "s=1" },
+    user: { id: "u-1", username: "김귤", email: "kim@example.com", ip_address: "1.2.3.4" },
+    breadcrumbs: [
+      { category: "console", message: "주소 서울시 관악구" },
+      { category: "navigation", data: { from: "/orders/o-1?token=a", to: "/me/profile?x=1", extra: "n" } },
+    ],
+    tags: { app: "consumer" },
+  };
+  const out = scrubCrashEvent(event);
+  assert.equal(out.message, "login failed for [email]");
+  assert.deepEqual(out.logentry, { message: "call [number]" });
+  const [ex] = out.exception.values;
+  assert.equal(ex.type, "TypeError");
+  assert.equal(ex.value, "order [number] for [number] failed");
+  assert.deepEqual(ex.stacktrace.frames[0], { filename: "app:///index.android.bundle", function: "submit", lineno: 10 });
+  assert.deepEqual(out.request, { url: "https://api.farmclub.kr/orders" });
+  assert.deepEqual(out.user, { id: "u-1" });
+  assert.deepEqual(out.breadcrumbs, [{ category: "navigation", data: { from: "/orders/o-1", to: "/me/profile" } }]);
+  assert.deepEqual(out.tags, { app: "consumer" });
+  assert.deepEqual(scrubCrashEvent({ user: { email: "kim@example.com" } }).user, {});
+  assert.equal(scrubCrashEvent(null), null);
+});
+
+test("DEV-497 N-05: breadcrumbs drop console and touch records and keep only method, status and query-free URLs", () => {
+  assert.equal(scrubCrashBreadcrumb({ category: "console", message: "x" }), null);
+  assert.equal(scrubCrashBreadcrumb({ category: "touch", message: "Pressed 김귤 농장" }), null);
+  assert.equal(scrubCrashBreadcrumb({ category: "ui.click", message: "button" }), null);
+  assert.deepEqual(
+    scrubCrashBreadcrumb({
+      category: "xhr",
+      type: "http",
+      data: { url: "https://api.farmclub.kr/me?phone=010", method: "POST", status_code: 500, body: "{\"name\":\"김귤\"}", request_body_size: 20 },
+    }),
+    { category: "xhr", type: "http", data: { url: "https://api.farmclub.kr/me", method: "POST", status_code: 500 } },
+  );
+  assert.equal(scrubCrashBreadcrumb({ category: "app.lifecycle", message: "user kim@example.com" }).message, "user [email]");
+  assert.equal(scrubCrashBreadcrumb(null), null);
+});
+
+test("DEV-497: the SDK is called only from the native file, with the DSN from EXPO_PUBLIC_SENTRY_DSN and these options", () => {
+  const native = readFileSync(new URL("../packages/analytics/src/crash.native.ts", import.meta.url), "utf8");
+  const web = readFileSync(new URL("../packages/analytics/src/crash.ts", import.meta.url), "utf8");
+  assert.match(native, /process\.env\.EXPO_PUBLIC_SENTRY_DSN/);
+  assert.match(native, /Sentry\.init\(options\)/);
+  assert.match(native, /crashReportingOptions\(/);
+  assert.match(native, /Sentry\.setUser\(userId \? \{ id: userId \} : null\)/);
+  assert.doesNotMatch(web, /from\s+["']@sentry|require\(["']@sentry|import\(["']@sentry/, "웹 파일은 Sentry를 불러오지 않는다");
+});
+

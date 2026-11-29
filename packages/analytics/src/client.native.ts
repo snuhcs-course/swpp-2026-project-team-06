@@ -4,6 +4,7 @@
 // - 사용자 구분은 내부 userId만(N-05). 이름·연락처·주소·메시지 본문은 보내지 않는다.
 // - 오류 추적(DEV-496): 잡히지 않은 JS 예외·Promise 거부를 `$exception`으로 보낸다. 메시지의 개인정보는 before_send가 지운다.
 // - 앱 멈춤(DEV-496): JS 스레드가 5초 이상 멈추면 `app_not_responding`(anr.ts).
+// - Sentry(DEV-497): 로그인한 내부 userId를 오류·ANR 보고에도 넣는다(crash.native.ts). PostHog 키가 없어도 따로 돈다.
 declare const process: {
   env: {
     EXPO_PUBLIC_POSTHOG_KEY?: string;
@@ -17,6 +18,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 
 import { ANR_TICK_MS, createStallDetector } from "./anr";
+import { setCrashUser } from "./crash";
 import {
   cleanProps,
   scrubException,
@@ -130,6 +132,12 @@ export function useAnalytics(
   const userId = user?.userId ?? null;
   const role = user?.role;
   const isTestAccount = user?.isTestAccount;
+  // Sentry 사용자: 내부 userId만(DEV-497, N-05). 로그아웃하면 지운다
+  useEffect(() => {
+    if (!ready) return;
+    setCrashUser(userId);
+  }, [ready, userId]);
+
   useEffect(() => {
     if (!ready) return;
     const ph = start(app);

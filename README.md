@@ -464,8 +464,8 @@ web page, so in a dev client use a test account (or set `EXPO_PUBLIC_API_URL` to
 `android/` folder is committed.
 
 Web-only code is split by platform (`*.native.ts` next to the web file, or `Platform.OS`
-branches). Tokens live in `expo-secure-store` on devices, analytics use `posthog-react-native`,
-photos come from `expo-image-picker`. Uploads go through `postForm` (`packages/api/src/formPost*.ts`): React
+branches). Tokens live in `expo-secure-store` on devices, analytics use `posthog-react-native`, crash and ANR
+reports use `@sentry/react-native` (DEV-497, below), photos come from `expo-image-picker`. Uploads go through `postForm` (`packages/api/src/formPost*.ts`): React
 Native `XMLHttpRequest` on devices, because SDK 57 replaces the global `fetch` with expo/fetch, which rejects
 `{uri, name, type}` FormData parts (DEV-493). Kakao login keeps the server contract: the app opens the
 Kakao page in an auth session with `state=app-…`, Kakao returns to the usual web page
@@ -544,6 +544,30 @@ server sets `EAS_BUILD` and `EAS_BUILD_PROFILE`, so check the environment before
 `make eas-env ENV=<environment>` (names only, missing ones marked, safe to paste; DEV-483) or
 `npx eas-cli@latest env:list --environment <environment>` (names and values; do not paste the output into
 issues or PRs). Which EAS environment a profile uses is printed in the build log ("Resolved … environment"). The file loads no other module, so it does not change the runtime fingerprint.
+
+**Crash and ANR reports with Sentry (DEV-497).** Both apps include `@sentry/react-native` (`~7.11.0`, the version
+`npx expo install` picks for SDK 57) and its config plugin (`@sentry/react-native` in `app.json`). It reports Android
+ANRs (UI thread blocked for 5 s), Java/Kotlin and NDK crashes and JS errors, with release
+`<package>@<versionName>+<versionCode>`, dist `<versionCode>` and environment = the EAS Update channel. PostHog error
+tracking and `app_not_responding` (DEV-496) stay as the backup (ADR 0005). The SDK starts only when the EAS
+variable `EXPO_PUBLIC_SENTRY_DSN` is set, so local, Mock, web and CI builds send nothing, and the web export has no
+Sentry code. Keep the DSN out of the repo. It is an `EXPO_PUBLIC_` value, so `eas update` bundles it too: set it in
+every environment that builds or updates a store app, or an update published without it turns Sentry off on installed builds.
+
+```bash
+# a human runs these, once in apps/consumer and once in apps/producer (one Sentry project per app keeps each ANR rate apart)
+npx eas-cli@latest env:create --scope project --name EXPO_PUBLIC_SENTRY_DSN --value <DSN> --visibility plaintext --environment preview
+npx eas-cli@latest env:create --scope project --name EXPO_PUBLIC_SENTRY_DSN --value <DSN> --visibility plaintext --environment production
+make eas-env                    # check the name is listed (values are never printed)
+```
+
+Source maps and debug symbols are not uploaded yet: `eas.json` sets `SENTRY_DISABLE_AUTO_UPLOAD=true` for `preview`
+and `production` (`internal` inherits it), so builds succeed without `SENTRY_AUTH_TOKEN`. JS stack traces in Sentry stay
+minified until uploads are set up (remove the variable and add `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT`
+as EAS secrets). The native module changes the fingerprint runtime version, so the OneStore builds installed before
+it (consumer v12, producer v9) get no update published after the merge. Order: publish the last update for them from
+`main` before merging (`eas update --channel preview --environment preview`), merge, add the DSN, `make apk`, resubmit
+both apps to ONE store, then check a test event in Sentry (steps in `packages/analytics/tasks/DEV-497.md`).
 The temporary evaluator build flag used for the 11/4 heuristic evaluation was removed from
 both projects on 2026-11-04. DEV-367 retires its client behavior and the old evaluator query/storage
 entry. Internal/release reviewers now use operator-created ID/password accounts; do not enable a
