@@ -128,11 +128,28 @@ def has_product_lineup(value, target_name=""):
     return sum(1 for name in SAFETY_LISTS["cultivars"] if name in compact and name not in own) >= 3
 
 
+def _own_variety_subject(value, target_name):
+    """PM preview round 2 (11/30): a sentence whose subject is the product's own variety
+    ("레드향은 한라봉과 천혜향의 장점만을 취한 품종으로 …") describes the product; naming its
+    parent varieties is not another product. A real line-up list is never exempted."""
+    if not target_name or _LINEUP_LIST.search(value):
+        return False
+    own = re.sub(r"\s+", "", target_name)
+    names = {t for t in target_name.split() if t} | {c for c in SAFETY_LISTS["cultivars"] if c in own}
+    compact = re.sub(r"\s+", "", value)
+    if sum(1 for c in SAFETY_LISTS["cultivars"] if c in compact and c not in own) >= 3:
+        return False
+    head = value.lstrip()[:20]
+    return any(re.match(re.escape(n) + r"\s*(?:은|는|이|가)(?![가-힣])", head) for n in names)
+
+
 def is_target_comparison(value, target_name):
     """A contrast with the explicitly named subject is not a sale-product lineup.
 
     PM preview 11/29: the subject may be any named variety after the contrast ("…황금향 등은
     어렵지만, 카라향은 쉽게…"), so a typed name that differs from the material still works."""
+    if _own_variety_subject(value, target_name):
+        return True
     names = [n for n in [target_name, *SAFETY_LISTS["cultivars"]] if n]
     contrast = re.search(r"(?:지만|반면|비해|달리|보다)", value)
     subject = any(

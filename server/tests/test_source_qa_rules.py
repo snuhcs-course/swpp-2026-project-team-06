@@ -374,3 +374,21 @@ def test_AC_SRC_3_other_product_wording_is_a_red_warning_the_owner_may_keep():
         source_versions={"s": {"revision": 1, "sanitizationVersion": 1}},
     )
     assert "OTHER_PRODUCT" not in other["passages"][0]["reasonCodes"]["SAFETY"]
+
+
+def test_AC_SRC_7_own_variety_subject_sentence_is_not_another_product():
+    """PM preview round 2 (11/30): "레드향은 한라봉과 천혜향의 장점만을 …" describes the product."""
+    from app.source_analysis.source_preserving import _safety
+    from app.source_analysis.text_safety import has_product_lineup, is_target_comparison
+
+    own = (
+        "레드향은 한라봉과 천혜향의 장점만을 취한 품종으로,\n과육이 진한 오렌지 빛으로 탱글탱글하고\n"
+        "새콤달콤 당도가 높아서 모든 분들에게 인기가 많습니다."
+    )
+    for name in ("탐라오렌지 레드향", "레드향"):
+        assert "OTHER_PRODUCT" not in _safety(own, name), name
+    assert "OTHER_PRODUCT" in _safety(own, "황금향")  # a different product named it
+    lineup = "한라봉, 황금향, 레드향, 천혜향, 카라향 등"
+    assert has_product_lineup(lineup, "레드향")
+    assert not is_target_comparison(lineup, "레드향")
+    assert "OTHER_PRODUCT" in _safety(lineup, "탐라오렌지 레드향")
