@@ -100,22 +100,36 @@ test("DEV-452 AC-SRC-1/5/10/11: required setup, generated page, check sheet and 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("35,000원").first()).toBeVisible();
   const bar = page.getByTestId("check-bar");
-  const before = Number((await bar.innerText()).match(/확인할 것 (\d+)개/)?.[1] ?? 0);
+  const before = Number((await bar.innerText()).match(/남은 확인 (\d+)개/)?.[1] ?? 0);
   expect(before).toBeGreaterThan(0);
 
-  // 4. One-at-a-time check sheet saves an answer and the count drops.
-  await page.getByRole("button", { name: "하나씩 확인하기", exact: true }).click();
-  await expect(page.getByText(/^확인 1 \/ \d+$/)).toBeVisible();
-  await page.getByRole("button", { name: "괜찮아요", exact: true }).click();
-  await expect(page.getByText(new RegExp(`^확인 1 \\/ ${before - 1}$`)).or(page.getByText("확인할 것을 모두 마쳤어요."))).toBeVisible();
-  await page.getByRole("button", { name: "닫기", exact: true }).last().click();
+  // 4. The section sheet shows the paragraph with every question below it; an answer saves and the count drops.
+  const sectionButton = page.getByRole("button", { name: /^확인 \d+ · 고치기$/ });
+  const answerAll = async () => {
+    for (let i = 0; i < 20; i++) {
+      const dialog = page.getByRole("dialog");
+      if (await dialog.getByRole("button", { name: "괜찮아요", exact: true }).count()) await dialog.getByRole("button", { name: "괜찮아요", exact: true }).first().click();
+      else if (await dialog.getByRole("button", { name: "빼기", exact: true }).count()) await dialog.getByRole("button", { name: "빼기", exact: true }).first().click();
+      else break;
+      await page.waitForTimeout(1500);
+    }
+  };
+  await sectionButton.first().click();
+  await expect(page.getByTestId("section-check")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "괜찮아요", exact: true }).first().click();
+  await expect(page.getByText(/✓ 괜찮아요/).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("dialog").getByRole("button", { name: "되돌리기", exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "다 했어요", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20_000 });
-  await expect(bar).toContainText(before - 1 ? `확인할 것 ${before - 1}개` : "확인할 것을 모두 마쳤어요");
+  await expect(bar).toContainText(before - 1 ? `남은 확인 ${before - 1}개` : "확인할 것을 모두 마쳤어요");
 
   // 5. Editing one section keeps every other section.
   const sections = async () => page.locator('[data-testid^="source-section-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
   const was = await sections();
-  await page.getByTestId("source-section-taste").getByRole("button", { name: "✎ 고치기", exact: true }).click();
+  // The paragraph editor opens after the section's questions are answered (PM 11/29).
+  await page.getByTestId("source-section-taste").getByRole("button", { name: /^(확인 \d+ · )?고치기$/ }).click();
+  await answerAll();
+  await page.getByRole("dialog").getByRole("button", { name: "문단 직접 고치기", exact: true }).click();
   const box = page.getByRole("dialog").locator("textarea").first();
   await box.fill(`${await box.inputValue()} 새콤함은 적어요.`);
   await page.getByRole("button", { name: "저장하고 닫기", exact: true }).click();
@@ -163,26 +177,20 @@ test("DEV-452 AC-SRC-1/5/10/11: required setup, generated page, check sheet and 
 
   // 6. Buyer preview has no editing controls.
   await page.getByRole("button", { name: "미리보기", exact: true }).click();
-  await expect(page.getByRole("button", { name: "✎ 고치기", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(확인 \d+ · )?고치기$/ })).toHaveCount(0);
   await expect(page.getByTestId("check-bar")).toHaveCount(0);
   await page.getByRole("button", { name: "닫기", exact: true }).click();
   await expect(page.getByTestId("check-bar")).toBeVisible();
 
   // 7. Answer every check; a missing product photo is a visible blocker; then the request goes out.
-  const checkButton = page.getByRole("button", { name: "하나씩 확인하기", exact: true });
-  if (await checkButton.isVisible()) {
-    await checkButton.click();
-    for (let i = 0; i < 20; i++) {
-      if (await page.getByText("확인할 것을 모두 마쳤어요.").isVisible()) break;
-      const ok = page.getByRole("button", { name: "괜찮아요", exact: true });
-      if (await ok.isVisible()) await ok.click();
-      else await page.getByRole("dialog").getByRole("button", { name: "빼기", exact: true }).click();
-      await page.waitForTimeout(1500);
-    }
-    await page.getByRole("button", { name: "닫기", exact: true }).last().click();
+  for (let i = 0; i < 8 && (await sectionButton.count()); i++) {
+    await sectionButton.first().click();
+    await answerAll();
+    await page.getByRole("button", { name: "다 했어요", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20_000 });
   }
   await expect(page.getByTestId("photo-missing")).toBeVisible();
-  await expect(bar).toContainText("확인할 것 1개");
+  await expect(bar).toContainText("남은 확인 1개");
   await page.getByRole("button", { name: /^판매 시작 요청/ }).click();
   await expect(page.getByText(/상품 사진이 없어요\. 위 ‘상품 사진 추가’/).filter({ visible: true })).toBeVisible();
   const latest = await (await request.get(`${apiUrl}/api/source-analysis/batches/${batch.id}`, { headers })).json();
