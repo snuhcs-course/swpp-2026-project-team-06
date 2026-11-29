@@ -85,6 +85,21 @@ def _setup_terms(db, target):
     return setup.get("terms") or {}
 
 
+def check_name(db, target):
+    """Every name the product goes by now: variety, target, setup answers and the product row."""
+    from app.catalog.models import Product
+    from app.source_analysis.models import ProductWorkspace
+
+    names = [(target.get("basicInfo") or {}).get("variety"), target.get("name")]
+    if target.get("productId"):
+        workspace = db.get(ProductWorkspace, target["productId"])
+        setup = ((workspace.snapshot or {}).get("setupInputs") or {}) if workspace else {}
+        product = db.get(Product, target["productId"])
+        names += [setup.get("productName"), setup.get("productHint")]
+        names += [product.name, product.variety] if product else []
+    return " ".join(dict.fromkeys(n.strip() for n in names if n and n.strip()))
+
+
 def input_labels(db, target):
     """Option labels entered on the combined setup page (DEV-452)."""
     return tuple(o.get("label") or "" for o in _setup_terms(db, target).get("options") or [])
@@ -200,6 +215,7 @@ def baseline_plan(db, batch, target_id, *, choices=None):
         "read_lines": read_lines(db, sources),
     }
     candidates = payload(list(inventory.values()))
+    target = {**target, "checkName": check_name(db, target)}
     base = build_plan(target, candidates, **arguments)
     if choices is None:
         bindings = {p["bindingHash"] for p in base["passages"]}

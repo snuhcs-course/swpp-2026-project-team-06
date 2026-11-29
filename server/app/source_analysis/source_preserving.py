@@ -990,7 +990,11 @@ def _build(
         raise SourcePlanError()
     scope = {
         "id": target["id"],
-        "name": (target.get("basicInfo") or {}).get("variety") or target.get("name", ""),
+        # Names the product goes by now (setup and product row win over the generation-time
+        # target name, PM preview 11/30: a renamed product kept matching its old typed name).
+        "name": target.get("checkName")
+        or (target.get("basicInfo") or {}).get("variety")
+        or target.get("name", ""),
     }
     uncovered_lines = _uncovered_lines(read_lines, candidates, versions, scope["name"])
     fingerprint_input = {

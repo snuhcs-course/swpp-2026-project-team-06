@@ -393,3 +393,21 @@ def test_AC_SRC_7_own_variety_subject_sentence_is_not_another_product():
     assert has_product_lineup(lineup, "레드향")
     assert not is_target_comparison(lineup, "레드향")
     assert "OTHER_PRODUCT" in _safety(lineup, "탐라오렌지 레드향")
+
+
+def test_AC_SRC_3_a_renamed_product_is_checked_against_its_current_names():
+    """PM preview 11/30: a typo name at generation ("sdfsd") later renamed to 탐라오렌지 레드향."""
+    line = "레드향은 한라봉과 천혜향의 장점만을 취한 품종으로 당도가 높습니다."
+
+    def reasons(target):
+        plan = build_plan(
+            target,
+            [_cand("c0", line, "summary")],
+            source_versions={"s": {"revision": 1, "sanitizationVersion": 1}},
+        )
+        return plan["passages"][0]["reasonCodes"]["SAFETY"]
+
+    assert "OTHER_PRODUCT" in reasons({"id": "t", "name": "sdfsd"})
+    assert "OTHER_PRODUCT" not in reasons(
+        {"id": "t", "name": "sdfsd", "checkName": "sdfsd 탐라오렌지 레드향"}
+    )
