@@ -33,10 +33,19 @@ const sectionTitle = (id: string | null) => SOURCE_MODULES.find(([m]) => m === i
 type TextItem = { kind: "text"; key: string; passage: SourceCopyPassage; unit: SourceCopyPassage[]; module: string | null };
 /** [before, asked part, after] when the asked sentence is only part of the shown paragraph. */
 export function highlightPart(shown: string, value: string): [string, string, string] | null {
-  const part = value.trim();
-  const at = part ? shown.indexOf(part) : -1;
-  if (at < 0 || part.length >= shown.trim().length) return null;
-  return [shown.slice(0, at), part, shown.slice(at + part.length)];
+  const f = findPart(shown, value);
+  if (!f || f.len >= shown.trim().length) return null;
+  return [shown.slice(0, f.at), shown.slice(f.at, f.at + f.len), shown.slice(f.at + f.len)];
+}
+/** Where `value` sits in `text`, ignoring all whitespace (a value with line breaks still matches a paragraph joined by spaces). */
+export function findPart(text: string, value: string): { at: number; len: number } | null {
+  const strip = (t: string) => { let flat = ""; const map: number[] = []; for (let i = 0; i < t.length; i++) if (!/\s/.test(t[i])) { flat += t[i]; map.push(i); } return { flat, map }; };
+  const a = strip(text), b = strip(value);
+  if (!b.flat) return null;
+  const k = a.flat.indexOf(b.flat);
+  if (k < 0) return null;
+  const at = a.map[k], end = a.map[k + b.flat.length - 1] + 1;
+  return { at, len: end - at };
 }
 
 // One question per passage: a critical one, then one about meaning, before spelling or spacing.
@@ -131,8 +140,7 @@ export type Seg = { text: string; n?: number; critical?: boolean };
 /** Splits a paragraph into plain and numbered parts; a sentence no longer in it (left out, rewritten) is skipped. */
 export function paragraphSegments(text: string, marks: Mark[]): Seg[] {
   const found = marks
-    .map((m) => ({ ...m, at: m.value.trim() ? text.indexOf(m.value.trim()) : -1, len: m.value.trim().length }))
-    .filter((m) => m.at >= 0)
+    .flatMap((m) => { const f = findPart(text, m.value); return f ? [{ ...m, at: f.at, len: f.len }] : []; })
     .sort((a, b) => a.at - b.at);
   const out: Seg[] = [];
   let pos = 0;
@@ -322,7 +330,7 @@ export function CheckSheet({
   else if (only) {
     const cards = mergeCards(seen, items);
     const live = (c: TextItem) => data!.plan.passages.find((x) => x.bindingHash === c.passage.bindingHash) ?? c.passage;
-    const marks: Mark[] = cards.map((c, i) => ({ n: i + 1, value: live(c).value, critical: flagOf(c.unit).critical }));
+    const marks: Mark[] = cards.flatMap((c, i) => answers[c.key] ? [] : [{ n: i + 1, value: live(c).value, critical: flagOf(c.unit).critical }]);
     const text = sectionParagraph(data, only);
     const open = cards.filter((c) => !answers[c.key]).length;
     body = (

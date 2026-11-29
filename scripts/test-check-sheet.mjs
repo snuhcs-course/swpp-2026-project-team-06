@@ -104,3 +104,21 @@ test('DEV-452: answered cards keep their place when they leave the open list', (
   assert.equal(answerLabel('KEEP'), '괜찮아요');
   assert.equal(answerLabel('OMIT'), '뺐어요');
 });
+
+test('DEV-452: a sentence with line breaks is found in the joined paragraph', () => {
+  const text = '첫 문장입니다. 둘째 줄입니다 계속됩니다. 끝.';
+  const value = '둘째 줄입니다\n계속됩니다.';
+  const part = highlightPart(text, value);
+  assert.equal(part[1], '둘째 줄입니다 계속됩니다.');
+  const segs = paragraphSegments(text, [{ n: 1, value, critical: false }]);
+  assert.deepEqual([...segs.map((g) => g.n)], [undefined, 1, undefined]);
+  assert.equal(segs.map((g) => g.text).join(''), text);
+});
+
+test('DEV-452: an answered sentence is no longer marked in the paragraph', () => {
+  const text = '하나입니다. 둘입니다.';
+  const marks = [{ n: 1, value: '하나입니다.', critical: false }, { n: 2, value: '둘입니다.', critical: false }];
+  const answered = new Set([1]);
+  const segs = paragraphSegments(text, marks.filter((m) => !answered.has(m.n)));
+  assert.deepEqual([...segs.filter((g) => g.n).map((g) => g.n)], [2]);
+});
