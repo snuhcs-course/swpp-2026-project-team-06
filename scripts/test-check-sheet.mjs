@@ -19,7 +19,7 @@ vm.runInNewContext(code, { exports, require: (id) => {
   if (id === './josa') return { josa };
   throw new Error(id);
 }});
-const { changedPart, relatedItems, checkItems, highlightPart, flagOf } = exports;
+const { changedPart, relatedItems, checkItems, highlightPart, flagOf, paragraphSegments, mergeCards, sectionParagraph, answerLabel } = exports;
 const reasons = (over = {}) => ({ COPY_EDIT: [], OWNER_CONFIRMATION: [], PLACEMENT: [], SAFETY: [], ...over });
 const passage = (id, value, module, over = {}) => ({ id, bindingHash: `b-${id}`, value, originalValue: value, module, reviewPending: true, includedInDraft: true, reasonCodes: reasons(over), decision: null, candidateIds: [] });
 const plan = (passages) => ({ plan: { planHash: 'h', passages, modules: [] }, reviewVersion: 1 });
@@ -71,4 +71,36 @@ test('DEV-452 PM preview 11/29: other product is red but can be kept; private va
   assert.deepEqual({ ...flagOf([passage('a', '한라봉 3kg', 'taste', { SAFETY: ['OTHER_PRODUCT'] })]) }, { critical: true, restricted: false });
   assert.deepEqual({ ...flagOf([passage('b', '010-0000-0000', 'farmStory', { SAFETY: ['PRIVATE_VALUE'] })]) }, { critical: true, restricted: true });
   assert.deepEqual({ ...flagOf([passage('c', '달아요', 'taste')]) }, { critical: false, restricted: false });
+});
+
+test('DEV-452: a section paragraph numbers the asked sentences in order and skips ones no longer in it', () => {
+  const segs = paragraphSegments('가나다. 라마바. 사아자.', [
+    { n: 2, value: '사아자.', critical: true },
+    { n: 1, value: '라마바.', critical: false },
+    { n: 3, value: '없는 문장', critical: false },
+  ]).map((s) => ({ ...s }));
+  assert.deepEqual(segs, [
+    { text: '가나다. ' },
+    { text: '라마바.', n: 1, critical: false },
+    { text: ' ' },
+    { text: '사아자.', n: 2, critical: true },
+  ]);
+});
+
+test('DEV-452: the section paragraph joins the shown text of its modules in page order', () => {
+  const data = { plan: { modules: [
+    { module: 'taste', texts: [{ value: '맛 하나.' }, { value: '맛 둘.' }] },
+    { module: 'farmStory', texts: [{ value: '농가.' }] },
+  ] } };
+  assert.equal(sectionParagraph(data, ['taste']), '맛 하나. 맛 둘.');
+  assert.equal(sectionParagraph(data, ['taste', 'farmStory']), '맛 하나. 맛 둘. 농가.');
+});
+
+test('DEV-452: answered cards keep their place when they leave the open list', () => {
+  const a = { kind: 'text', key: 'a', passage: { id: 'a' }, unit: [], module: 'taste' };
+  const b = { kind: 'text', key: 'b', passage: { id: 'b' }, unit: [], module: 'taste' };
+  const c = { kind: 'text', key: 'c', passage: { id: 'c' }, unit: [], module: 'taste' };
+  assert.deepEqual([...mergeCards([a, b], [b, c]).map((x) => x.key)], ['a', 'b', 'c']);
+  assert.equal(answerLabel('KEEP'), '괜찮아요');
+  assert.equal(answerLabel('OMIT'), '뺐어요');
 });

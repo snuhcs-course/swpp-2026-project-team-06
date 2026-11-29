@@ -1,4 +1,5 @@
-// DEV-452 (PM 11/27): one-at-a-time check sheet for the generated page.
+// DEV-452 (PM 11/27): check sheet for the generated page. A section opens as its whole paragraph with
+// every question below it (PM 11/29); photos and unplaced sentences are still checked one at a time.
 // Lists what still needs the producer's eye — photos taken from the material and flagged
 // passages — and saves each answer right away. Same decisions and rules as SourceCopyReview.
 import { josa } from "./josa";
@@ -26,6 +27,7 @@ const hasSafety = (unit: SourceCopyPassage[], codes: string[]) => unit.some((u) 
 export const flagOf = (unit: SourceCopyPassage[]) => ({ critical: hasSafety(unit, CRITICAL), restricted: hasSafety(unit, RESTRICTED) });
 const EDIT_NOTE = "원문과 현재 정보를 확인하고 문구를 직접 바로잡았어요.";
 const KEEP_NOTE = "원문과 현재 사용 내용을 확인했어요.";
+const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭", "⑮", "⑯", "⑰", "⑱", "⑲", "⑳"];
 const sectionTitle = (id: string | null) => SOURCE_MODULES.find(([m]) => m === id)?.[1] ?? "넣을 곳 정하기";
 
 type TextItem = { kind: "text"; key: string; passage: SourceCopyPassage; unit: SourceCopyPassage[]; module: string | null };
@@ -123,6 +125,43 @@ export function checkItems(
   return items;
 }
 
+/** DEV-452 section check: a sentence the paragraph marks with its question number. */
+export type Mark = { n: number; value: string; critical: boolean };
+export type Seg = { text: string; n?: number; critical?: boolean };
+/** Splits a paragraph into plain and numbered parts; a sentence no longer in it (left out, rewritten) is skipped. */
+export function paragraphSegments(text: string, marks: Mark[]): Seg[] {
+  const found = marks
+    .map((m) => ({ ...m, at: m.value.trim() ? text.indexOf(m.value.trim()) : -1, len: m.value.trim().length }))
+    .filter((m) => m.at >= 0)
+    .sort((a, b) => a.at - b.at);
+  const out: Seg[] = [];
+  let pos = 0;
+  for (const m of found) {
+    if (m.at < pos) continue;
+    if (m.at > pos) out.push({ text: text.slice(pos, m.at) });
+    out.push({ text: text.slice(m.at, m.at + m.len), n: m.n, critical: m.critical });
+    pos = m.at + m.len;
+  }
+  if (pos < text.length) out.push({ text: text.slice(pos) });
+  return out;
+}
+
+/** The section paragraph: the shown text of its modules, in page order. */
+export function sectionParagraph(data: SourceCopyData | null, only: string[]): string {
+  if (!data) return "";
+  return data.plan.modules.filter((m) => only.includes(m.module)).flatMap((m) => m.texts.map((t) => t.value)).join(" ").trim();
+}
+
+/** Cards of a section sheet: everything seen so far keeps its place, so an answered card stays as one line. */
+export function mergeCards(seen: Item[], current: Item[]): TextItem[] {
+  const now = current.filter((i): i is TextItem => i.kind === "text");
+  const old = seen.filter((i): i is TextItem => i.kind === "text");
+  return [...old.map((o) => now.find((c) => c.key === o.key) ?? o), ...now.filter((c) => !old.some((o) => o.key === c.key))];
+}
+
+export const answerLabel = (action: SourceCopyAction) =>
+  action === "KEEP" ? "괜찮아요" : action === "OMIT" ? "뺐어요" : action === "EDIT" ? "고쳤어요" : action === "ACCEPT_REPAIR" ? "제안대로 고쳤어요" : "답했어요";
+
 const shownText = (p: SourceCopyPassage, plan: SourceCopyData["plan"]) =>
   plan.modules.flatMap((m) => m.texts).find((t) => t.passageIds?.includes(p.id))?.value ?? p.value;
 
@@ -161,9 +200,13 @@ export function CheckSheet({
   const [photoUrl, setPhotoUrl] = useState("");
   const [related, setRelated] = useState<Related | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  // Section mode: cards seen so far and the answer given to each (shown as a one-line card).
+  const [seen, setSeen] = useState<TextItem[]>([]);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const reload = () => sourceAnalysis.sourceCopy(batch.id, targetId).then(setData);
   useEffect(() => { reload().catch((e: unknown) => setError(e instanceof Error ? e.message : "불러오지 못했어요.")); }, [batch.id, targetId]);
   const items = useMemo(() => checkItems(data, photos, only), [data, photos, only]);
+  useEffect(() => { if (only) setSeen((old) => mergeCards(old, items)); }, [items]);
   const total = items.length;
   const at = Math.min(index, Math.max(0, total - 1));
   const item = items[at];
@@ -235,6 +278,8 @@ export function CheckSheet({
       });
       // DEV-452 (PM 11/27): offer the same answer for the same phrase elsewhere — never applied silently.
       setRelated(relatedItems(saved, it, action, before, value ?? ""));
+      setAnswers((a) => ({ ...a, [it.key]: answerLabel(action) }));
+      setEditing(null);
     });
   const applyRelated = (r: Related) =>
     run(async () => {
@@ -271,6 +316,77 @@ export function CheckSheet({
     </View>
   );
   else if (!data && !error) body = <T muted>불러오는 중이에요.</T>;
+  else if (only) {
+    const cards = mergeCards(seen, items);
+    const live = (c: TextItem) => data!.plan.passages.find((x) => x.bindingHash === c.passage.bindingHash) ?? c.passage;
+    const marks: Mark[] = cards.map((c, i) => ({ n: i + 1, value: live(c).value, critical: flagOf(c.unit).critical }));
+    const text = sectionParagraph(data, only);
+    const open = cards.filter((c) => !answers[c.key]).length;
+    body = (
+      <View style={{ gap: 12 }} testID="section-check">
+        <View style={{ padding: 14, borderRadius: 12, backgroundColor: "#FBF7EE" }}>
+          {text ? (
+            <T>
+              {paragraphSegments(text, marks).map((g, i) => g.n ? (
+                <T key={i} style={{ backgroundColor: g.critical ? "#FFD3CC" : "#FFD9A0", fontWeight: "600" }}>{`${g.text}${CIRCLED[g.n - 1] ?? `(${g.n})`}`}</T>
+              ) : <T key={i}>{g.text}</T>)}
+            </T>
+          ) : <T muted>이 섹션에는 아직 글이 없어요.</T>}
+        </View>
+        {cards.length ? <T variant="caption" muted>{open ? `남은 확인 ${open}개` : "이 섹션의 확인을 모두 마쳤어요."}</T> : <T weight="semibold">이 섹션에서 확인할 것이 없어요.</T>}
+        {cards.map((c, i) => {
+          const p = live(c);
+          const mark = CIRCLED[i] ?? `(${i + 1})`;
+          if (answers[c.key]) return (
+            <View key={c.key} testID={`check-done-${p.id}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 10, borderRadius: 12, backgroundColor: "#EDF4E8" }}>
+              <T variant="sub" style={{ flex: 1 }}>{`${mark} ✓ ${answers[c.key]}`}</T>
+              <Button compact variant="text" label="되돌리기" disabled={busy} onPress={() => setAnswers((a) => { const { [c.key]: _gone, ...rest } = a; return rest; })} />
+            </View>
+          );
+          const { critical, restricted } = flagOf(c.unit);
+          const prompts = [...new Map(c.unit.flatMap((u) => u.reviewPrompts ?? []).map((q) => [q.question, q])).values()].sort((a, b) => rank(a) - rank(b));
+          const reasonLines = [...new Set(c.unit.flatMap((u) => Object.values(u.reasonCodes).flat()).map((r) => reasonMessages[r]).filter(Boolean))];
+          const repair = p.repairValue && p.repairValue !== p.originalValue && !p.reasonCodes.OWNER_CONFIRMATION.length && !p.reasonCodes.SAFETY.length ? p.repairValue : null;
+          return (
+            <View key={c.key} testID={`check-passage-${p.id}`} style={{ gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: critical ? "#E9A79C" : "#E9B980" }}>
+              <T variant="caption" muted>{mark}</T>
+              <T variant="sub">{p.value}</T>
+              {prompts.slice(0, 1).map((q) => (
+                <View key={q.question} style={{ gap: 4 }}>
+                  <T weight="semibold" color={q.severity === "critical" ? tokens.color.error : undefined}>{q.question}</T>
+                  <T variant="sub" muted>{q.detail}</T>
+                </View>
+              ))}
+              {!prompts.length ? reasonLines.slice(0, 1).map((m) => <T key={m} variant="sub">{m}</T>) : null}
+              {repair ? <T variant="sub">{`제안: ${repair}`}</T> : null}
+              {editing === c.key ? (
+                <View style={{ gap: 8 }}>
+                  <Input label="이렇게 바꿀게요" multiline value={draft} onChangeText={setDraft} editable={!busy} />
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    <Button label="저장" style={{ flex: 2 }} disabled={busy || !draft.trim()} loading={busy} onPress={() => void decide(c, "EDIT", draft.trim())} />
+                    <Button label="취소" variant="outline" style={{ flex: 1 }} disabled={busy} onPress={() => setEditing(null)} />
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                    {!restricted && !p.reasonCodes.PLACEMENT.includes("COMMON_SCOPE_UNCONFIRMED") ? (
+                      <Button label="괜찮아요" style={{ flex: 1 }} disabled={busy} onPress={() => void decide(c, "KEEP")} />
+                    ) : null}
+                    <Button label="고치기" variant="outline" style={{ flex: 1 }} disabled={busy} onPress={() => { setDraft(p.value); setEditing(c.key); }} />
+                    <Button label="빼기" variant="outline" style={{ flex: 1 }} disabled={busy} onPress={() => void decide(c, "OMIT")} />
+                  </View>
+                  {repair ? <Button label="제안대로 고치기" variant="secondary" disabled={busy} onPress={() => void decide(c, "ACCEPT_REPAIR")} /> : null}
+                  {requiresNote(p) && !restricted ? <T variant="caption" muted>‘괜찮아요’를 누르면 지금도 맞는 내용인지 확인했다고 기록해요.</T> : null}
+                </>
+              )}
+            </View>
+          );
+        })}
+        <Button label="다 했어요" onPress={onClose} />
+      </View>
+    );
+  }
   else if (!item) body = (
     <View style={{ gap: 12 }}>
       <T weight="semibold">{only ? "이 섹션에서 확인할 것을 모두 마쳤어요." : "확인할 것을 모두 마쳤어요."}</T>
@@ -386,11 +502,11 @@ export function CheckSheet({
 
   return (
     // Closing is always allowed; an answer being saved finishes in the background and the page refreshes.
-    <Sheet visible onClose={onClose} title={title ?? (total ? `확인 ${at + 1} / ${total}` : "확인")}>
+    <Sheet visible onClose={onClose} title={title ?? (only ? "확인·고치기" : total ? `확인 ${at + 1} / ${total}` : "확인")}>
       <View style={{ gap: 14 }}>
         {body}
         {error ? <View accessibilityRole="alert"><T color={tokens.color.error}>{error}</T></View> : null}
-        {total > 1 ? (
+        {!only && total > 1 ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
             <Button label="‹ 이전" variant="text" disabled={busy || at === 0} onPress={() => setIndex(at - 1)} />
             <T variant="caption" muted>{`${at + 1} / ${total}`}</T>
