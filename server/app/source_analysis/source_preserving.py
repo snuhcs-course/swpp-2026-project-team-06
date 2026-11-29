@@ -1309,7 +1309,10 @@ def _build(
         elif (
             "PAYMENT_OR_RETURN_TERMS" in reasons["OWNER_CONFIRMATION"]
             or "POLICY_TEXT" in reasons["SAFETY"]
+            or "PRIVATE_VALUE" in reasons["SAFETY"]
         ):
+            # PM preview round 2 (11/30): a personal value (phone, email, account, address,
+            # labelled contact line) leaves the page without a question, like policy text.
             # PM preview 11/29: payment, return/exchange and refund policy lines are
             # replaced by Farmclub's own policy; they leave the page without a question (listed
             # as removed, can be put back).

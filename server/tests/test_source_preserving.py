@@ -1007,3 +1007,12 @@ def test_AC_SRC_10_DEV452_fragment_is_not_joined_to_non_consecutive_span():
     far = _page_candidate("rest", "과육은 촉촉합니다.", "taste", "vision-gemini-9")
     by_cid = {p["candidateIds"][0]: p for p in plan([left, far])["passages"]}
     assert by_cid["frag"]["module"] == "specification"
+
+
+def test_AC_SRC_7_personal_values_leave_the_page_without_a_question():
+    """PM preview round 2 (11/30): phone, email and contact lines are removed, never asked."""
+    for text in ["문의는 010-1234-5678 로 주세요.", "이메일 farm@example.com 으로 보내 주세요."]:
+        passage = plan([candidate("c1", text)])["passages"][0]
+        assert "PRIVATE_VALUE" in passage["reasonCodes"]["SAFETY"], text
+        assert passage["status"] == "EXCLUDED", text
+        assert passage["queueKinds"] == [], text
