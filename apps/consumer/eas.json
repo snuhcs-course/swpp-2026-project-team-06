@@ -31,7 +31,8 @@
         "EXPO_PUBLIC_API_URL": "https://api.farmclub.kr",
         "EXPO_PUBLIC_API_MOCK": "0",
         "EXPO_PUBLIC_CONSUMER_URL": "https://farmclub.kr",
-        "EXPO_PUBLIC_PRODUCER_URL": "https://farm.farmclub.kr"
+        "EXPO_PUBLIC_PRODUCER_URL": "https://farm.farmclub.kr",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },
     "production": {
@@ -41,7 +42,8 @@
         "EXPO_PUBLIC_API_URL": "https://api.farmclub.kr",
         "EXPO_PUBLIC_API_MOCK": "0",
         "EXPO_PUBLIC_CONSUMER_URL": "https://farmclub.kr",
-        "EXPO_PUBLIC_PRODUCER_URL": "https://farm.farmclub.kr"
+        "EXPO_PUBLIC_PRODUCER_URL": "https://farm.farmclub.kr",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     }
   },
