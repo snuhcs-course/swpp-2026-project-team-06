@@ -287,3 +287,17 @@ def test_AC_SRC_3_a_farm_experience_program_is_another_product_question():
     for text, _ in rows[2:]:
         assert by[text]["reasonCodes"]["SAFETY"] == []
         assert by[text]["status"] == "READY"
+
+
+def test_AC_SRC_10_each_option_line_in_a_block_loses_its_own_price():
+    # Holdout 11/29 shapes (invented wording): a heading and numbered lines, each with a price,
+    # one with ₩; a price followed by a delivery-included note.
+    weights = {"input_prices": True, "input_weights": (3.0, 5.0, 9.0)}
+    weights["input_labels"] = ("3kg", "5kg", "9kg")
+    block = "-한라봉 가정용-\n1)3kg ₩21,000\n2)5kg ₩33,000\n3)9kg55,000"
+    one = _plan([(block, "composition")], **weights)[block]
+    assert one["status"] == "READY" and one["priceRemoved"] is True
+    assert one["value"] == "한라봉 가정용-\n1)3kg\n2)5kg\n3)9kg"  # leading bullet dropped as before
+    line = ">특과(주먹크기)5kg=27,000원(택배비포함)"
+    noted = _plan([(line, "composition")], **weights)[line]
+    assert noted["status"] == "READY" and noted["value"] == ">특과(주먹크기)5kg"

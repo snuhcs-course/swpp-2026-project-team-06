@@ -483,7 +483,7 @@ def _mark_assembly(parts, assembly):
 
 # A price at the very end of an option-style line ("가정용 3kg (9~12과) 32,000원").
 _PRICE = re.compile(
-    r"\s*[:：]?\s*(?:₩\s*)?(?:\d{1,3}(?:,\d{3})+|\d{4,}|\d+(?:\.\d+)?\s*만)\s*원?\s*\.?\s*$"
+    r"\s*[:：=]?\s*(?:₩\s*)?(?:\d{1,3}(?:,\d{3})+|\d{4,}|\d+(?:\.\d+)?\s*만)\s*원?\s*\.?\s*$"
 )
 _WEIGHT = re.compile(r"\d+(?:\.\d+)?\s*(?:kg|㎏|키로|킬로|g)(?![a-z])", re.IGNORECASE)
 
@@ -579,14 +579,35 @@ def season_conflict(value, input_months):
     return bool(named) and not (named & set(input_months))
 
 
+_DELIVERY_INCLUDED = re.compile(
+    r"\s*[(\[]\s*(?:택배|배송)\s*비?\s*(?:포함|무료)\s*[)\]]\s*$|\s*[(\[]\s*무료\s*배송\s*[)\]]\s*$"
+)
+
+
+_PARAGRAPH_LINE = re.compile(r"(?:다|요|죠|[.!?~])\s*$")
+
+
 def without_price(value):
     """The text with money amounts removed, or "" if nothing meaningful is left (DEV-452)."""
     lines = value.strip().split("\n")
     # DEV-452 v3.1: a short option block read as one passage ("선물용 3kg\n2.5k 중대과 (10~21개)
     # 37,000원") loses its closing price like a one-line option; a paragraph never does.
-    if len(lines) > 3 or any(len(line) > 40 for line in lines) or not _PRICE.search(value):
+    # Holdout 11/29: each line of the block loses its own price ("1)번3kg ₩25,000"), with a
+    # delivery-included note after it ("=25,000원(택배비포함)"; the settings' 배송비 replaces it).
+    # A line ending like a sentence makes it a paragraph, which is never cut.
+    if (
+        len(lines) > 6
+        or any(len(line) > 40 for line in lines)
+        or (len(lines) > 1 and any(_PARAGRAPH_LINE.search(line) for line in lines))
+    ):
         return ""
-    rest = _PRICE.sub("", value)
+    stripped = []
+    for line in lines:
+        bare = _DELIVERY_INCLUDED.sub("", line)
+        stripped.append(_PRICE.sub("", bare) if _PRICE.search(bare) else line)
+    if stripped == lines:
+        return ""
+    rest = "\n".join(stripped)
     rest = re.sub(r"^[\s\-·•*]+|[\s,·:/-]+$", "", rest)
     rest = re.sub(r"[ \t]{2,}", " ", rest)
     if (
