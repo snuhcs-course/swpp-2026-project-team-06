@@ -118,6 +118,31 @@ export const ENUM_VALUES = {
     "reason_required",
     "other",
   ],
+  /** 소비자가 농가 방에 들어온 경로·팔로우한 곳(DEV-492). 같은 방이 두 주소로 열린다 */
+  via: ["farm_page", "news_room", "order_done"],
+  /** 소비자가 보낸 메시지 종류(DEV-492). 글자는 보내지 않는다 */
+  contentKind: ["text", "photo", "sticker"],
+  /** 메시지를 보낸 방: 농가 1:1 대화 · 농가 소식방(DEV-492) */
+  room: ["direct", "news"],
+  /** 오류 안내가 뜬 화면 묶음(DEV-492). 주소의 첫 칸만, 목록에 없으면 other */
+  area: [
+    "home",
+    "farms",
+    "news",
+    "products",
+    "chats",
+    "orders",
+    "me",
+    "checkout",
+    "login",
+    "onboarding",
+    "ship",
+    "settings",
+    "support",
+    "other",
+  ],
+  /** 어느 경계가 받았는지: 화면 한 장 · 앱 전체(DEV-492) */
+  boundary: ["screen", "root"],
 } as const;
 type Enum<K extends keyof typeof ENUM_VALUES> = (typeof ENUM_VALUES)[K][number];
 export type ProductFlow = Enum<"flow">;
@@ -129,6 +154,19 @@ export type RequestKind = Enum<"requestKind">;
 export type ReplyKind = Enum<"kind">;
 export type ProducerScreen = Enum<"screen">;
 export type FormErrorCode = Enum<"code">;
+export type FarmVia = Enum<"via">;
+export type ContentKind = Enum<"contentKind">;
+export type MessageRoom = Enum<"room">;
+export type ErrorArea = Enum<"area">;
+export type ErrorBoundaryKind = Enum<"boundary">;
+
+/** 주소(쿼리 없는 경로)의 첫 칸을 오류 화면 묶음으로 바꾼다. `/`는 home, 목록에 없으면 other(DEV-492) */
+export function errorArea(pathname: string): ErrorArea {
+  const first = stripQuery(pathname).split("/").filter(Boolean)[0] ?? "home";
+  return (ENUM_VALUES.area as readonly string[]).includes(first)
+    ? (first as ErrorArea)
+    : "other";
+}
 
 /** 앱이 직접 보내는 화면 이벤트(트래킹 플랜). 값은 내부 ID·수량·결과·enum·불리언·ms만(N-05) */
 export type AppEvents = {
@@ -162,6 +200,19 @@ export type AppEvents = {
   form_error_shown: { screen: ProducerScreen; code: FormErrorCode };
   // 앱 멈춤(ANR, DEV-496): JS 스레드가 멈춰 있던 시간(ms)만. 두 앱 공통
   app_not_responding: { blockedMs: number };
+  // 소비자 팬 행동(DEV-492). 내부 ID·enum·숫자만, 메시지 글자·이름은 넣지 않는다
+  farm_viewed: { farmId: string; via: FarmVia };
+  farm_followed: { farmId: string; via: FarmVia; followerCount?: number };
+  farm_unfollowed: { farmId: string; via: FarmVia };
+  consumer_message_sent: {
+    farmId: string;
+    room: MessageRoom;
+    contentKind: ContentKind;
+    aboutOrder: boolean;
+  };
+  post_reacted: { farmId: string };
+  // 화면 오류 안내(ScreenError)가 뜸(DEV-492). 두 앱 공통. 오류 내용은 $exception(DEV-496)이 따로 보낸다
+  app_error_shown: { area: ErrorArea; boundary: ErrorBoundaryKind };
 };
 export type AppEventName = keyof AppEvents;
 
@@ -180,6 +231,12 @@ const ALLOWED_PROPS: { [E in AppEventName]: readonly (keyof AppEvents[E])[] } = 
   producer_reply_sent: ["kind"],
   form_error_shown: ["screen", "code"],
   app_not_responding: ["blockedMs"],
+  farm_viewed: ["farmId", "via"],
+  farm_followed: ["farmId", "via", "followerCount"],
+  farm_unfollowed: ["farmId", "via"],
+  consumer_message_sent: ["farmId", "room", "contentKind", "aboutOrder"],
+  post_reacted: ["farmId"],
+  app_error_shown: ["area", "boundary"],
 };
 
 /** 이벤트 이름 목록(테스트·문서 대조용) */

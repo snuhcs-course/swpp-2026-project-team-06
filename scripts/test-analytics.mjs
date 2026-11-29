@@ -9,6 +9,7 @@ import {
   PRODUCTION_HOSTS,
   allowedProps,
   cleanProps,
+  errorArea,
   isAllowedHost,
   isPrivatePath,
   parseHosts,
@@ -190,6 +191,16 @@ const PRODUCER_EVENTS = {
   form_error_shown: ["screen", "code"],
 };
 
+// DEV-492 소비자 팬 행동·오류 안내 이벤트: ID·enum·숫자만
+const FAN_EVENTS = {
+  farm_viewed: ["farmId", "via"],
+  farm_followed: ["farmId", "via", "followerCount"],
+  farm_unfollowed: ["farmId", "via"],
+  consumer_message_sent: ["farmId", "room", "contentKind", "aboutOrder"],
+  post_reacted: ["farmId"],
+  app_error_shown: ["area", "boundary"],
+};
+
 test("DEV-312: app event names and allowed keys match the tracking plan", () => {
   assert.deepEqual(
     [...APP_EVENT_NAMES].sort(),
@@ -199,11 +210,12 @@ test("DEV-312: app event names and allowed keys match the tracking plan", () => 
       "deposit_reported",
       "product_viewed",
       "app_not_responding",
+      ...Object.keys(FAN_EVENTS),
       ...Object.keys(PRODUCER_EVENTS),
     ].sort(),
   );
   assert.deepEqual([...allowedProps("app_not_responding")], ["blockedMs"]);
-  for (const [event, keys] of Object.entries(PRODUCER_EVENTS))
+  for (const [event, keys] of Object.entries({ ...PRODUCER_EVENTS, ...FAN_EVENTS }))
     assert.deepEqual([...allowedProps(event)], keys, event);
   // 개인정보·글자를 담을 만한 키 이름은 어디에도 없다
   for (const event of APP_EVENT_NAMES)
@@ -350,4 +362,43 @@ test("DEV-496 N-05: $exception events keep type and code location but scrub mess
   const other = { note: "kim@example.com" };
   scrubException("product_viewed", other);
   assert.equal(other.note, "kim@example.com");
+});
+
+test("DEV-492 N-05: a sent message is counted without its text, and only known kinds pass", () => {
+  assert.deepEqual(
+    cleanProps("consumer_message_sent", {
+      farmId: "f1",
+      room: "direct",
+      contentKind: "text",
+      aboutOrder: true,
+      text: "주소는 서울시 관악구…",
+      body: "010-1234-5678",
+    }),
+    { farmId: "f1", room: "direct", contentKind: "text", aboutOrder: true },
+  );
+  // 정해진 값이 아니면 버린다(글자가 enum 자리로 새지 않게)
+  assert.deepEqual(
+    cleanProps("consumer_message_sent", { farmId: "f1", room: "anywhere", contentKind: "안녕하세요", aboutOrder: false }),
+    { farmId: "f1", aboutOrder: false },
+  );
+});
+
+test("DEV-492: follow and view events keep the farm, the entry point and the follower count only", () => {
+  assert.deepEqual(
+    cleanProps("farm_followed", { farmId: "f1", via: "farm_page", followerCount: 12, farmName: "귤농장" }),
+    { farmId: "f1", via: "farm_page", followerCount: 12 },
+  );
+  assert.deepEqual(cleanProps("farm_viewed", { farmId: "f1", via: "feed" }), { farmId: "f1" });
+  assert.deepEqual(cleanProps("post_reacted", { farmId: "f1", broadcastText: "소식" }), { farmId: "f1" });
+});
+
+test("DEV-492: error notices report only the screen group, never the full address", () => {
+  assert.equal(errorArea("/"), "home");
+  assert.equal(errorArea("/farms/f-123"), "farms");
+  assert.equal(errorArea("/orders/o-9?token=abc"), "orders");
+  assert.equal(errorArea("/unknown/place"), "other");
+  assert.deepEqual(
+    cleanProps("app_error_shown", { area: "orders", boundary: "screen", path: "/orders/o-9" }),
+    { area: "orders", boundary: "screen" },
+  );
 });

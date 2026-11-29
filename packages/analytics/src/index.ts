@@ -7,6 +7,7 @@ export {
   isPrivatePath,
   parseHosts,
   privateArea,
+  errorArea,
   type AppEventName,
   type AppEvents,
   type AppName,
@@ -19,4 +20,9 @@ export {
   type ReasonKind,
   type ReplyKind,
   type RequestKind,
+  type FarmVia,
+  type ContentKind,
+  type MessageRoom,
+  type ErrorArea,
+  type ErrorBoundaryKind,
 } from "./privacy";
