@@ -69,6 +69,8 @@ _SALE_ENDED = re.compile(
 _OTHER_SELLER = re.compile(
     r"(?<![A-Za-z])MD(?![A-Za-z])|엠디|입점|셀러|브랜드\s*입니다|브랜드(?:예|이에)요"
 )
+# A price-stripped option line marked sold out is asked, never shown as on sale.
+_SOLD_OUT = re.compile(r"판매\s*완료|품절|매진")
 _FEE_LINE = re.compile(r"무료\s*배송|배송비|택배비|배송\s*택배|주문\s*시\s*결제|착불")
 _HISTORY = re.compile(r"작년|지난해|당시|과거|\d{4}\s*년|\d+\s*년\s*차")
 _SEASON = re.compile(
@@ -584,6 +586,7 @@ _DELIVERY_INCLUDED = re.compile(
 )
 
 
+_SOLD_OUT_TAIL = re.compile(r"[\s>:\-/]*(?:판매\s*완료|품절|매진)\s*$")
 _PARAGRAPH_LINE = re.compile(r"(?:다|요|죠|[.!?~])\s*$")
 
 
@@ -603,8 +606,11 @@ def without_price(value):
         return ""
     stripped = []
     for line in lines:
-        bare = _DELIVERY_INCLUDED.sub("", line)
-        stripped.append(_PRICE.sub("", bare) if _PRICE.search(bare) else line)
+        # A sold-out mark after the price stays (">…=27,000원>판매완료"): the line is then asked.
+        tail = _SOLD_OUT_TAIL.search(line)
+        mark = tail.group(0) if tail else ""
+        bare = _DELIVERY_INCLUDED.sub("", line[: len(line) - len(mark)])
+        stripped.append(_PRICE.sub("", bare) + mark if _PRICE.search(bare) else line)
     if stripped == lines:
         return ""
     rest = "\n".join(stripped)
@@ -1151,8 +1157,12 @@ def _build(
                     remainder, input_weights, input_labels
                 ):
                     passage["sourceExact"] = False
-                    passage["status"] = "READY"
-                    passage["queueKinds"] = []
+                    if _SOLD_OUT.search(remainder):
+                        passage["status"] = "PENDING"
+                        passage["queueKinds"] = [k for k in _KINDS if reasons[k]]
+                    else:
+                        passage["status"] = "READY"
+                        passage["queueKinds"] = []
                     continue
             passage["status"] = "EXCLUDED"
             passage["queueKinds"] = []
