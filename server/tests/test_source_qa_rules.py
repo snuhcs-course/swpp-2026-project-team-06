@@ -311,3 +311,10 @@ def test_AC_SRC_10_a_sold_out_option_line_is_asked_after_its_price_is_removed():
     # Asked like any owner question: in the draft, but the sale request waits for an answer.
     assert passage["status"] == "PENDING" and passage["reviewPending"]
     assert passage["value"].endswith(">판매완료")
+
+
+def test_AC_SRC_10_an_extra_charge_the_settings_do_not_carry_is_asked_not_removed():
+    line = "선물 포장을 원하시면 3,000원 추가됩니다."
+    passage = _plan([(line, "delivery")], input_prices=True, input_weights=(5.0,))[line]
+    assert passage["status"] == "PENDING" and passage["reviewPending"]
+    assert passage.get("inputPreferred") != "PRICE"

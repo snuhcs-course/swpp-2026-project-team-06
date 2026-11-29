@@ -69,6 +69,9 @@ _SALE_ENDED = re.compile(
 _OTHER_SELLER = re.compile(
     r"(?<![A-Za-z])MD(?![A-Za-z])|엠디|입점|셀러|브랜드\s*입니다|브랜드(?:예|이에)요"
 )
+# DEV-452 holdout 11/29: an extra charge the sale settings do not carry ("박스 원하실 경우 2,000원
+# 추가") is asked, not replaced by the settings price.
+_ADDON_FEE = re.compile(r"\d\s*원\s*(?:이\s*)?추가|추가\s*(?:요금|비용|금액)")
 # A price-stripped option line marked sold out is asked, never shown as on sale.
 _SOLD_OUT = re.compile(r"판매\s*완료|품절|매진")
 _FEE_LINE = re.compile(r"무료\s*배송|배송비|택배비|배송\s*택배|주문\s*시\s*결제|착불")
@@ -1137,8 +1140,13 @@ def _build(
                 raise SourcePlanError("FIELD_LIMIT")
             passage["sourceExact"] = passage["value"] == passage["originalValue"]
             passage["status"] = "READY"
-        elif input_prices and (
-            "MONEY_AMOUNT" in reasons["SAFETY"] or "PRICE_OR_FEE" in reasons["OWNER_CONFIRMATION"]
+        elif (
+            input_prices
+            and (
+                "MONEY_AMOUNT" in reasons["SAFETY"]
+                or "PRICE_OR_FEE" in reasons["OWNER_CONFIRMATION"]
+            )
+            and not _ADDON_FEE.search(passage["value"])
         ):
             # DEV-452: the producer's own sale settings win over prices in the material. The
             # material's wording stays visible (inputPreferred) and can be put back explicitly.
