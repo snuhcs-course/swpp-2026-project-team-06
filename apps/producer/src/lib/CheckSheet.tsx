@@ -27,6 +27,24 @@ const hasSafety = (unit: SourceCopyPassage[], codes: string[]) => unit.some((u) 
 export const flagOf = (unit: SourceCopyPassage[]) => ({ critical: hasSafety(unit, CRITICAL), restricted: hasSafety(unit, RESTRICTED) });
 const EDIT_NOTE = "원문과 현재 정보를 확인하고 문구를 직접 바로잡았어요.";
 const KEEP_NOTE = "원문과 현재 사용 내용을 확인했어요.";
+const ERROR_MESSAGES: Record<string, string> = {
+  UNSAFE_EDIT: "아직 고쳐야 할 표현이 남아 있어요. 문장을 바꾸거나 빼 주세요.",
+  NOTE_REQUIRED: "지금도 맞는 내용인지 확인한 이유를 적어 주세요.",
+  EDIT_REQUIRED: "그대로 쓸 수 없는 문구예요. 문장을 고치거나 빼 주세요.",
+  PLACEMENT_REQUIRED: "문구를 넣을 곳을 골라 주세요.",
+  STALE_DECISION: "자료가 바뀌었어요. 다시 열어 확인해 주세요.",
+  STALE_SOURCE: "자료가 바뀌었어요. 다시 열어 확인해 주세요.",
+};
+/** A clear message for a failed answer: by server reason code when one is present, else the server's own text. */
+export function answerError(e: unknown): string {
+  if (!(e instanceof Error)) return "저장하지 못했어요. 다시 시도해 주세요.";
+  const d = (e as { details?: unknown }).details;
+  const hay = `${(e as { code?: string }).code ?? ""} ${typeof d === "string" ? d : JSON.stringify(d ?? {})} ${e.message}`;
+  const code = Object.keys(ERROR_MESSAGES).find((k) => hay.includes(k));
+  if (code) return ERROR_MESSAGES[code];
+  const detail = d && typeof d === "object" ? Object.values(d as Record<string, unknown>).find((v) => typeof v === "string") : null;
+  return (detail as string | undefined) || e.message || "저장하지 못했어요. 다시 시도해 주세요.";
+}
 const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭", "⑮", "⑯", "⑰", "⑱", "⑲", "⑳"];
 const sectionTitle = (id: string | null) => SOURCE_MODULES.find(([m]) => m === id)?.[1] ?? "넣을 곳 정하기";
 
@@ -205,7 +223,7 @@ export function CheckSheet({
 }) {
   const [data, setData] = useState<SourceCopyData | null>(null);
   const [index, setIndex] = useState(0);
-  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [errorKey, setErrorKey] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null), [draft, setDraft] = useState("");
   const [place, setPlace] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState("");
@@ -244,15 +262,15 @@ export function CheckSheet({
     return () => { alive = false; made.forEach((u) => URL.revokeObjectURL(u)); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photoKey]);
-  const run = async (work: () => Promise<void>) => {
+  const run = async (work: () => Promise<void>, key: string | null = null) => {
     if (busy) return;
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setErrorKey(null);
     try {
       await work();
       await onChanged();
       await reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "저장하지 못했어요. 다시 시도해 주세요.");
+      setError(answerError(e)); setErrorKey(key);
     } finally {
       setBusy(false);
     }
@@ -291,7 +309,7 @@ export function CheckSheet({
       setRelated(relatedItems(saved, it, action, before, value ?? ""));
       setAnswers((a) => ({ ...a, [it.key]: answerLabel(action) }));
       setEditing(null);
-    });
+    }, it.key);
   const applyRelated = (r: Related) =>
     run(async () => {
       if (!(await beforeMutation())) throw new Error("고친 페이지를 먼저 저장하지 못했어요. 다시 시도해 주세요.");
@@ -370,6 +388,13 @@ export function CheckSheet({
               ))}
               {!prompts.length ? reasonLines.slice(0, 1).map((m) => <T key={m} variant="sub">{m}</T>) : null}
               {repair ? <T variant="sub">{`제안: ${repair}`}</T> : null}
+              {error && errorKey === c.key ? (
+                <View accessibilityRole="alert" testID={`check-error-${p.id}`}
+                  ref={(el) => { const n = el as unknown as { scrollIntoView?: (o: object) => void } | null; n?.scrollIntoView?.({ block: "nearest" }); }}
+                  style={{ padding: 10, borderRadius: 10, backgroundColor: "#FDECEA" }}>
+                  <T variant="sub" color={tokens.color.error}>{error}</T>
+                </View>
+              ) : null}
               {editing === c.key ? (
                 <View style={{ gap: 8 }}>
                   <Input label="이렇게 바꿀게요" multiline value={draft} onChangeText={setDraft} editable={!busy} />
@@ -522,7 +547,7 @@ export function CheckSheet({
     <Sheet visible onClose={onClose} title={title ?? (only ? "확인·고치기" : total ? `확인 ${at + 1} / ${total}` : "확인")}>
       <View style={{ gap: 14 }}>
         {body}
-        {error ? <View accessibilityRole="alert"><T color={tokens.color.error}>{error}</T></View> : null}
+        {error && !(only && errorKey) ? <View accessibilityRole="alert"><T color={tokens.color.error}>{error}</T></View> : null}
         {!only && total > 1 ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
             <Button label="‹ 이전" variant="text" disabled={busy || at === 0} onPress={() => setIndex(at - 1)} />
