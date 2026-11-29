@@ -188,7 +188,7 @@ def test_AC_SRC_3_safety_rules_still_apply_to_uncovered_lines():
     result = plan([], read)
     by_text = {p["originalValue"]: p for p in uncovered(result)}
     health = by_text[read[0]["text"]]
-    assert health["status"] == "BLOCKED" and health["reviewPending"] is True
+    assert health["status"] == "PENDING" and health["reviewPending"] is True
     assert "HEALTH_CLAIM" in health["reasonCodes"]["SAFETY"]
     promo = by_text[read[1]["text"]]
     assert "EXAGGERATION" in promo["reasonCodes"]["SAFETY"] and promo["reviewPending"] is True

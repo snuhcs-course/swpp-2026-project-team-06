@@ -118,13 +118,9 @@ def test_AC_SRC_7_flagged_health_and_marketing_save_private_but_unresolved_canno
     assert quote in str(draft["snapshot"]["previewModules"])
     blocked = apply(client, headers, batch, draft)
     assert blocked.status_code == 409, blocked.text
-    if "치료" in quote:
-        assert resolve(client, headers, batch, tid).status_code == 400
-    else:
-        assert resolve(client, headers, batch, tid).status_code == 200
-        assert (
-            apply(client, headers, batch, save_private(client, headers, batch)).status_code == 200
-        )
+    # PM preview round 2 (11/30): a curative claim is asked like other wording, not blocked.
+    assert resolve(client, headers, batch, tid).status_code == 200
+    assert apply(client, headers, batch, save_private(client, headers, batch)).status_code == 200
 
 
 def test_AC_SRC_10_legacy_workspace_apply_also_gates_source_warnings(client, login):

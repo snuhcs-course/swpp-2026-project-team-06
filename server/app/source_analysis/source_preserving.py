@@ -19,8 +19,6 @@ from app.source_analysis.source_reflow import reflow_prose
 from app.source_analysis.text_safety import (
     SAFETY_LISTS,
     SAFETY_LISTS_HASH,
-    has_health_claim,
-    has_health_words,
     has_money,
     has_period_text,
     has_platform_text,
@@ -33,7 +31,8 @@ VERSION = "source-preserving-v6-owner-questions"
 LAYOUT_VERSION = "source-prose-layout-v1"
 _KINDS = ("COPY_EDIT", "OWNER_CONFIRMATION", "PLACEMENT", "SAFETY")
 # PM preview 11/29: other-product wording is a red warning the owner may keep (with a note).
-_RESTRICTED = {"PRIVATE_VALUE", "HEALTH_CLAIM"}
+# PM preview round 2 (11/30): nothing is restricted any more; the name stays for importers.
+_RESTRICTED = set()
 _ACTIONS = {"KEEP", "EDIT", "OMIT", "TRANSFER_TO_SETTINGS", "ACCEPT_REPAIR"}
 _SPLIT = re.compile(r"(?P<head>[가-힣]*(?:습니|입니))[ \t]*\r?\n[ \t]*다(?=[.!?。]|$)")
 _FRAGMENT = re.compile(r"(?:듯이|지만|지고|때문에|그리고|또한|하지만)[,，]?\s*$|[,，]\s*$")
@@ -98,7 +97,12 @@ _SHIP_TIMING = re.compile(
 _EXPERIENCE_PROGRAM = re.compile(
     r"(?:치유|힐링|농촌|농업|수확|따기|꺾기|만들기)\s*체험(?!\s*농장)|체험\s*(?:프로그램|신청|예약)"
 )
-_CURATIVE = re.compile(r"(?:감기|당뇨|질병|질환).{0,16}(?:치료|예방|완화)")
+# PM preview round 2 (11/30): ordinary health wording is marketing; only an exaggerated or
+# curative promise (condition + cure/prevent/relieve/improve, miracle claims) is asked.
+_CURATIVE = re.compile(
+    r"(?:감기|당뇨|질병|질환|암|고혈압|혈압|콜레스테롤|아토피|변비|비염).{0,16}(?:치료|예방|완화|개선|낫|특효)"
+    r"|만병통치|특효약|기적의"
+)
 # Source-copy review deliberately permits ordinary subjective promotional wording.
 # This is local policy; the legacy extraction/refinement safety lists stay intact.
 _EXCESSIVE_PROMOTION = re.compile(
@@ -139,7 +143,7 @@ def _safety(value, target_name):
     checks = [
         (scrub(value) != value, "PRIVATE_VALUE"),
         (has_money(value), "MONEY_AMOUNT"),
-        (has_health_claim(value) or bool(_CURATIVE.search(value)), "HEALTH_CLAIM"),
+        (bool(_CURATIVE.search(value)), "HEALTH_CLAIM"),
         (bool(_EXCESSIVE_PROMOTION.search(re.sub(r"\s+", "", value))), "EXAGGERATION"),
         (has_policy_text(value), "POLICY_TEXT"),
         (has_platform_text(value), "PLATFORM_TEXT"),
@@ -1049,7 +1053,7 @@ def _build(
             if module not in group["modules"]:
                 group["modules"].append(module)
             group["historical"] |= bool(c.get("historical") or field == "historicalSales")
-            group["parentHealth"] |= bool(has_health_words(c.get("value", "")))
+            group["parentHealth"] |= bool(_CURATIVE.search(c.get("value", "")))
             # PM preview 11/29: with one product, common candidates belong to it (no placement
             # question); the product-name check covers material about another product.
             group["commonRestricted"] |= (

@@ -107,16 +107,39 @@ def test_AC_SRC_10_volatile_claims_are_in_private_draft_and_flagged_for_owner(qu
     assert "OWNER_CONFIRMATION" in passage["queueKinds"]
 
 
-def test_AC_SRC_7_safety_hold_cannot_be_overridden_by_owner_decision():
+def test_AC_SRC_7_curative_claim_is_asked_and_kept_only_with_a_note():
+    """PM preview round 2 (11/30): a curative promise is a red card, not a block."""
     result = plan([candidate("c1", "감기를 치료하는 감귤입니다.")])
     passage = result["passages"][0]
-    assert passage["status"] == "BLOCKED"
-    assert passage["reasonCodes"]["SAFETY"]
+    assert passage["status"] == "PENDING"
+    assert "HEALTH_CLAIM" in passage["reasonCodes"]["SAFETY"]
     with pytest.raises(SourcePlanError):
         plan(
             [candidate("c1", "감기를 치료하는 감귤입니다.")],
             decisions=[{"bindingHash": passage["bindingHash"], "action": "KEEP"}],
         )
+    kept = plan(
+        [candidate("c1", "감기를 치료하는 감귤입니다.")],
+        decisions=[{"bindingHash": passage["bindingHash"], "action": "KEEP", "note": "확인했어요."}],
+    )["passages"][0]
+    assert kept["status"] == "READY"
+
+
+def test_AC_SRC_7_ordinary_health_wording_is_not_flagged():
+    for text in [
+        "면역력을 높여 주는 감귤입니다.",
+        "소화를 돕고 피로 회복에 좋아요.",
+        "다이어트와 피부 미용에 좋은 효능이 있어요.",
+        "건강한 먹거리를 보내드립니다.",
+    ]:
+        passage = plan([candidate("c1", text)])["passages"][0]
+        assert "HEALTH_CLAIM" not in passage["reasonCodes"]["SAFETY"], text
+
+
+def test_AC_SRC_7_miracle_and_condition_cure_wording_is_flagged():
+    for text in ["만병통치 감귤입니다.", "기적의 과일이에요.", "고혈압 예방에 특효가 있어요."]:
+        passage = plan([candidate("c1", text)])["passages"][0]
+        assert "HEALTH_CLAIM" in passage["reasonCodes"]["SAFETY"], text
 
 
 def test_AC_SRC_2_options_and_numeric_ranges_stay_as_source_worded():
@@ -128,10 +151,10 @@ def test_AC_SRC_2_options_and_numeric_ranges_stay_as_source_worded():
 
 
 def test_AC_SRC_7_health_claim_in_candidate_value_blocks_benign_quote():
-    passage = plan([candidate("c1", "감귤을 재배합니다.", value="면역력을 높이는 감귤")])[
+    passage = plan([candidate("c1", "감귤을 재배합니다.", value="감기를 예방하는 감귤")])[
         "passages"
     ][0]
-    assert passage["status"] == "BLOCKED"
+    assert passage["status"] == "PENDING"
     assert "HEALTH_CLAIM" in passage["reasonCodes"]["SAFETY"]
 
 
@@ -926,7 +949,7 @@ def test_AC_SRC_10_DEV485_acknowledging_the_whole_unit_keeps_the_readable_paragr
     assert all(p["assemblyAcknowledged"] for p in result["passages"])
 
 
-def test_AC_SRC_10_DEV485_acknowledgment_cannot_keep_a_restricted_health_claim():
+def test_AC_SRC_10_DEV485_acknowledgment_needs_a_note_to_keep_a_curative_claim():
     item = paragraph_candidate(
         ["가상의 과일은 질병을 치료하지만", "일상 과일로 소개합니다."], field="summary"
     )
@@ -936,7 +959,6 @@ def test_AC_SRC_10_DEV485_acknowledgment_cannot_keep_a_restricted_health_claim()
             "bindingHash": p["bindingHash"],
             "action": "KEEP",
             "module": "summary",
-            "note": "확인했어요.",
         }
         for p in initial["passages"]
     ]

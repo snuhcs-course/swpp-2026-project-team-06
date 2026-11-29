@@ -501,13 +501,15 @@ def restricted_text(texts, target_name):
     from app.source_analysis.preprocess import scrub
     from app.source_analysis.source_preserving import _RESTRICTED, _safety
 
+    # Round 2 (11/30): nothing else is restricted, but a personal value is never published.
+    _blocked = set(_RESTRICTED) | {"PRIVATE_VALUE"}
     for value in texts:
-        codes = _RESTRICTED.intersection(_safety(value, target_name))
+        codes = _blocked.intersection(_safety(value, target_name))
         if not codes:
             continue
         sentences = [s for s in re.split(r"(?<=[.!?。])\s+|\n+", value) if s.strip()]
         hit = next(
-            (s for s in sentences if _RESTRICTED.intersection(_safety(s, target_name))), value
+            (s for s in sentences if _blocked.intersection(_safety(s, target_name))), value
         )
         shown = re.sub(r"\s+", " ", scrub(hit)).strip()
         if len(shown) > 40:
