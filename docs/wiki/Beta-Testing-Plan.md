@@ -121,8 +121,8 @@ The in-class Alpha on Nov 30 is a rehearsal for the Beta. It confirms that the r
 | Crash and freeze reporting (M13, M14) sent to the store apps with an over-the-air update (`eas update`, preview channel), and PostHog error tracking switched on | Zahra | DEV-496 |
 | Labeled test farm and test accounts for the in-class Alpha session | Jinwoo | DEV-428 |
 | Tester instructions: install route, core scenario, how to report a problem | Minsun | DEV-405 |
-| OneStore: consumer app approved (Nov 26). Farmer app fixed and resubmitted, with the web app as the fallback in the instructions | Hyun | DEV-491 |
-| PostHog switched on in the native apps (done Nov 26; covered by the privacy policy) | Hyun | DEV-436 |
+| OneStore: consumer app approved (Nov 25) and farmer app approved (Nov 27); approval evidence submitted to eTL on Nov 28 | Hyun | DEV-491 |
+| PostHog switched on in the OneStore apps by an over-the-air update (Nov 27) and checked on a phone (Nov 29); covered by the privacy policy | Zahra | DEV-436 |
 | New store builds of both apps with Sentry (Android ANR and native crashes), resubmitted to OneStore **by Dec 2**, approval needed **by Dec 5**. Not needed for Alpha; Alpha uses the PostHog freeze detection above | Hyun | DEV-497 |
 
 **During Alpha.** Testers do the core flows on their own devices with no coaching:
@@ -157,10 +157,10 @@ The course recommends at least 3 out-of-class testers. We aim for at least 16 (1
 
 | Platform | Consumer | Farmer |
 | --- | --- | --- |
-| Android | OneStore app (approved Nov 26) | Web app until the farmer app passes OneStore review |
+| Android | OneStore app **farmclub** (approved Nov 25) | OneStore app **farmclub 농가** (approved Nov 27) |
 | iPhone, desktop | Web app at **farmclub.kr** | Web app at **farm.farmclub.kr** |
 
-Testers use the **official domains** or the **OneStore apps**. On the web, PostHog records events only on the official domains; the Vercel preview addresses do not send telemetry. The OneStore apps send events too: PostHog was switched on in the store apps on Nov 26 (DEV-436), and the privacy policy covers it. App updates reach the OneStore apps over the air (`eas update`, preview channel) without a new store review, as long as no native code changes.
+Testers use the **official domains** or the **OneStore apps**. On the web, PostHog records events only on the official domains; the Vercel preview addresses do not send telemetry. The OneStore apps send events too: PostHog was switched on in the store apps by an over-the-air update on Nov 27 and checked on a phone on Nov 29 (DEV-436), and the privacy policy covers it. App updates reach the OneStore apps over the air (`eas update`, preview channel) without a new store review, as long as no native code changes.
 
 **Testing conditions:**
 - Testers give consent before taking part.
@@ -195,11 +195,11 @@ Each metric says what it means and which question it answers, as the TA asked. "
 
 The TA's Nov 26 announcement makes four items mandatory: ANR, crash reports, feature usage and response time. We also add AI response time, which shows one of Farmclub's strengths.
 
-| ID | Metric | What it tells us | How it is calculated | Source | Target | Status (Nov 26) |
+| ID | Metric | What it tells us | How it is calculated | Source | Target | Status (Nov 29) |
 | --- | --- | --- | --- | --- | --- | --- |
 | M13 | **ANR rate** | Does the app freeze? | sessions with at least one `app_not_responding` ÷ sessions, store apps only. `app_not_responding` is sent when the app's JavaScript thread is blocked for **5 s or more** (the Android ANR threshold) while the app is in the foreground; it carries only the blocked time | **Beta: Sentry** (Android's own ANR detection, sessions with an ANR ÷ sessions) in the new store builds (DEV-497). **Alpha, and fallback:** PostHog `app_not_responding` (DEV-496) | **< 1%** (course target) | **Alpha:** PostHog freeze detection, built Nov 28 (PR #877), sent to the store apps over the air before Alpha. **Beta:** Sentry, if both new builds are approved on OneStore by **Dec 5**. If not, Beta keeps the PostHog measure and reports it as JavaScript-thread freezes (see §5.6) |
-| M14 | **Crash rate** | How often does the app break? | 1 − crash-free sessions, by app and platform. A session is not crash-free if it has a `$exception` (an uncaught error or unhandled promise rejection). Each error carries its type, code location (file, function, line), app version and device. Errors that close the app are saved on the device and sent at the next launch. The error screen (#843) also logs `app_error_shown` (DEV-492) | PostHog error tracking, web and store apps (DEV-496) | ≥ 99% crash-free sessions | **Ready for Alpha** (DEV-496) once Exception autocapture is switched on in the PostHog project. Native (Java/Kotlin) crashes are added by Sentry in the new store builds (DEV-497, same Dec 5 cut-off); server errors in DEV-498 |
-| M15 | **Feature usage** | Which features do people actually use? | count of uses per feature per tester per day: follow, news reaction, 1:1 chat message, checkout, transfer report, AI draft, AI reply settings, news post, deposit decision, shipment | PostHog events (§5.2–5.3) and the server database (follows, posts, messages, orders) | Reported, no threshold. Every core feature is used by at least one tester | Web and store apps: ready (DEV-436). Missing events in DEV-492 |
+| M14 | **Crash rate** | How often does the app break? | 1 − crash-free sessions, by app and platform. A session is not crash-free if it has a `$exception` (an uncaught error or unhandled promise rejection). Each error carries its type, code location (file, function, line), app version and device. Errors that close the app are saved on the device and sent at the next launch. The error screen (#843) also logs `app_error_shown` (DEV-492) | PostHog error tracking, web and store apps (DEV-496) | ≥ 99% crash-free sessions | **Ready for Alpha** (DEV-496): sent to the store apps over the air on Nov 29, and Exception autocapture is on in the PostHog project. Native (Java/Kotlin) crashes are added by Sentry in the new store builds (DEV-497, same Dec 5 cut-off); server errors in DEV-498 |
+| M15 | **Feature usage** | Which features do people actually use? | count of uses per feature per tester per day: follow, news reaction, 1:1 chat message, checkout, transfer report, AI draft, AI reply settings, news post, deposit decision, shipment | PostHog events (§5.2–5.3) and the server database (follows, posts, messages, orders) | Reported, no threshold. Every core feature is used by at least one tester | Web and store apps: ready (DEV-436). Follow, farm-view, message, reaction and error-notice events added on Nov 29 (DEV-492, PR #897) |
 | M16 | **Response time** | Does the app feel fast? | p50/p95 server response time per API route; p95 time to open the product page | Railway HTTP logs for the `farmclub-api` service ("Total Duration" per request, filterable by path and status); PostHog page timing on the web | p95 server response < 1 s; product page p95 < 3 s | Server logs: checked Nov 26, durations are recorded (e.g. `/api/home` 75 ms, product 35–39 ms, media 250–280 ms). Railway keeps about 7 days of logs (checked Nov 26), across deployments in the project log view. Exported at the Dec 9 cut-off and again on Dec 12, before Dec 7 logs expire. `/health` and 401 responses are left out. Page timing: web only |
 | M17 | **AI response time** (strength) | How fast does a consumer get an answer without waiting for the farmer? | time from the consumer's question to the AI reply or handoff notice (p50/p95); AI draft time from `draft_created.durationMs` | Server database (message timestamps); PostHog | Chat p95 ≤ 8 s (the AI time limit); handed-off questions answered by the farmer within 12 h (M8) | Available now |
 
@@ -254,13 +254,15 @@ Known limits of the crash and freeze data (DEV-496):
 - **ANR (PostHog measure, Alpha and fallback):** we measure JavaScript-thread freezes. A freeze of only the native UI thread, and the Android "app isn't responding" dialog itself, are not detected. In a React Native app most freezes come from the JavaScript thread. The Sentry builds (DEV-497) remove this limit.
 - **Native crashes:** crashes in Java/Kotlin or native libraries are not reported until the Sentry store builds (DEV-497). A JavaScript error that closes the app is reported.
 - **Stack traces:** until source maps are uploaded (DEV-497), error locations point into the bundled code, so finding the source line takes extra work.
-- **Server errors:** a server 500 shows only in Railway logs until DEV-498. The interviews (§7) cover the why. Help given during a task is noted by the facilitator during Alpha. During Beta, testers report it themselves in the interview.
+- **Server errors:** unexpected server errors (500) are also sent to PostHog since Nov 28 (DEV-498, PR #882), so they appear next to app errors.
+
+The interviews (§7) cover the why. Help given during a task is noted by the facilitator during Alpha. During Beta, testers report it themselves in the interview.
 
 ---
 
 ## 6. AI quality evaluation
 
-Two AI features are in the Beta. Both follow the evaluation method we have used since I5: **capability evals**, built from real failures, and **regression evals**, which check that nothing that used to work breaks ([criteria §8](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/evaluation/i4-ai/criteria.md)).
+Two AI features are in the Beta. Both follow the evaluation method we have used since I4: **capability evals**, built from real failures, and **regression evals**, which check that nothing that used to work breaks ([criteria §8](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/evaluation/i4-ai/criteria.md)).
 
 ### 6.1 Chat: AI first reply (O3)
 
@@ -366,3 +368,4 @@ Every number on the poster shows its source, sample size and cut-off date. Synth
 | 2026-11-28 | Before submission: M13 (ANR) and M14 (crashes) moved from "blocked" to PostHog error tracking and freeze detection in the store apps; native apps now send telemetry; added known limits (§5.6) and error-message cleaning (§5.5); DEV-492 owner set | DEV-496 shipped crash and freeze reporting without a new store build; DEV-436 done on Nov 26 (DEV-410) |
 | 2026-11-29 | Before submission: M13 (ANR) and M14 (native crashes) will come from Sentry in new store builds of both apps (due Dec 2, approval by Dec 5); the PostHog freeze measure stays for Alpha and as the fallback; Sentry added to the privacy plan (§5.5) | PostHog cannot detect ANR for apps outside Google Play, and ANR is a required item. Team decision on Nov 29; Hyun owns the builds |
 | 2026-11-29 | Before submission: §5.3 event properties renamed to the shipped names (via, followerCount, room, contentKind, aboutOrder, area, boundary) | DEV-492 implementation; property names that could hold text are blocked by the privacy test |
+| 2026-11-29 | Before submission: status updated for the day: both OneStore apps approved (farmer app on Android now uses the store app), PostHog live in the store apps, DEV-492 events added, server errors in PostHog (DEV-498); DEV-436 and DEV-492 owners corrected | Pre-submission review against the current state |
