@@ -135,7 +135,9 @@ def _own_variety_subject(value, target_name):
     if not target_name or _LINEUP_LIST.search(value):
         return False
     own = re.sub(r"\s+", "", target_name)
-    names = {t for t in target_name.split() if t} | {c for c in SAFETY_LISTS["cultivars"] if c in own}
+    names = {t for t in target_name.split() if t} | {
+        c for c in SAFETY_LISTS["cultivars"] if c in own
+    }
     compact = re.sub(r"\s+", "", value)
     if sum(1 for c in SAFETY_LISTS["cultivars"] if c in compact and c not in own) >= 3:
         return False

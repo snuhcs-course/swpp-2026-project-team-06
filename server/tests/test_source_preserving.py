@@ -120,7 +120,9 @@ def test_AC_SRC_7_curative_claim_is_asked_and_kept_only_with_a_note():
         )
     kept = plan(
         [candidate("c1", "감기를 치료하는 감귤입니다.")],
-        decisions=[{"bindingHash": passage["bindingHash"], "action": "KEEP", "note": "확인했어요."}],
+        decisions=[
+            {"bindingHash": passage["bindingHash"], "action": "KEEP", "note": "확인했어요."}
+        ],
     )["passages"][0]
     assert kept["status"] == "READY"
 

@@ -382,7 +382,8 @@ def test_AC_SRC_7_own_variety_subject_sentence_is_not_another_product():
     from app.source_analysis.text_safety import has_product_lineup, is_target_comparison
 
     own = (
-        "레드향은 한라봉과 천혜향의 장점만을 취한 품종으로,\n과육이 진한 오렌지 빛으로 탱글탱글하고\n"
+        "레드향은 한라봉과 천혜향의 장점만을 취한 품종으로,\n"
+        "과육이 진한 오렌지 빛으로 탱글탱글하고\n"
         "새콤달콤 당도가 높아서 모든 분들에게 인기가 많습니다."
     )
     for name in ("탐라오렌지 레드향", "레드향"):
