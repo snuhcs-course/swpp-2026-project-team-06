@@ -163,9 +163,10 @@ def test_AC_SRC_10_benchmark_pins_both_gold_hashes(tmp_path, monkeypatch):
     assert len(runner.pinned_sha("development")) == 64
     assert len(runner.pinned_sha("development", "v3")) == 64
     assert len(runner.pinned_sha("holdout", "v3")) == 64
-    # The holdout v3.1 gold is produced by the PM; until its hash is pinned the runner refuses it.
+    # Holdout v3.1 was pinned on 11/29 (identical to v3); a version nobody pinned is refused.
+    assert runner.pinned_sha("holdout") == runner.pinned_sha("holdout", "v3")
     with pytest.raises(runner.CheckFailed, match="GOLD_HASH_NOT_PINNED"):
-        runner.pinned_sha("holdout")
+        runner.pinned_sha("holdout", "v9")
     path = tmp_path / "gold-v3.json"
     path.write_text('{"split": "development", "sources": []}')
     with pytest.raises(runner.CheckFailed, match="GOLD_HASH_MISMATCH"):
