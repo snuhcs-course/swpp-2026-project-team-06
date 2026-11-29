@@ -19,7 +19,7 @@ vm.runInNewContext(code, { exports, require: (id) => {
   if (id === './josa') return { josa };
   throw new Error(id);
 }});
-const { changedPart, relatedItems, checkItems, highlightPart } = exports;
+const { changedPart, relatedItems, checkItems, highlightPart, flagOf } = exports;
 const reasons = (over = {}) => ({ COPY_EDIT: [], OWNER_CONFIRMATION: [], PLACEMENT: [], SAFETY: [], ...over });
 const passage = (id, value, module, over = {}) => ({ id, bindingHash: `b-${id}`, value, originalValue: value, module, reviewPending: true, includedInDraft: true, reasonCodes: reasons(over), decision: null, candidateIds: [] });
 const plan = (passages) => ({ plan: { planHash: 'h', passages, modules: [] }, reviewVersion: 1 });
@@ -65,4 +65,10 @@ test('DEV-452 11/28: the asked sentence is marked inside a joined paragraph', ()
   assert.equal(JSON.stringify(highlightPart('첫 문장입니다.\n둘째 문장입니다.', '둘째 문장입니다.')), JSON.stringify(['첫 문장입니다.\n', '둘째 문장입니다.', '']));
   assert.equal(highlightPart('한 문장입니다.', '한 문장입니다.'), null);
   assert.equal(highlightPart('다른 문장입니다.', '없는 문장'), null);
+});
+
+test('DEV-452 PM preview 11/29: other product is red but can be kept; private values cannot', () => {
+  assert.deepEqual({ ...flagOf([passage('a', '한라봉 3kg', 'taste', { SAFETY: ['OTHER_PRODUCT'] })]) }, { critical: true, restricted: false });
+  assert.deepEqual({ ...flagOf([passage('b', '010-0000-0000', 'farmStory', { SAFETY: ['PRIVATE_VALUE'] })]) }, { critical: true, restricted: true });
+  assert.deepEqual({ ...flagOf([passage('c', '달아요', 'taste')]) }, { critical: false, restricted: false });
 });

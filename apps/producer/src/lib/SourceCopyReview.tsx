@@ -40,7 +40,7 @@ export const autoRemovedReason = (p: SourceCopyPassage) =>
 export const RESTORE_NOTE = "자동으로 뺀 문장을 확인하고 다시 넣었어요.";
 const TEXT_SECTIONS = SOURCE_MODULES.filter(([id]) => !["sizePhoto", "crossSectionPhoto", "packagePhoto", "farmPhotos"].includes(id));
 
-export const requiresNote = (p: SourceCopyPassage) => p.reasonCodes.OWNER_CONFIRMATION.length > 0 || p.reasonCodes.SAFETY.some((reason) => !["PRIVATE_VALUE", "HEALTH_CLAIM", "OTHER_PRODUCT"].includes(reason));
+export const requiresNote = (p: SourceCopyPassage) => p.reasonCodes.OWNER_CONFIRMATION.length > 0 || p.reasonCodes.SAFETY.some((reason) => !["PRIVATE_VALUE", "HEALTH_CLAIM"].includes(reason));
 export const reasonMessages: Record<string, string> = {
   OCR_SPLIT: "자료를 읽는 과정에서 단어가 줄 사이에 끊겼을 수 있어요. 원문과 최소 수정 제안을 비교해 주세요.",
   CONTINUATION_CONTEXT: "인접한 원문을 연결했어요. 서로 다른 항목에서 가져온 문구이므로 연결된 문맥이 자연스러운지 확인해 주세요.",
@@ -63,7 +63,7 @@ export const reasonMessages: Record<string, string> = {
   EXAGGERATION: "과장되거나 단정적인 홍보 표현일 수 있어요. 근거에 맞는 표현인지 확인한 내용을 적거나 문구를 수정해 주세요.",
   POLICY_TEXT: "예전 거래·환불 정책이나 서비스 설명일 수 있어요. 현재 적용되는 내용인지 확인하고 맞지 않으면 수정하거나 제외해 주세요.",
   PLATFORM_TEXT: "다른 판매처나 외부 거래 안내가 포함됐을 수 있어요. 지금 이 페이지에도 필요한 안내인지 확인하고 수정하거나 제외해 주세요.",
-  OTHER_PRODUCT: "다른 상품 설명이 섞였을 수 있어요. 현재 상품에 맞게 수정하거나 제외해 주세요.",
+  OTHER_PRODUCT: "다른 상품 설명이 섞였을 수 있어요. 이 상품 내용이 맞으면 그대로 두고, 아니면 고치거나 빼 주세요.",
 };
 
 const presentationMessages: Partial<Record<SourceCopyPresentation["status"], string>> = {
@@ -138,7 +138,7 @@ export function SourceCopyReview({ batchId, targetId, enabled, reviewVersion, lo
   const keyFor = (p: SourceCopyPassage) => unitFor(p).map((item) => item.bindingHash).join("/");
   const textFor = (p: SourceCopyPassage) => data?.plan.modules.flatMap((m) => m.texts).find((t) => t.passageIds?.includes(p.id))?.value ?? p.value;
   const promptsFor = (p: SourceCopyPassage) => [...new Map(unitFor(p).flatMap((item) => item.reviewPrompts ?? []).map((item) => [item.question, item])).values()];
-  const blockedFor = (p: SourceCopyPassage) => unitFor(p).some((item) => item.reasonCodes.SAFETY.some((reason) => ["PRIVATE_VALUE", "HEALTH_CLAIM", "OTHER_PRODUCT"].includes(reason)));
+  const blockedFor = (p: SourceCopyPassage) => unitFor(p).some((item) => item.reasonCodes.SAFETY.some((reason) => ["PRIVATE_VALUE", "HEALTH_CLAIM"].includes(reason)));
   const beginChoice = (p: SourceCopyPassage, action: SourceCopyAction, quick = false) => {
     const unit = unitFor(p), next: Record<string, SourceCopyDecision> = {};
     for (const item of unit) {

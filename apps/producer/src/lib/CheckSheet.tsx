@@ -18,7 +18,12 @@ import { Image, View } from "react-native";
 import { reasonMessages, requiresNote } from "./SourceCopyReview";
 import { sourcePhotoUrl } from "./sourcePhoto";
 
-const RESTRICTED = ["PRIVATE_VALUE", "HEALTH_CLAIM", "OTHER_PRODUCT"];
+// Cannot be kept as written. Other-product wording is red but may be kept (PM preview 11/29).
+const RESTRICTED = ["PRIVATE_VALUE", "HEALTH_CLAIM"];
+const CRITICAL = [...RESTRICTED, "OTHER_PRODUCT"];
+const hasSafety = (unit: SourceCopyPassage[], codes: string[]) => unit.some((u) => u.reasonCodes.SAFETY.some((r) => codes.includes(r)));
+/** Red card (critical) and whether "괜찮아요" is offered (not restricted). */
+export const flagOf = (unit: SourceCopyPassage[]) => ({ critical: hasSafety(unit, CRITICAL), restricted: hasSafety(unit, RESTRICTED) });
 const EDIT_NOTE = "원문과 현재 정보를 확인하고 문구를 직접 바로잡았어요.";
 const KEEP_NOTE = "원문과 현재 사용 내용을 확인했어요.";
 const sectionTitle = (id: string | null) => SOURCE_MODULES.find(([m]) => m === id)?.[1] ?? "넣을 곳 정하기";
@@ -75,7 +80,7 @@ export function relatedItems(data: SourceCopyData, done: TextItem, action: Sourc
     if (!phrase) return null;
     const items = open
       .filter((item) => item.unit.some((u) => Object.values(u.reasonCodes).flat().some((r) => TIME_REASONS.includes(r))))
-      .filter((item) => !item.unit.some((u) => u.reasonCodes.SAFETY.some((r) => RESTRICTED.includes(r))))
+      .filter((item) => !flagOf(item.unit).critical)
       .map((item) => ({ item, before: shownText(item.passage, data.plan), after: shownText(item.passage, data.plan) }))
       .filter(({ before: text }) => text.includes(phrase));
     return items.length ? { action: "KEEP", phrase, items } : null;
@@ -307,7 +312,7 @@ export function CheckSheet({
   } else {
     const p = item.passage;
     const reasons = item.unit.flatMap((u) => Object.values(u.reasonCodes).flat());
-    const critical = item.unit.some((u) => u.reasonCodes.SAFETY.some((r) => RESTRICTED.includes(r)));
+    const { critical, restricted } = flagOf(item.unit);
     const prompts = [...new Map(item.unit.flatMap((u) => u.reviewPrompts ?? []).map((q) => [q.question, q])).values()];
     const shown = shownText(p, data!.plan);
     const repair = p.repairValue && p.repairValue !== p.originalValue && !p.reasonCodes.OWNER_CONFIRMATION.length && !p.reasonCodes.SAFETY.length ? p.repairValue : null;
@@ -361,7 +366,7 @@ export function CheckSheet({
               </View>
             ) : null}
             <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-              {!critical && (!needsPlace || place) && !p.reasonCodes.PLACEMENT.includes("COMMON_SCOPE_UNCONFIRMED") ? (
+              {!restricted && (!needsPlace || place) && !p.reasonCodes.PLACEMENT.includes("COMMON_SCOPE_UNCONFIRMED") ? (
                 <Button label={needsPlace ? "여기에 넣기" : "괜찮아요"} style={{ flex: 1 }} disabled={busy} loading={busy}
                   onPress={() => void decide(item, "KEEP", undefined, place)} />
               ) : null}
@@ -372,7 +377,7 @@ export function CheckSheet({
             </View>
             {repair && !needsPlace ? <Button label="제안대로 고치기" variant="secondary" disabled={busy} onPress={() => void decide(item, "ACCEPT_REPAIR")} /> : null}
             {needsPlace && !place ? <T variant="caption" muted>섹션을 고르면 넣거나 고칠 수 있어요.</T> : null}
-            {requiresNote(p) && !critical ? <T variant="caption" muted>‘괜찮아요’를 누르면 지금도 맞는 내용인지 확인했다고 기록해요.</T> : null}
+            {requiresNote(p) && !restricted ? <T variant="caption" muted>‘괜찮아요’를 누르면 지금도 맞는 내용인지 확인했다고 기록해요.</T> : null}
           </>
         )}
       </View>
