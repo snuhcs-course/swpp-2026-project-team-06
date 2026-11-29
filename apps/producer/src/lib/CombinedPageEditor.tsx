@@ -121,7 +121,7 @@ export function PhotoStrip({
                 <T variant="caption" muted>올린 사진</T>
               )}
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
-                {info && !info.confirmed && inUse ? <Button compact label="확인" disabled={busy} onPress={() => onConfirm(p)} /> : null}
+                {info && !info.confirmed ? <Button compact label="확인" disabled={busy} onPress={() => onConfirm(p)} /> : null}
                 {!rep ? <Button compact variant="outline" label="대표로" disabled={busy} onPress={() => onRepresentative(p)} /> : null}
                 <Button compact variant="text" label="빼기" disabled={busy} onPress={() => onRemove(p)} />
               </View>
