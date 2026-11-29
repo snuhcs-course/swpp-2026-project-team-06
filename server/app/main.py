@@ -60,7 +60,7 @@ def install_cors(target: FastAPI, settings: Settings) -> None:
 async def lifespan(_: FastAPI):
     # 아이디 로그인 더미 해시를 미리 만든다(DEV-363). 첫 요청이 해시 비용을 더 내지 않게
     await run_in_threadpool(passwords.warm_up)
-    # 농가 주문 알림 발송 루프(DEV-495). NOTIFY_PROVIDER=solapi일 때만 돈다
+    # 농가 주문 알림 발송 루프(DEV-495). NOTIFY_PROVIDER=sens일 때만 돈다
     stop_notifications = notification_worker.start()
     try:
         yield
