@@ -78,8 +78,8 @@ test('DEV-452: a section paragraph numbers the asked sentences in order and skip
     { n: 2, value: '사아자.', critical: true },
     { n: 1, value: '라마바.', critical: false },
     { n: 3, value: '없는 문장', critical: false },
-  ]).map((s) => ({ ...s }));
-  assert.deepEqual(segs, [
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(segs)), [
     { text: '가나다. ' },
     { text: '라마바.', n: 1, critical: false },
     { text: ' ' },
