@@ -159,8 +159,16 @@ def apply_draft(db, batch, draft, body, apply_cover=False):
 
         if batch.id == workspace.batch_id:  # the workspace's own composer draft is the page now
             workspace.page_source, workspace.page_draft_id = page_source(product), draft.id
-        workspace.snapshot = published(product)
-        workspace.published_snapshot = deepcopy(workspace.snapshot)
+        fresh = published(product)
+        # DEV-452 round 2 (11/30): the setup answers belong to the product, not the page text;
+        # rebuilding the snapshot from the product must not drop them.
+        previous = (workspace.snapshot or {}).get("setupInputs") or (
+            workspace.published_snapshot or {}
+        ).get("setupInputs")
+        if previous:
+            fresh["setupInputs"] = deepcopy(previous)
+        workspace.snapshot = fresh
+        workspace.published_snapshot = deepcopy(fresh)
         workspace.base_product_version = product.version
         workspace.version += 1
     db.flush()
