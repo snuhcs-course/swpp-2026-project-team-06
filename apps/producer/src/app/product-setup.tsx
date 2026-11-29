@@ -5,6 +5,7 @@ import { catalog, productWorkspace, sourceAnalysis as api, newIdempotencyKey, ty
 import { HeaderBar, Screen, Scroll, BottomBar, Button, T, tokens } from "@farmclub/ui";
 import { SourceAttachments } from "../lib/SourceAttachments";
 import { SalesTermsEditor, termsFrom, checkTerms, type Terms } from "../lib/SalesTermsEditor";
+import { kgProblem } from "../lib/setupKg";
 import { NumField } from "../lib/fields";
 import { goBackOr } from "../lib/nav";
 import { useHideTabBar } from "../lib/session";
@@ -54,7 +55,8 @@ export default function ProductSetup() {
         if (!latest.sources.some((x) => !x.productPhoto && !x.originalPhoto)) result.materials = "상품사진 말고 분석 자료(글·이미지·PDF·TXT)를 하나 이상 넣어 주세요.";
         const problem = terms ? checkTerms(terms) : null;
         if (problem) result[problem.field] = problem.message;
-        if (!kg || kg <= 0) result.kg = "판매할 총 물량을 적어 주세요.";
+        const kgMessage = kgProblem(kg, terms?.options ?? []);
+        if (kgMessage) result.kg = kgMessage;
         return result;
     }
     function inputs(): ProductSetupInputs { return { productName: name, productHint: hint, origin, requestedKg: kg, terms: { ...terms!, rows: terms!.rows.map(r => ({ ...r, startsAt: r.startsAt || null, endsAt: r.endsAt || null })) } }; }

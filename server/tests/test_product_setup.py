@@ -217,6 +217,8 @@ def complete_inputs():
     [
         (lambda i: i.update(productHint=" "), "productHint"),
         (lambda i: i.update(requestedKg=None), "setupInputs"),
+        # PM preview 11/29: a total below the smallest box (5kg) is refused.
+        (lambda i: i.update(requestedKg=3), "requestedKg"),
         (lambda i: i["terms"].update(deliveryWindow=None), "setupInputs"),
         (lambda i: i["terms"].update(maxDelayUntil=None), "setupInputs"),
         (lambda i: i["terms"]["rows"][0]["options"]["opt-5"].update(price=None), "setupInputs"),

@@ -194,6 +194,11 @@ def require_sale_inputs(snapshot):
         return
     parsed = SetupInputs.model_validate(info)
     t = parsed.terms
+    smallest = min((o.weight_kg for o in t.options), default=None)
+    if parsed.requested_kg and smallest and parsed.requested_kg < smallest:
+        # PM preview 11/29: the total must fill at least one box of the smallest option.
+        message = f"판매할 총 물량이 가장 작은 옵션({smallest:g}kg)보다 적어요."
+        raise invalid({"requestedKg": message}, message)
     ids = {o.option_id for o in t.options}
     if (
         not parsed.requested_kg
