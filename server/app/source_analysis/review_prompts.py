@@ -262,8 +262,8 @@ def prompts_for(value, reasons):
         elif code == "OTHER_PRODUCT":
             add(
                 code,
-                "다른 상품의 설명이 섞였을 수 있어요. 이 상품 내용만 남겨 주시겠어요?",
-                "품종·구성·조건이 현재 상품에 해당하는지 확인하고 수정하거나 제외해 주세요.",
+                "다른 상품의 설명이 섞였을 수 있어요. 이 상품 내용이 맞나요?",
+                "품종·구성·조건이 현재 상품에 해당하면 그대로 두고, 아니면 고치거나 빼 주세요.",
                 severity="critical",
             )
         elif code == "EXAGGERATION":

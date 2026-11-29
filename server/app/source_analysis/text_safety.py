@@ -129,8 +129,17 @@ def has_product_lineup(value, target_name=""):
 
 
 def is_target_comparison(value, target_name):
-    """A contrast with the explicitly named subject is not a sale-product lineup."""
-    if not target_name or not re.search(re.escape(target_name) + r"(?:은|는)", value):
+    """A contrast with the explicitly named subject is not a sale-product lineup.
+
+    PM preview 11/29: the subject may be any named variety after the contrast ("…황금향 등은
+    어렵지만, 카라향은 쉽게…"), so a typed name that differs from the material still works."""
+    names = [n for n in [target_name, *SAFETY_LISTS["cultivars"]] if n]
+    contrast = re.search(r"(?:지만|반면|비해|달리|보다)", value)
+    subject = any(
+        re.search(re.escape(n) + r"(?:은|는)", value[contrast.end() :] if contrast else "")
+        for n in names
+    )
+    if not (subject or (target_name and re.search(re.escape(target_name) + r"(?:은|는)", value))):
         return False
     if re.search(r"(?:판매|취급|구성)\s*(?:품종|상품|목록)", value):
         return False

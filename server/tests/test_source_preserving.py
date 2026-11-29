@@ -95,7 +95,6 @@ def test_AC_SRC_3_exact_quote_dedup_keeps_candidate_attribution_and_module_ambig
         ("작년부터 재배했습니다.", "DATED_OR_HISTORICAL"),
         ("11월부터 판매합니다.", "SEASON_OR_AVAILABILITY"),
         ("월요일에 발송합니다.", "DISPATCH_OR_DELIVERY"),
-        ("환불은 어렵습니다.", "PAYMENT_OR_RETURN_TERMS"),
     ],
 )
 def test_AC_SRC_10_volatile_claims_are_in_private_draft_and_flagged_for_owner(quote, reason):
@@ -175,13 +174,13 @@ def test_AC_SRC_3_allowed_common_farm_story_cannot_be_replaced_with_taste_by_kee
         target_id=None,
         historical=True,
     )
-    passage = plan([item], target_count=1)["passages"][0]
+    passage = plan([item], target_count=2)["passages"][0]
     assert passage["module"] == "farmStory"
     assert "COMMON_SCOPE_UNCONFIRMED" not in passage["reasonCodes"]["PLACEMENT"]
     with pytest.raises(SourcePlanError):
         plan(
             [item],
-            target_count=1,
+            target_count=2,
             decisions=[
                 {
                     "bindingHash": passage["bindingHash"],

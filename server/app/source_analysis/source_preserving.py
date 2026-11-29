@@ -31,7 +31,8 @@ from app.source_analysis.text_safety import (
 VERSION = "source-preserving-v6-owner-questions"
 LAYOUT_VERSION = "source-prose-layout-v1"
 _KINDS = ("COPY_EDIT", "OWNER_CONFIRMATION", "PLACEMENT", "SAFETY")
-_RESTRICTED = {"PRIVATE_VALUE", "HEALTH_CLAIM", "OTHER_PRODUCT"}
+# PM preview 11/29: other-product wording is a red warning the owner may keep (with a note).
+_RESTRICTED = {"PRIVATE_VALUE", "HEALTH_CLAIM"}
 _ACTIONS = {"KEEP", "EDIT", "OMIT", "TRANSFER_TO_SETTINGS", "ACCEPT_REPAIR"}
 _SPLIT = re.compile(r"(?P<head>[가-힣]*(?:습니|입니))[ \t]*\r?\n[ \t]*다(?=[.!?。]|$)")
 _FRAGMENT = re.compile(r"(?:듯이|지만|지고|때문에|그리고|또한|하지만)[,，]?\s*$|[,，]\s*$")
@@ -979,8 +980,12 @@ def _build(
                 group["modules"].append(module)
             group["historical"] |= bool(c.get("historical") or field == "historicalSales")
             group["parentHealth"] |= bool(has_health_words(c.get("value", "")))
-            group["commonRestricted"] |= c.get("targetId") is None and (
-                target_count != 1 or not farm_common_allowed(c, module)
+            # PM preview 11/29: with one product, common candidates belong to it (no placement
+            # question); the product-name check covers material about another product.
+            group["commonRestricted"] |= (
+                c.get("targetId") is None
+                and target_count != 1
+                and not farm_common_allowed(c, module)
             )
             row = {
                 "candidateId": cid,
@@ -1128,10 +1133,14 @@ def _build(
                 if decision["module"] not in TEXT_MODULE_FIELDS:
                     raise SourcePlanError("INVALID_DECISION")
                 passage["module"] = decision["module"]
-            if action != "EDIT" and any(
-                candidate_by_id[cid].get("targetId") is None
-                and not farm_common_allowed(candidate_by_id[cid], passage["module"])
-                for cid in passage["candidateIds"]
+            if (
+                action != "EDIT"
+                and target_count != 1
+                and any(
+                    candidate_by_id[cid].get("targetId") is None
+                    and not farm_common_allowed(candidate_by_id[cid], passage["module"])
+                    for cid in passage["candidateIds"]
+                )
             ):
                 raise SourcePlanError("EDIT_REQUIRED")
             if passage["module"] is None:
@@ -1220,6 +1229,16 @@ def _build(
             # DEV-452 (PM 11/27 rule a): a harvest/season sentence outside the producer's delivery
             # months stays off the page and is shown next to the sale settings for reference.
             passage["inputPreferred"] = "SEASON"
+            passage["status"] = "EXCLUDED"
+            passage["queueKinds"] = []
+            continue
+        elif (
+            "PAYMENT_OR_RETURN_TERMS" in reasons["OWNER_CONFIRMATION"]
+            or "POLICY_TEXT" in reasons["SAFETY"]
+        ):
+            # PM preview 11/29: payment, return/exchange and refund policy lines are
+            # replaced by Farmclub's own policy; they leave the page without a question (listed
+            # as removed, can be put back).
             passage["status"] = "EXCLUDED"
             passage["queueKinds"] = []
             continue

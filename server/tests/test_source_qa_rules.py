@@ -318,3 +318,59 @@ def test_AC_SRC_10_an_extra_charge_the_settings_do_not_carry_is_asked_not_remove
     passage = _plan([(line, "delivery")], input_prices=True, input_weights=(5.0,))[line]
     assert passage["status"] == "PENDING" and passage["reviewPending"]
     assert passage.get("inputPreferred") != "PRICE"
+
+
+def test_AC_SRC_10_payment_and_return_policy_leave_the_page_without_a_question():
+    # PM preview 11/29: Farmclub's own policy replaces them; the owner can put them back.
+    rows = [
+        ("교환 및 반품은 수령 후 7일 이내 가능합니다.", "delivery"),
+        ("무통장 입금 후 확인됩니다.", "delivery"),
+    ]
+    by = _plan(rows)
+    for quote, _ in rows:
+        assert by[quote]["status"] == "EXCLUDED" and not by[quote]["reviewPending"]
+    # The farmer's own delivery sentence with 무료배송 is not a policy line.
+    own = "수확 다음 날 정성껏 포장해서 보내드리며 전국 무료배송으로 받아 보실 수 있어요."
+    assert _plan([(own, "delivery")])[own]["status"] != "EXCLUDED"
+
+
+def test_AC_SRC_3_one_product_batch_does_not_ask_where_common_lines_go():
+    item = {**_cand("c0", "꽃과 열매가 한 나무에 함께 자랍니다.", "taste"), "targetId": None}
+    one = build_plan(
+        {"id": "t", "name": "x"},
+        [item],
+        source_versions={"s": {"revision": 1, "sanitizationVersion": 1}},
+    )
+    passage = one["passages"][0]
+    assert "COMMON_SCOPE_UNCONFIRMED" not in passage["reasonCodes"]["PLACEMENT"]
+    two = build_plan(
+        {"id": "t", "name": "x"},
+        [item],
+        source_versions={"s": {"revision": 1, "sanitizationVersion": 1}},
+        target_count=2,
+    )
+    assert "COMMON_SCOPE_UNCONFIRMED" in two["passages"][0]["reasonCodes"]["PLACEMENT"]
+
+
+def test_AC_SRC_3_other_product_wording_is_a_red_warning_the_owner_may_keep():
+    lineup = "한라봉, 레드향, 천혜향, 카라향 등 겨울부터 봄까지 차례로 맛볼 수 있어요."
+    passage = _plan([(lineup, "taste")])[lineup]
+    assert "OTHER_PRODUCT" in passage["reasonCodes"]["SAFETY"]
+    assert passage["status"] == "PENDING" and passage["reviewPending"]
+    kept = build_plan(
+        {"id": "t", "name": "황금향"},
+        [_cand("c0", lineup, "taste")],
+        source_versions={"s": {"revision": 1, "sanitizationVersion": 1}},
+        decisions=[
+            {"bindingHash": passage["bindingHash"], "action": "KEEP", "note": "우리 농장 품종 소개"}
+        ],
+    )
+    assert kept["passages"][0]["status"] == "READY"
+    # A contrast ending on a named variety is a comparison, whatever name was typed.
+    contrast = "한라봉, 천혜향, 황금향 등은 껍질 벗기기가 어렵지만, 카라향은 쉽게 벗겨집니다."
+    other = build_plan(
+        {"id": "t", "name": "아무이름"},
+        [_cand("c0", contrast, "taste")],
+        source_versions={"s": {"revision": 1, "sanitizationVersion": 1}},
+    )
+    assert "OTHER_PRODUCT" not in other["passages"][0]["reasonCodes"]["SAFETY"]
