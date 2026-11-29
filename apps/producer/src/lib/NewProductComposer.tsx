@@ -2108,9 +2108,11 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
         ) : null}
         {reviewChrome ? (
           <View testID="check-bar" style={{ padding: 16, gap: 10 }}>
-            <T variant="sub" weight={toCheck ? "semibold" : undefined}>{toCheck
-              ? `섹션마다 ‘확인·고치기’를 눌러 확인해 주세요 · 남은 확인 ${toCheck}개`
-              : "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 판매 시작을 요청해 주세요."}</T>
+            <View style={{ padding: 14, borderRadius: 14, backgroundColor: toCheck ? "#FFF7EB" : "#EDF4E8" }}>
+              <T variant="sub" weight={toCheck ? "semibold" : undefined}>{toCheck
+                ? `섹션마다 ‘확인·고치기’를 눌러 확인해 주세요 · 남은 확인 ${toCheck}개`
+                : "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 판매 시작을 요청해 주세요."}</T>
+            </View>
             {nameMismatch ? (
               <View testID="name-mismatch" style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#E9B980", gap: 8 }}>
                 <T variant="sub">{`자료에는 상품명이 ${josa(`‘${docName}’`, "으로")} 적혀 있어요. 입력한 이름 ${josa(`‘${typedName}’`, "이가")} 맞나요?`}</T>
