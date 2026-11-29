@@ -144,6 +144,16 @@ def prompts_for(value, reasons):
                 ),
                 confirmation="우리 농가에 맞는 소개인지 확인했어요.",
             )
+        elif code == "EXPERIENCE_PROGRAM":
+            add(
+                code,
+                "농장 체험 프로그램 안내예요. 이 상품 상세페이지에 남길까요?",
+                (
+                    "체험 프로그램은 이 상품과 따로 파는 것일 수 있어요. 상품 설명에 "
+                    "맞으면 그대로 남기고, 아니면 빼 주세요."
+                ),
+                confirmation="체험 프로그램 안내를 이 상품 상세페이지에 남겨도 맞아요.",
+            )
         elif code == "DISPATCH_OR_DELIVERY":
             add(
                 code,

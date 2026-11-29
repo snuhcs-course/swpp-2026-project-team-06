@@ -279,9 +279,11 @@ def test_AC_SRC_3_a_farm_experience_program_is_another_product_question():
         ("체험 농장도 함께 운영하고 있습니다.", "farmStory"),
     ]
     by = _plan(rows)
+    # PM 11/29: a plain owner question (keep or drop as written), not a restricted safety item.
     for text, _ in rows[:2]:
-        assert "OTHER_PRODUCT" in by[text]["reasonCodes"]["SAFETY"]
-        assert by[text]["reviewPending"] is True
+        assert "EXPERIENCE_PROGRAM" in by[text]["reasonCodes"]["OWNER_CONFIRMATION"]
+        assert by[text]["reasonCodes"]["SAFETY"] == []
+        assert by[text]["status"] == "PENDING" and by[text]["reviewPending"] is True
     for text, _ in rows[2:]:
         assert by[text]["reasonCodes"]["SAFETY"] == []
         assert by[text]["status"] == "READY"
