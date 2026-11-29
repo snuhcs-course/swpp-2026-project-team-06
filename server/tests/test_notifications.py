@@ -1,7 +1,7 @@
 """DEV-495 농가 주문 알림(FEAT-18): 넣기·멱등·주문 격리·보내지 않는 경우·발송 루프·관리 API.
 
 외부로 나가는 연결은 없다. 발송자는 테스트 안의 가짜이거나
-`httpx.MockTransport`를 쓴 솔라피 클라이언트다.
+`httpx.MockTransport`를 쓴 SENS 클라이언트다.
 번호는 모두 가짜(010-0000-xxxx)다.
 """
 
@@ -24,6 +24,8 @@ from app.notifications import service as notify_service
 from app.notifications import worker
 from app.notifications.models import Notification, NotificationSettings
 from app.notifications.sender import NoopSender, SendResult, build_sender
+from app.notifications.service import ORDER_AWAITING_DEPOSIT
+from app.notifications.templates import buttons, render
 from app.orders.models import Order
 from tests.test_orders import deposit, key, order_body
 
@@ -66,7 +68,7 @@ class FakeSender:
 
 @pytest.fixture
 def live(client, monkeypatch):
-    """솔라피가 켜진 것처럼 두고 f-kang을 실제 농가(테스트 계정 아님, 가짜 번호)로 바꾼다.
+    """SENS가 켜진 것처럼 두고 f-kang을 실제 농가(테스트 계정 아님, 가짜 번호)로 바꾼다.
 
     생산자 u-kang 헤더를 돌려준다(테스트 계정이 아니면 지금 버전 동의가 필요하다).
     """
@@ -74,9 +76,9 @@ def live(client, monkeypatch):
     from app.core.security import issue_token
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "notify_provider", "solapi")
-    monkeypatch.setattr(settings, "solapi_template_order_awaiting_deposit", "TPL_ORDER")
-    monkeypatch.setattr(settings, "solapi_template_deposit_reported", "TPL_REPORTED")
+    monkeypatch.setattr(settings, "notify_provider", "sens")
+    monkeypatch.setattr(settings, "sens_template_order_awaiting_deposit", "TPL_ORDER")
+    monkeypatch.setattr(settings, "sens_template_deposit_reported", "TPL_REPORTED")
     with get_sessionmaker()() as db, db.begin():
         db.execute(update(User).where(User.id == "u-kang").values(is_test_account=False))
         db.execute(update(Farm).where(Farm.id == "f-kang").values(contact_phone=FAKE_PHONE))
@@ -321,8 +323,12 @@ def test_AC_18_6_sends_once_and_records_provider_ids(client, login, live):
     assert worker.run_once(sender) == 1
     assert worker.run_once(sender) == 0
     [message] = sender.sent
-    assert message.to == FAKE_DIGITS and message.template_id == "TPL_ORDER"
+    assert message.to == FAKE_DIGITS and message.template_code == "TPL_ORDER"
+    # SENS에는 템플릿 원문에 변수를 채운 본문과 등록한 버튼을 보낸다
     [row] = rows(oid)
+    assert message.content == render(ORDER_AWAITING_DEPOSIT, row.variables)
+    assert "#{" not in message.content and "농가: 강씨네 귤밭\n" in message.content
+    assert message.buttons == buttons(ORDER_AWAITING_DEPOSIT)
     assert (row.status, row.attempts, row.phone_last4) == ("SENT", 1, "1234")
     assert (row.provider_group_id, row.provider_message_id) == ("G-1", "M-1")
     assert row.sent_at is not None and row.lease_token is None
@@ -428,7 +434,19 @@ def test_AC_18_6_noop_sender_skips(client, login, live):
     assert rows(oid)[0].skip_reason == "provider_disabled"
 
 
-def test_worker_starts_only_for_solapi(monkeypatch):
+def test_AC_18_6_missing_template_variable_fails_without_sending(client, login, live):
+    consumer = login("u-seojun")
+    oid = waiting(client, consumer)["orderId"]
+    with get_sessionmaker()() as db, db.begin():
+        db.execute(update(Notification).where(Notification.order_id == oid).values(variables={}))
+    sender = FakeSender()
+    worker.run_once(sender)
+    assert sender.sent == []
+    [row] = rows(oid)
+    assert (row.status, row.last_error, row.attempts) == ("FAILED", "template_render", 0)
+
+
+def test_worker_starts_only_for_sens(monkeypatch):
     monkeypatch.setattr(get_settings(), "notify_provider", "none")
     assert worker.start() is None
 
@@ -440,22 +458,24 @@ def test_AC_18_5_logs_and_admin_responses_hide_phone_variables_and_keys(
     client, login, live, admin_headers, monkeypatch, caplog
 ):
     settings = get_settings()
-    monkeypatch.setattr(settings, "solapi_api_key", type(settings.solapi_api_key)("KEY-NOT-REAL"))
-    monkeypatch.setattr(settings, "solapi_api_secret", type(settings.solapi_api_secret)(SECRET))
-    monkeypatch.setattr(settings, "solapi_pfid", "KA01PF-NOT-REAL")
-    monkeypatch.setattr(settings, "solapi_sender_number", "010-0000-9999")
+    monkeypatch.setattr(settings, "ncp_access_key", type(settings.ncp_access_key)("KEY-NOT-REAL"))
+    monkeypatch.setattr(settings, "ncp_secret_key", type(settings.ncp_secret_key)(SECRET))
+    monkeypatch.setattr(settings, "sens_alimtalk_service_id", "ncp:kkobizmsg:kr:0000:sens")
+    monkeypatch.setattr(settings, "sens_plus_friend_id", "@farmclub-not-real")
+    monkeypatch.setattr(settings, "sens_sender_number", "010-0000-9999")
     seen = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         if len(seen) == 1:
-            return httpx.Response(503, json={"errorCode": "Unavailable"})
+            return httpx.Response(503, json={"status": 503, "error": "Unavailable"})
         return httpx.Response(
-            200,
+            202,
             json={
-                "groupInfo": {"groupId": "G4V-TEST"},
-                "messageList": [{"messageId": "M4V-TEST", "statusCode": "2000"}],
-                "failedMessageList": [],
+                "requestId": "R-TEST",
+                "statusCode": "202",
+                "statusName": "processing",
+                "messages": [{"messageId": "M-SENS-TEST", "requestStatusCode": "A000"}],
             },
         )
 
@@ -472,17 +492,21 @@ def test_AC_18_5_logs_and_admin_responses_hide_phone_variables_and_keys(
     assert len(seen) == 2
     [view] = listed
     assert view["status"] == "SENT" and view["phoneTail"] == "●●●●1234"
-    assert view["providerMessageId"] == "M4V-TEST" and "variables" not in view
+    assert view["providerGroupId"] == "R-TEST"
+    assert view["providerMessageId"] == "M-SENS-TEST" and "variables" not in view
+    signed = seen[-1].headers["x-ncp-apigw-signature-v2"]
     exposed = caplog.text + json.dumps(listed, ensure_ascii=False)
-    for secret in (FAKE_DIGITS, FAKE_PHONE, "0000-1234", SECRET, "KEY-NOT-REAL",
-                   "signature=", order["depositCode"], "강씨네 귤밭"):
+    for secret in (FAKE_DIGITS, FAKE_PHONE, "0000-1234", SECRET, "KEY-NOT-REAL", signed,
+                   order["depositCode"], "강씨네 귤밭", "새 주문이 들어왔어요"):
         assert secret not in exposed, secret
     assert "●●●●1234" in caplog.text
-    # 요청에는 실제로 번호·서명이 들어간다(가린 것은 로그·응답뿐)
+    # 요청에는 실제로 번호·본문·서명이 들어간다(가린 것은 로그·응답뿐)
     body = json.loads(seen[-1].content)
     assert body["messages"][0]["to"] == FAKE_DIGITS
-    assert seen[-1].headers["Authorization"].startswith("HMAC-SHA256 apiKey=KEY-NOT-REAL, ")
-    assert repr(sender) == "SolapiSender(<redacted>)"
+    assert order["depositCode"] in body["messages"][0]["content"]
+    assert body["templateCode"] == "TPL_ORDER"
+    assert seen[-1].headers["x-ncp-iam-access-key"] == "KEY-NOT-REAL"
+    assert repr(sender) == "SensSender(<redacted>)"
 
 
 def test_phone_tail():
@@ -545,26 +569,36 @@ def test_AC_18_7_admin_api_requires_admin(client, login):
 # --- 설정 ---------------------------------------------------------------
 
 
-def test_solapi_settings_required_outside_local():
+def test_sens_settings_required_outside_local():
     base = {"app_env": "production", "jwt_secret": "x", "source_storage": "r2",
             "source_r2_endpoint": "e", "source_r2_bucket": "b",
             "source_r2_access_key": "a", "source_r2_secret_key": "s"}
     assert Settings(**base).notify_provider == "none"
-    with pytest.raises(ValueError, match="SOLAPI_"):
-        Settings(**base, notify_provider="solapi")
-    with pytest.raises(ValueError, match="NOTIFY_PROVIDER"):
-        Settings(**base, notify_provider="sms")
-    full = Settings(
-        **base,
-        notify_provider="solapi",
-        solapi_api_key="k",
-        solapi_api_secret="s",
-        solapi_pfid="p",
-        solapi_sender_number="01000000000",
-        solapi_template_order_awaiting_deposit="t1",
-        solapi_template_deposit_reported="t2",
-    )
-    assert full.notify_provider == "solapi" and "s" not in repr(full.solapi_api_secret)
+    with pytest.raises(ValueError, match="SENS_"):
+        Settings(**base, notify_provider="sens")
+    # 솔라피는 뺐다(11/29). 옛 값이 남아 있으면 서버가 뜨지 않아 바로 알 수 있다
+    for old in ("solapi", "sms"):
+        with pytest.raises(ValueError, match="NOTIFY_PROVIDER"):
+            Settings(**base, notify_provider=old)
+    values = {
+        "ncp_access_key": "k",
+        "ncp_secret_key": "s",
+        "sens_alimtalk_service_id": "ncp:kkobizmsg:kr:0:sens",
+        "sens_plus_friend_id": "@p",
+        "sens_sender_number": "01000000000",
+        "sens_template_order_awaiting_deposit": "t1",
+        "sens_template_deposit_reported": "t2",
+    }
+    for name in values:
+        with pytest.raises(ValueError, match="SENS_"):
+            partial = {k: v for k, v in values.items() if k != name}
+            Settings(**base, notify_provider="sens", **partial)
+    full = Settings(**base, notify_provider="sens", **values)
+    assert full.notify_provider == "sens" and "s" not in repr(full.ncp_secret_key)
+    assert "k" not in repr(full.ncp_access_key)
+    # local은 값 없이도 뜬다(개발자가 MockTransport로만 볼 때)
+    local = Settings(**{**base, "app_env": "local"}, notify_provider="sens")
+    assert local.notify_provider == "sens"
 
 
 def test_deadline_text():
