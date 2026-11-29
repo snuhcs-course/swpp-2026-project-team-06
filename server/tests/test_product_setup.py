@@ -59,6 +59,23 @@ def test_AC_SRC_1_partial_setup_persists_without_publication_or_invented_values(
     assert reopened["snapshot"]["setupInputs"]["terms"]["deliveryWindow"] is None
 
 
+def test_AC_SRC_1_setup_answers_survive_a_product_change_made_elsewhere(client, login):
+    """PM preview 11/29: a new cover photo dropped the setup answers (old view, no name check)."""
+    from app.catalog.models import Product
+
+    row = prepare(client, login)
+    assert post(client, login, row, inputs()).status_code == 200
+    with get_sessionmaker()() as db:
+        product = db.get(Product, row["productId"])
+        product.photos = ["/api/source-media/new-cover", *(product.photos or [])]
+        product.version += 1
+        db.commit()
+    reopened = open_composer(client, login, pid=row["productId"])
+    assert reopened["snapshot"]["setupInputs"] == inputs()
+    with get_sessionmaker()() as db:
+        assert db.get(ProductWorkspace, row["productId"]).snapshot["setupInputs"] == inputs()
+
+
 def test_AC_SRC_1_generation_freezes_material_and_current_sale_inputs(client, login, monkeypatch):
     from app.source_analysis import worker
     from tests.test_source_analysis import add_cover, drain

@@ -190,14 +190,11 @@ def open_workspace(db, farm, body):
             current = published(product)
             from app.source_analysis.page_review import OWNED, visible
 
-            if visible(current) == visible(row.published_snapshot):
-                current.update(
-                    {
-                        k: deepcopy(row.published_snapshot[k])
-                        for k in OWNED
-                        if k in row.published_snapshot
-                    }
-                )
+            # Setup answers belong to the product, not the page text: a product change made
+            # elsewhere (e.g. a new cover photo) must not turn a setup product into a plain one.
+            base = row.published_snapshot
+            keep = OWNED if visible(current) == visible(base) else ("setupInputs",)
+            current.update({k: deepcopy(base[k]) for k in keep if k in base})
             if body.discard_changes:
                 s.version(row.version, body.version)
             if body.discard_changes or (
