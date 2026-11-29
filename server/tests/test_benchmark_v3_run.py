@@ -212,3 +212,18 @@ def test_AC_SRC_10_benchmark_runner_draws_the_same_synthetic_pdf_in_every_trial(
     assert first != second  # the drawing time is in the raw bytes
     assert runner.fixed_pdf_dates(first) == runner.fixed_pdf_dates(second)
     assert len(runner.fixed_pdf_dates(first)) == len(first)
+
+
+def test_AC_SRC_10_benchmark_runner_takes_the_format_from_the_material_when_gold_has_none(
+    monkeypatch,
+):
+    row = material("mock-ok", MOCK_TEXT)
+    monkeypatch.setattr(runner, "dataset", lambda *a: [row])
+    source = gold_source("mock-ok", [])
+    del source["format"]
+    gold = {"sources": [source]}
+    assert runner.materials(gold, "holdout", ".") == [row]
+    assert source["format"] == "text"
+    gold["sources"][0]["format"] = "pdf"
+    with pytest.raises(runner.CheckFailed, match="MATERIAL_FORMAT_DIFFERS"):
+        runner.materials(gold, "holdout", ".")

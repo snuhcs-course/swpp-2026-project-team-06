@@ -83,6 +83,8 @@ def materials(gold, split, material_dir, font=None):
     if sorted(by_id) != sorted(ids):
         raise CheckFailed("MATERIAL_IDS_DIFFER")
     for source in gold["sources"]:
+        # The holdout gold was frozen without formats: the material names it there.
+        source.setdefault("format", by_id[source["id"]]["format"])
         if by_id[source["id"]]["format"] != source["format"]:
             raise CheckFailed("MATERIAL_FORMAT_DIFFERS")
     for row in rows:
