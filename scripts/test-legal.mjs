@@ -428,24 +428,39 @@ test("DEV-496: privacy policy covers PostHog error records (errors and app freez
   assert.equal(content.LEGAL_VERSION, "2026-11-20");
 });
 
-test("DEV-495: privacy policy covers the producer order notifications sent through SOLAPI, effective immediately, without a version bump", () => {
-  // legalContent.ts의 ORDER_NOTIFY_EFFECTIVE와 같아야 한다. 배포가 밀리면 둘을 함께 고친다(PM 11/28 결정 8: DEV-436과 같이 바로 시행)
+test("DEV-495: privacy policy names NAVER Cloud (SENS) as the order notification processor, records the SOLAPI correction, without a version bump", () => {
+  // legalContent.ts의 ORDER_NOTIFY_EFFECTIVE(처음 고지, 이미 배포됨)와 ORDER_NOTIFY_PROCESSOR_FIX_EFFECTIVE(정정)와 같아야 한다.
+  // 정정분 배포가 밀리면 FIX만 함께 고친다(PM 11/28 결정 8: DEV-436과 같이 바로 시행)
   const EFFECTIVE = "2026년 11월 29일";
+  const FIX = "2026년 11월 29일";
   const html = pages.pageHtml(content.privacyPolicy);
+  const article = (title) => {
+    const body = html.match(new RegExp(`<h2>${title.replace(/[()]/g, "\\$&")}</h2>(.*?)(?:<h2>|<footer)`, "s"))?.[1];
+    assert.ok(body, title);
+    return body;
+  };
   // 제1조: 판매자 주문 알림 목적
   assert.ok(html.includes("판매자 주문 알림: 생산자 가입 신청 때 입력한 연락처로 새 주문과 소비자의 입금 알림 발송(카카오 알림톡, 알림톡을 받을 수 없으면 문자)"));
-  // 제5조: 수탁자 정식 명칭(솔라피 개인정보 처리방침의 회사명)과 위탁 업무
-  assert.ok(html.includes("<td>솔라피 주식회사</td><td>판매자(농가)에게 주문 알림 발송(카카오 알림톡, 알림톡을 받을 수 없으면 문자)</td>"));
+  // 제5조: 수탁자 정식 명칭(SENS 이용약관·네이버 클라우드 플랫폼 개인정보처리방침의 회사명)과 위탁 업무
+  const entrust = article("제5조 (개인정보 처리의 위탁)");
+  assert.ok(entrust.includes("<td>네이버클라우드 주식회사</td><td>판매자(농가)에게 주문 알림 발송(카카오 알림톡, 알림톡을 받을 수 없으면 문자)</td>"));
   // 보내는 항목은 server/app/notifications(worker의 수신 번호, service의 템플릿 변수)와 같고, 받는 사람 정보는 보내지 않는다
-  assert.ok(html.includes("판매자의 연락처(생산자 가입 신청 때 입력한 번호)와 알림 내용(농가명, 상품명·수량, 입금자명(제2조의 입금 코드), 입금 금액, 입금 기한)만 보내고, 주문의 받는 사람 이름·연락처·주소는 보내지 않습니다."));
-  assert.ok(html.includes("발송 내역(수신 번호, 메시지 내용, 발송 일시·결과)을 그 회사의 개인정보 처리방침에 따라 발송일부터 1년 동안 보관합니다."));
+  assert.ok(entrust.includes("판매자의 연락처(생산자 가입 신청 때 입력한 번호)와 알림 내용(농가명, 상품명·수량, 입금자명(제2조의 입금 코드), 입금 금액, 입금 기한)만 보내고, 주문의 받는 사람 이름·연락처·주소는 보내지 않습니다."));
+  // 보관 기간은 SENS 이용약관 제4조 ③(2026년 9월 17일 적용)
+  assert.ok(entrust.includes("이용약관에 따라 문자 발신 이력은 발신일부터 1년 동안, 이메일 등 인터넷 기반 메시지의 발송 요청·처리 결과 기록은 3개월 동안 보관합니다."));
+  // 솔라피는 제5조(수탁자)와 제1조~제13조 어디에도 남지 않고, 제14조 변경 기록에만 있다
+  assert.ok(!entrust.includes("솔라피"));
+  assert.ok(!html.includes("솔라피 주식회사는 발송 내역"));
+  const history = article("제14조 (처리방침의 변경)");
+  assert.equal(html.split("솔라피").length - 1, history.split("솔라피").length - 1, "솔라피 only in Article 14");
   // 국내 업체라 제6조 국외 이전 표에는 넣지 않는다
-  const transfer = html.match(/<h2>제6조 \(개인정보의 국외 이전\)<\/h2>(.*?)<h2>/s)?.[1];
-  assert.ok(transfer, "Article 6 body");
+  const transfer = article("제6조 (개인정보의 국외 이전)");
+  assert.ok(!transfer.includes("네이버클라우드"));
   assert.ok(!transfer.includes("솔라피"));
-  // 제14조: 변경 기록과 시행일
-  assert.match(html, new RegExp(`${EFFECTIVE} 변경: 판매자\\(농가\\)에게 새 주문과 소비자의 입금 알림을[^<]*다시 동의를 받지 않습니다`));
-  assert.ok(html.includes(`${EFFECTIVE} 변경분(판매자 주문 알림 발송 위탁)은 ${EFFECTIVE}부터 시행합니다.`));
+  // 제14조: 처음 고지 기록(배포된 그대로)과 정정 기록, 시행일
+  assert.match(history, new RegExp(`${EFFECTIVE} 변경: 판매자\\(농가\\)에게 새 주문과 소비자의 입금 알림을[^<]*다시 동의를 받지 않습니다`));
+  assert.match(history, new RegExp(`${FIX} 정정: 판매자 주문 알림 발송을 맡기는 곳을 솔라피 주식회사에서 네이버클라우드 주식회사로 바꾸어[^<]*솔라피 주식회사에 개인정보를 보낸 적은 없습니다[^<]*다시 동의를 받지 않습니다`));
+  assert.ok(history.includes(`${EFFECTIVE} 변경분(판매자 주문 알림 발송 위탁)은 ${EFFECTIVE}부터, ${FIX} 정정분(판매자 주문 알림 수탁자)은 ${FIX}부터 시행합니다.`));
   // 처리 근거·동의 항목은 그대로라 문서 시행일·동의 버전은 올리지 않는다
   assert.equal(content.privacyPolicy.effective, "2026년 11월 20일");
   assert.equal(content.LEGAL_VERSION, "2026-11-20");
