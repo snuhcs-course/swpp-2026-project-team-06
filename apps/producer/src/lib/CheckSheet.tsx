@@ -171,6 +171,7 @@ export function CheckSheet({
   photos,
   only,
   title,
+  onEditParagraph,
   onClose,
   beforeMutation,
   onChanged,
@@ -184,6 +185,8 @@ export function CheckSheet({
   /** Only these sections (opened from a section's "확인 N"). */
   only?: string[] | null;
   title?: string;
+  /** Section mode: opens the whole-paragraph editor; locked while questions are open. */
+  onEditParagraph?: () => void;
   onClose: () => void;
   /** Saves unsaved page edits first; false stops the decision. */
   beforeMutation: () => Promise<boolean>;
@@ -383,6 +386,12 @@ export function CheckSheet({
             </View>
           );
         })}
+        {onEditParagraph ? (
+          <View style={{ gap: 6 }}>
+            {items.length ? <T variant="caption" muted>질문에 먼저 답해 주세요. 직접 고친 내용은 질문의 답이 되지 않아요.</T> : null}
+            <Button label="문단 직접 고치기" variant="outline" disabled={busy || items.length > 0} onPress={onEditParagraph} />
+          </View>
+        ) : null}
         <Button label="다 했어요" onPress={onClose} />
       </View>
     );

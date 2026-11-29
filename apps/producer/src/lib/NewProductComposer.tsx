@@ -684,7 +684,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   // DEV-452 (PM 11/27 redesign): the generated page is shown as buyers see it; fixing happens in sheets.
   const [nameNoticeOff, setNameNoticeOff] = useState("");
   const [sizeCardOff, setSizeCardOff] = useState(false);
-  const [reviewSheet, setReviewSheet] = useState<null | "photos" | "info" | "leftover" | "add" | { only?: string[] }>(null);
+  const [reviewSheet, setReviewSheet] = useState<null | "photos" | "info" | "leftover" | "add" | { only?: string[]; title?: string }>(null);
   const [pageSections, setPageSections] = useState<Record<string, string[]>>({});
   const [editSection, setEditSection] = useState<{ title: string; moduleIds: string[]; add?: boolean; illustration?: string } | null>(null);
   const [copyData, setCopyData] = useState<SourceCopyData | null>(null);
@@ -1775,7 +1775,13 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
       if (photoMissing) throw new Error("상품 사진이 없어요. 위 ‘상품 사진 추가’로 대표 사진을 한 장 이상 넣어 주세요.");
       if (readingBlocked) throw new Error("자료 일부를 다 읽지 못했어요. 위 ‘다 못 읽은 부분 다시 읽기’를 눌러 주세요.");
       if (nameMismatch) throw new Error("상품명이 자료와 달라요. 위 ‘확인할 것’에서 이름을 확인해 주세요.");
-      if (sheetItems) { setBuyerPreview(false); setReviewSheet({}); return; }
+      if (sheetItems) {
+        setBuyerPreview(false);
+        // DEV-452 (PM 11/29): the first section with open questions; photos and unplaced sentences open their own sheet.
+        const first = firstOpenSection();
+        setReviewSheet(first ? { only: first.moduleIds, title: `${first.title} 확인·고치기` } : {});
+        return;
+      }
       if (!batch || !target || !productId) return;
       const [w, latest, p] = await Promise.all([productWorkspace.open(productId, newIdempotencyKey()), api.drafts(batch.id), catalog.myProduct(productId)]);
       const kg = w.snapshot.setupInputs?.requestedKg;
@@ -1993,15 +1999,20 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
         && (currentModule(p, copyData.plan) === null || !p.includedInDraft)).length
     : 0;
   const autoRemoved = copyData ? copyData.plan.passages.filter(isAutoRemoved).length : 0;
-  /** Section heading control on the review page: "• 확인 N" and "✎ 고치기". */
+  /** Section heading control on the review page: one button, "확인 N · 고치기" or "고치기" (DEV-452 PM 11/29). */
   const sectionAccessory = (_id: string, moduleIds: string[], sectionTitle: string) => {
     const n = checkItems(copyData, [], moduleIds).length;
     return (
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        {n ? <Button compact variant="text" label={`• 확인 ${n}`} onPress={() => setReviewSheet({ only: moduleIds })} /> : null}
-        <Button compact variant="text" label="✎ 고치기" onPress={() => setEditSection({ title: sectionTitle, moduleIds })} />
-      </View>
+      <Button compact variant="text" label={n ? `확인 ${n} · 고치기` : "고치기"}
+        onPress={() => setReviewSheet({ only: moduleIds, title: `${sectionTitle} 확인·고치기` })} />
     );
+  };
+  /** First section (page order) that still has an open question. */
+  const firstOpenSection = () => {
+    for (const m of copyData?.plan.modules ?? []) {
+      if (checkItems(copyData, [], [m.module]).length) return { moduleIds: [m.module], title: SOURCE_MODULES.find(([id]) => id === m.module)?.[1] ?? "섹션" };
+    }
+    return null;
   };
   const afterCheck = async () => {
     clearSourceCopyCache();
@@ -2097,13 +2108,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
         ) : null}
         {reviewChrome ? (
           <View testID="check-bar" style={{ padding: 16, gap: 10 }}>
-            <View style={{ padding: 14, borderRadius: 14, gap: 8, backgroundColor: toCheck ? "#FFF7EB" : "#EDF4E8" }}>
-              <T weight="semibold">{toCheck ? `확인할 것 ${toCheck}개` : "확인할 것을 모두 마쳤어요"}</T>
-              <T variant="caption" muted>{toCheck
-                ? "자료에서 가져온 사진과 문장 중 판매 전에 한 번 봐야 할 것들이에요."
-                : "페이지를 훑어보고 판매 시작을 요청해 주세요."}</T>
-              {sheetItems ? <Button label="하나씩 확인하기" onPress={() => setReviewSheet({})} /> : null}
-            </View>
+            <T variant="sub" weight={toCheck ? "semibold" : undefined}>{toCheck
+              ? `섹션마다 ‘확인·고치기’를 눌러 확인해 주세요 · 남은 확인 ${toCheck}개`
+              : "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 판매 시작을 요청해 주세요."}</T>
             {nameMismatch ? (
               <View testID="name-mismatch" style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#E9B980", gap: 8 }}>
                 <T variant="sub">{`자료에는 상품명이 ${josa(`‘${docName}’`, "으로")} 적혀 있어요. 입력한 이름 ${josa(`‘${typedName}’`, "이가")} 맞나요?`}</T>
@@ -2739,6 +2746,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
           targetId={target.id}
           photos={reviewSheet.only ? [] : photosInUse(batch, target.id).filter(needsPhotoConfirm)}
           only={reviewSheet.only}
+          title={reviewSheet.title}
+          onEditParagraph={reviewSheet.only ? () => { setEditSection({ title: reviewSheet.title?.replace(/ 확인·고치기$/, "") ?? "섹션", moduleIds: reviewSheet.only! }); setReviewSheet(null); } : undefined}
           onClose={() => setReviewSheet(null)}
           beforeMutation={async () => !editorDirty || (await saveEditorFirst())}
           onChanged={afterCheck}
