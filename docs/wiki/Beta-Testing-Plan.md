@@ -117,7 +117,7 @@ The in-class Alpha on Nov 30 is a rehearsal for the Beta. It confirms that the r
 | Before Alpha (by Nov 29) | Owner | Linear |
 | --- | --- | --- |
 | Alpha build tagged `i5-alpha` and installed on a team device | Jinwoo | DEV-404 |
-| Missing telemetry events added (§5.3) and seen in PostHog | Jinwoo | DEV-492 |
+| Missing telemetry events added (§5.3) and seen in PostHog. Taken over by the PM on Nov 29 after the due date passed | Zahra | DEV-492 |
 | Crash and freeze reporting (M13, M14) sent to the store apps with an over-the-air update (`eas update`, preview channel), and PostHog error tracking switched on | Zahra | DEV-496 |
 | Labeled test farm and test accounts for the in-class Alpha session | Jinwoo | DEV-428 |
 | Tester instructions: install route, core scenario, how to report a problem | Minsun | DEV-405 |
@@ -214,15 +214,15 @@ PostHog events defined in `packages/analytics/src/privacy.ts`:
 - **Consumer app:** `product_viewed`, `checkout_started`, `checkout_submitted`, `deposit_reported`
 - **Farmer app:** `product_editor_opened`, `draft_requested`, `draft_created`, `sale_start_requested`, `deposit_decided`, `invoice_saved`, `order_shipped`, `producer_reply_sent`, `form_error_shown`
 
-### 5.3 Events to add before Alpha (DEV-492)
+### 5.3 Events added before Alpha (DEV-492)
 
 | Event | App | Properties | Needed for |
 | --- | --- | --- | --- |
-| `farm_viewed` | consumer | farmId, source | M1, M2, M3 |
-| `farm_followed` / `farm_unfollowed` | consumer | farmId, followerRank | M1, M2, M6 |
+| `farm_viewed` | consumer | farmId, via (farm_page / news_room) | M1, M2, M3 |
+| `farm_followed` / `farm_unfollowed` | consumer | farmId, via (farm_page / news_room / order_done), followerCount after following | M1, M2, M6 |
 | `post_reacted` | consumer | farmId | M3 |
-| `consumer_message_sent` | consumer | kind (text / photo / sticker), hasOrderContext | M7 (client side) |
-| `app_error_shown` | both | screen, errorKind | M11 |
+| `consumer_message_sent` | consumer | farmId, room (direct / news), contentKind (text / photo / sticker), aboutOrder. No message text | M7 (client side) |
+| `app_error_shown` | both | area (first part of the address), boundary (screen / root) | M11 |
 
 Crash and freeze events added on Nov 28 (DEV-496), in both apps and on the web:
 
@@ -365,3 +365,5 @@ Every number on the poster shows its source, sample size and cut-off date. Synth
 | 2026-11-26 | Before submission: added §9, results timeline for the poster (cut-off Dec 9), the found-in-testing → fixed table and the live demo | Poster announcement on Nov 26: due Dec 11 (the last day of Beta), live demo required |
 | 2026-11-28 | Before submission: M13 (ANR) and M14 (crashes) moved from "blocked" to PostHog error tracking and freeze detection in the store apps; native apps now send telemetry; added known limits (§5.6) and error-message cleaning (§5.5); DEV-492 owner set | DEV-496 shipped crash and freeze reporting without a new store build; DEV-436 done on Nov 26 (DEV-410) |
 | 2026-11-29 | Before submission: M13 (ANR) and M14 (native crashes) will come from Sentry in new store builds of both apps (due Dec 2, approval by Dec 5); the PostHog freeze measure stays for Alpha and as the fallback; Sentry added to the privacy plan (§5.5) | PostHog cannot detect ANR for apps outside Google Play, and ANR is a required item. Team decision on Nov 29; Hyun owns the builds |
+
+| 2026-11-29 | Before submission: §5.3 event properties renamed to the shipped names (via, followerCount, room, contentKind, aboutOrder, area, boundary) | DEV-492 implementation; property names that could hold text are blocked by the privacy test |
