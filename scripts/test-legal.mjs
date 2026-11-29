@@ -428,6 +428,29 @@ test("DEV-496: privacy policy covers PostHog error records (errors and app freez
   assert.equal(content.LEGAL_VERSION, "2026-11-20");
 });
 
+test("DEV-495: privacy policy covers the producer order notifications sent through SOLAPI, effective immediately, without a version bump", () => {
+  // legalContent.ts의 ORDER_NOTIFY_EFFECTIVE와 같아야 한다. 배포가 밀리면 둘을 함께 고친다(PM 11/28 결정 8: DEV-436과 같이 바로 시행)
+  const EFFECTIVE = "2026년 11월 29일";
+  const html = pages.pageHtml(content.privacyPolicy);
+  // 제1조: 판매자 주문 알림 목적
+  assert.ok(html.includes("판매자 주문 알림: 생산자 가입 신청 때 입력한 연락처로 새 주문과 소비자의 입금 알림 발송(카카오 알림톡, 알림톡을 받을 수 없으면 문자)"));
+  // 제5조: 수탁자 정식 명칭(솔라피 개인정보 처리방침의 회사명)과 위탁 업무
+  assert.ok(html.includes("<td>솔라피 주식회사</td><td>판매자(농가)에게 주문 알림 발송(카카오 알림톡, 알림톡을 받을 수 없으면 문자)</td>"));
+  // 보내는 항목은 server/app/notifications(worker의 수신 번호, service의 템플릿 변수)와 같고, 받는 사람 정보는 보내지 않는다
+  assert.ok(html.includes("판매자의 연락처(생산자 가입 신청 때 입력한 번호)와 알림 내용(농가명, 상품명·수량, 입금자명(제2조의 입금 코드), 입금 금액, 입금 기한)만 보내고, 주문의 받는 사람 이름·연락처·주소는 보내지 않습니다."));
+  assert.ok(html.includes("발송 내역(수신 번호, 메시지 내용, 발송 일시·결과)을 그 회사의 개인정보 처리방침에 따라 발송일부터 1년 동안 보관합니다."));
+  // 국내 업체라 제6조 국외 이전 표에는 넣지 않는다
+  const transfer = html.match(/<h2>제6조 \(개인정보의 국외 이전\)<\/h2>(.*?)<h2>/s)?.[1];
+  assert.ok(transfer, "Article 6 body");
+  assert.ok(!transfer.includes("솔라피"));
+  // 제14조: 변경 기록과 시행일
+  assert.match(html, new RegExp(`${EFFECTIVE} 변경: 판매자\\(농가\\)에게 새 주문과 소비자의 입금 알림을[^<]*다시 동의를 받지 않습니다`));
+  assert.ok(html.includes(`${EFFECTIVE} 변경분(판매자 주문 알림 발송 위탁)은 ${EFFECTIVE}부터 시행합니다.`));
+  // 처리 근거·동의 항목은 그대로라 문서 시행일·동의 버전은 올리지 않는다
+  assert.equal(content.privacyPolicy.effective, "2026년 11월 20일");
+  assert.equal(content.LEGAL_VERSION, "2026-11-20");
+});
+
 test("DEV-476: the store-facing consumer copy no longer calls the service a test", async () => {
   const { readFile } = await import("node:fs/promises");
   for (const file of [
