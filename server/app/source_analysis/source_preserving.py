@@ -85,8 +85,9 @@ _SHIP_TIMING = re.compile(
     r"|[월화수목금토일]요일에\s*(?:발송|출고)"
     r"|오전\s*\d{1,2}\s*시\s*(?:이전|전|까지)[^.\n]{0,12}(?:입금|주문|결제)"
 )
-# DEV-452 v3.1 (PM decision 4, 11/28): a farm's experience program is another product. The farm's
-# name or that it runs one ("감귤체험농장", "체험 농장도 운영") is not.
+# DEV-452 v3.1 (PM decision 4, 11/28): a farm's experience program is another product, asked as a
+# plain owner question (PM 11/29: keep or drop as written, not restricted). The farm's name or that
+# it runs one ("감귤체험농장", "체험 농장도 운영") is not.
 _EXPERIENCE_PROGRAM = re.compile(
     r"(?:치유|힐링|농촌|농업|수확|따기|꺾기|만들기)\s*체험(?!\s*농장)|체험\s*(?:프로그램|신청|예약)"
 )
@@ -136,8 +137,7 @@ def _safety(value, target_name):
         (has_policy_text(value), "POLICY_TEXT"),
         (has_platform_text(value), "PLATFORM_TEXT"),
         (
-            (has_product_lineup(value, target_name) or bool(_EXPERIENCE_PROGRAM.search(value)))
-            and not is_target_comparison(value, target_name),
+            has_product_lineup(value, target_name) and not is_target_comparison(value, target_name),
             "OTHER_PRODUCT",
         ),
     ]
@@ -172,6 +172,8 @@ def _reasons(value, historical, target_name):
         owner.append("SALE_ENDED")
     if _OTHER_SELLER.search(value):
         owner.append("OTHER_SELLER")
+    if _EXPERIENCE_PROGRAM.search(value):
+        owner.append("EXPERIENCE_PROGRAM")
     reasons["SAFETY"] = _safety(value, target_name)
     return reasons, repair if repair != value else None
 
@@ -659,6 +661,7 @@ _RULE_OWNER_CODES = {
     "SALE_ENDED",
     "SEASON_OR_AVAILABILITY",
     "DISPATCH_OR_DELIVERY",
+    "EXPERIENCE_PROGRAM",
 }
 
 
