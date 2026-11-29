@@ -301,3 +301,13 @@ def test_AC_SRC_10_each_option_line_in_a_block_loses_its_own_price():
     line = ">특과(주먹크기)5kg=27,000원(택배비포함)"
     noted = _plan([(line, "composition")], **weights)[line]
     assert noted["status"] == "READY" and noted["value"] == ">특과(주먹크기)5kg"
+
+
+def test_AC_SRC_10_a_sold_out_option_line_is_asked_after_its_price_is_removed():
+    weights = {"input_prices": True, "input_weights": (5.0,), "input_labels": ("5kg",)}
+    line = ">특과5kg=27,000원(택배포함)>판매완료"
+    passage = _plan([(line, "composition")], **weights)[line]
+    assert passage["priceRemoved"] is True and "27,000" not in passage["value"]
+    # Asked like any owner question: in the draft, but the sale request waits for an answer.
+    assert passage["status"] == "PENDING" and passage["reviewPending"]
+    assert passage["value"].endswith(">판매완료")
