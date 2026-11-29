@@ -18,4 +18,4 @@ Messages are KakaoTalk Alimtalk (informational templates reviewed by Kakao), wit
 ## Privacy and operations
 - Logs and the admin API show only notification and order ids, event, status, provider status code and the last four digits of the number (`●●●●1234`) — never the full number, template variables, request bodies or API keys.
 - Operators use `GET /admin/notifications?orderId=&status=` and `POST /admin/notifications/{id}/retry` (failed rows only, idempotency key, audit record).
-- The privacy-policy update (provider as a processor) follows in a separate pull request once the provider's legal name is confirmed.
+- Privacy policy (effective 2026-11-29, no consent-version bump): Article 1 adds the order notification purpose, and Article 5 lists 솔라피 주식회사 (SOLAPI) as a processor. Only the farm's application contact number and the message variables above go to SOLAPI, never the recipient's name, phone number or address. SOLAPI keeps the sending history for one year under its own privacy policy. SOLAPI is a Korean company, so Article 6 (overseas transfer) is unchanged.

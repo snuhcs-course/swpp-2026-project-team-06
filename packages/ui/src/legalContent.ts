@@ -145,6 +145,12 @@ const APP_ANALYTICS_EFFECTIVE = "2026년 11월 27일";
 /** 앱·웹 오류 기록(PostHog 오류 추적·앱 멈춤, DEV-496) 변경분의 고지일 = 시행일(배포일). DEV-436과 같은 PM 규칙으로 바로 시행한다.
  * 머지·배포가 늦어지면 배포일로 고치고 scripts/test-legal.mjs의 같은 날짜도 고친다 */
 const ERROR_TRACKING_EFFECTIVE = "2026년 11월 29일";
+/** 판매자 주문 알림(카카오 알림톡·대체 문자, DEV-495) 변경분의 고지일 = 시행일(배포일). PM 결정(11/28 결정 8): DEV-436과 같이 바로 시행하고 동의 버전은 올리지 않는다.
+ * 처음 고지(#889, 수탁자 솔라피)는 2026-11-29 운영 웹에 배포됐으므로 이 날짜는 고치지 않는다 */
+const ORDER_NOTIFY_EFFECTIVE = "2026년 11월 29일";
+/** 판매자 주문 알림 수탁자를 네이버클라우드(SENS)로 바로잡은 정정분의 고지일 = 시행일(배포일). PM 11/29 결정(발송 대행사 변경), ORDER_NOTIFY_EFFECTIVE와 같은 규칙.
+ * 머지·배포가 늦어지면 배포일로 고치고 scripts/test-legal.mjs의 같은 날짜도 고친다 */
+const ORDER_NOTIFY_PROCESSOR_FIX_EFFECTIVE = "2026년 11월 29일";
 
 /** 처리방침 제3조 표에서 탈퇴 뒤에도 남는 행([정보, 보유 기간, 근거]). 처리방침 표와 계정 삭제 안내(DEV-423)가 같은 배열을 쓴다.
  * 처리방침 본문이다: 바꾸면 처리방침 시행일과 제14조 변경 이력도 고친다(안내에서만 다르게 쓸 말은 RETAINED_PERIOD_SHORT로). test-legal.mjs가 글자를 고정해 확인한다 */
@@ -180,6 +186,7 @@ export const privacyPolicy: LegalDoc = {
             "소통: 농가 소식방, 소비자와 농가의 1:1 채팅, 생산자·소비자의 farmclub 문의 대화방(운영팀 상담) 제공",
             "AI 안내: 농가가 켠 경우 채팅 질문에 대한 AI 안내 답변, 생산자의 상품 소개 초안·자료 분석",
             "생산자 입점 관리: 가입 신청 심사(전화·방문 확인), 상품 승인, 소비자 입금 안내용 계좌 표시",
+            "판매자 주문 알림: 생산자 가입 신청 때 입력한 연락처로 새 주문과 소비자의 입금 알림 발송(카카오 알림톡, 알림톡을 받을 수 없으면 문자)",
             "서비스 개선과 안정성: 이름·연락처·주소를 넣지 않은 이용 통계와 세션 녹화(제6조, 제10조)로 화면 사용 흐름 확인, 오류 확인, 부정 이용 방지",
             "(선택) 농가 소식·혜택 알림 발송",
           ],
@@ -311,9 +318,11 @@ export const privacyPolicy: LegalDoc = {
               ["Anthropic, PBC", "AI 안내 답변 생성(Claude)"],
               ["OpenRouter, Inc.", "생산자 상품 자료 분석용 AI 모델 호출 중계"],
               ["PostHog, Inc.", "이용 통계 분석(웹·앱)과 세션 녹화 분석(웹)"],
+              ["네이버클라우드 주식회사", "판매자(농가)에게 주문 알림 발송(카카오 알림톡, 알림톡을 받을 수 없으면 문자)"],
             ],
           },
         },
+        "네이버클라우드 주식회사(네이버 클라우드 플랫폼의 Simple & Easy Notification Service)에는 알림을 받을 판매자의 연락처(생산자 가입 신청 때 입력한 번호)와 알림 내용(농가명, 상품명·수량, 입금자명(제2조의 입금 코드), 입금 금액, 입금 기한)만 보내고, 주문의 받는 사람 이름·연락처·주소는 보내지 않습니다. 네이버클라우드 주식회사는 그 회사의 Simple & Easy Notification Service 이용약관에 따라 문자 발신 이력은 발신일부터 1년 동안, 이메일 등 인터넷 기반 메시지의 발송 요청·처리 결과 기록은 3개월 동안 보관합니다.",
         "위탁 업무나 수탁자가 바뀌면(오류 기록·AI 품질 확인 도구를 새로 쓰는 경우 포함) 이 처리방침을 고쳐 알립니다.",
       ],
     },
@@ -438,7 +447,9 @@ export const privacyPolicy: LegalDoc = {
         `${TOKEN_STORAGE_NOTICE_DATE} 변경: 제10조의 로그인 토큰 저장 위치에 iOS·Android 앱의 기기 보안 저장소(iOS 키체인, Android Keystore)를 더해 실제 동작에 맞췄습니다. 수집하는 항목과 동의를 받는 항목은 바뀌지 않아 다시 동의를 받지 않습니다.`,
         `${APP_ANALYTICS_EFFECTIVE} 변경: PostHog 이용 통계를 웹 화면뿐 아니라 앱 마켓에 정식 배포한 iOS·Android 앱에서도 보내도록 하고, 앱에서 보내는 항목(앱 버전, 앱 설치·열기·백그라운드 전환)과 앱의 거부 방법을 적었습니다(제2조·제6조·제10조). 앱에서는 세션 녹화를 하지 않습니다. 처리 근거(계약 이행)와 동의를 받는 항목은 바뀌지 않아 다시 동의를 받지 않습니다.`,
         `${ERROR_TRACKING_EFFECTIVE} 변경: 웹 화면과 앱에서 생긴 오류와 앱이 멈춘 시간을 서비스 안정성 확인을 위해 PostHog로 보내도록 하고, 그 항목(오류 종류와 코드 위치, 개인정보를 지운 오류 메시지, 멈춘 시간)을 적었습니다(제6조·제10조). 이용 목적(서비스 개선과 안정성)과 처리 근거(계약 이행), 동의를 받는 항목은 바뀌지 않아 다시 동의를 받지 않습니다.`,
-        `이 처리방침은 ${PRIVACY_EFFECTIVE}부터 시행합니다. 그 전 처리방침은 2026년 11월 13일부터 시행했고, ${POSTCODE_NOTICE_EFFECTIVE} 변경분(제2조 ‘우편번호 찾기’ 안내)은 ${POSTCODE_NOTICE_EFFECTIVE}부터, 2026년 11월 17일 변경분(제2조 입금자명)은 ${DEPOSIT_CODE_EFFECTIVE}부터 시행했습니다. ${TOKEN_STORAGE_NOTICE_DATE} 변경분(제10조 앱의 로그인 토큰 저장 위치)은 ${TOKEN_STORAGE_NOTICE_EFFECTIVE}부터 시행합니다. ${APP_ANALYTICS_EFFECTIVE} 변경분(앱 이용 통계)은 ${APP_ANALYTICS_EFFECTIVE}부터, ${ERROR_TRACKING_EFFECTIVE} 변경분(오류 기록)은 ${ERROR_TRACKING_EFFECTIVE}부터 시행합니다.`,
+        `${ORDER_NOTIFY_EFFECTIVE} 변경: 판매자(농가)에게 새 주문과 소비자의 입금 알림을 카카오 알림톡(받을 수 없으면 문자)으로 보내는 목적을 제1조에 더하고, 발송을 맡기는 솔라피 주식회사와 보내는 항목, 솔라피의 발송 내역 보관 기간을 제5조에 적었습니다. 수집하는 항목과 처리 근거(계약 이행), 동의를 받는 항목은 바뀌지 않아 다시 동의를 받지 않습니다.`,
+        `${ORDER_NOTIFY_PROCESSOR_FIX_EFFECTIVE} 정정: 판매자 주문 알림 발송을 맡기는 곳을 솔라피 주식회사에서 네이버클라우드 주식회사로 바꾸어 제5조의 수탁자와 발송 내역 보관 기간을 고쳤습니다. 주문 알림 발송을 아직 시작하지 않아 솔라피 주식회사에 개인정보를 보낸 적은 없습니다. 보내는 항목과 이용 목적, 동의를 받는 항목은 바뀌지 않아 다시 동의를 받지 않습니다.`,
+        `이 처리방침은 ${PRIVACY_EFFECTIVE}부터 시행합니다. 그 전 처리방침은 2026년 11월 13일부터 시행했고, ${POSTCODE_NOTICE_EFFECTIVE} 변경분(제2조 ‘우편번호 찾기’ 안내)은 ${POSTCODE_NOTICE_EFFECTIVE}부터, 2026년 11월 17일 변경분(제2조 입금자명)은 ${DEPOSIT_CODE_EFFECTIVE}부터 시행했습니다. ${TOKEN_STORAGE_NOTICE_DATE} 변경분(제10조 앱의 로그인 토큰 저장 위치)은 ${TOKEN_STORAGE_NOTICE_EFFECTIVE}부터 시행합니다. ${APP_ANALYTICS_EFFECTIVE} 변경분(앱 이용 통계)은 ${APP_ANALYTICS_EFFECTIVE}부터, ${ERROR_TRACKING_EFFECTIVE} 변경분(오류 기록)은 ${ERROR_TRACKING_EFFECTIVE}부터 시행합니다. ${ORDER_NOTIFY_EFFECTIVE} 변경분(판매자 주문 알림 발송 위탁)은 ${ORDER_NOTIFY_EFFECTIVE}부터, ${ORDER_NOTIFY_PROCESSOR_FIX_EFFECTIVE} 정정분(판매자 주문 알림 수탁자)은 ${ORDER_NOTIFY_PROCESSOR_FIX_EFFECTIVE}부터 시행합니다.`,
       ],
     },
   ],
