@@ -68,9 +68,9 @@ The Beta asks four questions. Each question comes from the definition in §1. Th
   - Telemetry: M1 (follow rate), M2 (time to follow) and M3 (engagement with farm news).
   - Interview questions I1 and I2.
 - **Success criteria:**
-  - At least **60%** of consumer testers who open a farm follow at least one farm.
-  - The median time from first opening a farm to following it is **under 3 minutes**.
-  - At least **half** of the followers react to a post or open the farm's news again on a later day.
+  - At least **40%** of consumer testers who open a farm follow at least one farm.
+  - The median time from first opening a farm to following it is **under 10 minutes**.
+  - At least **a third** of the followers react to a post or open the farm's news again on a later day.
 
 ### O2. Can a consumer go from interest to a reservation without help?
 
@@ -80,8 +80,8 @@ The Beta asks four questions. Each question comes from the definition in §1. Th
   - Database: order state.
   - Interview question I3.
 - **Success criteria:**
-  - At least **80%** of consumer testers who start checkout submit a reservation and report the transfer without asking us for help.
-  - The median time from opening the product to submitting the reservation is **under 5 minutes**.
+  - At least **70%** of consumer testers who start checkout submit a reservation and report the transfer without asking us for help.
+  - The median time from opening the product to submitting the reservation is **under 10 minutes**.
   - **Zero** cases where the consumer and the farmer see a different order state.
 
 ### O3. Does chat bring consumers closer to the farmer without overloading the farmer?
@@ -369,3 +369,4 @@ Every number on the poster shows its source, sample size and cut-off date. Synth
 | 2026-11-29 | Before submission: M13 (ANR) and M14 (native crashes) will come from Sentry in new store builds of both apps (due Dec 2, approval by Dec 5); the PostHog freeze measure stays for Alpha and as the fallback; Sentry added to the privacy plan (§5.5) | PostHog cannot detect ANR for apps outside Google Play, and ANR is a required item. Team decision on Nov 29; Hyun owns the builds |
 | 2026-11-29 | Before submission: §5.3 event properties renamed to the shipped names (via, followerCount, room, contentKind, aboutOrder, area, boundary) | DEV-492 implementation; property names that could hold text are blocked by the privacy test |
 | 2026-11-29 | Before submission: status updated for the day: both OneStore apps approved (farmer app on Android now uses the store app), PostHog live in the store apps, DEV-492 events added, server errors in PostHog (DEV-498); DEV-436 and DEV-492 owners corrected | Pre-submission review against the current state |
+| 2026-11-29 | Before submission: O1 and O2 targets lowered (follow rate 40%, time to follow under 10 min, returning followers a third, reservation completion 70%, time to reserve under 10 min). Alpha keeps both consumer and farmer tasks (§3) | PM review: the first targets were too strict for first-time users of a new app with a small tester group |
