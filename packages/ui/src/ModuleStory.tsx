@@ -290,6 +290,7 @@ export function ModuleStory({
   const summary = filled.find((module) => module.id === "summary");
   const showHero = !introHidden || editing?.revealedModuleId === "hero";
   const showSummary = !introHidden || editing?.revealedModuleId === "summary";
+  const introAccessory = !editing && sectionAccessory ? sectionAccessory("intro", ["hero", "summary"], "상품 소개") : null;
   const heroBody = hero && showHero ? <>
     {editing ? editing.photos(hero, hero.photos.map((photo, i) => <SourcePhoto key={i} uri={mediaUrl(photo.uri)} alt={photo.alt} />)) : hero.photos.map((photo, i) => <SourcePhoto key={i} uri={mediaUrl(photo.uri)} alt={photo.alt} />)}
     <View style={{ paddingHorizontal: tokens.space.gutter, paddingTop: 24, gap: 16 }}>
@@ -299,6 +300,7 @@ export function ModuleStory({
         return (
           <View key={text.fieldKey} style={showLabel ? { gap: 8 } : undefined}>
             {showLabel ? <ModuleSubheading>상품 소개</ModuleSubheading> : null}
+            {!editing && introAccessory && hero.texts.findIndex((t) => t.value.trim()) === i ? <View testID="intro-accessory" style={{ alignItems: "flex-end" }}>{introAccessory}</View> : null}
             {editing ? editing.text(hero, i, heroTextStyle(text.fieldKey)) : (
               <T center accessibilityRole={text.fieldKey === "name" ? "header" : "text"} style={heroTextStyle(text.fieldKey)}>
                 {text.value}
@@ -321,7 +323,7 @@ export function ModuleStory({
           style={{ paddingTop: 12, paddingBottom: 18 }}
         >
           {editing ? <View style={{ position: "absolute", right: tokens.space.gutter, top: 0, zIndex: 1 }}>{editing.sectionControl("intro", "상품 소개")}</View> : null}
-          {!editing && sectionAccessory ? <View style={{ paddingHorizontal: tokens.space.gutter, alignItems: "flex-end" }}>{sectionAccessory("intro", ["hero", "summary"], "상품 소개")}</View> : null}
+          {!editing && introAccessory && !(hero && showHero && hero.texts.some((t) => t.value.trim())) ? <View style={{ paddingHorizontal: tokens.space.gutter, alignItems: "flex-end" }}>{introAccessory}</View> : null}
           {showHero || showSummary ? (
             <>
               {hero && showHero ? (editing ? editing.wrap(hero, heroBody) : heroBody) : null}
