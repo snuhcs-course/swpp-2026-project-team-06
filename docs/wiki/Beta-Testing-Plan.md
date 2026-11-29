@@ -242,6 +242,7 @@ During Alpha, each core task is run once by a team member watching PostHog live.
 - Error messages are cleaned before they leave the device: emails and any number of 4 or more digits (phone, account, tracking or order numbers) are replaced, values after `?` in URLs are removed, and the message is cut to 200 characters. Console messages are not sent. The privacy policy lists these error records from Nov 29 (Articles 6 and 10).
 - Session replay hides every input field and every screen that shows personal data (`PRIVATE_PATHS`).
 - Telemetry runs only on the official domains, so team testing on preview addresses does not affect the numbers (DEV-125, DEV-236).
+- **Team and test accounts are left out of every metric.** The team's own user IDs, and seeded test accounts (`isTestAccount`), are listed in PostHog's "Filter out internal and test users" setting, and every insight has that filter on. Each team member adds their IDs before Alpha (DEV-500). The privacy policy says test-account records are left out of analysis (Article 6).
 - Testers agree to the analytics notice before testing. Interview notes record no personal details.
 - Chat questions used in the AI review (§6) are read only by the team. They are added to the evaluation set only after personal details are removed.
 
