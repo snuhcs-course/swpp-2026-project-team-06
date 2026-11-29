@@ -266,6 +266,24 @@ def test_AC_18_4_checks_again_right_before_sending(client, login, live):
     assert {r.skip_reason for r in rows(a) + rows(b)} == {"test_account"}
 
 
+def test_AC_18_4_ops_tester_farm_is_not_skipped(client, login, live):
+    """운영 검증 실계정(`ops_tester`, 테스트 계정 아님) 농가는 넣을 때도 보내기 직전에도 보낸다."""
+    consumer = login("u-seojun")
+    with get_sessionmaker()() as db, db.begin():
+        db.execute(
+            update(User).where(User.id == "u-kang").values(ops_tester=True, is_test_account=False)
+        )
+    oid = waiting(client, consumer)["orderId"]
+    [row] = rows(oid)
+    assert (row.status, row.skip_reason) == ("PENDING", None)
+
+    sender = FakeSender()
+    worker.run_once(sender)
+    assert len(sender.sent) == 1
+    [row] = rows(oid)
+    assert (row.status, row.skip_reason) == ("SENT", None)
+
+
 def test_AC_18_4_unapproved_farm_at_send_time_is_skipped(client, login, live):
     consumer = login("u-seojun")
     oid = waiting(client, consumer)["orderId"]
