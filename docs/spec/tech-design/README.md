@@ -172,6 +172,12 @@ PRD 4장 지표를 계산하는 데 필요한 이벤트다. 이벤트 속성에 
 | `producer_reply_sent` | 생산자 채팅 답장 전송 성공, ‘답이 맞아요’ 성공(속성: kind. 본문·소비자 ID 없음, farmclub 문의방 제외) | 파일럿: 전달 질문 응대(참고) |
 | `form_error_shown` | 생산자 앱 화면 검사·서버 검증 오류 안내가 보일 때(속성: screen, code. 안내 글자 없음) | 파일럿: 오류 안내 횟수와 위치 |
 | `app_not_responding` | 두 앱(iOS·Android)에서 앱이 앞에 있는 동안 JS 스레드가 5초 이상 멈췄다가 풀릴 때 한 번(속성: blockedMs. 백그라운드 시간은 세지 않음, DEV-496) | ANR rate |
+| `farm_viewed` | 소비자 앱에서 농가 방(`/farms/<id>`·`/news/<id>`)을 처음 불러왔을 때(속성: farmId, via=farm_page·news_room, DEV-492) | 팔로우까지 걸린 시간, 농가 보기 → 팔로우 전환 |
+| `farm_followed` | 팔로우 성공(속성: farmId, via=farm_page·news_room·order_done, followerCount=팔로우 뒤 팔로워 수, DEV-492) | 팔로우 수, 팔로우까지 걸린 시간 |
+| `farm_unfollowed` | 팔로우 끊기 성공(속성: farmId, via, DEV-492) | 팔로우 유지 |
+| `consumer_message_sent` | 소비자가 농가 1:1 대화(room=direct) 또는 소식방(room=news)에 메시지를 보낸 뒤(속성: farmId, room, contentKind=text·photo·sticker, aboutOrder. 글자는 보내지 않음, DEV-492) | 농가와의 대화, 채팅 이용 |
+| `post_reacted` | 소식에 반응(좋아요)을 누른 뒤(속성: farmId, DEV-492) | 소식 반응 |
+| `app_error_shown` | 두 앱에서 화면 오류 안내(ScreenError)가 뜰 때 한 번(속성: area=주소 첫 칸 묶음, boundary=screen·root. 오류 내용은 `$exception`, DEV-492) | 오류 안내 비율 |
 | `$exception` | 잡히지 않은 JS 예외·Promise 거부(PostHog 오류 추적이 보냄, 웹·앱. 앱을 죽인 예외는 다음 실행 때 보냄. 메시지의 이메일·4자리 이상 숫자·URL 쿼리는 지우고 200자로 자름, DEV-496) | Crash report |
 | `$exception` (server) | 서버의 예상 못 한 오류(500)를 서버가 직접 보냄(`source=server`, distinct_id 고정 `server`). 속성: `$exception_list`(type, 정리한 메시지, 스택의 파일·함수·줄), `$exception_level=error`, 경로 템플릿 `route`(예: `/api/orders/{order_id}`, 쿼리 없음), `method`. 요청 본문·헤더·쿠키·쿼리 값·소스 줄·지역 변수는 보내지 않음. 메시지는 첫 줄만, SQLAlchemy `[SQL: …]`·`[parameters: …]` 앞까지 자른 뒤 앱과 같은 규칙으로 정리. `POSTHOG_PROJECT_API_KEY`가 비면 안 보냄(DEV-498) | Crash report |
 
