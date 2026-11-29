@@ -39,8 +39,9 @@ export function canEditBatch(
     (!!drafts.length ||
       (!!runs[0] &&
         (!runs[0].inputs?.length ||
-          // DEV-452: photos found inside documents are results of the run, not new inputs.
-          (runs[0].inputs.length === batch.sources.filter((s) => !s.placement?.extracted).length &&
+          // DEV-452: photos found inside documents are results of the run, not new inputs. A photo added
+          // after the run does not change the text either; hiding the page for it lost the page (PM preview 11/29).
+          (runs[0].inputs.length === batch.sources.filter((s) => !s.placement?.extracted && (!s.originalPhoto || runs[0].inputs!.some((i) => i.id === s.id))).length &&
             runs[0].inputs.every((i) =>
               batch.sources.some(
                 (s) =>

@@ -51,3 +51,12 @@ test('DEV-452 AC-SRC-5: failed PDF pages and skipped page count identify the nee
   const text=JSON.stringify(tree);
   assert.match(text,/farm.pdf/);assert.match(text,/21쪽/);assert.match(text,/3/);assert.match(text,/PDF를 나눠/);assert.match(text,/글자 읽기가 끝나지/);
 });
+test('DEV-452 PM preview 11/29: a photo added after the run keeps the page; new material does not', () => {
+  const doc = { id: 'doc', revision: 1, description: '', originalPhoto: false, status: 'PREPARED' };
+  const photo = { id: 'photo', revision: 1, description: '', originalPhoto: true, status: 'PREPARED' };
+  const run = { status: 'SUCCEEDED', inputs: [{ id: 'doc', revision: 1, description: '' }], items: [{ assetId: 'doc', revision: 1 }] };
+  const review = { editorFields: [{ status: 'ready', field: { value: '달아요', photoAssetIds: [] } }] };
+  assert.equal(helpers.canEditBatch({ sources: [doc] }, [run], [], review, undefined), true);
+  assert.equal(helpers.canEditBatch({ sources: [doc, photo] }, [run], [], review, undefined), true);
+  assert.equal(helpers.canEditBatch({ sources: [doc, { ...doc, id: 'doc2' }] }, [run], [], review, undefined), false);
+});
