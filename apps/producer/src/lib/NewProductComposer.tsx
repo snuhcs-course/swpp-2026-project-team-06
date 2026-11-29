@@ -856,7 +856,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   // 그 밖(판매 종료): 읽기 전용(결정 10, C-11)
   const preSale = !product || isPreSale(product);
   const live = !!product && isLive(product.status);
-  const readOnly = !!product && !preSale && !live;
+  // DEV-452: a combined-setup product waiting for approval shows its page read-only (no check buttons, no edits).
+  const underReview = combinedSetup && product?.status === "PENDING_APPROVAL";
+  const readOnly = !!product && ((!preSale && !live) || underReview);
   const editKey = (f: ProductForm | null, t: Terms | null) => JSON.stringify([f, t ? termsKey(t) : null]);
   const productDirty = live
     ? !!form && editKey(form, terms) !== savedKey.current
@@ -1976,7 +1978,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   const pagePreview = buyerPreview || combinedSetup;
   const combinedEdit = false; // the old in-page combined editor was replaced by sheets (DEV-452 11/27)
   // DEV-452: review controls on the generated page (hidden in the pure buyer preview and while generating).
-  const reviewChrome = combinedSetup && !buyerPreview && !working && !!product;
+  const reviewChrome = combinedSetup && !underReview && !buyerPreview && !working && !!product;
   useEffect(() => {
     if (!combinedSetup || !batch || !target || !review?.sourceCopyEnabled) return;
     let alive = true;
@@ -2061,7 +2063,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden testID="closed-warning-icon">
                   <Icon name="warning" size={20} color={tokens.color.error} />
                 </View>
-                <T weight="semibold">판매가 끝난 상품이라 고칠 수 없어요.</T>
+                <T weight="semibold">{underReview ? "심사 중이라 고칠 수 없어요." : "판매가 끝난 상품이라 고칠 수 없어요."}</T>
               </View>
               <T variant="sub" muted>
                 상품명·사진·상세와 판매 조건은 그대로 보여요.
