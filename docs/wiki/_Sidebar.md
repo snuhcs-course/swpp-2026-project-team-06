@@ -12,6 +12,7 @@
 **Technical depth**
 - [[AI Customer Support|AI-Customer-Support]]
 - [[Source Analysis|Source-Analysis]]
+- [[Order Notifications|Order-Notifications]]
 
 **Process**
 - [[AI Collaboration Report – Iteration 1|AI-Collaboration-Report-–-Iteration-1]]
@@ -21,3 +22,4 @@
 - [[AI Collaboration Report – Iteration 4|AI-Collaboration-Report---Iteration-4]]
   - [[Member evidence and selected inputs|AI-Collaboration-Report---Iteration-4---Evidence]]
 - [[Meeting Logs|Meeting-Logs]]
+- [Collaboration map](https://docs.farmclub.kr/collaboration/) (team workflow and review rules)
