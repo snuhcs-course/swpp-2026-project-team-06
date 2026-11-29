@@ -17,6 +17,7 @@ from app.source_analysis.review_prompts import prompts_for
 from app.source_analysis.source_options import assemble_options
 from app.source_analysis.source_reflow import reflow_prose
 from app.source_analysis.text_safety import (
+    SAFETY_LISTS,
     SAFETY_LISTS_HASH,
     has_health_claim,
     has_health_words,
@@ -649,6 +650,58 @@ def _fragment(text, target_name):
     )
 
 
+# PM preview 11/29: skipped lines from shop pages and unrelated documents are never offered.
+_OFFTOPIC = re.compile(
+    r"카드|할부|무이자|마일리지|적립|포인트|회원|비밀번호|로그인|아이디|장바구니|바로\s*구매|"
+    r"구매하기|상품\s*후기|상품\s*문의|고객\s*센터|상담\s*시간|카카오\s*채널|통관|관세|관부가세|"
+    r"구매\s*대행|해외\s*배송|주민\s*등록|외국인\s*등록|개인\s*정보|실명|신청인|서명|법률|법령|"
+    r"시행령|시행규칙|제\s*\d+\s*조|별표|원본\s*보기|확대|축소|자세히|저작권|copyright|"
+    r"사업자\s*등록|통신\s*판매|임대차|부동산|주택|채용|위원회|건축물|근린\s*생활|지방\s*자치|"
+    # 상품정보제공고시 labels and claim procedures of a shop page
+    r"수입자|제조\s*연월일|소비\s*기한|품질\s*유지\s*기한|포장\s*단위별|표시\s*사항|부호\s*체계|"
+    r"정보\s*제공\s*고시|파손|훼손|송장|사고\s*원인|변질",
+    re.IGNORECASE,
+)
+_HANGUL = re.compile(r"[가-힣]")
+# A run is offered only when it is about the product or the farm.
+_PRODUCT_WORDS = re.compile(
+    r"귤|감귤|만감|과일|열매|과즙|과육|당도|브릭스|brix|맛|달콤|달달|새콤|상큼|향긋|껍질|알맹이|"
+    r"씨앗|수확|재배|농장|농사|밭|농부|농가|농업|나무|꽃|하우스|노지|제주|서귀포|포장|박스|상자|"
+    r"보관|냉장|선물|가정용|선물용|아버지|어머니|부모님|가족|귀농|귀촌|마을|봄|여름|가을|겨울|제철|\d\s*월|\d\s*(?:kg|㎏|키로|과)",
+    re.IGNORECASE,
+)
+_TITLE_LINE = re.compile(r"^\s*[-=~*]+.*[-=~*]+\s*$|\?\s*$|안내\s*$")
+
+
+_DATE_ONLY = re.compile(r"^\s*\d{4}\s*[년.\-/]\s*\d{1,2}\s*[월.\-/]\s*\d{1,2}\s*일?\s*$")
+
+
+def _offtopic(text):
+    """Shop or document chrome (payment, membership, customs, law references, product-notice
+    labels, claim steps), a bare date, or a line without any Korean ("Seoseong-ro"): not owner
+    material even when the extraction skipped it."""
+    return bool(_OFFTOPIC.search(text) or _DATE_ONLY.search(text)) or not _HANGUL.search(text)
+
+
+def _about_product(value, target_name):
+    names = [n for n in [re.sub(r"\s+", "", target_name or "")] if len(n) >= 2]
+    names += SAFETY_LISTS["cultivars"]
+    compact = re.sub(r"\s+", "", value)
+    return bool(_PRODUCT_WORDS.search(value)) or any(n in compact for n in names)
+
+
+def _title_only(lines):
+    """A lone short marked title ("- 감귤이 맛있는 이유 -", "카라향은 어떤 맛일까요?"): asked
+    alone it means nothing (PM preview 11/29). A line with a number ("한 상자 3개입") is a
+    fact, not a title."""
+    if len(lines) != 1:
+        return False
+    text = lines[0]["text"].strip()
+    short = len(_compact(text)) <= 25 and not re.search(r"\d", text)
+    # Only a marked title: an unmarked short phrase ("탱글탱글하고 당도 높은") can be a fact.
+    return short and bool(_TITLE_LINE.search(text))
+
+
 def _uncovered_lines(read_lines, candidates, versions, target_name=""):
     """Read lines that no candidate's evidence covers (DEV-452 completeness step 2).
 
@@ -673,6 +726,7 @@ def _uncovered_lines(read_lines, candidates, versions, target_name=""):
             or line["sanitizationVersion"] != source["sanitizationVersion"]
             or (line["sourceId"], line["page"], line["spanId"]) in cited
             or _fragment(text, target_name)
+            or _offtopic(text)
             or any(marker in text for marker in _UNREADABLE)
             or any(key in quote for quote in quotes.get(line["sourceId"], ()))
             or key in seen
@@ -724,7 +778,7 @@ def _uncovered_runs(lines, position, read_lines, target_name):
             and last["lines"][-1]["sourceId"] == line["sourceId"]
             and last["lines"][-1]["page"] == line["page"]
             and all(
-                _fragment(between["text"], target_name)
+                (_fragment(between["text"], target_name) or _offtopic(between["text"]))
                 and between["sourceId"] == line["sourceId"]
                 and between["page"] == line["page"]
                 for between in read_lines[last["end"] + 1 : at]
@@ -751,9 +805,25 @@ def _with_uncovered(passages, lines, read_lines, target_id, target_count, target
         return min(found) if found else None
 
     placed = [(where(p), p) for p in passages]
+    cited = {
+        (ref["sourceId"], ref["page"], sid)
+        for p in passages
+        if not p.get("uncovered")
+        for ref in p["evidence"]
+        for sid in ref.get("spanIds") or []
+    }
     extra = []
     for run in _uncovered_runs(lines, position, read_lines, target_name):
         at, line = run["at"], run["lines"][0]
+        raw_text = "\n".join(entry["text"] for entry in run["lines"])
+        # About the product by its own words, or right next to extracted product text.
+        beside = any(
+            0 <= i < len(read_lines)
+            and (read_lines[i]["sourceId"], read_lines[i]["page"], read_lines[i]["spanId"]) in cited
+            for i in (run["at"] - 1, run["end"] + 1)
+        )
+        if not (beside or _about_product(raw_text, target_name)) or _title_only(run["lines"]):
+            continue
         span_ids = [entry["spanId"] for entry in run["lines"]]
         before = [
             (i, p)

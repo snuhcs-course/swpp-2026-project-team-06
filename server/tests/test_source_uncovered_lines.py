@@ -102,7 +102,7 @@ def test_AC_SRC_3_adjacent_uncovered_lines_are_one_question_and_a_covered_line_s
     texts = (
         "귤밭은 바닷가 언덕에 있습니다.",
         "바람이 잘 통해 껍질이 단단합니다.",
-        "아침 이슬이 마르면 하나씩 땁니다.",
+        "아침 이슬이 마르면 귤을 하나씩 땁니다.",
     )
     result = plan([], lines(*texts))
     added = uncovered(result)
@@ -117,7 +117,10 @@ def test_AC_SRC_3_adjacent_uncovered_lines_are_one_question_and_a_covered_line_s
 
 
 def test_AC_SRC_3_short_fragments_without_digits_are_not_offered_and_do_not_end_a_run():
-    first, second = "귤밭은 바닷가 언덕에 있습니다.", "아침 이슬이 마르면 하나씩 땁니다."
+    first, second = (
+        "귤밭은 바닷가 언덕에 있습니다.",
+        "아침 이슬이 마르면 귤을 하나씩 땁니다.",
+    )
     fragment = "새콤달콤한맛"  # 6 characters, no digit
     with_digit = "3kg 박스"  # 6 characters with a digit
     assert uncovered(plan([], lines(fragment))) == []
@@ -135,7 +138,7 @@ def test_AC_SRC_3_a_rule_line_stands_alone_so_its_neighbours_still_reach_the_own
     texts = (
         "귤밭은 바닷가 언덕에 있습니다.",
         "올해 감귤 판매는 종료되었습니다.",
-        "아침 이슬이 마르면 하나씩 땁니다.",
+        "아침 이슬이 마르면 귤을 하나씩 땁니다.",
     )
     added = uncovered(plan([], lines(*texts)))
     assert [p["originalValue"] for p in added] == list(texts)
@@ -212,8 +215,8 @@ def test_AC_SRC_3_setup_inputs_win_and_a_price_removed_line_still_waits_for_the_
     option = by_text[read[0]["text"]]
     assert option["priceRemoved"] is True and "32,000" not in option["value"]
     assert option["status"] == "PENDING" and option["reviewPending"] is True
-    fee = by_text["무료배송"]
-    assert fee["status"] == "EXCLUDED" and fee["inputPreferred"] == "PRICE"
+    # A bare fee line names nothing about the product: not offered (PM preview 11/29).
+    assert "무료배송" not in by_text
     # No passage of an uncovered line is on the page without a pending review.
     assert all(
         p["reviewPending"] or not p["includedInDraft"]
@@ -286,12 +289,10 @@ def test_AC_SRC_3_service_shows_lines_extraction_left_out(client, login, monkeyp
     url = f"{PREFIX}/{batch['id']}/source-copy"
     state = client.get(url, headers=headers, params={"targetId": target_id}).json()
     added = [p for p in state["plan"]["passages"] if p.get("uncovered")]
-    assert [p["value"] for p in added] == [extra, "문의 010-1234-5678"]  # heading not added
+    # Heading not added; a contact line is not about the product (PM preview 11/29).
+    assert [p["value"] for p in added] == [extra]
     assert added[0]["reviewPending"] is True and added[0]["includedInDraft"] is True
-    # An unmasked contact line keeps the privacy rule: blocked and off the draft.
-    assert added[1]["status"] == "BLOCKED" and added[1]["includedInDraft"] is False
-    assert "PRIVATE_VALUE" in added[1]["reasonCodes"]["SAFETY"]
-    assert state["plan"]["summary"]["uncoveredLines"] == 2
+    assert state["plan"]["summary"]["uncoveredLines"] == 1
 
     enabled = client.post(
         f"{url}/enable", headers=key(headers), json={"reviewVersion": state["reviewVersion"]}
@@ -314,3 +315,43 @@ def test_AC_SRC_3_service_shows_lines_extraction_left_out(client, login, monkeyp
     state = client.get(url, headers=headers, params={"targetId": target_id}).json()
     kept = next(p for p in state["plan"]["passages"] if p.get("uncovered"))
     assert kept["status"] == "READY" and kept["reviewPending"] is False
+
+
+def test_AC_SRC_3_shop_and_document_lines_the_extraction_skipped_are_never_offered():
+    # PM preview 11/29 (invented lines of the same kinds).
+    chrome = (
+        "삼성카드 3~12개월 무이자 할부",
+        "회원님의 비밀번호를 주기적으로 변경해 주세요.",
+        "해외 구매대행 상품은 통관 날짜에 따라 관세가 붙습니다.",
+        "「주택임대차보호법」 제3조에 따라 신고해야 합니다.",
+        "Jungang-ro 12beon-gil",
+    )
+    for text in chrome:
+        assert uncovered(plan([], lines(text))) == [], text
+    # A run with no product words, away from any extracted text, is not offered either.
+    assert uncovered(plan([], lines("신청서는 주민센터에 비치되어 있습니다 참고 바랍니다."))) == []
+
+
+def test_AC_SRC_3_a_skipped_line_beside_extracted_text_is_offered_without_product_words():
+    texts = ("제주 감귤은 껍질이 얇습니다.", "아침마다 하나씩 손으로 땁니다.")
+    result = plan([candidate("c0", "s0", texts[0])], lines(*texts))
+    assert [p["value"] for p in uncovered(result)] == [texts[1]]
+    # Shop chrome between two product lines is dropped like a fragment and keeps them together.
+    run = uncovered(
+        plan(
+            [],
+            lines(
+                "귤밭은 바닷가에 있습니다.", "적립금 500원", "아침마다 귤을 하나씩 손으로 땁니다."
+            ),
+        )
+    )
+    assert [p["value"] for p in run] == [
+        "귤밭은 바닷가에 있습니다.\n아침마다 귤을 하나씩 손으로 땁니다."
+    ]
+
+
+def test_AC_SRC_3_a_lone_title_whose_explanation_was_extracted_is_not_asked():
+    texts = ("- 감귤이 맛있는 이유 -", "해풍을 맞고 자라 달콤합니다.")
+    result = plan([candidate("c1", "s1", texts[1])], lines(*texts))
+    assert uncovered(result) == []
+    assert [p["value"] for p in uncovered(plan([], lines("한 상자 3개입")))] == ["한 상자 3개입"]
