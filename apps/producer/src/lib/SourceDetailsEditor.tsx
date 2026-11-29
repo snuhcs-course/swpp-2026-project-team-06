@@ -660,7 +660,8 @@ export function SourceDetailsEditor({
               beforeMutation={() => saveRef.current?.() ?? Promise.resolve(false)}
               onReload={async () => { sourceCopyRefresh.current = true; await onReload(); }} onBusy={(value) => { setCopyBusy(value); onBusy(value); }} />
           ) : undefined}
-          details={(id) => (
+          // DEV-452 (PM 11/29): the value picker means nothing for a combined-setup product.
+          details={combined ? undefined : (id) => (
             <View style={{ gap: 8 }}>
               {entries
                 .filter(
@@ -802,7 +803,7 @@ export function SourceDetailsEditor({
       ))}
       {batch.targets.map((target) => canvas(target, { preview }))}
       {editSection ? (
-        <Sheet visible onClose={() => { if (!busy) onCloseSection?.(); }} title={`${editSection.title} ${editSection.add ? "추가" : "고치기"}`}>
+        <Sheet visible onClose={() => { if (!busy) onCloseSection?.(); }} title={`${editSection.title} ${editSection.add ? "추가" : "문단 직접 고치기"}`}>
           <View style={{ gap: 12 }}>
             {batch.targets.map((target) => canvas(target, { preview: false, only: editSection.moduleIds, add: editSection.add, illustration: editSection.illustration }))}
             <Button
