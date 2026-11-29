@@ -499,6 +499,17 @@ _PRICE = re.compile(
 _WEIGHT = re.compile(r"\d+(?:\.\d+)?\s*(?:kg|㎏|키로|킬로|g)(?![a-z])", re.IGNORECASE)
 
 
+_COUNT_LINE = re.compile(
+    r"^\s*(?:수\s*량\s*[:：]?\s*)?(?:약\s*)?\d+(?:\s*[~\-–]\s*\d+)?\s*(?:과|개|알)\s*(?:내외|정도)?\s*$"
+)
+_NOTE_COUNT = re.compile(r"\d+(?:\s*[~\-–]\s*\d+)?\s*(?:과|개|알)")
+
+
+def _kg(token):
+    number = float(re.match(r"\d+(?:\.\d+)?", token).group(0))
+    return number / 1000 if re.search(r"(?<!k)g$", token.lower()) else number
+
+
 def weight_conflict(value, input_weights):
     """The text names a box weight that is not among the producer's sale options.
 
@@ -927,6 +938,7 @@ def build_plan(
     input_labels=(),
     input_months=(),
     read_lines=(),
+    input_counts=(),
 ):
     """Return private source wording plus separately version-bound public-review items.
 
@@ -947,6 +959,7 @@ def build_plan(
             input_labels,
             input_months,
             read_lines,
+            input_counts,
         )
     except SourcePlanError:
         raise
@@ -965,6 +978,7 @@ def _build(
     input_labels=(),
     input_months=(),
     read_lines=(),
+    input_counts=(),
 ):
     if (
         not isinstance(target, dict)
@@ -1162,8 +1176,14 @@ def _build(
             for p in parts
         ):
             acknowledged.update(p["id"] for p in parts)
+    last_weight = None
     for passage in passages:
         reasons = passage["reasonCodes"]
+        count_line = _COUNT_LINE.match(passage["value"])
+        if not count_line:
+            found = _WEIGHT.search(passage["value"])
+            if found:
+                last_weight = _kg(found.group(0))
         if any(
             sentence_counts[s.strip()] > 1
             for s in _SENTENCE.split(passage["value"])
@@ -1272,6 +1292,18 @@ def _build(
             continue
         elif "SALE_ENDED" in reasons["OWNER_CONFIRMATION"]:
             # DEV-452 QA 11/28: a past sale's closing notice starts off the page (see _SALE_ENDED).
+            passage["status"] = "EXCLUDED"
+            passage["queueKinds"] = []
+            continue
+        elif (
+            count_line
+            and last_weight is not None
+            and any(abs(last_weight - w) < 1e-6 for w in input_counts)
+        ):
+            # PM preview round 2 (11/30): the fruit count the owner entered for this weight in the
+            # setup (option note) replaces the material's count line; the line stays listed as
+            # removed and can be put back. Without a setup count the material line stays.
+            passage["inputPreferred"] = "COUNT"
             passage["status"] = "EXCLUDED"
             passage["queueKinds"] = []
             continue

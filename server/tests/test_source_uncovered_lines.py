@@ -355,3 +355,25 @@ def test_AC_SRC_3_a_lone_title_whose_explanation_was_extracted_is_not_asked():
     result = plan([candidate("c1", "s1", texts[1])], lines(*texts))
     assert uncovered(result) == []
     assert [p["value"] for p in uncovered(plan([], lines("한 상자 3개입")))] == ["한 상자 3개입"]
+
+
+def test_AC_SRC_3_setup_fruit_count_replaces_the_material_count_line_for_that_weight():
+    """PM preview round 2 (11/30): a count entered in the option note wins; no note keeps it."""
+    read = lines("선물용 3kg", "수 량 : 12~22과", "선물용 5kg", "수 량 : 8~11과")
+    kwargs = {"input_weights": (3.0, 5.0), "input_labels": ("3kg", "5kg")}
+    candidates = [candidate("c0", "x0", "상자 구성 안내", "composition")]
+    result = plan(candidates, read, input_counts=(5.0,), **kwargs)
+    by_text = {p["originalValue"]: p for p in uncovered(result)}
+    three, five = by_text["수 량 : 12~22과"], by_text["수 량 : 8~11과"]
+    assert five["status"] == "EXCLUDED" and five["inputPreferred"] == "COUNT"
+    assert five["includedInDraft"] is False and five["queueKinds"] == []
+    assert three["status"] != "EXCLUDED" and "inputPreferred" not in three
+    none = {p["originalValue"]: p for p in uncovered(plan(candidates, read, **kwargs))}
+    assert none["수 량 : 8~11과"]["status"] != "EXCLUDED"
+
+
+def test_AC_SRC_3_setup_count_helper_reads_option_notes():
+    from app.source_analysis.source_preserving import _NOTE_COUNT
+
+    assert _NOTE_COUNT.search("8~11과") and _NOTE_COUNT.search("약 12개")
+    assert not _NOTE_COUNT.search("선물용 포장")

@@ -63,6 +63,18 @@ def input_weights(db, target):
     return tuple(float(o["weightKg"]) for o in options if o.get("weightKg"))
 
 
+def input_counts(db, target):
+    """Box weights (kg) whose setup option note carries a fruit count, e.g. "8~11과" (round 2)."""
+    from app.source_analysis.source_preserving import _NOTE_COUNT
+
+    options = _setup_terms(db, target).get("options") or []
+    return tuple(
+        float(o["weightKg"])
+        for o in options
+        if o.get("weightKg") and _NOTE_COUNT.search(o.get("note") or "")
+    )
+
+
 def _setup_terms(db, target):
     from app.source_analysis.models import ProductWorkspace
 
@@ -184,6 +196,7 @@ def baseline_plan(db, batch, target_id, *, choices=None):
         "input_weights": input_weights(db, target),
         "input_labels": input_labels(db, target),
         "input_months": input_months(db, target),
+        "input_counts": input_counts(db, target),
         "read_lines": read_lines(db, sources),
     }
     candidates = payload(list(inventory.values()))
@@ -508,9 +521,7 @@ def restricted_text(texts, target_name):
         if not codes:
             continue
         sentences = [s for s in re.split(r"(?<=[.!?。])\s+|\n+", value) if s.strip()]
-        hit = next(
-            (s for s in sentences if _blocked.intersection(_safety(s, target_name))), value
-        )
+        hit = next((s for s in sentences if _blocked.intersection(_safety(s, target_name))), value)
         shown = re.sub(r"\s+", " ", scrub(hit)).strip()
         if len(shown) > 40:
             shown = shown[:40].rstrip() + "…"
