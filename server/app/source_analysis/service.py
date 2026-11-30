@@ -313,6 +313,23 @@ def patch_asset(db, row, source, body):
 
 # Where the owner may put a photo by hand (the representative uses its own route).
 PLACEABLE_PHOTO_FIELDS = ("sizePhoto", "crossSectionPhoto", "packagePhoto", "farmPhotos")
+# Most photos one page uses: the representative plus photos placed in sections (PM 12/01).
+MAX_PAGE_PHOTOS = 12
+PAGE_PHOTO_LIMIT_MESSAGE = (
+    f"사진은 페이지에 {MAX_PAGE_PHOTOS}장까지 넣을 수 있어요. 다른 사진을 뺀 뒤 넣어 주세요."
+)
+
+
+def page_photo_count(db, row, target):
+    """Photos the page of `target` uses now (same rule as the app's photosInUse)."""
+    return sum(
+        1
+        for a in db.scalars(select(Asset).where(Asset.batch_id == row.id, Asset.deleted.is_(False)))
+        if a.original_photo
+        and a.status == "PREPARED"
+        and (a.common or target["id"] in (a.target_ids or []))
+        and ((a.placement or {}).get("fieldKey") or a.id == target.get("representativeAssetId"))
+    )
 
 
 def confirm_extracted(db, row, source, revision, field_key=None):
@@ -329,6 +346,9 @@ def confirm_extracted(db, row, source, revision, field_key=None):
         raise invalid({"fieldKey": "사진을 넣을 곳을 다시 골라 주세요."})
     placement = {**source.placement, "extracted": {**extracted, "confirmed": True}}
     if field_key:
+        owners_now = [t for t in row.targets if source.common or t["id"] in source.target_ids]
+        if any(page_photo_count(db, row, t) >= MAX_PAGE_PHOTOS for t in owners_now):
+            raise invalid({"photos": PAGE_PHOTO_LIMIT_MESSAGE}, PAGE_PHOTO_LIMIT_MESSAGE)
         placement = {**placement, "revision": source.revision, "fieldKey": field_key}
         # A slot the owner already saved with photos ignores placements (editor.py), so add it there too.
         owners = {t["id"] for t in row.targets if source.common or t["id"] in source.target_ids}

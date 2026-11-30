@@ -678,3 +678,28 @@ def test_AC_SRC_photo_placing_into_a_saved_slot_adds_the_photo_there(client, log
     review = client.get(f"{PREFIX}/{batch['id']}/review", headers=h).json()
     package = next(f["field"] for f in review["editorFields"] if f["field"]["fieldKey"] == "packagePhoto")
     assert package["photoAssetIds"] == [kept["id"], new["id"]]
+
+
+def test_AC_SRC_photo_a_page_takes_at_most_the_photo_limit(client, login, source_settings, monkeypatch):  # noqa: F811
+    # DEV-452 (PM 12/01): a page uses at most 12 photos; the limit is lowered here to keep the test small.
+    from app.source_analysis import service
+
+    monkeypatch.setattr(service, "MAX_PAGE_PHOTOS", 3)
+    h = login("u-kang")
+    batch = create(client, h)
+    source = upload(client, h, batch)
+    _extract(batch["id"], source["id"], [_page(photo(seed=1), photo(seed=2), photo(seed=3), photo(seed=4))])
+    before = client.get(f"{PREFIX}/{batch['id']}", headers=h).json()
+    rep = before["targets"][0]["representativeAssetId"]
+    unused = [s for s in before["sources"] if s["placement"].get("extracted") and s["id"] != rep and not s["placement"].get("fieldKey")]
+    def place(s):
+        return client.post(
+            f"{PREFIX}/{batch['id']}/sources/{s['id']}/confirm-extracted?version={s['revision']}&fieldKey=farmPhotos",
+            headers=h,
+        )
+    in_use = len(before["sources"]) - 1 - len(unused)  # the document itself is not a photo
+    assert in_use == 2
+    assert place(unused[0]).status_code == 200  # 3 in use: the limit
+    refused = place(unused[1])
+    assert refused.status_code == 400, refused.text
+    assert "12장까지" in refused.json()["details"]["fields"]["photos"]
