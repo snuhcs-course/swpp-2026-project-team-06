@@ -679,7 +679,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   >(null);
   const router = useRouter(),
     navigation = useNavigation(),
-    { batchId, notice: openNotice, terms: termsParam, from } = useLocalSearchParams<{ batchId?: string; notice?: string; terms?: string; from?: string }>();
+    { batchId, notice: openNotice, terms: termsParam, from, view: viewParam } = useLocalSearchParams<{ batchId?: string; notice?: string; terms?: string; from?: string; view?: string }>();
   const combinedSetup = from === "setup";
   // DEV-452 (PM 11/27 redesign): the generated page is shown as buyers see it; fixing happens in sheets.
   const [nameNoticeOff, setNameNoticeOff] = useState("");
@@ -741,7 +741,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
     setValidationFields(Object.fromEntries(Object.entries(fields ?? {}).map(([k, v]) => [k.replace(/^fields\./, ""), v])));
   const clearValidation = (key: string) => { if (validationFields[key]) setError(null); setValidationFields(old => { if (!old[key]) return old; const next = { ...old }; delete next[key]; return next; }); };
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [buyerPreview, setBuyerPreview] = useState(false);
+  // DEV-452 (round 4): opening a product under review from its card shows only the buyer preview; 상품 수정 opens the editable page.
+  const viewOnly = from === "setup" && viewParam === "1";
+  const [buyerPreview, setBuyerPreview] = useState(viewOnly);
   const [startError, setStartError] = useState("");
   const [farmName, setFarmName] = useState("");
   useEffect(() => {
@@ -1116,11 +1118,13 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
     if (!alive.current || (!force && productDirtyRef.current)) return;
     const shown = withDraft(p, view?.draft ?? null);
     const setupView = combinedSetup ? await productWorkspace.open(productId, newIdempotencyKey()) : null;
+    // DEV-452 (round 4): the setup answers seed the sale terms only before the first request; once submitted the product's own terms win
+    // (setup row/option ids differ from the product's, so using them showed a change nobody made).
     const savedTerms = setupView?.snapshot.setupInputs?.terms;
     const setupKg = setupView?.snapshot.setupInputs?.requestedKg;
     setSetupGrams(setupKg ? Math.round(setupKg * 1000) : null);
     const f = toForm(shown),
-      t = savedTerms ? {...savedTerms,rows:savedTerms.rows.map(r=>({...r,startsAt:r.startsAt??"",endsAt:r.endsAt??""}))} : isLive(p.status) || p.status === "CLOSED" || combinedSetup ? termsFrom(shown) : null;
+      t = savedTerms && isPreSale(p) ? {...savedTerms,rows:savedTerms.rows.map(r=>({...r,startsAt:r.startsAt??"",endsAt:r.endsAt??""}))} : isLive(p.status) || p.status === "CLOSED" || combinedSetup ? termsFrom(shown) : null;
     setProduct(p);
     setForm(f);
     setTerms(t);
@@ -2045,8 +2049,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   const hideEditChrome = buyerPreview && !combinedSetup;
   const render = (basic: ReturnType<typeof useSourceBasicInfo>) => (
     <FieldFeedbackContext.Provider value={{ fields: validationFields, clear: clearValidation }}><Screen>
-      <View style={{ zIndex: 1 }}><HeaderBar title={combinedSetup ? (working ? "페이지 만드는 중" : buyerPreview ? "구매자 화면 미리보기" : "페이지 확인") : title} onBack={() => goBackOr(router, "/products")}
-        rightWidth={combinedSetup ? (working ? 0 : 88) : 96} right={combinedSetup ? (working ? undefined : <Button compact variant="text" label={buyerPreview ? "닫기" : "미리보기"} onPress={() => setBuyerPreview(!buyerPreview)} />) : <EditorActions preview={pagePreview}
+      <View style={{ zIndex: 1 }}><HeaderBar title={combinedSetup ? (working ? "페이지 만드는 중" : viewOnly ? "상품 미리보기" : buyerPreview ? "구매자 화면 미리보기" : "페이지 확인") : title} onBack={() => goBackOr(router, "/products")}
+        rightWidth={combinedSetup ? (working || viewOnly ? 0 : 88) : 96} right={combinedSetup ? (working || viewOnly ? undefined : <Button compact variant="text" label={buyerPreview ? "닫기" : "미리보기"} onPress={() => setBuyerPreview(!buyerPreview)} />) : <EditorActions preview={pagePreview}
           onPreview={() => { setBuyerPreview(!buyerPreview); setSheetOpen(false); }}
           // 상품만 여는 composer(자료 분석 꺼짐·Mock)와 판매 종료 상품은 AI 버튼을 숨긴다(C-1·C-11)
           aiOpen={sheetOpen} onAi={batch && !readOnly ? () => { if(combinedSetup && productId){void openCombinedSetup();return;} setBuyerPreview(false); setSheetOpen(!sheetOpen); } : undefined} />} /></View>
@@ -2783,7 +2787,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
             onReload={afterCheck} onBusy={() => undefined} />
         </Sheet>
       ) : null}
-      {readOnly ? (
+      {viewOnly ? null : readOnly ? (
         // 판매 종료: 하단 바는 오류가 있을 때만(안내 문장은 위쪽 줄에 하나만)
         errorPanel && !hideEditChrome ? <BottomBar>{errorPanel}</BottomBar> : null
       ) : productOnly ? (
