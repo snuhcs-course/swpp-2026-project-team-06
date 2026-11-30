@@ -300,8 +300,15 @@ export function ModuleStory({
         return (
           <View key={text.fieldKey} style={showLabel ? { gap: 8 } : undefined}>
             {showLabel ? <ModuleSubheading>상품 소개</ModuleSubheading> : null}
-            {!editing && introAccessory && hero.texts.findIndex((t) => t.value.trim()) === i ? <View testID="intro-accessory" style={{ alignItems: "flex-end" }}>{introAccessory}</View> : null}
-            {editing ? editing.text(hero, i, heroTextStyle(text.fieldKey)) : (
+            {editing ? editing.text(hero, i, heroTextStyle(text.fieldKey)) : !editing && introAccessory && hero.texts.findIndex((t) => t.value.trim()) === i ? (
+              // DEV-452 (round 3): the button sits on the right of the heading row, like the other sections.
+              <View style={{ justifyContent: "center", paddingHorizontal: 72 }}>
+                <T center accessibilityRole={text.fieldKey === "name" ? "header" : "text"} style={heroTextStyle(text.fieldKey)}>
+                  {text.value}
+                </T>
+                <View testID="intro-accessory" style={{ position: "absolute", right: 0, top: 0, bottom: 0, justifyContent: "center" }}>{introAccessory}</View>
+              </View>
+            ) : (
               <T center accessibilityRole={text.fieldKey === "name" ? "header" : "text"} style={heroTextStyle(text.fieldKey)}>
                 {text.value}
               </T>
@@ -323,7 +330,7 @@ export function ModuleStory({
           style={{ paddingTop: 12, paddingBottom: 18 }}
         >
           {editing ? <View style={{ position: "absolute", right: tokens.space.gutter, top: 0, zIndex: 1 }}>{editing.sectionControl("intro", "상품 소개")}</View> : null}
-          {!editing && introAccessory && !(hero && showHero && hero.texts.some((t) => t.value.trim())) ? <View style={{ paddingHorizontal: tokens.space.gutter, alignItems: "flex-end" }}>{introAccessory}</View> : null}
+          {!editing && introAccessory && !(hero && showHero && hero.texts.some((t) => t.value.trim())) ? <View style={{ paddingHorizontal: tokens.space.gutter, flexDirection: "row", justifyContent: "flex-end" }}>{introAccessory}</View> : null}
           {showHero || showSummary ? (
             <>
               {hero && showHero ? (editing ? editing.wrap(hero, heroBody) : heroBody) : null}
