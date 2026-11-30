@@ -311,14 +311,39 @@ def patch_asset(db, row, source, body):
     return asset_view(source)
 
 
-def confirm_extracted(db, row, source, revision):
-    """The producer keeps a photo found in a document (DEV-452). Removing uses remove_asset."""
+# Where the owner may put a photo by hand (the representative uses its own route).
+PLACEABLE_PHOTO_FIELDS = ("sizePhoto", "crossSectionPhoto", "packagePhoto", "farmPhotos")
+
+
+def confirm_extracted(db, row, source, revision, field_key=None):
+    """The producer keeps a photo found in a document (DEV-452). Removing uses remove_asset.
+
+    With `field_key` (round 5, PM 11/30) the photo is also put in that page slot: a photo the
+    analysis left without a place would otherwise be confirmed but shown nowhere.
+    """
     version(source.revision, revision)
     extracted = (source.placement or {}).get("extracted")
     if not extracted:
         raise invalid({"photo": "자료에서 가져온 사진만 확인할 수 있어요."})
-    source.placement = {**source.placement, "extracted": {**extracted, "confirmed": True}}
-    # Confirming does not change page content, so drafts and previews stay current.
+    if field_key is not None and field_key not in PLACEABLE_PHOTO_FIELDS:
+        raise invalid({"fieldKey": "사진을 넣을 곳을 다시 골라 주세요."})
+    placement = {**source.placement, "extracted": {**extracted, "confirmed": True}}
+    if field_key:
+        placement = {**placement, "revision": source.revision, "fieldKey": field_key}
+        # A slot the owner already saved with photos ignores placements (editor.py), so add it there too.
+        owners = {t["id"] for t in row.targets if source.common or t["id"] in source.target_ids}
+        for saved in db.scalars(
+            select(ReviewedField).where(
+                ReviewedField.batch_id == row.id, ReviewedField.field_key == field_key
+            )
+        ):
+            ids = list(saved.photo_asset_ids or [])
+            if saved.target_id in owners and ids and source.id not in ids:
+                saved.photo_asset_ids = [*ids, source.id]
+        # The page now shows the photo, so drafts and previews must be rebuilt.
+        row.review_version += 1
+    # Confirming alone does not change page content, so drafts and previews stay current.
+    source.placement = placement
     return asset_view(source)
 
 

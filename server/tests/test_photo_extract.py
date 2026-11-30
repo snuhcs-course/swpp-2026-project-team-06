@@ -628,3 +628,53 @@ def test_AC_SRC_10_variants_and_out_of_season_text_follow_the_sale_settings():
         source_versions={"s": {"revision": 1, "sanitizationVersion": 1}},
     )
     assert not any(p.get("inputPreferred") for p in plain["passages"])
+
+
+def test_AC_SRC_photo_confirming_an_unused_photo_into_a_slot_puts_it_on_the_page(client, login, source_settings):  # noqa: F811
+    # DEV-452 round 5 (PM 11/30): "페이지에 넣기" confirms a photo the analysis left unplaced and puts it in a slot.
+    h = login("u-kang")
+    batch = create(client, h)
+    source = upload(client, h, batch)
+    _extract(batch["id"], source["id"], [_page(photo(seed=1), photo(seed=2))])
+    before = client.get(f"{PREFIX}/{batch['id']}", headers=h).json()
+    rep = before["targets"][0]["representativeAssetId"]
+    unused = next(s for s in before["sources"] if s["placement"].get("extracted") and s["id"] != rep)
+    url = f"{PREFIX}/{batch['id']}/sources/{unused['id']}/confirm-extracted?version={unused['revision']}"
+    bad = client.post(f"{url}&fieldKey=hero", headers=h)
+    assert bad.status_code == 400, bad.text
+    ok = client.post(f"{url}&fieldKey=farmPhotos", headers=h)
+    assert ok.status_code == 200, ok.text
+    placement = ok.json()["placement"]
+    assert placement["fieldKey"] == "farmPhotos"
+    assert placement["revision"] == unused["revision"]
+    assert placement["extracted"]["confirmed"] is True
+    after = client.get(f"{PREFIX}/{batch['id']}", headers=h).json()
+    assert after["reviewVersion"] == before["reviewVersion"] + 1
+    # The page uses it: the farm-photo field now carries the photo.
+    review = client.get(f"{PREFIX}/{batch['id']}/review", headers=h).json()
+    farm = next(f["field"] for f in review["editorFields"] if f["field"]["fieldKey"] == "farmPhotos")
+    assert unused["id"] in farm["photoAssetIds"]
+
+
+def test_AC_SRC_photo_placing_into_a_saved_slot_adds_the_photo_there(client, login, source_settings):  # noqa: F811
+    # DEV-452 round 5: a slot the owner already saved with photos ignores placements, so the photo is added to it.
+    from app.source_analysis.models import ReviewedField
+
+    h = login("u-kang")
+    batch = create(client, h)
+    source = upload(client, h, batch)
+    _extract(batch["id"], source["id"], [_page(photo(seed=1), photo(seed=2), photo(seed=3))])
+    before = client.get(f"{PREFIX}/{batch['id']}", headers=h).json()
+    rep = before["targets"][0]["representativeAssetId"]
+    extracted = [s for s in before["sources"] if s["placement"].get("extracted") and s["id"] != rep]
+    kept, new = extracted[0], extracted[1]
+    tid = before["targets"][0]["id"]
+    with get_sessionmaker()() as db:
+        db.add(ReviewedField(batch_id=batch["id"], target_id=tid, field_key="packagePhoto", value="",
+                             state="UNREVIEWED", provenance="PRODUCER", candidate_ids=[], photo_asset_ids=[kept["id"]]))
+        db.commit()
+    url = f"{PREFIX}/{batch['id']}/sources/{new['id']}/confirm-extracted?version={new['revision']}&fieldKey=packagePhoto"
+    assert client.post(url, headers=h).status_code == 200
+    review = client.get(f"{PREFIX}/{batch['id']}/review", headers=h).json()
+    package = next(f["field"] for f in review["editorFields"] if f["field"]["fieldKey"] == "packagePhoto")
+    assert package["photoAssetIds"] == [kept["id"], new["id"]]

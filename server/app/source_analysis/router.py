@@ -369,10 +369,15 @@ def source_patch(bid: str, sid: str, body: Assignment, who: ApprovedProducer, db
 
 @router.post("/batches/{bid}/sources/{sid}/confirm-extracted")
 def source_confirm_extracted(
-    bid: str, sid: str, who: ApprovedProducer, db: DB, version: int = Query(ge=1)
+    bid: str,
+    sid: str,
+    who: ApprovedProducer,
+    db: DB,
+    version: int = Query(ge=1),
+    field_key: str | None = Query(default=None, alias="fieldKey", max_length=40),
 ):
     row = s.batch(db, who[1].id, bid)
-    return commit(db, s.confirm_extracted(db, row, s.asset(db, bid, sid), version))
+    return commit(db, s.confirm_extracted(db, row, s.asset(db, bid, sid), version, field_key))
 
 
 @router.get("/batches/{bid}/sources/{sid}/text")
