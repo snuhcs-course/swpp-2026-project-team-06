@@ -51,6 +51,9 @@ export function photosInUse(batch: SourceBatch, targetId: string) {
   );
 }
 
+/** Most photos one page uses (cover + section photos); the server refuses more (PM 12/01). */
+export const MAX_PAGE_PHOTOS = 12;
+
 /** Slots an unused document photo can be put in, with the owner-facing name (round 5). */
 const SLOT_NAMES: [PhotoSlot, string][] = [
   ["sizePhoto", "크기 사진"],
@@ -100,11 +103,13 @@ export function PhotoStrip({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [batch.id, key]);
   const pending = photos.filter((p) => needsPhotoConfirm(p) && photosInUse(batch, targetId).includes(p)).length;
+  const full = photosInUse(batch, targetId).length >= MAX_PAGE_PHOTOS;
   const sourceName = (id: string) => batch.sources.find((s) => s.id === id)?.filename ?? "자료";
   return (
     <View testID="combined-photos" style={{ gap: 10, paddingVertical: 16 }}>
       <View style={{ paddingHorizontal: tokens.space.gutter, gap: 4 }}>
-        <T weight="semibold">사진 · {photos.length}장</T>
+        <T weight="semibold">사진 · {photos.length}장 · 페이지에 {photosInUse(batch, targetId).length}/{MAX_PAGE_PHOTOS}장</T>
+        {full ? <T variant="caption" color={tokens.color.error}>{`사진은 페이지에 ${MAX_PAGE_PHOTOS}장까지 넣을 수 있어요. 다른 사진을 뺀 뒤 넣어 주세요.`}</T> : null}
         <T variant="caption" muted>
           {pending
             ? `자료에서 가져온 사진 ${pending}장이 페이지에 들어갔어요. 쓸 사진은 '확인', 아니면 '빼기'를 눌러 주세요. 확인해야 판매를 요청할 수 있어요.`
@@ -133,7 +138,7 @@ export function PhotoStrip({
               )}
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
                 {info && inUse && !info.confirmed ? <Button compact label="확인" disabled={busy} onPress={() => onConfirm(p)} /> : null}
-                {info && !inUse ? <Button compact label="페이지에 넣기" disabled={busy} onPress={() => setPlacing(placing === p.id ? null : p.id)} /> : null}
+                {info && !inUse ? <Button compact label="페이지에 넣기" disabled={busy || full} onPress={() => setPlacing(placing === p.id ? null : p.id)} /> : null}
                 {!rep ? <Button compact variant="outline" label="대표로" disabled={busy} onPress={() => onRepresentative(p)} /> : null}
                 <Button compact variant="text" label="빼기" disabled={busy} onPress={() => onRemove(p)} />
               </View>
