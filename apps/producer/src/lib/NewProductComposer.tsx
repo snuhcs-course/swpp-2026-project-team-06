@@ -856,9 +856,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   // 그 밖(판매 종료): 읽기 전용(결정 10, C-11)
   const preSale = !product || isPreSale(product);
   const live = !!product && isLive(product.status);
-  // DEV-452: a combined-setup product waiting for approval shows its page read-only (no check buttons, no edits).
-  const underReview = combinedSetup && product?.status === "PENDING_APPROVAL";
-  const readOnly = !!product && ((!preSale && !live) || underReview);
+  // DEV-452 (round 3): a product waiting for approval is editable through 상품 수정, like before; only ended sales are read-only.
+  const readOnly = !!product && !preSale && !live;
   const editKey = (f: ProductForm | null, t: Terms | null) => JSON.stringify([f, t ? termsKey(t) : null]);
   const productDirty = live
     ? !!form && editKey(form, terms) !== savedKey.current
@@ -1978,7 +1977,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   const pagePreview = buyerPreview || combinedSetup;
   const combinedEdit = false; // the old in-page combined editor was replaced by sheets (DEV-452 11/27)
   // DEV-452: review controls on the generated page (hidden in the pure buyer preview and while generating).
-  const reviewChrome = combinedSetup && !underReview && !buyerPreview && !working && !!product;
+  const reviewChrome = combinedSetup && !buyerPreview && !working && !!product;
   useEffect(() => {
     if (!combinedSetup || !batch || !target || !review?.sourceCopyEnabled) return;
     let alive = true;
@@ -2063,7 +2062,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden testID="closed-warning-icon">
                   <Icon name="warning" size={20} color={tokens.color.error} />
                 </View>
-                <T weight="semibold">{underReview ? "심사 중이라 고칠 수 없어요." : "판매가 끝난 상품이라 고칠 수 없어요."}</T>
+                <T weight="semibold">판매가 끝난 상품이라 고칠 수 없어요.</T>
               </View>
               <T variant="sub" muted>
                 상품명·사진·상세와 판매 조건은 그대로 보여요.
@@ -2115,6 +2114,13 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                 ? `섹션마다 ‘확인·고치기’를 눌러 확인해 주세요 · 남은 확인 ${toCheck}개`
                 : "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 판매 시작을 요청해 주세요."}</T>
             </View>
+            {photoChecks ? (
+              // DEV-452 (round 3): photos are not a section, so say where their checks are.
+              <View testID="photo-check" style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#E9B980", gap: 8 }}>
+                <T variant="sub">{`자료에서 가져온 사진 ${photoChecks}장을 확인해야 해요. 쓸 사진은 ‘확인’, 아니면 ‘빼기’를 눌러 주세요.`}</T>
+                <Button compact variant="outline" label={`사진 ${photoChecks}장 확인하기`} disabled={busy} onPress={() => setReviewSheet("photos")} />
+              </View>
+            ) : null}
             {nameMismatch ? (
               <View testID="name-mismatch" style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#E9B980", gap: 8 }}>
                 <T variant="sub">{`자료에는 상품명이 ${josa(`‘${docName}’`, "으로")} 적혀 있어요. 입력한 이름 ${josa(`‘${typedName}’`, "이가")} 맞나요?`}</T>
@@ -2313,7 +2319,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                             ? <Photo uri={shownCover} width="100%" height={244} alt="대표사진" />
                             : <View style={{ height: 160, alignItems: "center", justifyContent: "center", backgroundColor: "#F5F1E8" }}><T muted>상품 사진이 없어요</T></View>}
                           <View style={{ position: "absolute", right: 12, bottom: 12 }}>
-                            <Button compact variant="secondary" label={shownCover ? `사진 고치기 · ${productPhotos(batch, target.id).length}장` : "사진 추가"}
+                            <Button compact variant="secondary" label={shownCover ? (photoChecks ? `사진 확인 ${photoChecks} · 고치기` : `사진 고치기 · ${productPhotos(batch, target.id).length}장`) : "사진 추가"}
                               onPress={() => (shownCover ? setReviewSheet("photos") : void pickPhoto(false))} />
                           </View>
                         </View>
