@@ -512,8 +512,9 @@ export default function Products() {
   const loadStatus = useCallback(() => productWorkspace.pageStatus().then((r) => r.items), []);
   const statuses = useLiveList(loadStatus, user?.userId ?? "", active && !!user, 4000);
   const statusOf = (id: string) => statuses.data?.find((item) => item.productId === id);
-  const openPage = (status: PageStatus) =>
-    router.push(`/products/source-analysis?batchId=${status.batchId}&composer=1&from=setup`);
+  // DEV-452 (round 4): view = the card on a product under review opens the buyer preview only (edits stay behind 상품 수정).
+  const openPage = (status: PageStatus, view = false) =>
+    router.push(`/products/source-analysis?batchId=${status.batchId}&composer=1&from=setup${view ? "&view=1" : ""}`);
   // 연 카드의 id만 들고 최신 카드는 목록에서 찾는다(목록이 다시 읽히면 시트도 새 버전으로, 버전 충돌 뒤 회복)
   const [managingId, setManagingId] = useState<string | null>(null);
   const managing = managingId ? list.data?.find((item) => item.productId === managingId) ?? null : null;
@@ -618,10 +619,10 @@ export default function Products() {
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${product.name || statusOf(product.productId)?.nameHint || "이름 없는 초안"}${product.hasUnappliedChanges ? " (반영 안 한 수정 있음)" : ""}${statusOf(product.productId) && statusOf(product.productId)!.state !== "NONE" ? " 페이지" : ""} 상품 수정`}
+              accessibilityLabel={`${product.name || statusOf(product.productId)?.nameHint || "이름 없는 초안"}${product.hasUnappliedChanges ? " (반영 안 한 수정 있음)" : ""}${statusOf(product.productId) && statusOf(product.productId)!.state !== "NONE" ? " 페이지" : ""} ${statusOf(product.productId) && statusOf(product.productId)!.state !== "NONE" && product.status === "PENDING_APPROVAL" ? "미리보기" : "상품 수정"}`}
               onPress={() => {
                 const status = statusOf(product.productId);
-                if (status && status.state !== "NONE") openPage(status);
+                if (status && status.state !== "NONE") openPage(status, product.status === "PENDING_APPROVAL");
                 else router.push(`/products/${product.productId}/detail`);
               }}
               style={{ flexDirection: "row", gap: 16, minHeight: 64 }}
