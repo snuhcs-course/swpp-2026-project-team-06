@@ -5,6 +5,7 @@ import {
   type SourceAsset,
   type SourceBatch,
   type SourceReview,
+  type PhotoSlot,
 } from "@farmclub/api";
 import { Button, T, tokens } from "@farmclub/ui";
 import { useEffect, useState, type ReactNode } from "react";
@@ -50,6 +51,14 @@ export function photosInUse(batch: SourceBatch, targetId: string) {
   );
 }
 
+/** Slots an unused document photo can be put in, with the owner-facing name (round 5). */
+const SLOT_NAMES: [PhotoSlot, string][] = [
+  ["sizePhoto", "크기 사진"],
+  ["crossSectionPhoto", "단면 사진"],
+  ["packagePhoto", "포장 사진"],
+  ["farmPhotos", "농장 사진"],
+];
+
 // ① 사진
 export function PhotoStrip({
   batch,
@@ -64,13 +73,15 @@ export function PhotoStrip({
   targetId: string;
   busy: boolean;
   onRepresentative: (s: SourceAsset) => void;
-  onConfirm: (s: SourceAsset) => void;
+  /** With a slot: put an unused photo on the page there (round 5). */
+  onConfirm: (s: SourceAsset, slot?: PhotoSlot) => void;
   onRemove: (s: SourceAsset) => void;
   onAdd: () => void;
 }) {
   const photos = productPhotos(batch, targetId);
   const target = batch.targets.find((t) => t.id === targetId);
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const [placing, setPlacing] = useState<string | null>(null);
   const key = photos.map((p) => `${p.id}:${p.revision}`).join(",");
   useEffect(() => {
     let alive = true;
@@ -97,7 +108,7 @@ export function PhotoStrip({
         <T variant="caption" muted>
           {pending
             ? `자료에서 가져온 사진 ${pending}장이 페이지에 들어갔어요. 쓸 사진은 '확인', 아니면 '빼기'를 눌러 주세요. 확인해야 판매를 요청할 수 있어요.`
-            : "대표로 쓸 사진을 고르고, 필요 없는 사진은 빼 주세요."}
+            : "대표로 쓸 사진을 고르고, 필요 없는 사진은 빼 주세요. ‘사용 안 함’ 사진은 ‘페이지에 넣기’로 넣을 곳을 고를 수 있어요."}
         </T>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: tokens.space.gutter }}>
@@ -111,7 +122,7 @@ export function PhotoStrip({
                 {urls[p.id] ? <Image source={{ uri: urls[p.id] }} style={{ width: "100%", height: "100%" }} accessibilityLabel={p.description || "상품 사진"} /> : null}
               </View>
               <T variant="caption" weight="semibold">
-                {rep ? "대표 사진" : inUse ? "페이지에 사용" : "사용 안 함"}
+                {rep ? "대표 사진" : inUse ? (SLOT_NAMES.find(([k]) => k === p.placement?.fieldKey)?.[1] ?? "페이지에 사용") : "사용 안 함"}
               </T>
               {info ? (
                 <T variant="caption" muted numberOfLines={2}>
@@ -121,10 +132,19 @@ export function PhotoStrip({
                 <T variant="caption" muted>올린 사진</T>
               )}
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
-                {info && !info.confirmed ? <Button compact label="확인" disabled={busy} onPress={() => onConfirm(p)} /> : null}
+                {info && inUse && !info.confirmed ? <Button compact label="확인" disabled={busy} onPress={() => onConfirm(p)} /> : null}
+                {info && !inUse ? <Button compact label="페이지에 넣기" disabled={busy} onPress={() => setPlacing(placing === p.id ? null : p.id)} /> : null}
                 {!rep ? <Button compact variant="outline" label="대표로" disabled={busy} onPress={() => onRepresentative(p)} /> : null}
                 <Button compact variant="text" label="빼기" disabled={busy} onPress={() => onRemove(p)} />
               </View>
+              {placing === p.id ? (
+                <View testID={`photo-slots-${p.id}`} style={{ gap: 4 }}>
+                  <T variant="caption" weight="semibold">어디에 넣을까요?</T>
+                  {SLOT_NAMES.map(([slot, name]) => (
+                    <Button key={slot} compact variant="outline" label={name} disabled={busy} onPress={() => { setPlacing(null); onConfirm(p, slot); }} />
+                  ))}
+                </View>
+              ) : null}
             </View>
           );
         })}

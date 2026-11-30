@@ -2773,7 +2773,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
         <Sheet visible onClose={() => { if (!busy) setReviewSheet(null); }} title="사진">
           <PhotoStrip batch={batch} targetId={target.id} busy={busy || working}
             onRepresentative={(p) => void photoAction(async () => { const latest = await api.get(batch.id); await api.setRepresentative(batch.id, latest.version, [target.id], p.id); })}
-            onConfirm={(p) => void photoAction(() => api.confirmExtracted(batch.id, p))}
+            onConfirm={(p, slot) => void photoAction(() => api.confirmExtracted(batch.id, p, slot))}
             onRemove={(p) => void photoAction(() => api.removeSource(batch.id, p))}
             onAdd={() => void pickPhoto(false)} />
         </Sheet>

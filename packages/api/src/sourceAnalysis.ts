@@ -4,6 +4,8 @@ import { blobUrl } from "./objectUrl";
 import { privatePhotoBlob } from "./privatePhoto";
 import { postForm } from "./formPost";
 import { appendFile, type UploadFile } from "./upload";
+/** Page slots an owner can put a document photo in (DEV-452 round 5). */
+export type PhotoSlot = "sizePhoto" | "crossSectionPhoto" | "packagePhoto" | "farmPhotos";
 export type SourceBasicInfo = {
   variety: string;
   size: string;
@@ -375,9 +377,9 @@ export const sourceAnalysis = {
       },
     }),
   /** DEV-452: keep a photo found in a document (removing uses removeSource). */
-  confirmExtracted: (bid: string, source: SourceAsset) =>
+  confirmExtracted: (bid: string, source: SourceAsset, fieldKey?: PhotoSlot) =>
     request<SourceAsset>("POST", `${at(bid)}/sources/${source.id}/confirm-extracted`, {
-      query: { version: source.revision },
+      query: fieldKey ? { version: source.revision, fieldKey } : { version: source.revision },
     }),
   removeSource: (bid: string, source: SourceAsset) =>
     request("DELETE", `${at(bid)}/sources/${source.id}`, {
