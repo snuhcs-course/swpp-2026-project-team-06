@@ -10,7 +10,7 @@ import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-n
 
 import { startKakaoLogin } from "../lib/kakaoStart";
 import { useSession } from "../lib/session";
-import { markWelcomeSeen } from "../lib/welcome";
+import { markBrowsed } from "../lib/welcome";
 
 const ORANGE = tokens.color.accent;
 const CREAM = "#FFF4E8"; // 앱 아이콘 바탕(브랜드 README DEV-358). 주황 위 로고·카드 바탕
@@ -60,7 +60,7 @@ export default function Welcome() {
   }
 
   function browse() {
-    markWelcomeSeen();
+    markBrowsed();
     router.replace("/");
   }
 
