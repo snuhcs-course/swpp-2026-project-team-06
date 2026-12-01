@@ -1,4 +1,4 @@
-// DEV-534: 농가 정보 시안 A(12/02 승인) — 사진 머리·숫자 띠·농가 소개·예약 가능 상품만 가로 카드·마감된 상품·우리 밭 이야기.
+// DEV-534: 농가 정보 시안 A(12/02 승인) — 사진 머리·숫자 띠·농가 소개·예약 가능 상품만 가로 카드·지금은 예약할 수 없어요·우리 밭 이야기.
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expect, test } from "./fixtures";
@@ -40,7 +40,7 @@ test("DEV-534: profile shows who, numbers, intro, reservable products, closed pr
   // 이야기가 없는 농가에는 '더 보기' 줄이 없다
   await expect(page.getByTestId("farm-story-link")).toHaveCount(0);
 
-  // 예약 가능 상품만 가로 카드, 나머지는 마감된 상품
+  // 예약 가능 상품만 가로 카드, 나머지는 지금은 예약할 수 없어요
   for (const p of open) await expect(page.getByTestId("farm-products-open")).toContainText(p.name);
   for (const p of closed) {
     await expect(page.getByTestId("farm-products-closed")).toContainText(p.name);

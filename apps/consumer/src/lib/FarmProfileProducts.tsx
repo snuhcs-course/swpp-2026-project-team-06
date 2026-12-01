@@ -1,4 +1,4 @@
-// DEV-534: 농가 정보의 상품 두 칸. 지금 예약할 수 있는 상품은 가로 카드, 나머지는 맨 아래 '마감된 상품' 목록(12/02 Zahra).
+// DEV-534: 농가 정보의 상품 두 칸. 지금 예약할 수 있는 상품은 가로 카드, 나머지는 맨 아래 '지금은 예약할 수 없어요' 목록(12/02 Zahra).
 import type { ProductCard } from "@farmclub/api";
 import { Icon, Photo, Price, T, focusRing, tokens, won } from "@farmclub/ui";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -10,7 +10,7 @@ const md = (iso: string) => {
   return `${Number(m)}월 ${Number(d)}일`;
 };
 
-/** 예약 가능만 가로 카드(마감 임박순), 나머지는 마감된 상품 */
+/** 예약 가능만 가로 카드(마감 임박순), 나머지는 아래 '지금은 예약할 수 없어요' 칸 */
 export function splitProducts(products: ProductCard[]) {
   const open = products
     .filter((p) => p.availability === "AVAILABLE" && !p.soldOut)
@@ -19,7 +19,7 @@ export function splitProducts(products: ProductCard[]) {
   return { open, closed };
 }
 
-/** 마감된 상품 한 줄 이유. 다음 판매 기간 날짜가 있으면 붙인다 */
+/** 예약할 수 없는 상품의 한 줄 이유. 다음 판매 기간 날짜가 있으면 붙인다 */
 export function closedReason(p: ProductCard): string {
   const next = p.nextStageStartsAt ? ` · 다음 기간 ${md(p.nextStageStartsAt)}부터` : "";
   switch (p.availability) {
@@ -34,7 +34,7 @@ export function closedReason(p: ProductCard): string {
     case "NOT_OPEN":
       return `예약 시작 전${next}`;
     default:
-      return p.soldOut ? `품절${next}` : "지금은 예약할 수 없어요";
+      return p.soldOut ? `품절${next}` : "예약 불가";
   }
 }
 
@@ -83,7 +83,7 @@ export function ClosedProducts({ products, onOpen }: { products: ProductCard[]; 
   if (!products.length) return null;
   return (
     <View testID="farm-products-closed" style={[styles.pad, { gap: 12 }]}>
-      <SectionHead title="마감된 상품" count={products.length} />
+      <SectionHead title="지금은 예약할 수 없어요" count={products.length} />
       {products.map((p) => (
         <Pressable
           key={p.productId}

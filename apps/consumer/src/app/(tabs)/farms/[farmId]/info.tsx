@@ -83,7 +83,7 @@ export default function FarmInfo() {
   const products = farm.data ? splitProducts(farm.data.products) : { open: [], closed: [] };
   const openProduct = (productId: string) => router.push(`/products/${productId}` as Href);
   const hasStory = !!farm.data?.detailContent?.blocks.length;
-  // DEV-534 시안 A(12/02 승인): 사진 머리 → 숫자 띠 → 버튼 줄 → 농가 소개 → 예약 가능 상품 → 팬 카드 → 마감된 상품 → 작은 링크
+  // DEV-534 시안 A(12/02 승인): 사진 머리 → 숫자 띠 → 버튼 줄 → 농가 소개 → 예약 가능 상품 → 팬 카드 → 지금은 예약할 수 없어요 → 작은 링크
   return (
     <Screen fullBleed={!!farm.data}>
       {farm.data ? null : <HeaderBar title="농가 정보" onBack={back} />}
