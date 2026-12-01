@@ -12,7 +12,7 @@ import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-n
 import { startKakaoLogin } from "../lib/kakaoStart";
 import { useSession } from "../lib/session";
 import { markBrowsed } from "../lib/welcome";
-import { Float, PhotoBackdrop, Rise, useReduceMotion } from "../lib/welcomeMotion";
+import { PhotoBackdrop, Rise, useReduceMotion } from "../lib/welcomeMotion";
 
 const ORANGE = tokens.color.accent;
 const CREAM = "#FFF4E8"; // 앱 아이콘 바탕(브랜드 README DEV-358). 주황 위 로고·카드 바탕
@@ -202,9 +202,7 @@ export default function Welcome() {
                 elevation: 3,
               }}
             >
-              <Float offset={i * 450} reduce={reduce}>
-                <Image source={c.icon} accessible={false} aria-hidden style={{ width: 48, height: 48 }} />
-              </Float>
+              <Image source={c.icon} accessible={false} aria-hidden style={{ width: 48, height: 48 }} />
               <T variant="sub" weight="bold" color={CARD_TEXT} center>
                 {c.label}
               </T>
