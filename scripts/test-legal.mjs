@@ -478,7 +478,11 @@ test("DEV-503: privacy policy names Sentry for app crash and ANR records, effect
   assert.ok(row, "Sentry row in the transfer table");
   assert.ok(row.startsWith("<td>미국</td>"));
   assert.ok(row.includes("접속 IP 주소는 저장하지 않으며, 이름·연락처·주소·메시지 본문·입력한 글·화면 캡처는 보내지 않음"));
-  assert.ok(row.includes("사용자 식별자(로그인하면 서비스 내부 회원 ID)"));
+  assert.ok(row.includes("사용자 식별자(Sentry가 앱 설치 때 기기에 만드는 익명 ID, 로그인하면 서비스 내부 회원 ID)"));
+  // 제2조 자동 수집 줄: 오류 기록·익명 ID와 Sentry 처리위탁
+  const items = article("제2조 (처리하는 개인정보 항목과 수집 방법)");
+  assert.ok(items.includes("오류·멈춤 기록과 앱 사용 구간 기록, 기기에 만든 익명 ID, 서비스 내부 회원 ID"));
+  assert.ok(items.includes("미국 PostHog·Sentry로의 처리위탁은 제6조"));
   assert.ok(row.includes("웹 화면에서는 보내지 않음"));
   // 세션 추적(enableAutoSessionTracking)이 켜져 있어 오류가 없어도 앱을 열 때마다 보낸다
   assert.ok(row.includes("앱 사용 구간 기록(앱을 연 시각과 사용 시간, 오류 없이 끝났는지 여부."));
@@ -486,7 +490,7 @@ test("DEV-503: privacy policy names Sentry for app crash and ANR records, effect
   assert.ok(row.includes("받은 날부터 90일이 지나면 Sentry가 지움"));
   assert.ok(article("제6조 (개인정보의 국외 이전)").includes("Sentry로의 이전(앱 오류·멈춤 기록과 사용 구간 기록)도 앱 안에 끄는 설정이 아직 없습니다."));
   // 제10조: 기기에 잠시 저장하는 기록과 시행일
-  assert.ok(article("제10조 (자동 수집 장치의 설치·운영과 거부)").includes(`바로 보내지 못한 기록은 기기 저장소에 잠시 저장했다가 다음에 앱을 열 때 보내고 지웁니다. 로그인하면 기록을 서비스 내부 회원 ID로 묶습니다(${EFFECTIVE}부터 시행).`));
+  assert.ok(article("제10조 (자동 수집 장치의 설치·운영과 거부)").includes(`Sentry는 기기 저장소에 익명 ID를 저장하고, 바로 보내지 못한 기록은 기기 저장소에 잠시 저장했다가 다음에 앱을 열 때 보내고 지웁니다. 로그인하면 기록을 서비스 내부 회원 ID로 묶습니다(${EFFECTIVE}부터 시행).`));
   // 제14조: 변경 기록과 시행일
   const history = article("제14조 (처리방침의 변경)");
   assert.match(history, new RegExp(`${EFFECTIVE} 변경: 앱\\(iOS·Android\\)의 오류와 강제 종료·멈춘 기록, 앱 사용 구간 기록을[^<]*다시 동의를 받지 않습니다`));
