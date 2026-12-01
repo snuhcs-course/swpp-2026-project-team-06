@@ -350,7 +350,8 @@ def confirm_extracted(db, row, source, revision, field_key=None):
         if any(page_photo_count(db, row, t) >= MAX_PAGE_PHOTOS for t in owners_now):
             raise invalid({"photos": PAGE_PHOTO_LIMIT_MESSAGE}, PAGE_PHOTO_LIMIT_MESSAGE)
         placement = {**placement, "revision": source.revision, "fieldKey": field_key}
-        # A slot the owner already saved with photos ignores placements (editor.py), so add it there too.
+        # A slot the owner already saved with photos ignores placements (editor.py), so add
+        # it there too.
         owners = {t["id"] for t in row.targets if source.common or t["id"] in source.target_ids}
         for saved in db.scalars(
             select(ReviewedField).where(
