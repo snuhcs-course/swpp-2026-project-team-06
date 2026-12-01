@@ -18,7 +18,7 @@
       "title": "AC-12-22 DEV-478 the large preview sends on tap and the round close cancels without sending",
       "issue": "DEV-535",
       "since": "2026-12-02",
-      "reason": "위와 같은 원인(같은 spec, 같은 readonly 메시지 칸)"
+      "reason": "같은 spec의 순서 의존: 단독 실행은 통과, 다른 spec 뒤에서는 60초 테스트 시간 초과(재시도 포함, 어느 단계에서 멈추는지는 로그에 없음). PR #933 integration 3/3 2회 연속"
     }
   ]
 }
