@@ -1,5 +1,9 @@
 # apps/consumer spec
 
+## DEV-529 환영 화면 움직임
+- `lib/welcomeMotion.tsx`: `useReduceMotion`(AccessibilityInfo), `Rise`(지연별 떠오르기, Animated.timing), `PhotoBackdrop`(사진 교차 + 고정 틀 안 사진만 확대). 웹은 네이티브 드라이버 없이. 값은 screens.md SCR-00 ‘움직임’. 카드 떠 있기는 PM이 빼라고 함.
+- 사진 `assets/welcome/harvest-hand.webp`·`orchard-crate.webp`는 `public/photos`(780px)에서 세로로 자른 사본. 300px 사진(`tangerine-box`·`tangerine-sky`)은 흐려서 쓰지 않음.
+
 ## DEV-527 환영 화면 = 로그인 입구
 - FEAT-01 AC-01-41. 입구 판단은 `app/login.tsx`의 기본 내보내기 한 곳: `id`·`reason=signedout`가 없으면 `next`·`from`을 들고 `/welcome`으로 Redirect, 있으면 아이디·비밀번호 화면(LoginForm). 로그인을 부르는 13곳(세션 관문 시트, 탭, 내 정보, 주문서, 채팅방, 오류 화면, 카카오 복귀 오류, 계정 삭제 안내 등)은 그대로 `/login`을 연다.
 - `app/welcome.tsx` 진입 모드 = `next` 있음: 닫기·이어 갈 일 한 줄, 로그인 목적지 `next`, 관문 행동(resume)은 `from`이 있을 때만(로그인 화면과 같은 규칙). ‘아이디로 로그인’·카카오 꺼짐은 이 화면을 `/login?id=1`로 replace(로그인 뒤 뒤로가 환영에 걸리지 않게).
