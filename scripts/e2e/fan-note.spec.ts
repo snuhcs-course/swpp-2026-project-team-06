@@ -20,6 +20,7 @@ with get_sessionmaker()() as db, db.begin():
 `);
 // 배송 완료는 택배 조회로 바뀌므로 테스트에서는 DB로 옮긴다
 const markDelivered = (orderId: string) => python(`
+import app.main  # noqa: F401 (모든 모델을 불러와 외래 키를 푼다)
 from app.core.clock import now
 from app.core.db import get_sessionmaker
 from app.orders.models import Order
@@ -54,7 +55,7 @@ test("AC-FAN-2/3: producer writes a note for a top fan; consumer sees it sealed,
   const locked = await request.put(`${apiUrl}/api/orders/o-42/farmer-note`, { headers: kang, data: { body: "다시" } });
   expect(locked.status()).toBe(409);
 
-  const consumer = await newPage(context);
+  const { page: consumer } = await newPage(context);
   await consumer.setViewportSize({ width: 390, height: 844 });
   await loginConsumer(consumer);
   await consumer.goto(`${consumerUrl}/orders/o-42`);
