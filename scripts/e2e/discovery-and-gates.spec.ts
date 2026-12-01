@@ -34,8 +34,6 @@ test("AC-06/07/15: anonymous discovery, public news, and login return", async ({
   await page.getByRole("button", { name: "주문서로" }).click();
   await expect(page.getByText("로그인하고 예약해요")).toBeVisible();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
-  // DEV-527: 로그인 입구는 환영 화면, 테스트 계정은 아이디 화면에
-  await page.getByRole("link", { name: "아이디로 로그인" }).click();
   await page.getByRole("button", { name: "김민지로 로그인" }).click();
   await expect(page).toHaveURL(/\/checkout\/p-house/);
   assertClean();

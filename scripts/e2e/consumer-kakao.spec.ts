@@ -59,7 +59,6 @@ test("AC-01-13: an unused state without a session still explains the expired req
   await page.goto(`${consumerUrl}/auth/kakao?code=e2e-code&state=other`);
   await expect(page.getByText("로그인 요청이 만료됐어요")).toBeVisible();
   await page.getByRole("button", { name: "다시 로그인" }).click();
-  // DEV-527: 로그인 입구는 환영 화면
-  await expect(page).toHaveURL(/\/welcome/);
+  await expect(page).toHaveURL(/\/login/);
   assertClean();
 });

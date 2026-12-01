@@ -185,16 +185,20 @@ test("AC-01-41 DEV-528: after '먼저 둘러볼게요', Back leaves instead of s
   assertClean();
 });
 
-test("AC-01-41 DEV-528: the home header '로그인' opens the welcome screen; closing it returns home and Back never lands on sign-in", async ({ page }) => {
+test("AC-01-41 DEV-531: the home header '로그인' opens the welcome intro; '먼저 둘러볼게요' goes back and Back never lands on sign-in", async ({ page }) => {
   const assertClean = monitor(page);
   await page.goto("about:blank");
   await page.goto(consumerUrl);
   await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
   await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
   await page.getByRole("button", { name: "로그인 또는 가입" }).click();
-  await expect(page).toHaveURL(/\/welcome\?next=%2F/);
-  await expect(page.getByText("로그인하면 보던 화면으로 돌아와요", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "닫기" }).click();
+  // 홈 위에 쌓여 열린다: 아래 탭 바는 남아 있지만 보이지 않는다
+  await expect(page).toHaveURL(`${consumerUrl}/welcome`);
+  await expect(headline(page)).toBeVisible();
+  await expect(tabBar(page).last()).toBeHidden();
+  // 소개만: 닫기·이어 갈 일 줄이 없다
+  await expect(page.getByRole("button", { name: "닫기" })).toHaveCount(0);
+  await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
   await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL("about:blank");
@@ -208,59 +212,51 @@ test("AC-01-41 DEV-528: the header '로그인' is only shown when logged out", a
   await expect(page.getByRole("button", { name: "로그인 또는 가입" })).toHaveCount(0);
 });
 
-test("AC-01-41: every sign-in entry opens the welcome screen with a close and a line about what continues", async ({ page }) => {
+test("AC-01-41 DEV-531: mid-task login is the sheet; with Kakao off its '로그인' opens the plain login page", async ({ page }) => {
   const assertClean = monitor(page);
   await page.goto(consumerUrl);
   await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
   await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
-
-  // 탭 관문 → 환영(진입 모드)
+  // ‘전체’도 시트를 거친다(바로 로그인 화면으로 넘어가지 않음)
+  await page.getByText("전체", { exact: true }).first().click();
+  await expect(page.getByText("로그인이 필요해요", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(`${consumerUrl}/`);
+  await page.getByRole("button", { name: "나중에" }).click();
+  // 탭 관문 → 시트 ‘로그인’ → 일반 로그인 화면(환영 아님)
   await page.getByText("내 정보", { exact: true }).last().click();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
-  await expect(page).toHaveURL(/\/welcome\?next=%2Fme/);
-  await expect(page.getByText("로그인하면 보던 화면으로 돌아와요", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "닫기" })).toBeVisible();
-  await page.getByRole("button", { name: "닫기" }).click();
-  await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
-
-  // 예약 관문 → 환영에 ‘로그인하고 예약을 이어 가요’ → 아이디로 로그인 → 고른 옵션 그대로 주문서
-  await page.goto(`${consumerUrl}/products/p-house`);
-  await page.getByRole("button", { name: "예약하기" }).click();
-  await page.getByRole("button", { name: "주문서로" }).click();
-  await page.getByRole("button", { name: "로그인", exact: true }).click();
-  await expect(page).toHaveURL(/\/welcome\?.*from=reserve/);
-  await expect(page.getByText("로그인하고 예약을 이어 가요", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "아이디로 로그인" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Fme/);
+  await expect(page.getByRole("button", { name: "김민지로 로그인" })).toBeVisible();
+  await expect(headline(page)).toHaveCount(0);
   await page.getByRole("button", { name: "김민지로 로그인" }).click();
-  await expect(page).toHaveURL(/\/checkout\/p-house\?optionId=opt-\w+&quantity=1/);
+  await expect(page).toHaveURL(/\/me$/);
   assertClean();
 });
 
-test("AC-01-41: a plain /login address opens the welcome screen; the ID and forced sign-out logins stay", async ({ page }) => {
-  await page.goto(`${consumerUrl}/login?next=%2Fme`);
-  await expect(page).toHaveURL(/\/welcome\?next=%2Fme/);
-  await expect(page.getByRole("button", { name: "닫기" })).toBeVisible();
-  await page.goto(`${consumerUrl}/login?id=1`);
-  await expect(page.getByLabel("아이디")).toBeVisible();
-  await page.goto(`${consumerUrl}/login?reason=signedout`);
-  await expect(page.getByText("로그인이 풀렸어요")).toBeVisible();
+test("AC-01-41 DEV-531: with Kakao on, the sheet shows '카카오로 시작하기' and '아이디로 로그인'", async ({ page }) => {
+  await page.route("**/api/auth/kakao/config", (route) =>
+    route.fulfill({ json: { enabled: true, clientId: "e2e-client", redirectPath: "/auth/kakao" } }),
+  );
+  let authorize: URL | null = null;
+  await page.route("https://kauth.kakao.com/**", (route) => {
+    authorize = new URL(route.request().url());
+    return route.fulfill({ status: 200, contentType: "text/html", body: "<p>kakao</p>" });
+  });
+  await page.goto(`${consumerUrl}/products/p-house`);
+  await page.getByRole("button", { name: "예약하기" }).click();
+  await page.getByRole("button", { name: "주문서로" }).click();
+  await expect(page.getByText("로그인하고 예약해요")).toBeVisible();
+  await expect(page.getByRole("button", { name: "아이디로 로그인" })).toBeVisible();
+  await page.getByRole("button", { name: "카카오로 시작하기" }).click();
+  await expect.poll(() => authorize?.pathname).toBe("/oauth/authorize");
+  expect(authorize!.searchParams.get("redirect_uri")).toBe(`${consumerUrl}/auth/kakao`);
 });
 
-test("AC-01-41: logging in after browsing — Back to the welcome screen goes home instead", async ({ page }) => {
-  await page.goto(consumerUrl);
-  await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
-  await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
-  await page.getByText("내 정보", { exact: true }).last().click();
-  await page.getByRole("button", { name: "로그인", exact: true }).click();
-  await page.getByRole("link", { name: "아이디로 로그인" }).click();
-  await page.getByRole("radio").filter({ hasText: "김민지" }).click();
-  await page.getByRole("button", { name: "김민지로 로그인" }).click();
-  await expect(page).toHaveURL(/\/me$/);
-  await page.getByText("발견", { exact: true }).last().click();
-  await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
-  // 기록 아래의 환영 화면으로 돌아가도 로그인 중이면 홈으로 보낸다
-  await page.goto(`${consumerUrl}/welcome`);
-  await expect(page).toHaveURL(`${consumerUrl}/`);
+test("AC-01-41 DEV-531: a plain /login address is the login page, not the welcome screen", async ({ page }) => {
+  await page.goto(`${consumerUrl}/login?next=%2Fme`);
+  await expect(page.getByRole("heading", { name: /로그인하고\s*계속해요/ })).toBeVisible();
+  await expect(headline(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/login\?next=%2Fme/);
 });
 
 test("DEV-529: with 'reduce motion' on, the welcome screen shows everything at once and stays still", async ({ page }) => {

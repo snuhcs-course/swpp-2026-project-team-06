@@ -70,10 +70,6 @@ test("DEV-356 AC-01-21 AC-01-12: reserve gate shows the chosen option and login 
   await expect(page.getByText("로그인하면 고른 옵션 그대로 주문서로 가요.")).toBeVisible();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
 
-  // DEV-527: 관문 → 환영 화면(이어 갈 일 한 줄) → 아이디로 로그인 → 같은 제목의 로그인
-  await expect(page).toHaveURL(/\/welcome\?.*from=reserve/);
-  await expect(page.getByText("로그인하고 예약을 이어 가요", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "아이디로 로그인" }).click();
   await expect(page).toHaveURL(/\/login\?.*from=reserve/);
   await expect(page.getByRole("heading", { name: /로그인하고\s*예약을 이어 가요/ })).toBeVisible();
   const logo = page.getByTestId("brand-logo-full");
@@ -119,7 +115,6 @@ test("DEV-356 AC-09-11 AC-08-10: deposit shows the amount once, keeps the deadli
   const assertClean = monitor(page);
   await gateFromProduct(page);
   await page.getByRole("button", { name: "로그인", exact: true }).click();
-  await page.getByRole("link", { name: "아이디로 로그인" }).click();
   await page.getByRole("button", { name: "김민지로 로그인" }).click();
   await expect(page).toHaveURL(/\/checkout\/p-house/);
   await fillCheckout(page);
