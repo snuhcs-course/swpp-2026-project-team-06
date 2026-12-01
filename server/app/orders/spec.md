@@ -64,3 +64,8 @@
 
 ## DEV-455 생산자 마지막 작업 실행 취소
 주문 처리 결과에 마지막 실행 취소 토큰을 제공하고, 같은 농가의 해당 작업만 현재 주문·결제·환불 스냅샷이 같을 때 복구한다. 감사 기록과 역전 기록을 보존한다. 상세 동작은 FEAT-09/17 DEV-455 절을 따른다.
+
+## DEV-364 농부님의 쪽지·★ 우리 팬 (AC-FAN-2·3)
+- 쪽지는 orders 모듈의 새 표 `farmer_notes`(order_id PK, 200자, 0043)에 둔다. 주문당 하나, 쓰기·고치기·지우기는 주문 행 잠금 뒤 PREPARING·★를 확인한다. 출하 되돌리기로 PREPARING이 되면 다시 고칠 수 있다.
+- ★ 판정(`top_fan_numbers`)은 orders 서비스가 engagement·farms 모델(FollowReceipt·Follow)만 읽는다. 서비스끼리 import하지 않는다. 한도 `TOP_FAN_LIMIT`=10은 `app/engagement/models.py`.
+- 생산자 목록은 ★·쪽지를 묶음 조회한다. 소비자 OrderView.farmerNote는 SHIPPED=SEALED, DELIVERED·COMPLETED=OPEN, 그 밖·환불=null.
