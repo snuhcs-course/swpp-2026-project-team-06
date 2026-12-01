@@ -151,7 +151,11 @@ export default function Login() {
         onBack={() => {
           // 닫기: 원래 화면으로, 행동은 실행하지 않는다
           clearResume();
-          if (router.canGoBack()) router.back();
+          // 서버가 로그인을 풀어 온 로그인(401·WRONG_APP)을 닫으면 로그아웃처럼 환영 화면(DEV-525)
+          if (reason === "signedout") {
+            if (router.canDismiss()) router.dismissAll();
+            router.replace("/welcome");
+          } else if (router.canGoBack()) router.back();
           else router.replace("/");
         }}
       />

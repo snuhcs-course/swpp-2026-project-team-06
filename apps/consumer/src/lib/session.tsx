@@ -27,7 +27,7 @@ import { chatViewState } from "./chatViewState";
 import { GateSummary } from "./GateSummary";
 import { ChatSessionController } from "./chatSession";
 import { TabsKey } from "./tabsKey";
-import { markWelcomeSeen } from "./welcome";
+import { clearBrowsed, needsWelcome } from "./welcome";
 
 configureApi({ namespace: "consumer" });
 
@@ -145,8 +145,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const u = await auth.me();
       const scope = controller.authorize(ticket, getToken(), u.userId);
       if (scope) {
-        // 한 번 로그인한 기기는 나중에 로그인이 풀려도 홈에서 환영 화면으로 보내지 않는다(DEV-525)
-        markWelcomeSeen();
         setTabsKey(tabs.current!.confirm(u.userId));
         setChatViewScope(scope);
         // 내용이 같으면 같은 객체(DEV-494: 403마다 다시 읽어도 [user] effect가 요청을 되풀이하지 않게)
@@ -171,6 +169,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           pathname: "/login",
           params: { next: here.current, reason: "signedout" },
         });
+      } else if (!getToken() && here.current === "/" && needsWelcome()) {
+        // 저장된 토큰이 앱을 열 때부터 만료돼 있었다(확인 전 401): 홈에 있으면 새로 연 것과 같게 환영 화면(DEV-525)
+        router.replace("/welcome");
       }
       void refresh();
     });
@@ -259,7 +260,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       before?.();
       auth.logout();
       setResume(null);
-      // 로그아웃·탈퇴 뒤에는 환영 화면(DEV-525). 둘러보기 기억과 관계없이 한 번 보인다
+      // 로그아웃·탈퇴 뒤에는 환영 화면(DEV-525). 이번 방문의 둘러보기 기억도 지운다
+      clearBrowsed();
+      // 아래에 남은 화면(탭·비밀번호 변경·온보딩)을 걷어 낸다. 남기면 뒤로가 로그인 화면으로 돌아간다(DEV-222와 같은 방식)
+      if (router.canDismiss()) router.dismissAll();
       router.replace("/welcome");
     },
     [router, invalidateSession],
