@@ -1,3 +1,4 @@
+import { SourceCopyReview } from "./SourceCopyReview";
 import { PageCanvas } from "./PageCanvas";
 import { chooseSourceFiles } from "./sourceFiles";
 import { sourcePhotoUrl } from "./sourcePhoto";
@@ -15,8 +16,8 @@ import {
   type SourceAsset,
   type SourceReview,
 } from "@farmclub/api";
-import { Button, SOURCE_MODULES, T, tokens } from "@farmclub/ui";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { Button, Icon, Sheet, SOURCE_MODULES, T, tokens } from "@farmclub/ui";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { View, type ScrollView } from "react-native";
 
 const identity = (f: SourceField) => `${f.targetId}:${f.fieldKey}`;
@@ -106,13 +107,39 @@ export function SourceDetailsEditor({
   onSaved,
   onBusy,
   saveRef,
+  onReload,
   scrollRef,
   emptyHint = false,
   showStoryTextHints = false,
   displayName,
   preview = false,
   locked = false,
+  combined = false,
+  sectionAccessory,
+  editSection,
+  onCloseSection,
+  onEnabledChange,
+  sizeSuggestion = false,
+  sizeOff = false,
+  onSizeOff,
 }: {
+  /** DEV-452 combined view: the sections currently on the page (for "섹션 추가"). */
+  onEnabledChange?: (enabled: Record<string, string[]>) => void;
+  /** DEV-452 page review: offer the 크기 참고 size picture inside 맛과 크기 (user review 11/28). */
+  sizeSuggestion?: boolean;
+  /** The owner took the suggestion away for this visit. */
+  sizeOff?: boolean;
+  onSizeOff?: () => void;
+  /** DEV-452 combined view: control at each section heading of the read-only page. */
+  sectionAccessory?: (sectionId: string, moduleIds: string[], title: string) => ReactNode;
+  /** DEV-452 combined view: the section being edited in a sheet (its title and module ids). */
+  editSection?: { title: string; moduleIds: string[]; add?: boolean; illustration?: string } | null;
+  onCloseSection?: () => void;
+  /**
+   * DEV-452 combined edit view: review notes sit under their own section, and passages the page
+   * does not use are listed after the page. No separate review block on top.
+   */
+  combined?: boolean;
   /** 새 상품 채우기: 상세 맨 위 제목을 입력 중인 상품명으로 바로 보여 준다(저장 때 같은 값으로 맞춤). */
   displayName?: string;
   preview?: boolean;
@@ -131,19 +158,36 @@ export function SourceDetailsEditor({
   onDirty: (dirty: boolean) => void;
   onBusy: (busy: boolean) => void;
   onSaved: (draft: SourceDraft) => Promise<void>;
+  onReload: () => Promise<void>;
 }) {
+  const [copyBusy, setCopyBusy] = useState(false);
+  const sourceCopyRefresh = useRef(false);
+  const sourceCopyModules = useRef<Record<string, string[]>>({});
   const [entries, setEntries] = useState<SourceEditorField[]>(
     review.editorFields,
   );
   const [enabled, setEnabled] = useState<Record<string, string[]>>(() =>
     initialSelection(batch, review, drafts),
   );
+  // Sections that are really on the page: switched on and with something in them (user review 11/28).
+  // An empty switched-on section must not hide its "추가" choice or the 크기 참고 card.
+  useEffect(() => {
+    onEnabledChange?.(Object.fromEntries(Object.entries(enabled).map(([tid, ids]) => [tid, ids.filter((id) =>
+      entries.some((e) => e.field.targetId === tid && keys(id).includes(e.field.fieldKey) && e.field.state !== "EXCLUDED"
+        && (e.field.value.trim() || e.field.photoAssetIds.length || e.field.illustrationId)))])));
+  }, [enabled, entries, onEnabledChange]);
+
   const [hidden, setHidden] = useState<Record<string, string[]>>(() =>
     initialHidden(drafts),
   );
   const [dirty, setDirty] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const recoveryNode = useRef<View>(null);
+  useEffect(() => {
+    if (error) (recoveryNode.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: "center" });
+  }, [error]);
+  const [confirmReload, setConfirmReload] = useState(false);
   const extraUrls = useRef<string[]>([]);
   useEffect(
     () => () => {
@@ -257,7 +301,23 @@ export function SourceDetailsEditor({
   useEffect(() => {
     if (!dirty) {
       setEntries(review.editorFields);
-      setEnabled(initialSelection(batch, review, drafts));
+      const nextSelection = initialSelection(batch, review, drafts);
+      if (sourceCopyRefresh.current && review.sourceCopyEnabled) {
+        for (const target of batch.targets) {
+          const added = SOURCE_MODULES.filter(([id]) =>
+            review.editorFields.some((e) => e.field.targetId === target.id &&
+              keys(id).includes(e.field.fieldKey) && e.status === "ready" &&
+              e.field.state === "UNREVIEWED" && filled(e.field)) &&
+            !entries.some((e) => e.field.targetId === target.id &&
+              keys(id).includes(e.field.fieldKey) && e.status === "ready" && filled(e.field)),
+          ).map(([id]) => id);
+          sourceCopyModules.current[target.id] = [...new Set([...(sourceCopyModules.current[target.id] ?? []), ...added])];
+        }
+        sourceCopyRefresh.current = false;
+      }
+      setEnabled(Object.fromEntries(batch.targets.map((t) => [t.id,
+        [...new Set([...(nextSelection[t.id] ?? []), ...(sourceCopyModules.current[t.id] ?? [])])],
+      ])));
       setHidden(initialHidden(drafts));
       version.current = review.reviewVersion;
       base.current = { fields: review.editorFields, choices: draftChoices(drafts) };
@@ -373,58 +433,105 @@ export function SourceDetailsEditor({
   };
   useEffect(() => {
     saveRef.current = (fresh, name, freshDrafts) =>
-      busy || uploading ? Promise.resolve(false) : save(fresh, name, freshDrafts);
+      busy || uploading || copyBusy ? Promise.resolve(false) : save(fresh, name, freshDrafts);
     return () => {
       saveRef.current = null;
     };
   });
-  return (
-    <View style={{ gap: 16 }}>
-      {error ? <T color={tokens.color.error}>{error}</T> : null}
-      {failedPhotos.length ? (
-        <View
-          accessibilityRole="alert"
-          testID="photo-load-failed"
-          // 새 상품 화면(emptyHint)은 편집기가 화면 끝까지 붙으므로 둘레 내용과 같은 좌우 여백을 준다
-          style={{ gap: 8, paddingHorizontal: emptyHint ? tokens.space.gutter : 0 }}
-        >
-          <T color={tokens.color.error}>
-            사진 {failedPhotos.length}장을 불러오지 못했어요. 다른 사진은 그대로예요.
-          </T>
-          {failedPhotos.map((p, i) => (
-            <Button
-              key={p.id}
-              compact
-              variant="outline"
-              label={failedPhotos.length > 1 ? `사진 ${i + 1} 다시 불러오기` : "사진 다시 불러오기"}
-              onPress={() => retryPhoto(p)}
-            />
+  /** One product's page canvas; a section sheet passes only that section's modules (DEV-452). */
+  // DEV-452 (user review 11/28): the size picture is offered in 맛과 크기 and set right there.
+  // Choosing a size puts the hand picture on the page; "그림 빼기" takes it away and the offer returns.
+  const setSize = (targetId: string, illustrationId: string | null) => {
+    setEntries((old) => old.map((entry) => entry.field.targetId === targetId && entry.field.fieldKey === "sizePhoto"
+      ? { status: "ready" as const, field: { ...entry.field, illustrationId, state: "CONFIRMED" as const, provenance: "PRODUCER" as const, candidateIds: [] } }
+      : entry));
+    setEnabled((old) => {
+      const ids = (old[targetId] ?? []).filter((id) => id !== "sizePhoto");
+      const field = entries.find((e) => e.field.targetId === targetId && e.field.fieldKey === "sizePhoto")?.field;
+      const keep = illustrationId || field?.value.trim() || field?.photoAssetIds.length;
+      return { ...old, [targetId]: keep ? [...ids, "sizePhoto"] : ids };
+    });
+    setDirty(true);
+  };
+  const sizeControl = (targetId: string) => {
+    const field = entries.find((e) => e.field.targetId === targetId && e.field.fieldKey === "sizePhoto")?.field;
+    if (!field) return null;
+    const current = (enabled[targetId] ?? []).includes("sizePhoto") ? field.illustrationId : null;
+    if (!current && sizeOff) return null;
+    const sizes = [["hand-citrus-small", "소과"], ["hand-citrus-medium", "중과"], ["hand-citrus-large", "대과"]] as const;
+    return (
+      <View testID="size-card" style={{ padding: 14, gap: 10, borderRadius: 12, borderWidth: 1, borderColor: tokens.color.border }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <T weight="semibold" style={{ flex: 1 }}>{current ? "크기 그림" : "크기 참고 그림 넣기"}</T>
+          <Button compact variant="text" label={current ? "그림 빼기" : "넣지 않기"} disabled={busy || locked}
+            onPress={() => (current ? setSize(targetId, null) : onSizeOff?.())} />
+        </View>
+        {current ? null : <T variant="caption" muted>귤 크기를 손 그림으로 보여 줄 수 있어요. 크기를 고르면 이 자리에 들어가요.</T>}
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {sizes.map(([id, label]) => (
+            <Button key={id} compact variant={current === id ? "primary" : "outline"} label={label} style={{ flex: 1 }} disabled={busy || locked}
+              onPress={() => setSize(targetId, id)} />
           ))}
         </View>
-      ) : null}
-      {!preview && !emptyHint &&
-      batch.sources.some(
-        (s) =>
-          s.originalPhoto &&
-          !s.placement?.fieldKey &&
-          !entries.some((e) => e.field.photoAssetIds.includes(s.id)),
-      ) ? (
-        <T muted variant="sub">
-          아직 배치되지 않은 사진이 있어요. 원하는 항목의 + 사진 추가 칸에서
-          골라 주세요.
-        </T>
-      ) : null}
-      {batch.targets.map((target) => (
+      </View>
+    );
+  };
+  const canvas = (target: SourceBatch["targets"][number], opts: { preview: boolean; only?: string[]; add?: boolean; illustration?: string }) => {
+    const all = SOURCE_MODULES.map(([id]) => ({
+            id,
+            enabled: enabled[target.id]?.includes(id) ?? false,
+            texts: entries
+              .filter(
+                (e) =>
+                  e.field.targetId === target.id &&
+                  keys(id).includes(e.field.fieldKey) &&
+                  (!opts.preview || e.field.state !== "EXCLUDED"),
+              )
+              .map((e) => ({
+                fieldKey: e.field.fieldKey,
+                value:
+                  displayName &&
+                  e.field.fieldKey === "name" &&
+                  e.field.state !== "EXCLUDED"
+                    ? displayName
+                    : e.field.value,
+              })),
+            photos: entries
+              .filter(
+                (e) =>
+                  e.field.targetId === target.id &&
+                  keys(id).includes(e.field.fieldKey) &&
+                  (!opts.preview || e.field.state !== "EXCLUDED"),
+              )
+              .flatMap((e) =>
+                e.field.photoAssetIds.map((uri) => ({
+                  uri,
+                  alt:
+                    batch.sources.find((s) => s.id === uri)?.description ||
+                    "상품 사진",
+                })),
+              ),
+            illustrationId: entries.find(
+              (e) => e.field.targetId === target.id && e.field.fieldKey === id &&
+                (!opts.preview || e.field.state !== "EXCLUDED"),
+            )?.field.illustrationId,
+          }));
+    return (
         <PageCanvas
-          key={target.id}
-          preview={preview}
+          key={`${opts.only ? "section-" : ""}${target.id}`}
+          preview={opts.preview}
+          sectionAccessory={opts.preview ? sectionAccessory : undefined}
+          sectionFooter={opts.preview && sizeSuggestion && !opts.only ? (id) => (id === "taste" ? sizeControl(target.id) : null) : undefined}
+          onlyIds={opts.only}
+          initialSelected={opts.add && opts.only?.length === 1 ? opts.only[0] : undefined}
+          initialIllustration={opts.illustration}
           scrollRef={scrollRef}
           hiddenSectionIds={hidden[target.id] ?? []}
           onHiddenSectionsChange={(ids) => {
             setHidden((old) => ({ ...old, [target.id]: ids }));
             setDirty(true);
           }}
-          busy={busy || locked}
+          busy={busy || locked || copyBusy}
           onUploading={(v) => {
             setUploading(v);
             onBusy(v);
@@ -446,45 +553,7 @@ export function SourceDetailsEditor({
             )?.id
           }
           media={(uri) => photoUrls[uri] ?? ""}
-          modules={SOURCE_MODULES.map(([id]) => ({
-            id,
-            enabled: enabled[target.id]?.includes(id) ?? false,
-            texts: entries
-              .filter(
-                (e) =>
-                  e.field.targetId === target.id &&
-                  keys(id).includes(e.field.fieldKey) &&
-                  (!preview || e.field.state !== "EXCLUDED"),
-              )
-              .map((e) => ({
-                fieldKey: e.field.fieldKey,
-                value:
-                  displayName &&
-                  e.field.fieldKey === "name" &&
-                  e.field.state !== "EXCLUDED"
-                    ? displayName
-                    : e.field.value,
-              })),
-            photos: entries
-              .filter(
-                (e) =>
-                  e.field.targetId === target.id &&
-                  keys(id).includes(e.field.fieldKey) &&
-                  (!preview || e.field.state !== "EXCLUDED"),
-              )
-              .flatMap((e) =>
-                e.field.photoAssetIds.map((uri) => ({
-                  uri,
-                  alt:
-                    batch.sources.find((s) => s.id === uri)?.description ||
-                    "상품 사진",
-                })),
-              ),
-            illustrationId: entries.find(
-              (e) => e.field.targetId === target.id && e.field.fieldKey === id &&
-                (!preview || e.field.state !== "EXCLUDED"),
-            )?.field.illustrationId,
-          }))}
+          modules={opts.only ? all.filter((m) => opts.only!.includes(m.id)) : all}
           photos={[
             ...extraPhotos.filter((p) => p.targetId === target.id),
             ...batch.sources
@@ -531,7 +600,14 @@ export function SourceDetailsEditor({
             ]);
             return added;
           }}
-          onChange={(modules) => {
+          onChange={(changed) => {
+            // A section sheet edits some modules; keep the rest as they are.
+            // PageCanvas reports every module (placeholders for sections it does not show), so only
+            // the edited section's modules may change here; all others stay exactly as they were.
+            const modules = all.map((m) =>
+              opts.only && !opts.only.includes(m.id) ? m : (changed.find((c) => c.id === m.id) ?? m),
+            );
+            delete sourceCopyModules.current[target.id];
             setEnabled((old) => ({
               ...old,
               [target.id]: modules.filter((m) => m.enabled).map((m) => m.id),
@@ -577,7 +653,15 @@ export function SourceDetailsEditor({
           }}
           emptyHint={emptyHint}
           showStoryTextHints={showStoryTextHints}
-          details={(id) => (
+          notes={combined && !opts.preview && !opts.only && typeof review.sourceCopyEnabled === "boolean" ? (id) => (
+            <SourceCopyReview batchId={batch.id} targetId={target.id} section={id}
+              enabled={!!review.sourceCopyEnabled} reviewVersion={review.reviewVersion}
+              locked={busy || locked || uploading || copyBusy}
+              beforeMutation={() => saveRef.current?.() ?? Promise.resolve(false)}
+              onReload={async () => { sourceCopyRefresh.current = true; await onReload(); }} onBusy={(value) => { setCopyBusy(value); onBusy(value); }} />
+          ) : undefined}
+          // DEV-452 (PM 11/29): the value picker means nothing for a combined-setup product.
+          details={combined ? undefined : (id) => (
             <View style={{ gap: 8 }}>
               {entries
                 .filter(
@@ -594,7 +678,7 @@ export function SourceDetailsEditor({
                     </T>
                     {e.status === "conflict" && e.field.value ? (
                       <Button
-                        disabled={busy || locked}
+                        disabled={busy || locked || copyBusy}
                         label={e.field.value}
                         variant="outline"
                         onPress={() => change({ ...e.field, state: "CONFIRMED" })}
@@ -613,7 +697,7 @@ export function SourceDetailsEditor({
                       e.status === "conflict" ? e.field.value : "",
                     ).map((c) => (
                         <Button
-                          disabled={busy || locked}
+                          disabled={busy || locked || copyBusy}
                           key={c.id}
                           label={c.value}
                           variant="outline"
@@ -633,7 +717,117 @@ export function SourceDetailsEditor({
             </View>
           )}
         />
+
+    );
+  };
+  return (
+    <View style={{ gap: 16 }}>
+      {error ? (
+        <View ref={recoveryNode} accessibilityRole="alert" style={{ gap: 4, paddingHorizontal: emptyHint ? tokens.space.gutter : 0 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Icon name="alert" size={18} color={tokens.color.error} />
+            <T variant="caption" color={tokens.color.error} style={{ flex: 1 }}>{error}</T>
+            <Button label="다시 불러오기" accessibilityLabel="판매페이지 다시 불러오기" variant="text" compact disabled={busy || locked || copyBusy} onPress={() => setConfirmReload(true)} />
+          </View>
+          <T variant="caption" muted>입력한 내용은 그대로 남아 있어요.</T>
+        </View>
+      ) : null}
+      <Sheet visible={confirmReload} onClose={() => { if (!busy) setConfirmReload(false); }} title="판매페이지 수정을 버릴까요?">
+        <T>저장하지 못한 판매페이지 문구·사진·내용 선택을 버리고 최신 값으로 불러와요. 상품명·원산지·보관·옵션 등 다른 입력은 그대로 남아요.</T>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button label="계속 수정" accessibilityLabel="수정 계속하기" variant="secondary" style={{ flex: 1 }} disabled={busy} onPress={() => setConfirmReload(false)} />
+        <Button label="다시 불러오기" accessibilityLabel="판매페이지 수정 버리고 불러오기" style={{ flex: 1 }} loading={busy} disabled={busy} onPress={() => {
+          if (lock.current) return;
+          lock.current = true;
+          setBusy(true);
+          onBusy(true);
+          void onReload().then(() => {
+            if (!alive.current) return;
+            setDirty(false);
+            onDirty(false);
+            setExtraPhotos([]);
+            extraUrls.current.forEach(URL.revokeObjectURL);
+            extraUrls.current = [];
+            setError("");
+            setConfirmReload(false);
+          }).catch(() => {
+            if (alive.current) setError("다시 불러오지 못했어요. 입력 내용은 남아 있어요. 연결을 확인하고 다시 시도해 주세요.");
+            setConfirmReload(false);
+          }).finally(() => {
+            lock.current = false;
+            if (alive.current) { setBusy(false); onBusy(false); }
+          });
+        }} />
+        </View>
+      </Sheet>
+      {failedPhotos.length ? (
+        <View
+          accessibilityRole="alert"
+          testID="photo-load-failed"
+          // 새 상품 화면(emptyHint)은 편집기가 화면 끝까지 붙으므로 둘레 내용과 같은 좌우 여백을 준다
+          style={{ gap: 8, paddingHorizontal: emptyHint ? tokens.space.gutter : 0 }}
+        >
+          <T color={tokens.color.error}>
+            사진 {failedPhotos.length}장을 불러오지 못했어요. 다른 사진은 그대로예요.
+          </T>
+          {failedPhotos.map((p, i) => (
+            <Button
+              key={p.id}
+              compact
+              variant="outline"
+              label={failedPhotos.length > 1 ? `사진 ${i + 1} 다시 불러오기` : "사진 다시 불러오기"}
+              onPress={() => retryPhoto(p)}
+            />
+          ))}
+        </View>
+      ) : null}
+      {!preview && !emptyHint &&
+      batch.sources.some(
+        (s) =>
+          s.originalPhoto &&
+          !s.placement?.fieldKey &&
+          !entries.some((e) => e.field.photoAssetIds.includes(s.id)),
+      ) ? (
+        <T muted variant="sub">
+          아직 배치되지 않은 사진이 있어요. 원하는 항목의 + 사진 추가 칸에서
+          골라 주세요.
+        </T>
+      ) : null}
+      {preview && review.sourceCopyEnabled && !combined ? <T variant="sub" style={{ paddingHorizontal: tokens.space.gutter }}>비공개 초안 미리보기예요. 확인이 필요한 원문도 포함돼 있어요. 편집 화면의 공개 전 확인 대기 항목을 모두 처리해야 상품에 반영할 수 있어요.</T> : null}
+      {!preview && !combined && typeof review.sourceCopyEnabled === "boolean" && batch.targets.map((target) => (
+        <SourceCopyReview key={`copy-${batch.id}-${target.id}`} batchId={batch.id} targetId={target.id}
+          enabled={!!review.sourceCopyEnabled} reviewVersion={review.reviewVersion}
+          locked={busy || locked || uploading || copyBusy}
+          beforeMutation={() => saveRef.current?.() ?? Promise.resolve(false)}
+          onReload={async () => { sourceCopyRefresh.current = true; await onReload(); }} onBusy={(value) => { setCopyBusy(value); onBusy(value); }} />
       ))}
+      {batch.targets.map((target) => canvas(target, { preview }))}
+      {editSection ? (
+        <Sheet visible onClose={() => { if (!busy) onCloseSection?.(); }} title={`${editSection.title} ${editSection.add ? "추가" : "문단 직접 고치기"}`}>
+          <View style={{ gap: 12 }}>
+            {batch.targets.map((target) => canvas(target, { preview: false, only: editSection.moduleIds, add: editSection.add, illustration: editSection.illustration }))}
+            <Button
+              label="저장하고 닫기"
+              loading={busy}
+              disabled={busy || locked || uploading}
+              onPress={() => {
+                void (async () => {
+                  // Save right away so the page behind the sheet shows the change.
+                  if (dirty && (await saveRef.current?.()) === false) return;
+                  onCloseSection?.();
+                })();
+              }}
+            />
+          </View>
+        </Sheet>
+      ) : null}
+      {combined && !preview && typeof review.sourceCopyEnabled === "boolean" ? batch.targets.map((target) => (
+        <SourceCopyReview key={`leftover-${target.id}`} batchId={batch.id} targetId={target.id} section={null}
+          enabled={!!review.sourceCopyEnabled} reviewVersion={review.reviewVersion}
+          locked={busy || locked || uploading || copyBusy}
+          beforeMutation={() => saveRef.current?.() ?? Promise.resolve(false)}
+          onReload={async () => { sourceCopyRefresh.current = true; await onReload(); }} onBusy={(value) => { setCopyBusy(value); onBusy(value); }} />
+      )) : null}
     </View>
   );
 }

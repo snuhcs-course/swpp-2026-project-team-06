@@ -5,6 +5,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -50,6 +51,9 @@ from app.core.clock import days_until, now, today
 from app.core.detail import DetailDraft, DetailDraftInput, detail_content
 from app.core.errors import conflict, invalid, not_found
 from app.core.ids import new_id
+
+if TYPE_CHECKING:
+    from app.farms.service import Viewer
 
 
 @dataclass
@@ -99,8 +103,8 @@ def load_products(db: Session, products: list[Product]) -> list[Loaded]:
     return [loaded[i] for i in ids]
 
 
-def load_product(db: Session, product_id: str) -> Loaded | None:
-    product = db.get(Product, product_id)
+def load_product(db: Session, product_id: str, *, for_update: bool = False) -> Loaded | None:
+    product = db.get(Product, product_id, with_for_update=for_update, populate_existing=for_update)
     return load_products(db, [product])[0] if product else None
 
 
@@ -255,6 +259,7 @@ def my_stage_views(db: Session, item: Loaded) -> list[MyStageView]:
         views.append(
             MyStageView(
                 **view.model_dump(),
+                has_orders=any(by.values()),
                 reserved_order_count=by.get("RESERVED", 0),
                 awaiting_order_count=by.get("AWAITING_DEPOSIT", 0),
                 preparing_order_count=by.get("PREPARING", 0),
@@ -270,15 +275,17 @@ def _reserved_people(db: Session, product_ids: list[str]) -> dict[str, int]:
     return orders.reserved_people(db, product_ids)
 
 
-def published_cards(db: Session, farm_ids: list[str] | None = None) -> list[ProductCard]:
-    """판매 중 상품 카드(승인된 농가만). 농가를 주면 그 농가들만."""
+def published_cards(
+    db: Session, farm_ids: list[str] | None = None, *, viewer: "Viewer"
+) -> list[ProductCard]:
+    """판매 중 상품 카드(공개 농가만, DEV-472). 농가를 주면 그 농가들만."""
     from app.farms import service as farms
 
-    query = select(Product).where(Product.status == "PUBLISHED")
+    query = select(Product).where(Product.status == "PUBLISHED", Product.is_hidden.is_(False))
     if farm_ids is not None:
         query = query.where(Product.farm_id.in_(farm_ids))
     products = list(db.scalars(query.order_by(Product.id)))
-    approved = farms.approved_farm_names(db, list({p.farm_id for p in products}))
+    approved = farms.public_farm_names(db, list({p.farm_id for p in products}), viewer)
     products = [p for p in products if p.farm_id in approved]
     people = _reserved_people(db, [p.id for p in products])
     return [
@@ -292,15 +299,16 @@ def by_deadline(cards: list[ProductCard]) -> list[ProductCard]:
     return sorted(cards, key=lambda c: (c.sold_out, c.d_day if c.d_day is not None else 10**6))
 
 
-def product_detail(db: Session, product_id: str) -> ProductDetail | None:
-    """소비자 상품 상세(FEAT-07). 판매 중 상품만. 최신 소식 칸은 없다(screens.md 결정 26)."""
+def product_detail(db: Session, product_id: str, *, viewer: "Viewer") -> ProductDetail | None:
+    """소비자 상품 상세(FEAT-07). 공개 농가의 판매 중 상품만(DEV-472). 최신 소식 칸은 없다
+    (screens.md 결정 26)."""
     from app.farms import service as farms
 
     item = load_product(db, product_id)
-    if item is None or item.product.status != "PUBLISHED":
+    if item is None or item.product.status != "PUBLISHED" or item.product.is_hidden:
         return None
     p = item.product
-    farm = farms.get_approved_farm(db, p.farm_id)
+    farm = farms.public_farm(db, p.farm_id, viewer)
     if farm is None:
         return None
     base = card(db, item, farm.name, _reserved_people(db, [p.id]).get(p.id, 0))
@@ -351,7 +359,11 @@ def published_varieties(db: Session, farm_ids: list[str]) -> dict[str, list[str]
     grouped: dict[str, list[str]] = defaultdict(list)
     rows = db.execute(
         select(Product.farm_id, Product.variety)
-        .where(Product.status == "PUBLISHED", Product.farm_id.in_(farm_ids))
+        .where(
+            Product.status == "PUBLISHED",
+            Product.is_hidden.is_(False),
+            Product.farm_id.in_(farm_ids),
+        )
         .order_by(Product.id)
     )
     for farm_id, variety in rows:
@@ -888,13 +900,10 @@ def apply_stages(db: Session, item: Loaded, stages_input: list[StageInput]) -> N
         used = db.scalar(select(Order.id).where(Order.stage_id == s.id).limit(1)) is not None
         match = incoming.get(s.id)
         replacement = match[1] if match is not None else None
-        dates_changed = replacement is None or (
-            replacement.starts_at != s.starts_at or replacement.ends_at != s.ends_at
-        )
-        if used and dates_changed:
-            raise conflict(
-                "PERIOD_LOCKED", "주문이 있는 예약 기간은 날짜를 바꾸거나 지울 수 없어요."
-            )
+        # DEV-489: 주문이 있는 기간도 날짜는 고칠 수 있다.
+        # 받은 주문은 그 기간에 그대로 속하고, 지우기만 막는다
+        if used and replacement is None:
+            raise conflict("PERIOD_LOCKED", "주문이 있는 예약 기간은 지울 수 없어요.")
         reserved = {
             oid: a.reserved_count for (sid, oid), a in item.allocations.items() if sid == s.id
         }
@@ -1066,8 +1075,19 @@ def product_changes(db: Session, product_id: str, limit: int) -> list[ProductCha
 
 
 def create_capacity_request(
-    db: Session, farm_id: str, product_id: str, requested_total_grams: int, version: int
+    db: Session,
+    farm_id: str,
+    product_id: str,
+    requested_total_grams: int,
+    version: int,
+    *,
+    page=None,
 ) -> CapacityRequestView:
+    # Match source/page publication's batch -> product lock order.
+    from app.farms.models import Farm
+    from app.source_analysis.workspace import product_lock
+
+    product_lock(db, db.get(Farm, farm_id), product_id)
     item = load_my_product(db, farm_id, product_id, lock=True)
     p = item.product
     if version != p.version:
@@ -1088,6 +1108,10 @@ def create_capacity_request(
                 "NO_FARM_ACCOUNT",
                 "입금 계좌를 먼저 등록해 주세요. 소비자가 그 계좌로 직접 입금해요.",
             )
+        from app.source_analysis.source_sale import apply_for_sale
+
+        apply_for_sale(db, farm_id, p, page)
+        item = load_my_product(db, farm_id, product_id)
         missing = missing_fields(item)
         if missing:
             raise invalid(
@@ -1168,8 +1192,10 @@ def decide_capacity_request(
             item = load_products(db, [product])[0]
             if missing_fields(item):
                 raise conflict("INVALID_TRANSITION", "필수 상품 정보를 확인해 주세요.")
-            product.sales_limit_grams = request.requested_total_grams
             product.status = "PUBLISHED"
+        # DEV-487: 총 물량은 승인 물량 하나다.
+        # 증액 승인도 판매 한도를 같이 올린다(한도 입력 화면이 없음)
+        product.sales_limit_grams = request.requested_total_grams
         product.approved_supply_grams = request.requested_total_grams
         product.reject_reason = None
         request.status = "APPROVED"
@@ -1212,7 +1238,8 @@ def update_sales_settings(
     # 상한을 먼저 바꾸는 저장까지 막으면 물량을 늘릴 길이 없어진다(DEV-344).
     resuming = p.sales_paused and not body.sales_paused
     p.sales_limit_grams = body.sales_limit_grams
-    p.max_quantity_per_order = body.max_quantity_per_order
+    if body.max_quantity_per_order is not None:
+        p.max_quantity_per_order = body.max_quantity_per_order
     p.sales_paused = body.sales_paused
     p.version += 1
     p.updated_at = now()
@@ -1268,5 +1295,7 @@ def farm_products(db: Session, farm_id: str) -> list[Loaded]:
 
 
 def published_products_of_farm(db: Session, farm_id: str) -> list[Product]:
-    query = select(Product).where(Product.farm_id == farm_id, Product.status == "PUBLISHED")
+    query = select(Product).where(
+        Product.farm_id == farm_id, Product.status == "PUBLISHED", Product.is_hidden.is_(False)
+    )
     return list(db.scalars(query.order_by(Product.id)))

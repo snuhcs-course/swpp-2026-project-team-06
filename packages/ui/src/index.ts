@@ -51,7 +51,6 @@ export {
   Toast,
   FollowButton,
   Notice,
-  TestBand,
   type ProductRowProps,
   type StageCell,
 } from "./content";
@@ -93,6 +92,7 @@ export { useAsync, type AsyncState } from "./useAsync";
 export { NewsRoom, RoomMedia, RoomShelf } from "./NewsRoom";
 
 export { ChatThread } from "./ChatThread";
+export { ChatNotice, type ChatNoticeConfig } from "./ChatNotice";
 export { PrivatePhoto, PrivatePhotos, PhotoViewer, ViewablePhoto } from "./PrivatePhotos";
 
 export {
@@ -113,6 +113,7 @@ export { BrixReading } from "./BrixReading";
 export {
   PRODUCT_PHOTO_HEIGHT,
   ProductPageBody,
+  ProductGallery,
   type ProductPageData,
   type ProductPageSlots,
   type MyReservation,
@@ -149,3 +150,9 @@ export {
   useFieldErrors,
 } from "./AuthForms";
 export { LOGIN_CONFIG_TIMEOUT_MS, withTimeout } from "./timeout";
+export { ScreenError, type ScreenErrorProps } from "./ScreenError";
+
+export { EmoticonImage, EmoticonMessage } from "./Emoticon";
+
+export { SourceGuidedStory } from "./SourceGuidedStory";
+export { getSourceStoryDesign, type SourceStoryDesign } from "./sourceStoryDesign";

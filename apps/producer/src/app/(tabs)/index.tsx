@@ -1,6 +1,6 @@
 // SCR-22 / FEAT-14: order and shipping management only (plus the pinned consumer share bar under the header, DEV-331).
 // DEV-294: 머리 1단(현황 + 농가·날짜), 할 일 한 줄 목록, 주문 4칸 카드, 예약·출하 물량 줄(Figma 검토본 1:62)
-// DEV-300: 물량은 중량 옵션마다 '5kg  32,000원   예약+출하 N박스 / 판매 M박스'(가격은 지금 기간, 박스는 모든 기간 합), 상품 kg 합계는 보조 글자
+// DEV-300: 물량은 중량 옵션마다 '5kg  32,000원   N박스 예약'(가격은 지금 기간, 박스는 모든 기간 합), 상품 kg 합계와 kg 막대(DEV-487부터 옵션별 막대 대신)
 import { allPages, catalog, farms, orders } from "@farmclub/api";
 import {
   BrandLogo,
@@ -23,7 +23,6 @@ import { OptionBoxRow } from "../../lib/OptionBoxRow";
 import {
   optionBoxesFromDashboard,
   optionBoxesLabel,
-  optionBoxesRatio,
 } from "../../lib/optionBoxes";
 import { HelpButton } from "../../lib/Tour";
 import { useSession } from "../../lib/session";
@@ -73,7 +72,7 @@ function TodoRow({
             paddingHorizontal: tokens.space.sm,
             paddingVertical: 2,
             borderRadius: 6,
-            backgroundColor: "#FDECE2",
+            backgroundColor: tokens.color.accentSoft,
           }}
         >
           <T variant="caption" weight="semibold" color={tokens.color.accent}>
@@ -174,13 +173,16 @@ export default function Home() {
     }, [dash.reload, farm.reload]),
   );
   const data = list.data;
+  // 돈 없이 취소됐지만 아직 되돌릴 수 있는 주문(DEV-455)은 현황 개수에 넣지 않는다(R-15).
+  // 생산자 목록의 CANCELED는 이 경우에만 undoAction을 가진다(입금 미승인 취소). SCR-29 ‘전체’ 탭은 되돌리기를 위해 보인다
   const count = (status?: string) =>
-    data ? data.filter((o) => !status || o.status === status).length : 0;
+    data
+      ? data.filter((o) => !(o.status === "CANCELED" && o.undoAction) && (!status || o.status === status)).length
+      : 0;
   const metrics = [
     { label: "전체", count: count(), tab: "all" },
-    { label: "예약", count: count("RESERVED"), tab: "RESERVED" },
     // 지금 손이 가야 하는 칸만 강조한다
-    { label: "출하 준비", count: count("PREPARING"), tab: "PREPARING", accent: true },
+    { label: "배송 대기", count: count("PREPARING"), tab: "PREPARING", accent: true },
     { label: "출하", count: count("SHIPPED"), tab: "SHIPPED" },
   ];
   const todo = dash.data?.todo;
@@ -218,16 +220,6 @@ export default function Home() {
         label="입금 확인할 주문"
         count={todo.awaitingDeposit}
         onPress={() => router.push("/ship?status=AWAITING_DEPOSIT")}
-      />,
-    );
-  if (todo?.toHarvest)
-    // DEV-361: 모든 예약 완료 주문 수(예약 탭 '수확 시작 · n건'과 같음, PM 11/18) → 예약 탭에서 한 번에 수확 시작
-    rows.push(
-      <TodoRow
-        key="harvest"
-        label="수확을 시작할 예약"
-        count={todo.toHarvest}
-        onPress={() => router.push("/ship?status=RESERVED")}
       />,
     );
   if (todo?.refundsToSettle)
@@ -391,10 +383,11 @@ export default function Home() {
                 accessibilityRole="link"
                 accessibilityLabel={
                   boxes.length
-                    ? `${product.productName} ${boxes.map(optionBoxesLabel).join(", ")}. 총 ${kg(usedGrams)}kg, 판매 한도 ${kg(product.salesLimitGrams)}kg`
-                    : `${product.productName} 예약·출하 ${kg(usedGrams)}kg, 판매 한도 ${kg(product.salesLimitGrams)}kg`
+                    ? `${product.productName} ${boxes.map(optionBoxesLabel).join(", ")}. 총 ${kg(usedGrams)}kg, 총 물량 ${kg(product.salesLimitGrams)}kg`
+                    : `${product.productName} 예약·출하 ${kg(usedGrams)}kg, 총 물량 ${kg(product.salesLimitGrams)}kg`
                 }
-                onPress={() => router.push(`/products/${product.productId}/sales`)}
+                // DEV-487 (2/2): 물량·판매 설정 화면이 없어 상품 수정으로 연다
+                onPress={() => router.push(`/products/${product.productId}/detail`)}
                 style={{
                   flexDirection: "row",
                   alignItems: boxes.length ? "flex-start" : "center",
@@ -424,34 +417,17 @@ export default function Home() {
                       {boxes.length ? `총 ${totalKg}` : totalKg}
                     </T>
                   </View>
-                  {boxes.length ? (
-                    boxes.map((row) => (
-                      <View
-                        key={row.optionId}
-                        style={{ gap: tokens.space.xs }}
-                      >
-                        <OptionBoxRow row={row} />
-                        <View
-                          accessibilityRole="progressbar"
-                          accessibilityLabel={`${row.label} 판매 박스 대비 예약·출하`}
-                          accessibilityValue={{
-                            min: 0,
-                            max: 100,
-                            now: Math.round(optionBoxesRatio(row) * 100),
-                          }}
-                        >
-                          <Bar ratio={optionBoxesRatio(row)} height={4} />
-                        </View>
-                      </View>
-                    ))
-                  ) : (
-                    <View
-                      accessibilityRole="progressbar"
-                      accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
-                    >
-                      <Bar ratio={ratio} height={6} />
-                    </View>
-                  )}
+                  {/* DEV-487: 기간 박스 수가 없어(제한 없음) 옵션별 막대 대신 상품 kg 막대 하나 */}
+                  {boxes.map((row) => (
+                    <OptionBoxRow key={row.optionId} row={row} />
+                  ))}
+                  <View
+                    accessibilityRole="progressbar"
+                    accessibilityLabel="총 물량 대비 예약·출하"
+                    accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
+                  >
+                    <Bar ratio={ratio} height={6} />
+                  </View>
                 </View>
               </Pressable>
             </View>

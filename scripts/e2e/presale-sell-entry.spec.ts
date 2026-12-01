@@ -7,14 +7,12 @@ import { apiLogin, apiUrl, loginProducer, monitor, producerUrl } from "./helpers
 // 시드: 한라봉(p-hallabong) 작성 중, 천혜향(p-cheonhye) 반려, 청견(p-cheonggyeon) 첫 신청 심사 중, 하우스 감귤(p-house) 판매 중.
 test.use({ viewport: { width: 390, height: 844 } });
 
-const toastText = "판매를 시작하려면 판매·가격을 먼저 채워 주세요";
-
-test("AC-04-1 DEV-361: pre-sale cards open 판매·가격 and approved cards keep 물량·판매 설정", async ({ page }) => {
+test("AC-04-1 DEV-361 DEV-487: pre-sale cards open 판매·가격 and approved cards open 판매 관리", async ({ page }) => {
   const assertClean = monitor(page);
   await loginProducer(page, "강영수");
   await page.goto(`${producerUrl}/products?filter=draft`);
   await expect(page.getByText("한라봉 5kg").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "물량·판매 설정", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "판매 관리", exact: true })).toHaveCount(0);
   // PR C: '판매페이지 수정'·'기간·가격'은 '상품 수정' 하나로 합쳤다
   const card = page
     .locator("div")
@@ -26,47 +24,40 @@ test("AC-04-1 DEV-361: pre-sale cards open 판매·가격 and approved cards kee
   await expect(card.getByRole("button", { name: "기간·가격" })).toHaveCount(0);
   await card.getByRole("button", { name: "판매·가격", exact: true }).click();
   await expect(page).toHaveURL(/\/products\/p-hallabong\/sell$/);
-  await expect(page.getByRole("button", { name: "판매 시작 요청" })).toBeVisible();
+  // DEV-452: 판매·가격 → 최종 미리보기 → 판매 시작 요청 (docs/spec/source-preserving-drafts.md)
+  await expect(page.getByRole("button", { name: "최종 미리보기", exact: true })).toBeVisible();
 
   await page.goto(`${producerUrl}/products?filter=selling`);
   await expect(page.getByText("하우스 감귤 5kg / 10kg").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "판매·가격", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "물량·판매 설정", exact: true }).first().click();
-  await expect(page).toHaveURL(/\/products\/[\w-]+\/sales$/);
-  // 목록 카드 버튼도 같은 글자라(스택 아래 숨김) 화면 제목을 본다
-  await expect(page.getByText("물량·판매 설정").last()).toBeVisible();
+  // DEV-487: 물량·판매 설정 화면 대신 카드의 '판매 관리' 시트
+  await page.getByRole("button", { name: "판매 관리", exact: true }).first().click();
+  await expect(page.getByTestId("sales-manage-sheet")).toBeVisible();
+  await expect(page).toHaveURL(/\/products(\?|$)/);
   assertClean();
 });
 
-test("AC-04-1 DEV-361: opening 물량·판매 설정 for a draft or rejected product moves to 판매·가격 with a toast", async ({ page }) => {
+test("AC-04-1 DEV-487: the old 물량·판매 설정 address opens the product list", async ({ page }) => {
   const assertClean = monitor(page);
   await loginProducer(page, "강영수");
-  for (const id of ["p-hallabong", "p-cheonhye"]) {
+  for (const id of ["p-hallabong", "p-house"]) {
     await page.goto(`${producerUrl}/products/${id}/sales`);
-    await expect(page).toHaveURL(new RegExp(`/products/${id}/sell$`));
-    await expect(page.getByText(toastText, { exact: true })).toBeVisible();
-    await expect(page.getByText("공급 물량 승인 요청")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/products(\?|$)/);
     await expect(page.getByText(/먼저 입력해 주세요/)).toHaveCount(0);
   }
   assertClean();
 });
 
-test("AC-04-1 DEV-361: approved and pending products keep 물량·판매 설정 without a first-request form", async ({ page }) => {
+test("AC-04-1 DEV-487: a pending first request shows its chip with withdraw inside 판매 관리, no total or pause", async ({ page }) => {
   const assertClean = monitor(page);
   await loginProducer(page, "강영수");
-  await page.goto(`${producerUrl}/products/p-house/sales`);
-  await expect(page.getByText("물량 추가 신청", { exact: true }).first()).toBeVisible();
-  await expect(page.getByLabel("신청 후 총 공급 물량 (kg)")).toBeVisible();
-  await expect(page.getByText("판매 시작 요청")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/products\/p-house\/sales$/);
-
-  // 첫 신청 심사 중: 상태와 철회만 보이고 신청 칸은 없다
-  await page.goto(`${producerUrl}/products/p-cheonggyeon/sales`);
-  await expect(page.getByText("판매 시작 요청", { exact: true })).toBeVisible();
-  await expect(page.getByText(/공급 물량 심사 중/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "신청 철회" })).toBeVisible();
-  await expect(page.getByLabel("신청 후 총 공급 물량 (kg)")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/products\/p-cheonggyeon\/sales$/);
+  await page.goto(`${producerUrl}/products?filter=review`);
+  await page.getByRole("button", { name: "청견 5kg 상품 수정", exact: true }).locator("xpath=..").getByRole("button", { name: "판매 관리", exact: true }).click();
+  const sheet = page.getByTestId("sales-manage-sheet");
+  await expect(sheet.getByTestId("pending-chip")).toContainText(/판매 시작 요청 [\d,.]+kg 심사 중/);
+  await expect(sheet.getByRole("button", { name: "신청 철회" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "총 물량 바꾸기" })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "판매 중지" })).toHaveCount(0);
   assertClean();
 });
 
@@ -160,11 +151,11 @@ test("AC-04-1 DEV-361: 판매·가격 → 판매페이지 → back refreshes the
   const id1 = first.draft.productId;
   await page.goto(`${producerUrl}/products/${id1}/sell`);
   await expect(page.getByText("판매 시작 전에 채워 주세요: 상품명, 품종", { exact: true })).toBeVisible();
-  await page.getByLabel("한 주문 최대", { exact: true }).fill("2");
+  await page.getByLabel("도서산간 추가 운임", { exact: true }).fill("2");
   await fillInComposer(page, id1);
   await expect(page.getByText(/판매 시작 전에 채워 주세요/)).toHaveCount(0);
   // 판매·가격에서 고친 입력은 남는다(composer는 판매 조건 칸을 바꾸지 않음)
-  await expect(page.getByLabel("한 주문 최대", { exact: true })).toHaveValue("2");
+  await expect(page.getByLabel("도서산간 추가 운임", { exact: true })).toHaveValue("2");
   await page.getByLabel("판매할 총 물량", { exact: true }).fill("50");
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByText("저장했어요", { exact: true })).toBeVisible();
@@ -174,37 +165,38 @@ test("AC-04-1 DEV-361: 판매·가격 → 판매페이지 → back refreshes the
   const second = await sellReadyDraft(request);
   const id2 = second.draft.productId;
   await page.goto(`${producerUrl}/products/${id2}/sell`);
-  await page.getByLabel("한 주문 최대", { exact: true }).fill("2");
+  await page.getByLabel("도서산간 추가 운임", { exact: true }).fill("2");
   await page.getByLabel("판매할 총 물량", { exact: true }).fill("50");
   await second.send("patch", `/api/products/${id2}`, { version: (await second.read(id2)).version, remoteAreaFee: 5000 });
   await fillInComposer(page, id2);
-  await expect(page.getByLabel("한 주문 최대", { exact: true })).toHaveValue("2");
+  await expect(page.getByLabel("도서산간 추가 운임", { exact: true })).toHaveValue("2");
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("alert").getByText("최신 상품을 다시 불러와 주세요.")).toBeVisible();
   expect((await second.read(id2)).remoteAreaFee).toBe(5000);
   // 막힌 자리에서 바로 최신 값으로 다시 채울 수 있다(입력이 서버 값으로 바뀜)
   await page.getByRole("button", { name: "최신 값 다시 불러오기" }).click();
   await expect(page.getByLabel("도서산간 추가 운임", { exact: true })).toHaveValue("5,000");
-  await expect(page.getByLabel("한 주문 최대", { exact: true })).not.toHaveValue("2");
+  await expect(page.getByLabel("도서산간 추가 운임", { exact: true })).not.toHaveValue("2");
   // 저장하지 않는 총 물량 입력은 남는다
   await expect(page.getByLabel("판매할 총 물량", { exact: true })).toHaveValue("50");
   await expect(page.getByText("최신 상품을 다시 불러와 주세요.")).toHaveCount(0);
   assertClean();
 });
 
-test("AC-04-8 DEV-361: withdrawing a pending first request on 물량·판매 설정 moves to 판매·가격", async ({ page, request }) => {
+test("AC-04-8 DEV-361 DEV-487: withdrawing a pending first request from 판매 관리 returns the product to 작성 중", async ({ page, request }) => {
   const assertClean = monitor(page);
   await loginProducer(page, "강영수");
   const { draft, read, send } = await sellReadyDraft(request);
   const id = draft.productId;
   const named = await send("patch", `/api/products/${id}`, { version: draft.version, name: "철회 테스트 귤", variety: "조생" });
   await send("post", `/api/products/${id}/capacity-requests`, { requestedTotalGrams: 50_000, version: named.version });
-  await page.goto(`${producerUrl}/products/${id}/sales`);
-  await expect(page.getByText("판매 시작 요청", { exact: true })).toBeVisible();
-  await expect(page.getByText(/50kg 공급 물량 심사 중/)).toBeVisible();
-  await page.getByRole("button", { name: "신청 철회" }).click();
-  await page.getByRole("button", { name: "확인", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/products/${id}/sell$`));
+  await page.goto(`${producerUrl}/products?filter=review`);
+  await page.getByRole("button", { name: "철회 테스트 귤 상품 수정", exact: true }).locator("xpath=..").getByRole("button", { name: "판매 관리", exact: true }).click();
+  const sheet = page.getByTestId("sales-manage-sheet");
+  await expect(sheet.getByTestId("pending-chip")).toContainText("판매 시작 요청 50kg 심사 중");
+  await sheet.getByRole("button", { name: "신청 철회" }).click();
+  await expect(sheet.getByText("판매 시작 요청을 철회할까요?", { exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "철회", exact: true }).click();
   await expect(
     page.getByText("신청을 철회했어요. 판매·가격에서 고친 뒤 다시 요청해 주세요.", { exact: true }),
   ).toBeVisible();
@@ -234,7 +226,8 @@ test("AC-04-1 DEV-361: 판매·가격 blocks the first sale request with the mis
   });
   await page.goto(`${producerUrl}/products/${draft.productId}/sell`);
   await page.getByLabel("판매할 총 물량", { exact: true }).fill("50");
-  await page.getByRole("button", { name: "판매 시작 요청" }).click();
+  // DEV-452: the request goes through 최종 미리보기, which validates and saves first.
+  await page.getByRole("button", { name: "최종 미리보기", exact: true }).click();
   await expect(page.getByRole("alert").getByText("받는 시기를 정해 주세요.", { exact: true })).toBeVisible();
   expect(sent).toEqual([]);
   assertClean();
@@ -288,6 +281,9 @@ test("AC-04-1 DEV-361: the composer keeps unsaved input after visiting another s
   await expect(page).toHaveURL(/composer=1/);
   await expect(shown(page.getByLabel("상품명", { exact: true }))).toHaveValue("원래 이름 귤");
   await shown(page.getByLabel("상품명", { exact: true })).fill("고치는 중인 이름");
+  // A draft without material opens with the AI sheet up; close it to reach 상품정보.
+  const closeAi = page.getByRole("button", { name: "AI 시트 닫기", exact: true }).first();
+  if (await closeAi.isVisible()) await closeAi.click();
   await page.getByText("상품정보", { exact: true }).click();
   await page.getByRole("link", { name: "원산지 표시 방법 보기" }).click();
   await expect(page).toHaveURL(/\/origin-notice/);
@@ -296,5 +292,23 @@ test("AC-04-1 DEV-361: the composer keeps unsaved input after visiting another s
   // 돌아와 상품을 다시 읽어도 고치던 입력은 남는다
   await page.waitForLoadState("networkidle");
   await expect(shown(page.getByLabel("상품명", { exact: true }))).toHaveValue("고치는 중인 이름");
+  assertClean();
+});
+
+test("DEV-452 PM 11/28: the owner sets how many fruits each box holds and it is saved with the option", async ({ page, request }) => {
+  const assertClean = monitor(page);
+  await loginProducer(page, "강영수");
+  const { draft, read } = await sellReadyDraft(request);
+  const id = draft.productId;
+  await page.goto(`${producerUrl}/products/${id}/sell`);
+  const count = page.getByLabel("5kg 과 수 (선택)", { exact: true });
+  await expect(count).toBeVisible();
+  await count.fill("14~18과");
+  await page.getByLabel("판매할 총 물량", { exact: true }).fill("50");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByText("저장했어요", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await read(id) as Draft & { options: { note?: string }[] }).options[0].note).toBe("14~18과");
+  await page.reload();
+  await expect(page.getByLabel("5kg 과 수 (선택)", { exact: true })).toHaveValue("14~18과");
   assertClean();
 });

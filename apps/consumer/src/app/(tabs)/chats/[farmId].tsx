@@ -1,3 +1,4 @@
+import { track } from "@farmclub/analytics";
 import {
   farms, messaging, newIdempotencyKey, privateImage, uploadAttachment,
   getToken, isMock, ApiError, type ChatPage,
@@ -226,6 +227,7 @@ export default function Chat() {
       </View>
       {ready && head && page ? (
         <ChatThread
+          emoticons
           key={`${head.lease.scope.generation}:${farmId}:${head.lease.threadId}:${head.epoch}`}
           active={active} initialPage={head.page} load={load}
           viewState={{ farmId, threadId: head.lease.threadId, snapshot: head.snapshot,
@@ -242,15 +244,31 @@ export default function Chat() {
             ? { orderId: selected.orderId } : { threadId: page.thread.threadId }))}
           edit={(id, text, version, key) => withVisit(() => messaging.editChatMessage(id, text, version, key))}
           replies
-          send={(text, ids, key, replyToMessageId) => withVisit(() => messaging.send(
-            farmId, text, ids, selected?.orderId, key, productId, replyToMessageId,
-          ))}
+          send={(text, ids, key, replyToMessageId, emoticonId) => {
+            const sent = withVisit(() => messaging.send(
+              farmId, text, ids, selected?.orderId, key, productId, replyToMessageId, emoticonId,
+            ));
+            // 보낸 뒤에만 센다. 글자는 보내지 않는다(DEV-492)
+            void sent.then(
+              () =>
+                track("consumer_message_sent", {
+                  farmId,
+                  room: "direct",
+                  contentKind: emoticonId ? "sticker" : ids.length ? "photo" : "text",
+                  aboutOrder: Boolean(selected?.orderId),
+                }),
+              () => {},
+            );
+            return sent;
+          }}
           report={(id, key) => withVisit(() => messaging.reportAiAnswer(farmId, id, key))}
           forwardStatus={forwardStatus}
           systemLine={systemLine}
           peer={{ name: farmName, photo: farmPhoto }}
           peerReadMessageId={page.thread.producerLastReadMessageId}
           copy={copyText}
+          // 주의·제재 안내 띠(DEV-475). 시트의 ‘운영팀에 알리기’는 farmclub 문의 대화방
+          notice={{ onSupport: () => router.push("/chats/support" as Href) }}
         />
       ) : phase === "loading" ? <T muted>대화를 여는 중…</T> : null}
       <Sheet visible={Boolean(ready && orderSheet)} onClose={() => setOrderSheet(false)}>

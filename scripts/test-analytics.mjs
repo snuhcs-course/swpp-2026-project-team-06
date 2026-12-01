@@ -9,13 +9,21 @@ import {
   PRODUCTION_HOSTS,
   allowedProps,
   cleanProps,
+  crashEnvironment,
+  crashReportingOptions,
+  errorArea,
   isAllowedHost,
   isPrivatePath,
   parseHosts,
   maskText,
+  scrubCrashBreadcrumb,
+  scrubCrashEvent,
+  scrubErrorText,
+  scrubException,
   scrubUrls,
   stripQuery,
 } from "../packages/analytics/src/privacy.ts";
+import { ANR_THRESHOLD_MS, ANR_TICK_MS, createStallDetector } from "../packages/analytics/src/anr.ts";
 
 const inArea = { closest: (sel) => (sel === "[data-ph-private]" ? {} : null) };
 const outside = { closest: () => null };
@@ -187,6 +195,16 @@ const PRODUCER_EVENTS = {
   form_error_shown: ["screen", "code"],
 };
 
+// DEV-492 소비자 팬 행동·오류 안내 이벤트: ID·enum·숫자만
+const FAN_EVENTS = {
+  farm_viewed: ["farmId", "via"],
+  farm_followed: ["farmId", "via", "followerCount"],
+  farm_unfollowed: ["farmId", "via"],
+  consumer_message_sent: ["farmId", "room", "contentKind", "aboutOrder"],
+  post_reacted: ["farmId"],
+  app_error_shown: ["area", "boundary"],
+};
+
 test("DEV-312: app event names and allowed keys match the tracking plan", () => {
   assert.deepEqual(
     [...APP_EVENT_NAMES].sort(),
@@ -195,10 +213,13 @@ test("DEV-312: app event names and allowed keys match the tracking plan", () => 
       "checkout_submitted",
       "deposit_reported",
       "product_viewed",
+      "app_not_responding",
+      ...Object.keys(FAN_EVENTS),
       ...Object.keys(PRODUCER_EVENTS),
     ].sort(),
   );
-  for (const [event, keys] of Object.entries(PRODUCER_EVENTS))
+  assert.deepEqual([...allowedProps("app_not_responding")], ["blockedMs"]);
+  for (const [event, keys] of Object.entries({ ...PRODUCER_EVENTS, ...FAN_EVENTS }))
     assert.deepEqual([...allowedProps(event)], keys, event);
   // 개인정보·글자를 담을 만한 키 이름은 어디에도 없다
   for (const event of APP_EVENT_NAMES)
@@ -286,3 +307,205 @@ test("DEV-312: enum values are short codes (no Korean text, no spaces)", () => {
   for (const [key, values] of Object.entries(ENUM_VALUES))
     for (const v of values) assert.match(v, /^[a-z_]+$/, `${key}=${v}`);
 });
+
+test("DEV-496: app_not_responding carries only the blocked time", () => {
+  assert.deepEqual(cleanProps("app_not_responding", { blockedMs: 6200, screen: "/me/profile", userName: "김귤" }), { blockedMs: 6200 });
+  assert.deepEqual(cleanProps("app_not_responding", { blockedMs: -5 }), {});
+});
+
+test("DEV-496: a freeze of 5 s or more is reported once, shorter delays are not", () => {
+  const d = createStallDetector(0);
+  assert.equal(d.tick(ANR_TICK_MS), null);
+  assert.equal(d.tick(2 * ANR_TICK_MS + 4000), null); // 4초 늦음
+  const t = 3 * ANR_TICK_MS + 4000 + ANR_THRESHOLD_MS;
+  assert.equal(d.tick(t), ANR_THRESHOLD_MS); // 정확히 5초 늦음
+  assert.equal(d.tick(t + ANR_TICK_MS), null); // 다음 tick은 다시 정상
+});
+
+test("DEV-496: time spent in the background is not counted as a freeze", () => {
+  const d = createStallDetector(0);
+  d.tick(ANR_TICK_MS);
+  d.reset(60_000); // 1분 뒤 앞으로 돌아옴
+  assert.equal(d.tick(60_000 + ANR_TICK_MS), null);
+});
+
+test("DEV-496 N-05: error messages lose emails, long numbers and URL queries", () => {
+  assert.equal(
+    scrubErrorText("Failed for kim@example.com at 010-1234-5678 acct 110 123 456789"),
+    "Failed for [email] at [number] acct [number]",
+  );
+  assert.equal(
+    scrubErrorText("GET https://api.farmclub.kr/orders?phone=01012345678&q=x failed"),
+    "GET https://api.farmclub.kr/orders failed",
+  );
+  assert.equal(scrubErrorText("Cannot read property 'id' of undefined (line 12)"), "Cannot read property 'id' of undefined (line 12)");
+  assert.equal(scrubErrorText("x".repeat(500)).length, 200);
+});
+
+test("DEV-496 N-05: $exception events keep type and code location but scrub message and file URLs", () => {
+  const props = {
+    $exception_message: "bad user kim@example.com",
+    $exception_list: [
+      {
+        type: "TypeError",
+        value: "order 20261128 for 010-9876-5432 failed",
+        stacktrace: {
+          type: "raw",
+          frames: [{ filename: "https://farmclub.kr/_expo/app.js?token=abc", function: "submit", lineno: 10, colno: 3 }],
+        },
+      },
+    ],
+  };
+  scrubException("$exception", props);
+  assert.equal(props.$exception_message, "bad user [email]");
+  const [ex] = props.$exception_list;
+  assert.equal(ex.type, "TypeError");
+  assert.equal(ex.value, "order [number] for [number] failed");
+  assert.deepEqual(ex.stacktrace.frames[0], { filename: "https://farmclub.kr/_expo/app.js", function: "submit", lineno: 10, colno: 3 });
+  // 다른 이벤트는 건드리지 않는다
+  const other = { note: "kim@example.com" };
+  scrubException("product_viewed", other);
+  assert.equal(other.note, "kim@example.com");
+});
+
+test("DEV-492 N-05: a sent message is counted without its text, and only known kinds pass", () => {
+  assert.deepEqual(
+    cleanProps("consumer_message_sent", {
+      farmId: "f1",
+      room: "direct",
+      contentKind: "text",
+      aboutOrder: true,
+      text: "주소는 서울시 관악구…",
+      body: "010-1234-5678",
+    }),
+    { farmId: "f1", room: "direct", contentKind: "text", aboutOrder: true },
+  );
+  // 정해진 값이 아니면 버린다(글자가 enum 자리로 새지 않게)
+  assert.deepEqual(
+    cleanProps("consumer_message_sent", { farmId: "f1", room: "anywhere", contentKind: "안녕하세요", aboutOrder: false }),
+    { farmId: "f1", aboutOrder: false },
+  );
+});
+
+test("DEV-492: follow and view events keep the farm, the entry point and the follower count only", () => {
+  assert.deepEqual(
+    cleanProps("farm_followed", { farmId: "f1", via: "farm_page", followerCount: 12, farmName: "귤농장" }),
+    { farmId: "f1", via: "farm_page", followerCount: 12 },
+  );
+  assert.deepEqual(cleanProps("farm_viewed", { farmId: "f1", via: "feed" }), { farmId: "f1" });
+  assert.deepEqual(cleanProps("post_reacted", { farmId: "f1", broadcastText: "소식" }), { farmId: "f1" });
+});
+
+test("DEV-492: error notices report only the screen group, never the full address", () => {
+  assert.equal(errorArea("/"), "home");
+  assert.equal(errorArea("/farms/f-123"), "farms");
+  assert.equal(errorArea("/orders/o-9?token=abc"), "orders");
+  assert.equal(errorArea("/unknown/place"), "other");
+  assert.deepEqual(
+    cleanProps("app_error_shown", { area: "orders", boundary: "screen", path: "/orders/o-9" }),
+    { area: "orders", boundary: "screen" },
+  );
+});
+
+// DEV-497 Sentry(앱 ANR·네이티브 크래시). SDK 없이 옵션·정리 규칙만 본다(privacy.ts)
+const DSN = "https://public@o0.ingest.example.invalid/0";
+
+test("DEV-497: no DSN means Sentry is never initialised (local, Mock, web, CI)", () => {
+  for (const dsn of [undefined, "", "   "])
+    assert.equal(crashReportingOptions({ dsn, app: "consumer", dev: false, channel: "preview" }), null);
+  assert.equal(crashReportingOptions({ dsn: ` ${DSN} `, app: "consumer", dev: false, channel: "preview" }).dsn, DSN);
+});
+
+test("DEV-497 N-05: default PII, screenshots, view hierarchy, replay and tracing are off; native crash and ANR are on", () => {
+  const o = crashReportingOptions({ dsn: DSN, app: "producer", dev: false, channel: "production" });
+  assert.equal(o.sendDefaultPii, false);
+  assert.equal(o.attachScreenshot, false);
+  assert.equal(o.attachViewHierarchy, false);
+  assert.equal(o.enableCaptureFailedRequests, false);
+  assert.equal(o.enableAutoPerformanceTracing, false);
+  // ANR(AnrIntegration)·Java 크래시·NDK 크래시는 네이티브 SDK가 잡는다. enableNativeCrashHandling이 false면 ANR 감지가 빠진다
+  assert.equal(o.enableNative, true);
+  assert.equal(o.enableNativeCrashHandling, true);
+  assert.equal(o.enableNdk, true);
+  assert.equal(o.enableAutoSessionTracking, true, "release health 세션이 ANR rate 분모");
+  // 키가 있기만 해도 켜지는 옵션은 아예 두지 않는다(트레이싱·프로파일링·리플레이·통합 추가)
+  for (const key of ["tracesSampleRate", "tracesSampler", "profilesSampleRate", "replaysSessionSampleRate", "replaysOnErrorSampleRate", "integrations", "enableLogs"])
+    assert.ok(!(key in o), key);
+  // release·dist는 SDK가 네이티브 값(<패키지>@<버전>+<빌드>, dist=<빌드>)으로 채운다
+  assert.ok(!("release" in o) && !("dist" in o));
+  assert.deepEqual(o.initialScope, { tags: { app: "producer" } });
+  assert.equal(o.beforeSend, scrubCrashEvent);
+  assert.equal(o.beforeBreadcrumb, scrubCrashBreadcrumb);
+});
+
+test("DEV-497: environment follows the build: development, then the EAS Update channel", () => {
+  assert.equal(crashEnvironment(true, "preview"), "development");
+  assert.equal(crashEnvironment(false, "preview"), "preview");
+  assert.equal(crashEnvironment(false, "production"), "production");
+  assert.equal(crashEnvironment(false, null), "local");
+  assert.equal(crashEnvironment(false, " "), "local");
+  assert.equal(crashReportingOptions({ dsn: DSN, app: "consumer", dev: false, channel: "preview" }).environment, "preview");
+});
+
+test("DEV-497 N-05: JS error events keep type and code location, lose PII in messages, URLs, request and user", () => {
+  const event = {
+    message: "login failed for kim@example.com",
+    logentry: { message: "call 010-1234-5678", params: ["김귤"] },
+    exception: {
+      values: [
+        {
+          type: "TypeError",
+          value: "order 20261128 for 010-9876-5432 failed",
+          stacktrace: { frames: [{ filename: "app:///index.android.bundle?token=abc", function: "submit", lineno: 10 }] },
+        },
+      ],
+    },
+    request: { url: "https://api.farmclub.kr/orders?phone=01012345678", headers: { Authorization: "Bearer x" }, cookies: "s=1" },
+    user: { id: "u-1", username: "김귤", email: "kim@example.com", ip_address: "1.2.3.4" },
+    breadcrumbs: [
+      { category: "console", message: "주소 서울시 관악구" },
+      { category: "navigation", data: { from: "/orders/o-1?token=a", to: "/me/profile?x=1", extra: "n" } },
+    ],
+    tags: { app: "consumer" },
+  };
+  const out = scrubCrashEvent(event);
+  assert.equal(out.message, "login failed for [email]");
+  assert.deepEqual(out.logentry, { message: "call [number]" });
+  const [ex] = out.exception.values;
+  assert.equal(ex.type, "TypeError");
+  assert.equal(ex.value, "order [number] for [number] failed");
+  assert.deepEqual(ex.stacktrace.frames[0], { filename: "app:///index.android.bundle", function: "submit", lineno: 10 });
+  assert.deepEqual(out.request, { url: "https://api.farmclub.kr/orders" });
+  assert.deepEqual(out.user, { id: "u-1" });
+  assert.deepEqual(out.breadcrumbs, [{ category: "navigation", data: { from: "/orders/o-1", to: "/me/profile" } }]);
+  assert.deepEqual(out.tags, { app: "consumer" });
+  assert.deepEqual(scrubCrashEvent({ user: { email: "kim@example.com" } }).user, {});
+  assert.equal(scrubCrashEvent(null), null);
+});
+
+test("DEV-497 N-05: breadcrumbs drop console and touch records and keep only method, status and query-free URLs", () => {
+  assert.equal(scrubCrashBreadcrumb({ category: "console", message: "x" }), null);
+  assert.equal(scrubCrashBreadcrumb({ category: "touch", message: "Pressed 김귤 농장" }), null);
+  assert.equal(scrubCrashBreadcrumb({ category: "ui.click", message: "button" }), null);
+  assert.deepEqual(
+    scrubCrashBreadcrumb({
+      category: "xhr",
+      type: "http",
+      data: { url: "https://api.farmclub.kr/me?phone=010", method: "POST", status_code: 500, body: "{\"name\":\"김귤\"}", request_body_size: 20 },
+    }),
+    { category: "xhr", type: "http", data: { url: "https://api.farmclub.kr/me", method: "POST", status_code: 500 } },
+  );
+  assert.equal(scrubCrashBreadcrumb({ category: "app.lifecycle", message: "user kim@example.com" }).message, "user [email]");
+  assert.equal(scrubCrashBreadcrumb(null), null);
+});
+
+test("DEV-497: the SDK is called only from the native file, with the DSN from EXPO_PUBLIC_SENTRY_DSN and these options", () => {
+  const native = readFileSync(new URL("../packages/analytics/src/crash.native.ts", import.meta.url), "utf8");
+  const web = readFileSync(new URL("../packages/analytics/src/crash.ts", import.meta.url), "utf8");
+  assert.match(native, /process\.env\.EXPO_PUBLIC_SENTRY_DSN/);
+  assert.match(native, /Sentry\.init\(options\)/);
+  assert.match(native, /crashReportingOptions\(/);
+  assert.match(native, /Sentry\.setUser\(userId \? \{ id: userId \} : null\)/);
+  assert.doesNotMatch(web, /from\s+["']@sentry|require\(["']@sentry|import\(["']@sentry/, "웹 파일은 Sentry를 불러오지 않는다");
+});
+

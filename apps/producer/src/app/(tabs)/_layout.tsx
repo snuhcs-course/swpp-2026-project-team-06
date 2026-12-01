@@ -1,4 +1,4 @@
-import { allPages, messaging } from "@farmclub/api";
+import { accountGated, allPages, messaging } from "@farmclub/api";
 import { TabBar, inBackground, type IconName } from "@farmclub/ui";
 import { Tabs, usePathname } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState } from "react-native";
 
 import { useSession } from "../../lib/session";
+import { TabScreenBoundary } from "../../lib/ScreenBoundary";
 
 // 생산자 하단 탭 4개: 현황 · 상품 · 채팅 · 설정 (screens.md 결정 2, DEV-294에서 '환경설정' → '설정'). 채팅에 안 읽은 메시지 + AI 답변 확인 요청(DEV-296) 배지.
 const TABS: { name: string; label: string; icon: IconName }[] = [
@@ -55,9 +56,13 @@ export default function TabsLayout() {
   const { user, ready, tabBarHidden } = useSession();
   const pathname = usePathname();
   const [open, setOpen] = useState(0);
+  // DEV-494: 재동의·비밀번호 변경 관문 중에는 서버가 403으로 막는다. 의존값을 원시값으로 두어
+  // 403 → 내 정보 다시 읽기 → effect 다시 실행 → 또 403의 고리를 끊는다
+  const uid = user?.userId ?? null;
+  const badgeOn = user?.farmStatus === "APPROVED" && !accountGated(user);
 
   useEffect(() => {
-    if (user?.farmStatus !== "APPROVED") return;
+    if (!uid || !badgeOn) return;
     let alive = true;
     // DEV-325: 탭이 숨겨졌거나 앱이 백그라운드면 배지 요청을 쉬고, 돌아오면 바로 한 번 읽는다(useLiveList와 같은 규칙).
     const load = () => {
@@ -89,12 +94,15 @@ export default function TabsLayout() {
       clearInterval(t);
       resumed?.remove();
     };
-  }, [user, pathname]);
+  }, [uid, badgeOn, pathname]);
 
   if (!ready) return <ActivityIndicator accessibilityLabel="화면을 준비하고 있어요" />;
 
   return (
     <Tabs
+      // DEV-473: 탭 안 화면이 죽으면 그 화면만 오류 안내로 바꾼다(탭 바는 남는다). 레이아웃 없는 탭 화면(현황·설정)과
+      // 앞으로 (tabs) 바로 아래에 더할 화면도 여기서 받는다. 탭 폴더 Stack은 각자 같은 경계를 다시 둔다
+      unstable_screenErrorBoundary={TabScreenBoundary}
       key={user?.userId ?? "guest"}
       backBehavior="history"
       screenOptions={{
