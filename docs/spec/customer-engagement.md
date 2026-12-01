@@ -103,7 +103,7 @@ GET /api/engagement/achievements: Consumer 자기 레코드만. task id/title/de
 |first_review|첫 후기|AC-ENG-3 유효 주문(COMPLETED·completed_at 있음·refunded_at 없음)에 본인 별점 ≥ 1|
 |regular|단골|COMPLETED·completed_at 있음·refunded_at 없음 주문 ≥ 2|
 
-- 농가 소개(SCR 농가 정보) '팔로잉' 아래 팬 카드: "내 팬 카드", "{N}번째 소중한 손님", topFan이면 "★ 우리 팬", 배지 4개(획득=채운 원, 미획득=점선 원, 순서 없음), notes가 있으면 "받은 쪽지 N장". 배지를 누르면 이름·조건 한 줄 시트. focus마다 서버 재조회, 계정 전환 이전 데이터 노출 금지, 로딩·오류·재시도 구분.
+- 농가 소개(SCR 농가 정보) '팔로잉' 아래 팬 카드: "내 팬 카드", "{N}번째 소중한 손님", topFan이면 "★ 우리 팬", 배지 4개(승인 A안 귤 스탬프 그림: 획득=크림 스탬프·점선 테두리, 미획득=회색 그림·점선 원, 순서 없음), notes가 있으면 "받은 쪽지 N장". 배지를 누르면 이름·조건 한 줄 시트. focus마다 서버 재조회, 계정 전환 이전 데이터 노출 금지, 로딩·오류·재시도 구분.
 - 배지는 내 정보 '나의 작은 발자국'(AC-ENG-4)에 넣지 않는다.
 
 ## AC-FAN-2 ★ 우리 팬
