@@ -91,8 +91,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .pb .sticker { position: relative; display: inline-block; margin: 8px 0 0 20px; border-radius: 16px; padding: 6px 10px 4px; transform: none; }
 .pb .sticker img { width: 92px; }
 .pb .copy { position: relative; margin-top: auto; padding: 0 24px 24px; display: flex; flex-direction: column; gap: 10px; }
-.pb .h { font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: -0.03em; }
+.pb .h { font-size: 32px; line-height: 40px; font-weight: 800; letter-spacing: -0.03em; }
 .pb .s { font-size: 16px; line-height: 24px; color: rgba(255,255,255,0.92); }
+.pb .chips { position: relative; display: flex; gap: 8px; padding: 0 24px 20px; }
+.pb .chips span { height: 32px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.45); display: grid; place-items: center; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .pb .acts { position: relative; padding: 0 20px 26px; display: flex; flex-direction: column; gap: 10px; }
 .pb .out { height: 52px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.85); display: grid; place-items: center; font-size: 16px; font-weight: 600; }
 .pb .fine { color: rgba(255,255,255,0.85); }
@@ -140,7 +142,7 @@ td.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size
 
 <div class="wrap">
   <header class="head">
-    <span class="eyebrow">DEV-525 · 새 화면 ‘환영’(/welcome) · 소비자 앱 · 디자인 제안 (승인 전)</span>
+    <span class="eyebrow">DEV-525 · 새 화면 ‘환영’(/welcome) · 소비자 앱 · 디자인 제안 (2026-12-01 자라(PM) 승인: 시안 B, 문구 수정안 — 제목 ‘누가 키웠는지 아는 제주 감귤’, 칩 3개, 사진 그대로)</span>
     <h1>처음 오면 빈 홈 대신, 팜클럽이 무엇인지 한 화면으로 보여 준다</h1>
     <p class="lede">로그인하지 않은 첫 방문자는 홈으로 바로 들어오는데, 지금은 판매 중인 상품과 소식이 없어 빈 상태 두 줄과 사업자 정보, 하단 탭 4개만 보인다. 탭 3개는 누르면 모두 로그인 시트가 뜬다. 서비스가 무엇인지, 왜 가입해야 하는지 알려 주는 곳이 없다. 처음 열 때와 로그아웃 뒤에 주황 바탕의 환영 화면을 하나 두고, 거기서 카카오로 시작하거나 먼저 둘러보게 한다. 농가·상품 링크로 들어오는 사람은 지금처럼 그 화면으로 바로 간다.</p>
   </header>
@@ -178,7 +180,7 @@ td.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size
       </div>
 
       <div class="col">
-        <span class="tag after"><i></i>시안 A · 추천 · 주황 + 아치 사진</span>
+        <span class="tag alt"><i></i>시안 A · 주황 + 아치 사진</span>
         <div class="phone pa">
           <span class="sun"></span><span class="sun2"></span>
           <div class="sbar"><span>9:41</span><span>●●● ▮</span></div>
@@ -201,26 +203,27 @@ td.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size
             <p class="fine"><u>아이디로 로그인</u> · 약관 동의는 처음 가입할 때 한 번만 받아요</p>
           </div>
         </div>
-        <p class="cap"><b>왜 추천:</b> 사용자 요청(주황 바탕)과 가장 가깝고, 사진(진짜 귤)·로고·장점·버튼이 한 화면에 다 들어간다. 장점을 흰 카드에 모아 주황이 과하지 않다. 사진은 기존 <code>public/photos/harvest-hand.jpg</code>.</p>
+        <p class="cap"><b>처음 추천안:</b> 사용자 요청(주황 바탕)과 가장 가깝고, 사진(진짜 귤)·로고·장점·버튼이 한 화면에 다 들어간다. 장점을 흰 카드에 모아 주황이 과하지 않다. 사진은 기존 <code>public/photos/harvest-hand.jpg</code>.</p>
       </div>
 
       <div class="col">
-        <span class="tag alt"><i></i>시안 B · 사진 전면</span>
+        <span class="tag after"><i></i>시안 B · 승인 (12/01) · 사진 전면</span>
         <div class="phone pb">
           <div class="photo"><img src="DEV-525/farmer.jpg" alt=""></div>
           <div class="sbar"><span>9:41</span><span>●●● ▮</span></div>
           <div><span class="sticker"><img src="DEV-525/logo-full.webp" alt="FARM CLUB"></span></div>
           <div class="copy">
-            <p class="h">농가에서 바로,<br>가장 맛있을 때<br>제철 귤을 받아요</p>
-            <p class="s">농부가 직접 따서 보내는 귤을 미리 예약하세요</p>
+            <p class="h">누가 키웠는지 아는<br>제주 감귤</p>
+            <p class="s">농가를 팔로우하고 수확 전에 예약하면,<br>제철에 집으로 와요</p>
           </div>
+          <div class="chips"><span>수확 소식 받기</span><span>미리 예약</span><span>농부와 채팅</span></div>
           <div class="acts">
             <div class="kakao"><svg><use href="#kk"/></svg>카카오로 시작하기</div>
             <div class="out">먼저 둘러볼게요</div>
             <p class="fine"><u>아이디로 로그인</u> · 약관 동의는 처음 가입할 때 한 번만 받아요</p>
           </div>
         </div>
-        <p class="cap"><b>장점:</b> 가장 감성적이고 ‘진짜 농부’가 바로 보인다. <b>단점:</b> 무엇을 할 수 있는지(팔로우·예약·채팅) 설명이 없다. 사진 한 장에 첫인상이 달려 사진 품질에 민감하다.</p>
+        <p class="cap"><b>승인안.</b> 가장 감성적이고 ‘진짜 농부’가 바로 보인다. 처음 시안의 약점(무엇을 할 수 있는지 설명 없음)은 칩 세 개로 채웠다. 제목은 소비자 랜딩(<code>docs/farmclub-consumer.html</code>)의 ‘누가, 어떻게 키웠는지’와 같은 말로 맞추고, 근거 없는 최상급(‘가장 맛있을 때’)을 뺐다. 사진은 <code>public/photos/farmer.jpg</code>.</p>
       </div>
 
       <div class="col">
