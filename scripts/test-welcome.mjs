@@ -85,10 +85,10 @@ test("AC_01_41 a plain /login opens the welcome screen with next/from; the ID fo
   assert.match(welcome, /params: \{ next: target, id: "1"/);
 });
 
-test("AC_01_41 browsing from the first-open welcome pushes home so Back returns to welcome; in entry mode it closes", () => {
+test("AC_01_41 browsing from the first-open welcome replaces it with home so Back never shows the sign-in screen (DEV-528); in entry mode it closes", () => {
   const welcome = read("apps/consumer/src/app/welcome.tsx");
   const browse = welcome.slice(welcome.indexOf("function browse()"), welcome.indexOf("return (", welcome.indexOf("function browse()")));
-  assert.match(browse, /markBrowsed\(\);\s*if \(entry\) close\(\);\s*else router\.push\("\/"\);/);
+  assert.match(browse, /markBrowsed\(\);\s*if \(entry\) close\(\);\s*else router\.replace\("\/"\);/);
 });
 
 test("AC_01_41 login and welcome only return to in-app paths (a protocol-relative //host is refused)", () => {
@@ -96,5 +96,12 @@ test("AC_01_41 login and welcome only return to in-app paths (a protocol-relativ
     const src = read(f);
     assert.match(src, /const target = next && next\.startsWith\("\/"\) && !next\.startsWith\("\/\/"\) \? next : "\/";/, f);
   }
+});
+
+test("AC_01_41 logged-out home header has a sign-in button that opens the welcome screen with a way back (DEV-528)", () => {
+  const home = read("apps/consumer/src/app/(tabs)/index.tsx");
+  assert.match(home, /ready && !user \?/);
+  assert.match(home, /accessibilityLabel="로그인 또는 가입"/);
+  assert.match(home, /router\.push\(\{ pathname: "\/login", params: \{ next: "\/" \} \}\)/);
 });
 

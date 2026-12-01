@@ -54,7 +54,7 @@ export default function Welcome() {
   // 로그인한 채 열면 홈으로. 연 순간에 한 번만 본다: 이 화면에서 카카오로 로그인하면 토큰이 먼저 생기는데,
   // 그때 다시 그리며 홈으로 보내면 로그인 흐름의 이동(처음 가입이면 온보딩)과 겹친다
   const [loggedInAtOpen] = useState(() => !!getToken());
-  // 둘러보기 뒤 뒤로로 다시 왔는데 그 사이 로그인했으면 가던 곳으로(처음 열 때는 위 판단, 이 화면에서 시작한 로그인은 포커스가 바뀌지 않아 겹치지 않는다)
+  // 다시 보이는데 그 사이 로그인했으면 가던 곳으로(처음 열 때는 위 판단, 이 화면에서 시작한 로그인은 포커스가 바뀌지 않아 겹치지 않는다)
   useFocusEffect(
     useCallback(() => {
       if (!loggedInAtOpen && getToken()) router.replace(target as never);
@@ -102,11 +102,12 @@ export default function Welcome() {
     else router.replace("/");
   }
 
-  // 첫 화면 모드: 홈을 위에 쌓아(push) 뒤로가 환영으로 온다(DEV-527). 진입 모드에서는 닫기와 같다
+  // 첫 화면 모드: 환영을 홈으로 바꿔 끼운다(replace). 뒤로로 로그인(환영) 화면이 다시 나오지 않게(DEV-528, PM 12/01).
+  // 진입 모드에서는 닫기와 같다
   function browse() {
     markBrowsed();
     if (entry) close();
-    else router.push("/");
+    else router.replace("/");
   }
 
   return (
