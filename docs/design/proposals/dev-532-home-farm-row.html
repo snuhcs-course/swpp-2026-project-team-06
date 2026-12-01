@@ -83,7 +83,7 @@ ol, ul { margin: 0; padding-left: 20px; } li + li { margin-top: 6px; }
 <div class="wrap">
 
 <header class="head">
-  <span class="eyebrow">DEV-532 · 소비자 SCR-01 홈 · FEAT-06 · 2026-12-01 · 제안(승인 전)</span>
+  <span class="eyebrow">DEV-532 · 소비자 SCR-01 홈 · FEAT-06 · 2026-12-01 · 제안 → 시안 B로 결정(Zahra 12/2)</span>
   <h1>홈에 ‘농가 둘러보기’ 가로 목록을 넣어요</h1>
   <p class="lede">farmclub은 좋아하는 농가를 팔로우하고 수확 전에 예약하는 서비스인데, 홈에서는 농가를 고를 자리가 없어요. 농가는 소식·상품 카드 안의 작은 이름으로만 보이고, 농가 목록(SCR-02)은 헤더의 검색 아이콘 뒤에 있어요. ‘농가 소식’과 ‘제철 상품’ 사이에 농가 카드 한 줄을 둬요. 서버는 바꾸지 않아요(<code>GET /api/home</code>의 <code>farms</code>가 이미 사진·이름·지역·팬 수를 줘요).</p>
 </header>
@@ -102,7 +102,7 @@ ol, ul { margin: 0; padding-left: 20px; } li + li { margin-top: 6px; }
   </div>
 
   <div class="col">
-    <span class="tag after"><i></i>시안 A · 사진 카드 (추천)</span>
+    <span class="tag alt"><i></i>시안 A · 사진 카드</span>
     <div class="phone">
       <div class="scroll">
         <div class="bar"><span class="logo"><b>FARM</b> <span>CLUB</span></span><span class="r">로그인 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span></div>
@@ -135,7 +135,7 @@ ol, ul { margin: 0; padding-left: 20px; } li + li { margin-top: 6px; }
   </div>
 
   <div class="col">
-    <span class="tag alt"><i></i>시안 B · 동그란 사진</span>
+    <span class="tag after"><i></i>시안 B · 동그란 사진 (결정)</span>
     <div class="phone">
       <div class="scroll">
         <div class="bar"><span class="logo"><b>FARM</b> <span>CLUB</span></span><span class="r">로그인 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span></div>
@@ -171,7 +171,7 @@ ol, ul { margin: 0; padding-left: 20px; } li + li { margin-top: 6px; }
 </section>
 
 <section class="head">
-  <h2>규칙 (시안 A 기준)</h2>
+  <h2>규칙 (처음 쓴 시안 A 기준. 결정은 B, 아래 ‘결정과 구현’)</h2>
   <table>
     <tr><th>위치·순서</th><td>‘농가 소식’ 다음, ‘제철 상품’ 앞. 순서는 <code>GET /api/home</code>의 <code>farms</code> 그대로(농가 목록과 같은 마감 임박순), <code>home_recommend_limit</code>개까지. 테스트 농가는 지금처럼 일반 소비자에게 안 와요(AC-06-10).</td></tr>
     <tr><th>섹션 머리</th><td>‘농가 둘러보기’ 18 굵게 + 오른쪽 ‘전체’ 14 보조 → 농가 목록 <code>/farms</code>. ‘농가 소식 · 전체’와 같은 모양.</td></tr>
@@ -181,6 +181,12 @@ ol, ul { margin: 0; padding-left: 20px; } li + li { margin-top: 6px; }
     <tr><th>빈 상태·로딩·오류</th><td>보일 농가가 없으면 섹션째 숨김. 로딩은 카드 모양 회색 자리 3개. 홈 조회 실패는 지금처럼 화면 위 한 곳의 ‘다시 시도’로(섹션마다 따로 두지 않음).</td></tr>
     <tr><th>문구</th><td>새 문구는 ‘농가 둘러보기’ 하나. ‘팔로워’ 대신 ‘팬 N명’(AC-06-9).</td></tr>
   </table>
+</section>
+
+<section class="head">
+  <h2>결정과 구현 (12/2)</h2>
+  <p class="lede">Zahra가 시안 B를 골랐어요. 칸 폭 76·간격 10, 동그란 사진 72(없으면 농가명 첫 글자), 농가명 12 semibold 한 줄, ‘팬 N명’ 12 보조(0명이면 줄 없음, 다른 화면과 같은 M-24 규칙), 지역은 보이지 않아요. 누르면 농가 정보, ‘전체’ → 농가 목록, 없으면 섹션째 숨김. 높이가 낮아 첫 화면에 상품 사진이 걸려 보이므로 위치는 소식과 상품 사이 그대로예요.</p>
+  <div class="phone" style="margin-top:12px"><img class="shot" src="DEV-532/after-home.png" alt="구현한 홈: 농가 소식 다음 농가 둘러보기 동그란 사진 목록"></div>
 </section>
 
 <section class="head">
