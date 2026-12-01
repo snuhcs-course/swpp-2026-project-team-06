@@ -12,13 +12,19 @@ import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-n
 import { startKakaoLogin } from "../lib/kakaoStart";
 import { useSession } from "../lib/session";
 import { markBrowsed } from "../lib/welcome";
+import { PhotoBackdrop, Rise, useReduceMotion } from "../lib/welcomeMotion";
 
 const ORANGE = tokens.color.accent;
 const CREAM = "#FFF4E8"; // 앱 아이콘 바탕(브랜드 README DEV-358). 주황 위 로고·카드 바탕
 const CARD_TEXT = "#5A2A0A";
 const WHITE_SOFT = "rgba(255,255,255,0.92)";
 
-const PHOTO = require("../../assets/welcome/farmer.webp");
+// DEV-529: 사람(농부) → 귤 → 과수원 순서로 천천히 바뀐다
+const PHOTOS = [
+  require("../../assets/welcome/farmer.webp"),
+  require("../../assets/welcome/harvest-hand.webp"),
+  require("../../assets/welcome/orchard-crate.webp"),
+];
 const CARDS = [
   { icon: require("../../assets/welcome/farm.webp"), label: "농부님의\n팬이 되고" },
   { icon: require("../../assets/welcome/updates.webp"), label: "수확 소식을\n함께 기다리고" },
@@ -42,6 +48,8 @@ export default function Welcome() {
   const kakao = useAsync(() => withTimeout(auth.kakaoConfig()), []);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  // 움직임(DEV-529). ‘동작 줄이기’가 켜져 있으면 멈춘 채 다 보인다
+  const reduce = useReduceMotion();
 
   // 로그인한 채 열면 홈으로. 연 순간에 한 번만 본다: 이 화면에서 카카오로 로그인하면 토큰이 먼저 생기는데,
   // 그때 다시 그리며 홈으로 보내면 로그인 흐름의 이동(처음 가입이면 온보딩)과 겹친다
@@ -110,14 +118,7 @@ export default function Welcome() {
         bounces={false}
         contentContainerStyle={{ flexGrow: 1, paddingBottom: safe("bottom", 24) }}
       >
-        <Image
-          source={PHOTO}
-          resizeMode="cover"
-          accessible={false}
-          aria-hidden
-          // 웹 Image는 width가 없으면 원본 폭(369)으로 그려 넓은 화면 오른쪽이 빈다. 폭을 꼭 준다
-          style={{ position: "absolute", top: 0, left: 0, width: "100%", height: photoHeight }}
-        />
+        <PhotoBackdrop photos={PHOTOS} height={photoHeight} reduce={reduce} />
         <LinearGradient
           pointerEvents="none"
           colors={["rgba(201,79,12,0)", "rgba(201,79,12,0.55)", ORANGE]}
@@ -134,7 +135,9 @@ export default function Welcome() {
             alignItems: "flex-start",
           }}
         >
-          <View
+          <Rise
+            delay={0}
+            reduce={reduce}
             style={{
               alignSelf: "flex-start",
               backgroundColor: CREAM,
@@ -145,7 +148,7 @@ export default function Welcome() {
             }}
           >
             <BrandLogo variant="full" width={92} />
-          </View>
+          </Rise>
           {entry ? <IconButton icon="close" label="닫기" onPhoto onPress={close} /> : null}
         </View>
 
@@ -153,31 +156,37 @@ export default function Welcome() {
         <View style={{ flexGrow: 1, minHeight: 96 }} />
 
         <View style={{ paddingHorizontal: 24, gap: 10, paddingBottom: 20 }}>
-          <T
-            variant="title"
-            accessibilityRole="header"
-            color="#FFFFFF"
-            style={{
-              fontSize: 32,
-              lineHeight: 40,
-              letterSpacing: -0.8,
-              fontWeight: tokens.fontWeight.bold,
-              textShadowColor: "rgba(80,25,0,0.35)",
-              textShadowOffset: { width: 0, height: 2 },
-              textShadowRadius: 12,
-            }}
-          >
-            {"누가 키웠는지 아는\n제주 감귤"}
-          </T>
-          <T variant="body" color={WHITE_SOFT}>
-            {"좋아하는 농부의 팬이 되어,\n수확 전에 미리 예약하고 제철에 받아요"}
-          </T>
+          <Rise delay={140} reduce={reduce}>
+            <T
+              variant="title"
+              accessibilityRole="header"
+              color="#FFFFFF"
+              style={{
+                fontSize: 32,
+                lineHeight: 40,
+                letterSpacing: -0.8,
+                fontWeight: tokens.fontWeight.bold,
+                textShadowColor: "rgba(80,25,0,0.35)",
+                textShadowOffset: { width: 0, height: 2 },
+                textShadowRadius: 12,
+              }}
+            >
+              {"누가 키웠는지 아는\n제주 감귤"}
+            </T>
+          </Rise>
+          <Rise delay={280} reduce={reduce}>
+            <T variant="body" color={WHITE_SOFT}>
+              {"좋아하는 농부의 팬이 되어,\n수확 전에 미리 예약하고 제철에 받아요"}
+            </T>
+          </Rise>
         </View>
 
         <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 20, paddingBottom: 18 }}>
-          {CARDS.map((c) => (
-            <View
+          {CARDS.map((c, i) => (
+            <Rise
               key={c.label}
+              delay={420 + i * 110}
+              reduce={reduce}
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -198,11 +207,11 @@ export default function Welcome() {
               <T variant="sub" weight="bold" color={CARD_TEXT} center>
                 {c.label}
               </T>
-            </View>
+            </Rise>
           ))}
         </View>
 
-        <View style={{ paddingHorizontal: 20, gap: 10 }}>
+        <Rise delay={780} reduce={reduce} style={{ paddingHorizontal: 20, gap: 10 }}>
           {entry ? (
             <T variant="body" weight="semibold" color="#FFFFFF" center>
               {from === "reserve" ? "로그인하고 예약을 이어 가요" : "로그인하면 보던 화면으로 돌아와요"}
@@ -220,6 +229,7 @@ export default function Welcome() {
               alignItems: "center",
               justifyContent: "center",
               opacity: busy ? 0.6 : 1,
+              transform: [{ scale: pressed ? 0.97 : 1 }],
             })}
           >
             <T variant="body" weight="semibold" color="#191919">
@@ -238,6 +248,7 @@ export default function Welcome() {
               backgroundColor: pressed ? "rgba(255,255,255,0.12)" : "transparent",
               alignItems: "center",
               justifyContent: "center",
+              transform: [{ scale: pressed ? 0.97 : 1 }],
             })}
           >
             <T variant="body" weight="semibold" color="#FFFFFF">
@@ -263,7 +274,7 @@ export default function Welcome() {
               {" · 약관 동의는 처음 가입할 때 한 번만 받아요"}
             </T>
           </View>
-        </View>
+        </Rise>
       </ScrollView>
     </Screen>
   );

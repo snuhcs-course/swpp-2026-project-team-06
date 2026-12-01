@@ -1,5 +1,9 @@
 # apps/consumer spec
 
+## DEV-529 환영 화면 움직임
+- `lib/welcomeMotion.tsx`: `useReduceMotion`(AccessibilityInfo), `Rise`(지연별 떠오르기, Animated.timing), `PhotoBackdrop`(사진 교차 + 고정 틀 안 사진만 확대). 웹은 네이티브 드라이버 없이. 값은 screens.md SCR-00 ‘움직임’. 카드 떠 있기는 PM이 빼라고 함.
+- 사진 `assets/welcome/harvest-hand.webp`·`orchard-crate.webp`는 `public/photos`(780px)에서 세로로 자른 사본. 300px 사진(`tangerine-box`·`tangerine-sky`)은 흐려서 쓰지 않음.
+
 ## DEV-528 뒤로로 로그인 화면이 나오지 않게
 - PM 12/01: 뒤로로는 환영(로그인 버튼 화면)이 다시 나오지 않는다. 첫 화면 ‘먼저 둘러볼게요’는 `router.replace("/")`(DEV-527의 push를 되돌림). 진입 모드는 지금처럼 닫기(back).
 - 홈 머리: `ready && !user`일 때 검색 왼쪽에 ‘로그인’ 글 버튼(접근성 이름 ‘로그인 또는 가입’ — 관문 시트의 ‘로그인’ 버튼과 이름이 겹치지 않게). `/login?next=/` push → 환영 진입 모드 → 닫으면 홈.
