@@ -242,3 +242,16 @@ test("AC-01-41: logging in after browsing — Back to the welcome screen goes ho
   await expect(page).toHaveURL(`${consumerUrl}/`);
 });
 
+test("DEV-529: with 'reduce motion' on, the welcome screen shows everything at once and stays still", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(consumerUrl);
+  await expectWelcome(page);
+  await expect(page.getByRole("button", { name: "먼저 둘러볼게요" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  const first = await page.screenshot();
+  // 사진 전환(5초)·확대·그림 움직임이 모두 멈춰 있어야 한다
+  await page.waitForTimeout(6000);
+  const second = await page.screenshot();
+  expect(first.equals(second)).toBe(true);
+});
+
