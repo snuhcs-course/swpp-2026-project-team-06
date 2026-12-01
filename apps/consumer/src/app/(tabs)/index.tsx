@@ -60,6 +60,10 @@ function HomeFeed() {
     (Math.min(windowWidth, tokens.maxWidth) - tokens.space.gutter * 2 - 12) / 2,
   );
   const gutter = tokens.space.gutter;
+  // 농가 둘러보기: 한 화면에 4칸이 꽉 차게, 사이 12(DEV-532)
+  const farmWidth = Math.floor(
+    (Math.min(windowWidth, tokens.maxWidth) - gutter * 2 - 12 * 3) / 4,
+  );
   return (
     <Screen>
       <BrandHeader
@@ -141,12 +145,13 @@ function HomeFeed() {
               horizontal
               accessibilityLabel="농가 둘러보기 가로 목록"
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: gutter, gap: 10 }}
+              contentContainerStyle={{ paddingHorizontal: gutter, gap: 12 }}
             >
               {home.data.farms.map((f) => (
                 <FarmDot
                   key={f.farmId}
                   farm={f}
+                  width={farmWidth}
                   onPress={() => router.push(`/farms/${f.farmId}/info`)}
                 />
               ))}
@@ -194,26 +199,34 @@ function HomeFeed() {
   );
 }
 
-/** 농가 둘러보기 한 칸(DEV-532 시안 B): 폭 76, 동그란 사진 72(없으면 농가명 첫 글자), 농가명 12 semibold 한 줄, 팬 N명 12 보조(0명은 숨김, M-24) */
-function FarmDot({ farm, onPress }: { farm: FarmCard; onPress: () => void }) {
+/** 농가 둘러보기 한 칸(DEV-532 시안 B): 화면에 4칸이 꽉 차는 폭, 칸 폭만 한 동그란 사진(없으면 농가명 첫 글자), 농가명 12 semibold 한 줄, 팬 N명 12 보조(0명은 숨김, M-24) */
+function FarmDot({
+  farm,
+  width,
+  onPress,
+}: {
+  farm: FarmCard;
+  width: number;
+  onPress: () => void;
+}) {
   const fans = fansText(farm.followerCount);
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={[farm.name, fans].filter(Boolean).join(", ")}
       onPress={onPress}
-      style={{ width: 76, alignItems: "center", gap: 6 }}
+      style={{ width, alignItems: "center", gap: 6 }}
     >
       <Photo
         uri={farm.photo}
-        width={72}
-        height={72}
-        radius={36}
+        width={width}
+        height={width}
+        radius={width / 2}
         kind="person"
         name={farm.name}
         alt={farm.name}
       />
-      <View style={{ width: 76, alignItems: "center" }}>
+      <View style={{ width, alignItems: "center" }}>
         <T variant="caption" weight="semibold" numberOfLines={1} center>
           {farm.name}
         </T>
