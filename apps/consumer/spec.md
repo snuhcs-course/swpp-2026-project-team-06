@@ -1,5 +1,11 @@
 # apps/consumer spec
 
+## DEV-527 환영 화면 = 로그인 입구
+- FEAT-01 AC-01-41. 입구 판단은 `app/login.tsx`의 기본 내보내기 한 곳: `id`·`reason=signedout`가 없으면 `next`·`from`을 들고 `/welcome`으로 Redirect, 있으면 아이디·비밀번호 화면(LoginForm). 로그인을 부르는 13곳(세션 관문 시트, 탭, 내 정보, 주문서, 채팅방, 오류 화면, 카카오 복귀 오류, 계정 삭제 안내 등)은 그대로 `/login`을 연다.
+- `app/welcome.tsx` 진입 모드 = `next` 있음: 닫기·이어 갈 일 한 줄, 로그인 목적지 `next`, 관문 행동(resume)은 `from`이 있을 때만(로그인 화면과 같은 규칙). ‘아이디로 로그인’·카카오 꺼짐은 이 화면을 `/login?id=1`로 replace(로그인 뒤 뒤로가 환영에 걸리지 않게).
+- 첫 화면 모드의 ‘먼저 둘러볼게요’는 `router.push("/")`(뒤로 = 환영). 환영이 다시 포커스를 받을 때 토큰이 있으면 목적지로 replace(연 순간 판단은 DEV-525 그대로라 이 화면에서 시작한 카카오 로그인과 겹치지 않음).
+- e2e: `/login`을 바로 여는 스펙은 `/login?id=0`(접힌 아이디 칸, 예전과 같은 화면). 관문 ‘로그인’ 뒤에는 환영의 ‘아이디로 로그인’을 한 번 더 누른다.
+
 ## DEV-525 환영 화면
 - FEAT-01 AC-01-39·40. `app/welcome.tsx`는 루트 Stack 화면(탭 밖)이라 하단 탭이 없다. 홈 `(tabs)/index.tsx`만 첫 렌더에서 `lib/welcome.ts`의 needsWelcome(토큰 없음 + 이번 방문 둘러보기 없음, 규칙은 의존성 없는 `lib/welcomeRule.ts`)을 한 번 읽어 `/welcome`으로 Redirect한다. 다른 주소(농가·상품 링크 등)는 건드리지 않는다. 바로 읽으므로 로딩 화면이 없다(DEV-481 결정 유지).
 - 둘러보기 기억은 방문 단위(PM 12/01: 로그아웃 상태로 새로 열면 매번 환영): 웹 sessionStorage `farmclub-consumer:welcome-browsed`(탭마다, 새로고침 유지) + 앱 실행 메모리. 기기 저장소(localStorage·SecureStore)에는 쓰지 않는다. 로그아웃이 지운다.
