@@ -110,7 +110,8 @@ def test_AC_FAN_3_note_only_for_top_fan_preparing_and_own_farm(
         lambda: client.delete(NOTE, headers=kang),
     ):
         locked = call()
-        assert locked.status_code == 409 and locked.json()["details"]["reason"] == "INVALID_TRANSITION"
+        assert locked.status_code == 409
+        assert locked.json()["details"]["reason"] == "INVALID_TRANSITION"
     # 출하 되돌리기(DEV-455)처럼 배송 대기로 돌아오면 다시 고칠 수 있다
     set_order("o-42", status="PREPARING", shipped_at=None)
     assert client.put(NOTE, headers=kang, json={"body": "다시"}).status_code == 200
