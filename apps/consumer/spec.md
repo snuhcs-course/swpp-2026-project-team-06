@@ -4,7 +4,7 @@
 - FEAT-01 AC-01-39·40. `app/welcome.tsx`는 루트 Stack 화면(탭 밖)이라 하단 탭이 없다. 홈 `(tabs)/index.tsx`만 첫 렌더에서 `lib/welcome.ts`의 needsWelcome(토큰 없음 + `welcome-seen` 기억 없음, 규칙은 의존성 없는 `lib/welcomeRule.ts`)을 한 번 읽어 `/welcome`으로 Redirect한다. 다른 주소(농가·상품 링크 등)는 건드리지 않는다. 기기 저장소를 바로 읽으므로 로딩 화면이 없다(DEV-481 결정 유지).
 - 기억(`welcome-seen`)은 ‘먼저 둘러볼게요’와 세션의 auth.me 확인 성공 때 쓴다. 로그아웃(`session.logout`, 탈퇴 포함)은 기억과 관계없이 `/welcome`으로 replace한다.
 - 카카오 시작은 로그인 화면과 환영 화면이 `lib/kakaoStart.ts`의 startKakaoLogin을 같이 쓴다(Mock 바로 로그인, 웹 리다이렉트, 앱 인증 세션). 환영 화면은 카카오가 꺼졌거나 설정을 못 읽으면 `/login`으로 보낸다.
-- 사진·그림은 앱 자산 `assets/welcome/`(앱에서도 보이게 require). 사진은 `public/photos/farmer.jpg`를 1000px WebP로 줄인 사본, 그림은 `packages/ui/assets/source/headings/*.display.webp` 사본.
+- 사진·그림은 앱 자산 `assets/welcome/`(앱에서도 보이게 require). 사진은 `public/photos/farmer.jpg`(780×560)에서 농부 손이 가운데 오게 세로(약 2:3)로 자른 WebP 사본(가로 사진을 그대로 cover하면 손이 오른쪽 끝으로 밀린다). 웹 Image는 width를 주지 않으면 원본 폭으로 그려 넓은 화면 오른쪽이 비므로 `width: "100%"`, 그림은 `packages/ui/assets/source/headings/*.display.webp` 사본.
 - 제목 32/40은 토큰 표(최대 22) 밖의 히어로 크기다. 이 화면에서만 쓰고 토큰에는 넣지 않는다(PM 승인 보드 기준).
 - e2e: 기존 스펙은 홈에서 시작하므로 `playwright.config.ts`의 `use.storageState`가 모든 컨텍스트에 `welcome-seen`을 넣는다. `scripts/e2e/welcome.spec.ts`만 비운다.
 
