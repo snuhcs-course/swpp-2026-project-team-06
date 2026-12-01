@@ -12,7 +12,7 @@ import type {
 
 const CARRIERS: Carrier[] = ["CJ", "EPOST", "HANJIN", "LOTTE", "LOGEN", "ETC"];
 import { nextId, nowIso, TODAY, type OrderRec, type ProductRec } from "./db";
-import { currentStage, order, producerOrder, remaining } from "./derive";
+import { currentStage, order, producerOrder, remaining, topFanNumber } from "./derive";
 import type { Ctx } from "./router";
 import {
   conflict,
@@ -57,6 +57,15 @@ function farmOrder(ctx: Ctx): OrderRec {
   const o = ctx.db.orders[ctx.params.orderId];
   if (!o || ctx.db.products[o.productId]?.farmId !== u.farmId)
     notFound("주문을 찾을 수 없어요.");
+  return o;
+}
+
+function noteTarget(ctx: Ctx): OrderRec {
+  const o = farmOrder(ctx);
+  if (o.status !== "PREPARING")
+    conflict("INVALID_TRANSITION", "쪽지는 출하 전(배송 대기) 주문에만 쓸 수 있어요.");
+  if (topFanNumber(ctx.db, ctx.db.products[o.productId].farmId, o.consumerId) === null)
+    conflict("NOT_TOP_FAN", "쪽지는 ★ 우리 팬 주문에만 쓸 수 있어요.");
   return o;
 }
 
@@ -576,6 +585,20 @@ register({
         skipped: wanted.length - orderIds.length,
       };
     });
+  },
+
+  // DEV-364 AC-FAN-3: ★ 우리 팬의 배송 대기 주문에만 쪽지를 쓴다(서버 farmer-note와 같은 규칙)
+  "PUT /api/orders/:orderId/farmer-note": (ctx) => {
+    const o = noteTarget(ctx);
+    const body = typeof ctx.body.body === "string" ? ctx.body.body.trim() : "";
+    if (!body || [...body].length > 200) invalid({ body: "쪽지는 1~200자로 써 주세요" });
+    o.farmerNote = body;
+    return producerOrder(ctx.db, o);
+  },
+  "DELETE /api/orders/:orderId/farmer-note": (ctx) => {
+    const o = noteTarget(ctx);
+    o.farmerNote = null;
+    return producerOrder(ctx.db, o);
   },
 
   "POST /api/orders/:orderId/ship": (ctx) => {

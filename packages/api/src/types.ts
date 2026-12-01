@@ -28,6 +28,8 @@ export type ConflictReason =
   | "QUANTITY_LIMIT"
   | "INVALID_TRANSITION"
   | "REVIEW_NOT_AVAILABLE"
+  /** DEV-364: 쪽지는 ★ 우리 팬 주문에만 */
+  | "NOT_TOP_FAN"
   | "UNDO_CONFLICT"
   | "IDEMPOTENCY_MISMATCH"
   | "SALES_PAUSED"
@@ -718,6 +720,24 @@ export type Order = Recipient & {
   depositIssue: string | null;
   refundIssue: string | null;
   actions: OrderAction[];
+  /** 농부님의 쪽지(DEV-364 AC-FAN-3): 출하 뒤 SEALED(내용 없음), 배송 완료·구매 확정 뒤 OPEN. 옛 서버는 없음 */
+  farmerNote?: FarmerNoteView | null;
+};
+
+export type FarmerNoteView = { state: "SEALED"; body?: null } | { state: "OPEN"; body: string };
+
+/** 팬 카드(DEV-364 AC-FAN-1): 이 농가에서의 내 손님 번호·★·배지·받은 쪽지 */
+export type FanBadgeId = "first_reservation" | "early_bird" | "first_review" | "regular";
+export type FanBadge = { id: FanBadgeId; title: string; description: string; earned: boolean };
+export type FanNote = { orderId: string; productName: string; body: string; deliveredAt: ISODate | null };
+export type FanCard = {
+  farmId: string;
+  /** 이 농가를 팔로우한 적이 없으면 null → 앱은 카드를 그리지 않는다 */
+  fanNumber: number | null;
+  following: boolean;
+  topFan: boolean;
+  badges: FanBadge[];
+  notes: FanNote[];
 };
 
 
@@ -806,6 +826,11 @@ export type ProducerOrder = Recipient & {
   refundSettledAt: ISODate | null;
   depositIssue: string | null;
   refundIssue: string | null;
+  /** ★ 우리 팬(DEV-364 AC-FAN-2): 지금 팔로우 중 + 손님 번호 ≤ 10. 아니면 false·null. 옛 서버는 없음 */
+  topFan?: boolean;
+  fanNumber?: number | null;
+  /** 이 주문에 쓴 농부님의 쪽지(AC-FAN-3) */
+  farmerNote?: string | null;
 };
 
 export type HarvestProduct = {

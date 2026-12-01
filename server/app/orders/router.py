@@ -18,6 +18,7 @@ from app.orders.schemas import (
     Changed,
     Dashboard,
     DeliveryWindowResponse,
+    FarmerNoteInput,
     HarvestedOrders,
     HarvestOrdersInput,
     HarvestStarted,
@@ -275,6 +276,23 @@ def undo_producer_action(
     order = db.get(Order, order_id)
     if order is None or not service.order_belongs_to_farm(db, order, farm.id):
         raise not_found("주문을 찾을 수 없어요.")
+    return service.producer_order_view(db, order)
+
+
+@router.put("/{order_id}/farmer-note", response_model=ProducerOrder)
+def save_farmer_note(db: Db, producer: ApprovedProducer, order_id: str, body: FarmerNoteInput):
+    """DEV-364 AC-FAN-3: ★ 우리 팬의 배송 대기 주문에 쪽지를 쓰거나 고친다."""
+    _, farm = producer
+    order = service.save_farmer_note(db, farm.id, order_id, body.body)
+    db.commit()
+    return service.producer_order_view(db, order)
+
+
+@router.delete("/{order_id}/farmer-note", response_model=ProducerOrder)
+def delete_farmer_note(db: Db, producer: ApprovedProducer, order_id: str):
+    _, farm = producer
+    order = service.delete_farmer_note(db, farm.id, order_id)
+    db.commit()
     return service.producer_order_view(db, order)
 
 

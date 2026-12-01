@@ -1,6 +1,7 @@
-import type { Achievement, Achievements, FarmReport, FarmReportStatus, FarmTemperature } from "../types";
+import type { Achievement, Achievements, FanBadge, FanCard, FarmReport, FarmReportStatus, FarmTemperature } from "../types";
 import { nextId, nowIso, type DB, type OrderRec } from "./db";
 import { conflict, fail, invalid, notFound, register, type Ctx } from "./router";
+import { TOP_FAN_LIMIT } from "./derive";
 
 const DAY = 86_400_000;
 const length = (value: string) => [...value].length;
@@ -85,7 +86,43 @@ function achievements(ctx: Ctx): Achievements {
   return { tasks, completedCount: tasks.filter(t => t.completed).length, total: 5 };
 }
 
+/** DEV-364 AC-FAN-1: 서버 engagement.fan_card와 같은 규칙. 저장된 기록으로 매번 계산한다 */
+function fanCard(ctx: Ctx): FanCard {
+  approved(ctx);
+  const d = ctx.db;
+  const uid = ctx.me().userId;
+  const farmId = ctx.params.farmId;
+  const receipt = (d.followReceipts ?? []).find(r => r.userId === uid && r.farmId === farmId);
+  const following = d.follows.some(f => f.userId === uid && f.farmId === farmId);
+  const fanNumber = receipt?.fanNumber ?? null;
+  const mine = Object.values(d.orders).filter(o => o.consumerId === uid && d.products[o.productId]?.farmId === farmId);
+  const reserved = mine.filter(o => !!o.paidAt && o.status !== "CANCELED" && o.status !== "REFUNDED");
+  const firstStage = (productId: string) =>
+    [...(d.products[productId]?.stages ?? [])].sort((a, b) => a.seq - b.seq)[0]?.stageId;
+  const done = mine.filter(completed);
+  const reviewed = done.some(o => d.verifiedReviews?.[o.orderId] !== undefined);
+  const values: [FanBadge["id"], string, string, boolean][] = [
+    ["first_reservation", "첫 예약", "이 농가 상품을 처음 예약해요", reserved.length > 0],
+    ["early_bird", "얼리버드", "첫 판매 기간에 예약해요", reserved.some(o => o.stageId === firstStage(o.productId))],
+    ["first_review", "첫 후기", "받은 상품에 별점을 남겨요", reviewed],
+    ["regular", "단골", "구매 확정 주문이 2건이 돼요", done.length >= 2],
+  ];
+  const notes = mine
+    .filter(o => !!o.farmerNote && !o.refundedAt && (o.status === "DELIVERED" || o.status === "COMPLETED"))
+    .sort((a, b) => (b.deliveredAt ?? "").localeCompare(a.deliveredAt ?? ""))
+    .map(o => ({ orderId: o.orderId, productName: d.products[o.productId]?.name ?? "", body: o.farmerNote!, deliveredAt: o.deliveredAt ?? null }));
+  return {
+    farmId,
+    fanNumber,
+    following,
+    topFan: following && fanNumber !== null && fanNumber <= TOP_FAN_LIMIT,
+    badges: values.map(([id, title, description, earned]) => ({ id, title, description, earned })),
+    notes,
+  };
+}
+
 register({
+  "GET /api/engagement/farms/:farmId/fan-card": fanCard,
   "GET /api/farms/:farmId/temperature": ctx => { approved(ctx); return temperature(ctx.db, ctx.params.farmId); },
   "GET /api/engagement/achievements": achievements,
   "GET /api/engagement/reviews/:orderId": ctx => {

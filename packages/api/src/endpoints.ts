@@ -159,6 +159,8 @@ export const farms = {
 
 export const engagement = {
   achievements: () => request<A.Achievements>("GET", "/api/engagement/achievements"),
+  /** DEV-364 AC-FAN-1 */
+  fanCard: (farmId: string) => request<A.FanCard>("GET", `/api/engagement/farms/${farmId}/fan-card`),
   getReview: (orderId: string) => request<A.ReviewState>("GET", `/api/engagement/reviews/${orderId}`),
   review: (orderId: string, stars: number) =>
     request<A.VerifiedReview>("PUT", `/api/engagement/reviews/${orderId}`, { body: { stars } }),
@@ -335,6 +337,11 @@ export const orders = {
         carrier: carrier ?? null,
       },
     }),
+  /** DEV-364 AC-FAN-3: ★ 우리 팬의 배송 대기 주문에만 */
+  saveFarmerNote: (orderId: string, body: string) =>
+    request<A.ProducerOrder>("PUT", `/api/orders/${orderId}/farmer-note`, { body: { body } }),
+  deleteFarmerNote: (orderId: string) =>
+    request<A.ProducerOrder>("DELETE", `/api/orders/${orderId}/farmer-note`),
 };
 
 /* ---------------- messaging (/api/messaging) ---------------- */

@@ -179,6 +179,8 @@ RULES: dict[str, Rule] = {
     "follow_receipts": lambda k: false(),
     "farm_reports": lambda k: false(),
     "customer_reviews": lambda k: false(),
+    # DEV-364: 쪽지는 주문에 붙는다. 주문을 모두 지우므로 함께 지운다
+    "farmer_notes": lambda k: false(),
     "public_media": lambda k: (
         _in(_t("public_media").c.farm_id, k.farms) & _in(_t("public_media").c.uploader_id, k.users)
     ),
