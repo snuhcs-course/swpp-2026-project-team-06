@@ -173,7 +173,7 @@ test("AC-01-39: small phone (360×640) — both buttons are reachable on the fir
   await expect(page.getByRole("button", { name: "먼저 둘러볼게요" })).toBeInViewport();
 });
 
-test("AC-01-41: after '먼저 둘러볼게요', Back returns to the welcome screen; Back again leaves it", async ({ page }) => {
+test("AC-01-41 DEV-528: after '먼저 둘러볼게요', Back leaves instead of showing the sign-in screen", async ({ page }) => {
   const assertClean = monitor(page);
   await page.goto("about:blank");
   await page.goto(consumerUrl);
@@ -181,10 +181,31 @@ test("AC-01-41: after '먼저 둘러볼게요', Back returns to the welcome scre
   await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
   await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
   await page.goBack();
-  await expectWelcome(page);
-  // 환영에 닫기는 없다(첫 화면 모드)
-  await expect(page.getByRole("button", { name: "닫기" })).toHaveCount(0);
+  await expect(page).toHaveURL("about:blank");
   assertClean();
+});
+
+test("AC-01-41 DEV-528: the home header '로그인' opens the welcome screen; closing it returns home and Back never lands on sign-in", async ({ page }) => {
+  const assertClean = monitor(page);
+  await page.goto("about:blank");
+  await page.goto(consumerUrl);
+  await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
+  await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
+  await page.getByRole("button", { name: "로그인 또는 가입" }).click();
+  await expect(page).toHaveURL(/\/welcome\?next=%2F/);
+  await expect(page.getByText("로그인하면 보던 화면으로 돌아와요", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "닫기" }).click();
+  await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("about:blank");
+  assertClean();
+});
+
+test("AC-01-41 DEV-528: the header '로그인' is only shown when logged out", async ({ page }) => {
+  await loginConsumer(page);
+  await page.goto(consumerUrl);
+  await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "로그인 또는 가입" })).toHaveCount(0);
 });
 
 test("AC-01-41: every sign-in entry opens the welcome screen with a close and a line about what continues", async ({ page }) => {
