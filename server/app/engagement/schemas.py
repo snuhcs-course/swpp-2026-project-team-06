@@ -70,3 +70,28 @@ class ReportRecord(ReportView):
     incident_key: str | None
     created_at: datetime
     reviewed_at: datetime | None
+
+
+class FanBadge(CamelModel):
+    """DEV-364 AC-FAN-1: 이 농가 기준 배지. 저장된 기록으로 매번 계산한다."""
+
+    id: Literal["first_reservation", "early_bird", "first_review", "regular"]
+    title: str
+    description: str
+    earned: bool
+
+
+class FanNote(CamelModel):
+    order_id: str
+    product_name: str
+    body: str
+    delivered_at: datetime | None
+
+
+class FanCard(CamelModel):
+    farm_id: str
+    fan_number: int | None
+    following: bool
+    top_fan: bool
+    badges: list[FanBadge]
+    notes: list[FanNote]
