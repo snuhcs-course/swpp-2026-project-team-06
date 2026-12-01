@@ -1,17 +1,11 @@
 // DEV-364 AC-FAN-1: 농가 소개의 '내 팬 카드' — 손님 번호, ★ 우리 팬, 이 농가 배지 4개, 받은 쪽지.
 // 배지는 서버가 저장된 기록으로 매번 계산한다. 앱은 완료를 저장하거나 미리 채우지 않는다.
-import { engagement, type FanBadge, type FanBadgeId, type FanNote } from "@farmclub/api";
-import { Button, Icon, type IconName, Notice, Sheet, Skeleton, T, focusRing, tokens } from "@farmclub/ui";
+import { engagement, type FanBadge, type FanNote } from "@farmclub/api";
+import { Button, Icon, Notice, Sheet, Skeleton, T, focusRing, tokens } from "@farmclub/ui";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { FanBadgeArt } from "./FanBadgeArt";
 import { useFocusedAsync } from "./useFocusedAsync";
-
-const BADGE_ICON: Record<FanBadgeId, IconName> = {
-  first_reservation: "box",
-  early_bird: "sparkles",
-  first_review: "starFill",
-  regular: "heartFill",
-};
 
 export function FanCard({ farmId, farmName }: { farmId: string; farmName: string }) {
   const card = useFocusedAsync(() => engagement.fanCard(farmId), [farmId]);
@@ -53,9 +47,7 @@ export function FanCard({ farmId, farmName }: { farmId: string; farmName: string
             onPress={() => setBadge(b)}
             style={({ pressed, ...state }) => [styles.badge, pressed && { opacity: 0.7 }, (state as { focused?: boolean }).focused && focusRing]}
           >
-            <View style={[styles.dot, b.earned ? styles.dotOn : styles.dotOff]}>
-              <Icon name={BADGE_ICON[b.id]} size={22} color={b.earned ? tokens.color.onAccent : tokens.color.textMuted} />
-            </View>
+            <FanBadgeArt id={b.id} earned={b.earned} />
             <T variant="sub" muted={!b.earned} style={{ textAlign: "center" }}>{b.title}</T>
           </Pressable>
         ))}
@@ -99,9 +91,6 @@ const styles = StyleSheet.create({
   star: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: tokens.radius.full, backgroundColor: tokens.color.accentSoft },
   badges: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   badge: { flex: 1, alignItems: "center", gap: 6, minHeight: 48, borderRadius: tokens.radius.sm },
-  dot: { width: 52, height: 52, borderRadius: tokens.radius.full, alignItems: "center", justifyContent: "center" },
-  dotOn: { backgroundColor: tokens.color.accent },
-  dotOff: { backgroundColor: tokens.color.background, borderWidth: 1.5, borderStyle: "dashed", borderColor: tokens.color.border },
   notesRow: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: tokens.color.border, paddingTop: 12 },
   letter: { padding: 16, gap: 6, borderRadius: tokens.radius.md, backgroundColor: tokens.color.accentSoft },
 });
