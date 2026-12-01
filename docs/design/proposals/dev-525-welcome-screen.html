@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>환영 화면 DEV-525</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 레이아웃: 위에 문제·참고·디자인 무브, 가운데 지금 화면 | 시안 A(추천) · B · C 390×844 프레임, 아래에 흐름·규칙·문서 변경·질문.
+   휴대폰 프레임 안은 앱 토큰(packages/ui/src/tokens.ts)만 쓴다. */
+:root {
+  --bg: #EFEEEA; --panel: #FFFFFF; --ink: #111111; --ink-2: #5E5D59; --rule: #DAD9D4;
+  --mark: #C94F0C; --mark-ink: #FFFFFF; --bad: #B42318; --bad-soft: #FBEAE8; --good: #2F6B3A; --good-soft: #E7F1E8;
+  --app-bg: #FFFFFF; --app-text: #111111; --app-muted: #6B6B6B; --app-surface: #F5F5F3; --app-border: #E8E8E6;
+  --app-accent: #C94F0C; --app-accent-soft: #FDECE2; --app-cream: #FFF4E8; --kakao: #FEE500;
+  --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #171716; --panel: #22221F; --ink: #F1F0EC; --ink-2: #A9A7A0; --rule: #3A3935;
+    --mark: #E2733A; --mark-ink: #1A0E07; --bad: #F08A7E; --bad-soft: #3A1F1C; --good: #8CC79A; --good-soft: #1D2E21;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { word-break: keep-all; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 22px; padding: 32px 16px 64px; }
+.wrap { max-width: 1380px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px; }
+h1 { font-size: 28px; line-height: 36px; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+h2 { font-size: 22px; line-height: 30px; letter-spacing: -0.01em; margin: 0; }
+h3 { font-size: 17px; line-height: 25px; margin: 0; }
+p { margin: 0; }
+.eyebrow { font-size: 13px; line-height: 18px; letter-spacing: 0.04em; color: var(--ink-2); font-weight: 600; }
+.lede { max-width: 72ch; color: var(--ink-2); font-size: 17px; line-height: 26px; }
+.head { display: flex; flex-direction: column; gap: 12px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; background: var(--rule); padding: 1px 5px; border-radius: 4px; color: var(--ink); }
+.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.grid li { background: var(--panel); border-radius: 16px; padding: 20px; display: grid; grid-template-columns: 32px 1fr; gap: 4px 12px; }
+.num { width: 28px; height: 28px; border-radius: 999px; background: var(--mark); color: var(--mark-ink); font-weight: 700; font-size: 15px; display: grid; place-items: center; grid-row: span 2; }
+.grid h3 { align-self: center; }
+.grid p { color: var(--ink-2); grid-column: 2; }
+.ref li { grid-template-columns: 1fr; }
+.ref b { color: var(--ink); }
+
+/* 화면 줄 */
+.frames { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 12px; width: 390px; max-width: 100%; }
+.tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 700; letter-spacing: 0.06em; }
+.tag i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.tag.before i { background: var(--bad); } .tag.after i { background: var(--good); } .tag.alt i { background: var(--ink-2); }
+.cap { font-size: 14px; line-height: 21px; color: var(--ink-2); }
+.cap b { color: var(--ink); }
+.imgf { width: 390px; max-width: 100%; border-radius: 32px; border: 1px solid var(--rule); display: block; }
+
+/* 휴대폰 프레임 */
+.phone { width: 390px; height: 844px; border-radius: 32px; overflow: hidden; position: relative; border: 1px solid var(--rule); font-family: var(--font); color: var(--app-text); display: flex; flex-direction: column; }
+.sbar { height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; font-size: 14px; font-weight: 600; }
+.kakao { height: 52px; border-radius: 12px; background: var(--kakao); color: rgba(0,0,0,0.85); font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.kakao svg { width: 18px; height: 18px; }
+.ghost { height: 48px; display: grid; place-items: center; font-size: 16px; font-weight: 600; }
+.fine { font-size: 12px; line-height: 16px; text-align: center; }
+.fine u { text-underline-offset: 3px; }
+
+/* A: 주황 + 아치 사진 */
+.pa { background: linear-gradient(180deg, #F7A04B 0%, #EC7A26 34%, #C94F0C 58%, #C94F0C 100%); color: #fff; }
+.pa .sun { position: absolute; width: 360px; height: 360px; border-radius: 999px; background: rgba(255,255,255,0.10); top: -150px; right: -130px; }
+.pa .sun2 { position: absolute; width: 180px; height: 180px; border-radius: 999px; background: rgba(255,244,232,0.12); top: 250px; left: -90px; }
+.pa .hero { position: relative; height: 240px; flex-shrink: 0; }
+.pa .arch { position: absolute; left: 50%; transform: translateX(-50%); top: 4px; width: 232px; height: 218px; border-radius: 122px 122px 28px 28px; overflow: hidden; border: 6px solid var(--app-cream); box-shadow: 0 18px 40px rgba(120,40,0,0.28); }
+.pa .arch img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; }
+.sticker { position: absolute; background: var(--app-cream); border-radius: 20px; padding: 8px 12px 6px; box-shadow: 0 8px 20px rgba(120,40,0,0.25); }
+.sticker img { display: block; }
+.pa .sticker { left: 36px; bottom: 0; transform: rotate(-6deg); }
+.pa .sticker img { width: 104px; }
+.pa .copy { position: relative; padding: 20px 24px 0; display: flex; flex-direction: column; gap: 8px; }
+.pa .h { font-size: 29px; line-height: 37px; font-weight: 800; letter-spacing: -0.03em; }
+.pa .s { font-size: 16px; line-height: 24px; color: rgba(255,255,255,0.92); }
+.sheet { margin-top: auto; background: var(--app-bg); color: var(--app-text); border-radius: 28px 28px 0 0; padding: 22px 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+.ben { display: flex; flex-direction: column; gap: 6px; }
+.ben div { display: flex; align-items: center; gap: 14px; min-height: 48px; }
+.ben img { width: 44px; height: 44px; border-radius: 14px; background: var(--app-cream); padding: 4px; flex-shrink: 0; }
+.ben p { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.ben p span { display: block; font-size: 14px; line-height: 20px; font-weight: 400; color: var(--app-muted); }
+.sheet .ghost { color: var(--app-text); height: 44px; }
+.sheet .fine { color: var(--app-muted); }
+
+/* B: 사진 전면 */
+.pb { background: #C94F0C; color: #fff; }
+.pb .photo { position: absolute; inset: 0 0 auto 0; height: 600px; }
+.pb .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.pb .photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.0) 30%, rgba(201,79,12,0.55) 62%, #C94F0C 92%); }
+.pb .sbar { position: relative; color: #fff; }
+.pb .sticker { position: relative; display: inline-block; margin: 8px 0 0 20px; border-radius: 16px; padding: 6px 10px 4px; transform: none; }
+.pb .sticker img { width: 92px; }
+.pb .copy { position: relative; margin-top: auto; padding: 0 24px 24px; display: flex; flex-direction: column; gap: 10px; }
+.pb .h { font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: -0.03em; }
+.pb .s { font-size: 16px; line-height: 24px; color: rgba(255,255,255,0.92); }
+.pb .acts { position: relative; padding: 0 20px 26px; display: flex; flex-direction: column; gap: 10px; }
+.pb .out { height: 52px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.85); display: grid; place-items: center; font-size: 16px; font-weight: 600; }
+.pb .fine { color: rgba(255,255,255,0.85); }
+
+/* C: 크림 + 일러스트 */
+.pc { background: var(--app-cream); }
+.pc .logo { display: grid; place-items: center; padding-top: 40px; }
+.pc .logo img { width: 200px; }
+.pc .band { margin: 28px 16px 0; background: linear-gradient(160deg, #EC7A26, #C94F0C 70%); border-radius: 28px; padding: 22px 22px 20px; color: #fff; display: flex; flex-direction: column; gap: 8px; position: relative; overflow: hidden; }
+.pc .band::after { content: ""; position: absolute; width: 200px; height: 200px; border-radius: 999px; background: rgba(255,255,255,0.10); right: -70px; top: -90px; }
+.pc .h { font-size: 26px; line-height: 34px; font-weight: 800; letter-spacing: -0.03em; position: relative; }
+.pc .s { font-size: 15px; line-height: 22px; color: rgba(255,255,255,0.92); position: relative; }
+.pc .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 16px 0; }
+.pc .tiles div { background: #fff; border-radius: 18px; padding: 18px 8px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.pc .tiles img { width: 72px; height: 72px; }
+.pc .tiles p { font-size: 14px; line-height: 19px; font-weight: 600; letter-spacing: -0.02em; }
+.pc .acts { margin-top: auto; padding: 0 20px 24px; display: flex; flex-direction: column; gap: 6px; }
+.pc .ghost { color: var(--app-text); }
+.pc .fine { color: var(--app-muted); }
+
+/* 흐름 */
+.flow { background: var(--panel); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 14px; overflow-x: auto; }
+.fr { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 900px; }
+.nd { border: 1.5px solid var(--rule); border-radius: 12px; padding: 8px 12px; font-size: 14px; line-height: 20px; white-space: nowrap; background: var(--bg); }
+.nd.w { border-color: var(--mark); background: var(--mark); color: var(--mark-ink); font-weight: 700; }
+.nd.h { border-color: var(--good); color: var(--good); font-weight: 600; }
+.ar { color: var(--ink-2); font-size: 14px; white-space: nowrap; }
+.ar::before { content: "→ "; }
+
+/* 표 */
+.tblwrap { overflow-x: auto; background: var(--panel); border-radius: 16px; }
+table { border-collapse: collapse; width: 100%; min-width: 880px; font-size: 15px; line-height: 22px; }
+th, td { text-align: left; vertical-align: top; padding: 12px 16px; border-top: 1px solid var(--rule); }
+thead th { border-top: 0; font-size: 13px; line-height: 18px; color: var(--ink-2); letter-spacing: 0.04em; }
+td.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; white-space: nowrap; }
+.chg { font-weight: 700; }
+.box { background: var(--panel); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.box ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.warn { border: 1px solid var(--bad); }
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="kk" viewBox="0 0 24 24"><path fill="#000" d="M12 3C6.5 3 2 6.5 2 10.8c0 2.8 1.9 5.2 4.7 6.6l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.5 10-7.9S17.5 3 12 3z"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="head">
+    <span class="eyebrow">DEV-525 · 새 화면 ‘환영’(/welcome) · 소비자 앱 · 디자인 제안 (승인 전)</span>
+    <h1>처음 오면 빈 홈 대신, 팜클럽이 무엇인지 한 화면으로 보여 준다</h1>
+    <p class="lede">로그인하지 않은 첫 방문자는 홈으로 바로 들어오는데, 지금은 판매 중인 상품과 소식이 없어 빈 상태 두 줄과 사업자 정보, 하단 탭 4개만 보인다. 탭 3개는 누르면 모두 로그인 시트가 뜬다. 서비스가 무엇인지, 왜 가입해야 하는지 알려 주는 곳이 없다. 처음 열 때와 로그아웃 뒤에 주황 바탕의 환영 화면을 하나 두고, 거기서 카카오로 시작하거나 먼저 둘러보게 한다. 농가·상품 링크로 들어오는 사람은 지금처럼 그 화면으로 바로 간다.</p>
+  </header>
+
+  <section class="head">
+    <h2>참고한 앱과 가져온 원칙</h2>
+    <p class="cap">생김새·자산은 가져오지 않고 원칙만 가져온다.</p>
+    <ul class="grid ref">
+      <li><p><b>당근</b> — 슬라이드 대신 <b>한 화면</b>. 브랜드 색 바탕, 그림 하나, 큰 ‘시작하기’와 작은 ‘로그인’. 넘기는 소개는 대부분 건너뛰지만 한 화면은 끝까지 읽힌다.</p></li>
+      <li><p><b>컬리 · 에어비앤비</b> — 맨 위에 <b>진짜 사진</b>. 실제 과일과 사람 손이 ‘산지 직거래’를 아이콘보다 빨리 설명한다.</p></li>
+      <li><p><b>토스</b> — 한 문장짜리 <b>큰 제목</b>, 짧은 줄, 넉넉한 여백. 설명은 세 줄을 넘기지 않는다.</p></li>
+      <li><p><b>Too Good To Go · Headspace</b> — 화면 가득한 <b>따뜻한 색과 둥근 모양</b>이 딱딱하지 않고 반갑게 느껴진다. 버튼 영역은 흰 바탕으로 분리해 읽기 쉽게.</p></li>
+    </ul>
+  </section>
+
+  <section class="head">
+    <h2>디자인 무브</h2>
+    <ol class="grid">
+      <li><span class="num">1</span><h3>탭 없는 한 화면</h3><p>환영 화면은 탭 밖의 새 화면(<code>/welcome</code>)이라 하단 탭 4개가 보이지 않는다. 슬라이드 없이 390×844에서 스크롤 없이 버튼까지 보인다.</p></li>
+      <li><span class="num">2</span><h3>위는 주황, 아래는 흰 카드</h3><p>위쪽은 밝은 귤색(#F7A04B)에서 강조색(#C94F0C)으로 내려가는 바탕, 제목은 어두운 쪽 위에 둔다(흰 글자 대비 4.6:1). 장점과 버튼은 둥근 흰 카드에 모아 읽기 쉽게.</p></li>
+      <li><span class="num">3</span><h3>로고는 크림 스티커 위</h3><p>로고의 귤과 CLUB이 주황이라 주황 바탕에 바로 얹으면 묻힌다. 앱 아이콘 바탕색(#FFF4E8) 종이 스티커에 얹고 살짝 기울여 손으로 붙인 느낌을 준다.</p></li>
+      <li><span class="num">4</span><h3>장점 세 줄 = 앱의 세 가지 행동</h3><p>팔로우·소식(채팅 탭 소식방), 미리 예약(상품), 농부와 대화(1:1 채팅). 앱에 이미 있는 그림(<code>headings/</code>)을 써서 새 자산이 없다.</p></li>
+      <li><span class="num">5</span><h3>주 행동은 카카오 하나</h3><p>카카오 버튼은 로그인 화면과 같은 노랑 52·모서리 12·말풍선. ‘먼저 둘러볼게요’는 글 버튼(터치 48)으로 한 단계 낮춘다. 아이디 로그인은 맨 아래 작은 글 링크.</p></li>
+      <li><span class="num">6</span><h3>링크로 온 사람은 막지 않는다</h3><p>농가·상품 공유 링크, 약관·처리방침, 계정 삭제 안내는 환영 화면을 거치지 않는다. 둘러보기를 한 번 고르면 그 기기에서는 다시 안 뜬다. 로그아웃하면 다시 뜬다.</p></li>
+    </ol>
+  </section>
+
+  <section class="head">
+    <h2>화면</h2>
+    <div class="frames">
+      <div class="col">
+        <span class="tag before"><i></i>BEFORE · 지금, 로그인 전 첫 화면</span>
+        <img class="imgf" src="DEV-525/before-home-logged-out.png" alt="지금 로그인하지 않은 홈: 빈 상태 두 줄과 사업자 정보, 하단 탭">
+        <p class="cap">운영 Vercel 기본 주소, 390×844, 12/01. 빈 상태 두 줄 + 사업자 정보(캡처에서는 흐림 처리) + 탭 4개. 무엇을 하는 앱인지 알 수 없다.</p>
+      </div>
+
+      <div class="col">
+        <span class="tag after"><i></i>시안 A · 추천 · 주황 + 아치 사진</span>
+        <div class="phone pa">
+          <span class="sun"></span><span class="sun2"></span>
+          <div class="sbar"><span>9:41</span><span>●●● ▮</span></div>
+          <div class="hero">
+            <div class="arch"><img src="DEV-525/harvest-hand.jpg" alt=""></div>
+            <div class="sticker"><img src="DEV-525/logo-full.webp" alt="FARM CLUB"></div>
+          </div>
+          <div class="copy">
+            <p class="h">농가에서 바로,<br>가장 맛있을 때<br>제철 귤을 받아요</p>
+            <p class="s">좋아하는 농가를 팔로우하고 미리 예약하는 산지 직거래</p>
+          </div>
+          <div class="sheet">
+            <div class="ben">
+              <div><img src="DEV-525/ill-updates.webp" alt=""><p>농가를 팔로우하고<span>수확 소식을 먼저 받아요</span></p></div>
+              <div><img src="DEV-525/ill-packing.webp" alt=""><p>미리 예약하면<span>수확하자마자 집으로 와요</span></p></div>
+              <div><img src="DEV-525/ill-farm.webp" alt=""><p>궁금한 건 농부에게<span>채팅으로 직접 물어봐요</span></p></div>
+            </div>
+            <div class="kakao"><svg><use href="#kk"/></svg>카카오로 시작하기</div>
+            <div class="ghost">먼저 둘러볼게요</div>
+            <p class="fine"><u>아이디로 로그인</u> · 약관 동의는 처음 가입할 때 한 번만 받아요</p>
+          </div>
+        </div>
+        <p class="cap"><b>왜 추천:</b> 사용자 요청(주황 바탕)과 가장 가깝고, 사진(진짜 귤)·로고·장점·버튼이 한 화면에 다 들어간다. 장점을 흰 카드에 모아 주황이 과하지 않다. 사진은 기존 <code>public/photos/harvest-hand.jpg</code>.</p>
+      </div>
+
+      <div class="col">
+        <span class="tag alt"><i></i>시안 B · 사진 전면</span>
+        <div class="phone pb">
+          <div class="photo"><img src="DEV-525/farmer.jpg" alt=""></div>
+          <div class="sbar"><span>9:41</span><span>●●● ▮</span></div>
+          <div><span class="sticker"><img src="DEV-525/logo-full.webp" alt="FARM CLUB"></span></div>
+          <div class="copy">
+            <p class="h">농가에서 바로,<br>가장 맛있을 때<br>제철 귤을 받아요</p>
+            <p class="s">농부가 직접 따서 보내는 귤을 미리 예약하세요</p>
+          </div>
+          <div class="acts">
+            <div class="kakao"><svg><use href="#kk"/></svg>카카오로 시작하기</div>
+            <div class="out">먼저 둘러볼게요</div>
+            <p class="fine"><u>아이디로 로그인</u> · 약관 동의는 처음 가입할 때 한 번만 받아요</p>
+          </div>
+        </div>
+        <p class="cap"><b>장점:</b> 가장 감성적이고 ‘진짜 농부’가 바로 보인다. <b>단점:</b> 무엇을 할 수 있는지(팔로우·예약·채팅) 설명이 없다. 사진 한 장에 첫인상이 달려 사진 품질에 민감하다.</p>
+      </div>
+
+      <div class="col">
+        <span class="tag alt"><i></i>시안 C · 크림 + 일러스트</span>
+        <div class="phone pc">
+          <div class="sbar"><span>9:41</span><span>●●● ▮</span></div>
+          <div class="logo"><img src="DEV-525/logo-full.webp" alt="FARM CLUB"></div>
+          <div class="band">
+            <p class="h">농가에서 바로,<br>가장 맛있을 때 제철 귤</p>
+            <p class="s">좋아하는 농가를 팔로우하고 미리 예약하는 산지 직거래</p>
+          </div>
+          <div class="tiles">
+            <div><img src="DEV-525/ill-updates.webp" alt=""><p>수확 소식<br>먼저 받기</p></div>
+            <div><img src="DEV-525/ill-packing.webp" alt=""><p>미리 예약<br>집으로 배송</p></div>
+            <div><img src="DEV-525/ill-farm.webp" alt=""><p>농부와<br>직접 대화</p></div>
+          </div>
+          <div class="acts">
+            <div class="kakao"><svg><use href="#kk"/></svg>카카오로 시작하기</div>
+            <div class="ghost">먼저 둘러볼게요</div>
+            <p class="fine"><u>아이디로 로그인</u> · 약관 동의는 처음 가입할 때 한 번만 받아요</p>
+          </div>
+        </div>
+        <p class="cap"><b>장점:</b> 로고를 원래 모습(크림 바탕) 그대로 크게 쓰고, 앱 안의 그림 말투와 가장 잘 맞는다. <b>단점:</b> 바탕이 주황이 아니라 요청과 다르고, 사진이 없어 ‘진짜 농가’ 느낌이 약하다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="head">
+    <h2>흐름</h2>
+    <div class="flow">
+      <div class="fr"><span class="nd">앱·웹을 처음 연다 (<code>/</code>)</span><span class="ar">로그인 안 함 · 이 기기에서 둘러보기 고른 적 없음</span><span class="nd w">환영 /welcome</span></div>
+      <div class="fr"><span class="nd w">환영</span><span class="ar">카카오로 시작하기</span><span class="nd">카카오</span><span class="ar">처음이면</span><span class="nd">가입 온보딩 SCR-06</span><span class="ar"></span><span class="nd h">홈 (탭 보임)</span></div>
+      <div class="fr"><span class="nd w">환영</span><span class="ar">먼저 둘러볼게요 (이 기기에 기억)</span><span class="nd h">홈 (탭 보임, 지금과 같은 관문 시트)</span></div>
+      <div class="fr"><span class="nd w">환영</span><span class="ar">아이디로 로그인</span><span class="nd">로그인 SCR-05</span><span class="ar"></span><span class="nd h">홈</span></div>
+      <div class="fr"><span class="nd">농가·상품 공유 링크 · 약관 · 처리방침 · 계정 삭제 안내</span><span class="ar">환영을 거치지 않음</span><span class="nd h">그 화면 바로</span></div>
+      <div class="fr"><span class="nd">내 정보 → 로그아웃 · 탈퇴</span><span class="ar"></span><span class="nd w">환영</span></div>
+      <div class="fr"><span class="nd">로그인한 채 <code>/welcome</code>을 연다</span><span class="ar"></span><span class="nd h">홈</span></div>
+    </div>
+  </section>
+
+  <section class="head">
+    <h2>규칙</h2>
+    <div class="tblwrap"><table>
+      <thead><tr><th>상황</th><th>보이는 화면</th><th>비고</th></tr></thead>
+      <tbody>
+        <tr><td>로그인 전 · 처음 <code>/</code></td><td class="chg">환영</td><td>로그인 여부와 ‘둘러보기 고름’ 표시 모두 기기에서 바로 읽으므로 로딩 화면 없음(DEV-481 결정 유지)</td></tr>
+        <tr><td>로그인 전 · 둘러보기를 고른 적 있음</td><td>홈</td><td>지금과 같음. 탭 3개는 관문 시트</td></tr>
+        <tr><td>로그인 전 · 링크로 다른 화면</td><td>그 화면</td><td>환영은 <code>/</code>로 들어올 때만</td></tr>
+        <tr><td>로그인함</td><td>홈</td><td>로그인하면 ‘둘러보기 고름’도 기억해, 나중에 세션이 끊겨도 환영으로 튕기지 않음</td></tr>
+        <tr><td>로그아웃 · 탈퇴 직후</td><td class="chg">환영</td><td>둘러보기 기억과 관계없이 한 번 보인다</td></tr>
+        <tr><td>넓은 화면(PC 웹)</td><td>환영</td><td>다른 화면처럼 가운데 폭 480. 바깥은 지금 바탕색</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="head">
+    <h2>문서 변경 (개발 PR에서 함께)</h2>
+    <div class="tblwrap"><table>
+      <thead><tr><th>문서</th><th>고칠 곳</th></tr></thead>
+      <tbody>
+        <tr><td class="code">docs/spec/ia.md</td><td>새 화면(환영, <code>/welcome</code>) 표 한 줄, 첫 화면 문장(“소비자 앱의 첫 화면은 홈·발견”)에 ‘로그인 전 처음 열면 환영’ 추가, 흐름도</td></tr>
+        <tr><td class="code">docs/spec/functional/FEAT-01-login.md</td><td>AC: 첫 방문 → 환영, 둘러보기 기억, 링크는 거치지 않음, 로그아웃 → 환영</td></tr>
+        <tr><td class="code">docs/spec/screens.md</td><td>환영 화면 문구·구성</td></tr>
+        <tr><td class="code">docs/wiki/</td><td>영문 요약 한 줄</td></tr>
+        <tr><td>Figma v6</td><td>소비자 ‘환영’ 프레임 추가. 못 하면 PR <code>Figma:</code> 줄에 후속 이슈</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="head">
+    <h2>확인 질문</h2>
+    <div class="box warn">
+      <ol>
+        <li><b>① 시안</b>: A(주황 + 아치 사진, 추천) / B(사진 전면) / C(크림 + 일러스트) 중 무엇으로 갈지.</li>
+        <li><b>② 문구</b>: 제목 「농가에서 바로, 가장 맛있을 때 제철 귤을 받아요」, 부제 「좋아하는 농가를 팔로우하고 미리 예약하는 산지 직거래」, 장점 세 줄 그대로 괜찮은지.</li>
+        <li><b>③ 사진</b>: A는 <code>harvest-hand.jpg</code>(나무에서 귤 따는 손). 농가 실제 사진이 있으면 바꿀지.</li>
+        <li><b>④ 둘러보기</b>: ‘먼저 둘러볼게요’를 남겨 링크·둘러보기 흐름을 지킨다(제안). 빼면 스펙의 ‘로그인은 늦게’ 원칙을 바꿔야 한다.</li>
+      </ol>
+    </div>
+  </section>
+</div>
+</html>

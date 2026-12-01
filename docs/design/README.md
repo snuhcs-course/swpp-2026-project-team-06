@@ -254,6 +254,7 @@ screens.md 1.0과 다르게 정한 것이다. SWPP-81에서 스펙 1.1에 반영
 | 협업 지도 v2: 진단 · 방향 · 디자인 무브 · 결정 / 시안 캡처 · 전후 / 시안 페이지 (DEV-437) | [proposals/DEV-437/redesign-v2.html](proposals/DEV-437/redesign-v2.html) · [proposals/DEV-437/redesign-v2-compare.html](proposals/DEV-437/redesign-v2-compare.html) · [proposals/DEV-437/redesign-v2-page.html](proposals/DEV-437/redesign-v2-page.html)(한국어판 사본, 원본 `docs/collaboration/ko/index.html`) | 1400×12890 · 1400×15100 · 1280×10200 |
 | 협업 지도 영어판(기본) 사본 (DEV-437, 2026-11-27, 원본 `docs/collaboration/index.html`, 공개 `/collaboration/`) | [proposals/DEV-437/redesign-v2-page-en.html](proposals/DEV-437/redesign-v2-page-en.html) | 1280×12280 |
 | 협업 지도 단계 이동·EN \| 한국어, 넓은 화면은 아래 가운데 조작부 (DEV-437, 2026-11-27 오너 요청·피드백) | [proposals/DEV-437/nav-and-switch.html](proposals/DEV-437/nav-and-switch.html) | 1400×22420 |
+| 소비자 환영 화면(`/welcome`): 지금 \| 시안 A 주황 + 아치 사진(추천) · B 사진 전면 · C 크림 + 일러스트, 흐름·규칙 (DEV-525) | [proposals/dev-525-welcome-screen.html](proposals/dev-525-welcome-screen.html) | 1440×4504 |
 
 ## 스펙 1.2~1.5 반영 (SWPP-83)
 
