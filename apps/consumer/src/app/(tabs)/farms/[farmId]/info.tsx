@@ -21,6 +21,7 @@ import { useFocusedAsync } from "../../../../lib/useFocusedAsync";
 import { useFollowWelcome } from "../../../../lib/FollowWelcome";
 import { FarmReportForm, FarmTemperature } from "../../../../lib/FarmTemperature";
 import { useEngagementSession } from "../../../../lib/engagementSession";
+import { FanCard } from "../../../../lib/FanCard";
 export default function FarmInfo() {
   const { farmId } = useLocalSearchParams<{ farmId: string }>();
   const router = useRouter();
@@ -95,6 +96,8 @@ export default function FarmInfo() {
             <T>{farm.data.intro}</T>
             {followError ? <T color={tokens.color.error}>{followError}</T> : null}
             <FollowButton following={farm.data.isFollowing} loading={welcome.busy} onPress={() => requireLogin("follow", here, () => void follow())} />
+            {/* DEV-364 AC-FAN-1: 로그인한 소비자에게만. 팔로우 변경·계정 전환 때 다시 읽는다 */}
+            {user ? <FanCard key={`fan:${farmId}:${session.key}:${farm.data.isFollowing}`} farmId={farmId} farmName={farm.data.name} /> : null}
             <Button
               label="소식방으로"
               onPress={() => router.replace(`/farms/${farmId}`)}

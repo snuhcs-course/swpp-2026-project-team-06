@@ -204,6 +204,10 @@ export type AppEvents = {
   farm_viewed: { farmId: string; via: FarmVia };
   farm_followed: { farmId: string; via: FarmVia; followerCount?: number };
   farm_unfollowed: { farmId: string; via: FarmVia };
+  // 농부님의 쪽지(DEV-364). 쪽지 글자는 넣지 않는다(길이만)
+  farmer_note_saved: { orderId: string; length: number };
+  farmer_note_deleted: { orderId: string };
+  farmer_note_opened: { orderId: string; farmId: string };
   consumer_message_sent: {
     farmId: string;
     room: MessageRoom;
@@ -234,6 +238,9 @@ const ALLOWED_PROPS: { [E in AppEventName]: readonly (keyof AppEvents[E])[] } = 
   farm_viewed: ["farmId", "via"],
   farm_followed: ["farmId", "via", "followerCount"],
   farm_unfollowed: ["farmId", "via"],
+  farmer_note_saved: ["orderId", "length"],
+  farmer_note_deleted: ["orderId"],
+  farmer_note_opened: ["orderId", "farmId"],
   consumer_message_sent: ["farmId", "room", "contentKind", "aboutOrder"],
   post_reacted: ["farmId"],
   app_error_shown: ["area", "boundary"],

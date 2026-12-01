@@ -174,6 +174,8 @@ export type RoomReadRec = {
   at: string;
 };
 export type OrderRec = Recipient & {
+  /** 농부님의 쪽지(DEV-364 AC-FAN-3). 주문당 하나 */
+  farmerNote?: string | null;
   producerActionHistory?: ProducerOrderActionRec[];
   trackingVersion?: number;
   unitWeightGrams: number;
