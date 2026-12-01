@@ -46,9 +46,7 @@ _RANGE = re.compile(
 def ranges(value):
     """Range endpoints written as a~b, a-b, a에서 b 사이 or a부터 b까지, as (a, b).
     Units are checked by numbers(). Two separate values ("13.2Brix 13.5Brix") are not a range."""
-    return {
-        (m["a"].replace(",", ""), m["b"].replace(",", "")) for m in _RANGE.finditer(value)
-    }
+    return {(m["a"].replace(",", ""), m["b"].replace(",", "")) for m in _RANGE.finditer(value)}
 
 
 def _contains(value, words):
@@ -112,7 +110,8 @@ _LINEUP_LIST = re.compile(
     + "|".join(
         r"\s*".join(map(re.escape, re.sub(r"\s+", "", m))) for m in SAFETY_LISTS["lineupMarkers"]
     )
-    + r")\s*(?::|은|는|으로는|로는)?\s*[^\s,·/、]+\s*[,·/、]\s*[^\s,·/、]+",
+    # DEV-452 QA 11/28: "주 생산품목 : 비트차 & 비트칩" lists with & or 및 too.
+    + r")\s*(?::|은|는|으로는|로는)?\s*[^\s,·/、&＆]+\s*(?:[,·/、&＆]|및)\s*[^\s,·/、&＆]+",
     re.IGNORECASE,
 )
 
@@ -127,3 +126,40 @@ def has_product_lineup(value, target_name=""):
         return True
     own = re.sub(r"\s+", "", target_name or "")
     return sum(1 for name in SAFETY_LISTS["cultivars"] if name in compact and name not in own) >= 3
+
+
+def _own_variety_subject(value, target_name):
+    """PM preview round 2 (11/30): a sentence whose subject is the product's own variety
+    ("레드향은 한라봉과 천혜향의 장점만을 취한 품종으로 …") describes the product; naming its
+    parent varieties is not another product. A real line-up list is never exempted."""
+    if not target_name or _LINEUP_LIST.search(value):
+        return False
+    own = re.sub(r"\s+", "", target_name)
+    names = {t for t in target_name.split() if t} | {
+        c for c in SAFETY_LISTS["cultivars"] if c in own
+    }
+    compact = re.sub(r"\s+", "", value)
+    if sum(1 for c in SAFETY_LISTS["cultivars"] if c in compact and c not in own) >= 3:
+        return False
+    head = value.lstrip()[:20]
+    return any(re.match(re.escape(n) + r"\s*(?:은|는|이|가)(?![가-힣])", head) for n in names)
+
+
+def is_target_comparison(value, target_name):
+    """A contrast with the explicitly named subject is not a sale-product lineup.
+
+    PM preview 11/29: the subject may be any named variety after the contrast ("…황금향 등은
+    어렵지만, 카라향은 쉽게…"), so a typed name that differs from the material still works."""
+    if _own_variety_subject(value, target_name):
+        return True
+    names = [n for n in [target_name, *SAFETY_LISTS["cultivars"]] if n]
+    contrast = re.search(r"(?:지만|반면|비해|달리|보다)", value)
+    subject = any(
+        re.search(re.escape(n) + r"(?:은|는)", value[contrast.end() :] if contrast else "")
+        for n in names
+    )
+    if not (subject or (target_name and re.search(re.escape(target_name) + r"(?:은|는)", value))):
+        return False
+    if re.search(r"(?:판매|취급|구성)\s*(?:품종|상품|목록)", value):
+        return False
+    return bool(re.search(r"(?:지만|반면|비해|달리|보다)", value))
