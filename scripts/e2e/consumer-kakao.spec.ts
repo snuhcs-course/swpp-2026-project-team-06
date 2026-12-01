@@ -36,7 +36,7 @@ test("AC-01-13: Kakao return goes back to the saved screen and a reload does not
   const assertClean = monitor(page);
   await fakeKakaoLogin(page, request, "u-minji");
   // 카카오 버튼이 하는 일(돌아갈 화면·state 저장) 뒤 카카오가 /auth/kakao?code&state로 돌려보낸 상황
-  await page.goto(`${consumerUrl}/login`);
+  await page.goto(`${consumerUrl}/login?id=0`);
   await page.evaluate(
     ([key, state]) =>
       sessionStorage.setItem(key, JSON.stringify({ nonce: state, next: "/", resume: null })),
@@ -59,6 +59,7 @@ test("AC-01-13: an unused state without a session still explains the expired req
   await page.goto(`${consumerUrl}/auth/kakao?code=e2e-code&state=other`);
   await expect(page.getByText("로그인 요청이 만료됐어요")).toBeVisible();
   await page.getByRole("button", { name: "다시 로그인" }).click();
-  await expect(page).toHaveURL(/\/login/);
+  // DEV-527: 로그인 입구는 환영 화면
+  await expect(page).toHaveURL(/\/welcome/);
   assertClean();
 });

@@ -76,3 +76,18 @@ test("AC_01_40 the welcome screen decides 'already logged in' once at open, so a
   assert.match(welcome, /useState\(\(\) => !!getToken\(\)\)/);
   assert.doesNotMatch(welcome, /if \(getToken\(\)\) return <Redirect/);
 });
+
+test("AC_01_41 a plain /login opens the welcome screen with next/from; the ID form (id) and forced re-login (reason=signedout) stay", () => {
+  const login = read("apps/consumer/src/app/login.tsx");
+  assert.match(login, /if \(id === undefined && reason !== "signedout"\)\s*return \(\s*<Redirect\s*href=\{\{\s*pathname: "\/welcome"/);
+  const welcome = read("apps/consumer/src/app/welcome.tsx");
+  // 아이디로 로그인은 id=1로 연다(다시 환영으로 돌아오지 않게)
+  assert.match(welcome, /params: \{ next: target, id: "1"/);
+});
+
+test("AC_01_41 browsing from the first-open welcome pushes home so Back returns to welcome; in entry mode it closes", () => {
+  const welcome = read("apps/consumer/src/app/welcome.tsx");
+  const browse = welcome.slice(welcome.indexOf("function browse()"), welcome.indexOf("return (", welcome.indexOf("function browse()")));
+  assert.match(browse, /markBrowsed\(\);\s*if \(entry\) close\(\);\s*else router\.push\("\/"\);/);
+});
+

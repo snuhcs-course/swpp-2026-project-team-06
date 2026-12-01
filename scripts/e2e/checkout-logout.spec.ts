@@ -65,7 +65,9 @@ test("SCR-17 AC-01-40: order → logout → welcome, and logging in again does n
 
   await tab(page, "내 정보");
   await page.getByRole("button", { name: "로그인", exact: true }).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Fme/);
+  // DEV-527: 로그인 입구는 환영 화면, 테스트 계정은 아이디 화면에
+  await expect(page).toHaveURL(/\/welcome\?next=%2Fme/);
+  await page.getByRole("link", { name: "아이디로 로그인" }).click();
   await page.getByRole("radio").filter({ hasText: "이서준" }).click();
   await page.getByRole("button", { name: /^이서준.*로그인$/ }).click();
   await expect(page).toHaveURL(/\/me$/);
@@ -91,6 +93,7 @@ test("AC-01-12: reserve gate → login → checkout with the chosen option", asy
   await openCheckoutFromProduct(page);
   await expect(page.getByText("로그인하고 예약해요")).toBeVisible();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
+  await page.getByRole("link", { name: "아이디로 로그인" }).click();
   await page.getByRole("button", { name: "김민지로 로그인" }).click();
   await expect(page).toHaveURL(/\/checkout\/p-house\?optionId=opt-\w+&quantity=1/);
   await expect(page.getByText("주문서").first()).toBeVisible();
