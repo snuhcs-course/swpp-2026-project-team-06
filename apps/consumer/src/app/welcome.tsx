@@ -77,7 +77,8 @@ export default function Welcome() {
           resizeMode="cover"
           accessible={false}
           aria-hidden
-          style={{ position: "absolute", top: 0, left: 0, right: 0, height: photoHeight }}
+          // 웹 Image는 width가 없으면 원본 폭(369)으로 그려 넓은 화면 오른쪽이 빈다. 폭을 꼭 준다
+          style={{ position: "absolute", top: 0, left: 0, width: "100%", height: photoHeight }}
         />
         <LinearGradient
           pointerEvents="none"
