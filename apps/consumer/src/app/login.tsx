@@ -129,7 +129,7 @@ function LoginForm() {
       await refresh();
       // 관문에서 왔으면 누른 화면으로 돌아가 그 화면이 행동을 잇는다(resume). 아니면 next로
       if (resume && router.canGoBack()) router.back();
-      else router.replace((next && next.startsWith("/") ? next : "/") as never);
+      else router.replace((next && next.startsWith("/") && !next.startsWith("//") ? next : "/") as never);
     } catch {
       setFailed("로그인하지 못했어요. 다시 시도해 주세요.");
     } finally {
@@ -137,7 +137,8 @@ function LoginForm() {
     }
   }
 
-  const target = next && next.startsWith("/") ? next : "/";
+  // 앱 안 경로만(`//다른-사이트`는 막는다)
+  const target = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
 
   // 아이디·비밀번호 로그인(DEV-363). 임시 비밀번호면 비밀번호 변경, 약관 동의 전이면 온보딩(SCR-06)으로.
   // 실패는 폼이 보인다(틀리면 한 문구, 잠기면 남은 분)

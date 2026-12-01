@@ -91,3 +91,10 @@ test("AC_01_41 browsing from the first-open welcome pushes home so Back returns 
   assert.match(browse, /markBrowsed\(\);\s*if \(entry\) close\(\);\s*else router\.push\("\/"\);/);
 });
 
+test("AC_01_41 login and welcome only return to in-app paths (a protocol-relative //host is refused)", () => {
+  for (const f of ["apps/consumer/src/app/login.tsx", "apps/consumer/src/app/welcome.tsx"]) {
+    const src = read(f);
+    assert.match(src, /const target = next && next\.startsWith\("\/"\) && !next\.startsWith\("\/\/"\) \? next : "\/";/, f);
+  }
+});
+

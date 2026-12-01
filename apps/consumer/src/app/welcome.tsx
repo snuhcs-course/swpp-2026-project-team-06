@@ -30,7 +30,8 @@ export default function Welcome() {
   const { next, from } = useLocalSearchParams<{ next?: string; from?: string }>();
   // 진입 모드: 로그인이 필요한 곳에서 왔다(`/login` → 여기). 첫 화면 모드는 next가 없다
   const entry = !!next;
-  const target = next && next.startsWith("/") ? next : "/";
+  // 앱 안 경로만(`//다른-사이트`는 막는다)
+  const target = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
   const { refresh, resume: pending, clearResume } = useSession();
   // 이어서 할 행동은 관문 시트에서 온 진입(from)만 쓴다(로그인 화면과 같은 규칙, DEV-222 결정 25)
   const resume = from ? pending : null;
