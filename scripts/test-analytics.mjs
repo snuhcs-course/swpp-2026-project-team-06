@@ -203,6 +203,10 @@ const FAN_EVENTS = {
   consumer_message_sent: ["farmId", "room", "contentKind", "aboutOrder"],
   post_reacted: ["farmId"],
   app_error_shown: ["area", "boundary"],
+  // DEV-364 농부님의 쪽지: 글자 없이 길이·ID만
+  farmer_note_saved: ["orderId", "length"],
+  farmer_note_deleted: ["orderId"],
+  farmer_note_opened: ["orderId", "farmId"],
 };
 
 test("DEV-312: app event names and allowed keys match the tracking plan", () => {
@@ -394,6 +398,7 @@ test("DEV-492: follow and view events keep the farm, the entry point and the fol
   );
   assert.deepEqual(cleanProps("farm_viewed", { farmId: "f1", via: "feed" }), { farmId: "f1" });
   assert.deepEqual(cleanProps("post_reacted", { farmId: "f1", broadcastText: "소식" }), { farmId: "f1" });
+  assert.deepEqual(cleanProps("farmer_note_saved", { orderId: "o1", length: 5, body: "쪽지 내용" }), { orderId: "o1", length: 5 });
 });
 
 test("DEV-492: error notices report only the screen group, never the full address", () => {
