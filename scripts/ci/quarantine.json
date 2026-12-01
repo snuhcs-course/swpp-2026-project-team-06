@@ -7,5 +7,18 @@
     "격리한 것도 돌려 보려면 FARMCLUB_INCLUDE_QUARANTINE=1. 고친 PR에서 항목을 지운다. nightly도 격리 목록을 따르므로 오래 두지 않는다(.github/CI.md)."
   ],
   "specs": [],
-  "tests": []
+  "tests": [
+    {
+      "title": "AC-12-21 AC-12-22 consumer sends an emoticon alone, retains text/photo draft, and retries with the same key",
+      "issue": "DEV-535",
+      "since": "2026-12-02",
+      "reason": "다른 spec 뒤에서 돌면 메시지 칸이 readonly라 fill이 2분 타임아웃(단독 실행은 통과). 샤드 구성에 따라 실패, PR #933 integration 3/3 2회 연속"
+    },
+    {
+      "title": "AC-12-22 DEV-478 the large preview sends on tap and the round close cancels without sending",
+      "issue": "DEV-535",
+      "since": "2026-12-02",
+      "reason": "위와 같은 원인(같은 spec, 같은 readonly 메시지 칸)"
+    }
+  ]
 }
