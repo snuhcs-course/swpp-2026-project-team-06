@@ -56,7 +56,7 @@ export function monitor(page: Page, allowedErrors: RegExp[] = []) {
 }
 
 export async function loginConsumer(page: Page, name = "김민지") {
-  await page.goto(`${consumerUrl}/login`);
+  await page.goto(`${consumerUrl}/login?id=0`);
   await page.getByRole("radio").filter({ hasText: name }).click();
   await page.getByRole("button", { name: /로그인$/ }).click();
   await expect(page).not.toHaveURL(/\/login/);

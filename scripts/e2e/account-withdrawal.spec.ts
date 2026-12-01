@@ -38,7 +38,7 @@ async function withdrawInSheet(page: Page) {
 }
 
 test("DEV-94 AC-01-20: a Kakao consumer withdraws from 내 정보 and is signed out", async ({ page }) => {
-  await page.goto(`${consumerUrl}/login`);
+  await page.goto(`${consumerUrl}/login?id=0`);
   await page.getByRole("button", { name: "카카오로 시작하기" }).click();
   await expect(page).toHaveURL(/\/onboarding/);
   // 가입 동의를 마쳐야 계정이 생긴다(DEV-132)

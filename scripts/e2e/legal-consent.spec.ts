@@ -50,7 +50,7 @@ async function kakaoAccountExists(page: Page, app: "consumer" | "producer") {
 
 /** 소비자 카카오 새 사용자: 가입 동의 화면에서 필수 약관에 동의해 계정을 만든다 */
 async function consumerSignup(page: Page) {
-  await page.goto(`${consumerUrl}/login`);
+  await page.goto(`${consumerUrl}/login?id=0`);
   await page.getByRole("button", { name: "카카오로 시작하기" }).click();
   await expect(page).toHaveURL(/\/onboarding/);
   await expect(page.getByRole("heading", { name: /약관에 동의하고\s*가입해요/ })).toBeVisible();
@@ -65,7 +65,7 @@ async function consumerSignup(page: Page) {
 }
 
 test("DEV-132 AC-01-19: a new Kakao consumer gets no account until agreeing to the terms", async ({ page }) => {
-  await page.goto(`${consumerUrl}/login`);
+  await page.goto(`${consumerUrl}/login?id=0`);
   await page.getByRole("button", { name: "카카오로 시작하기" }).click();
   await expect(page.getByRole("heading", { name: /약관에 동의하고\s*가입해요/ })).toBeVisible();
   // 동의하지 않고 닫으면 계정이 남지 않는다

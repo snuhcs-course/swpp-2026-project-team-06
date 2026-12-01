@@ -19,7 +19,7 @@ import {
   useAsync,
   withTimeout,
 } from "@farmclub/ui";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 
@@ -34,7 +34,31 @@ const consumerOnly = (list: TestAccount[] | null) =>
 // 시드 계정은 개발 빌드·명시적 Mock에서만 쓴다(AC-01-34). release 실서버 앱은 목록도 요청하지 않는다.
 const testLoginAvailable = __DEV__ || isMock;
 
+/**
+ * DEV-527: 로그인·가입 입구는 환영 화면이다. 탭·관문 시트·내 정보·주문서 등은 지금처럼 `/login`을 열고,
+ * 여기서 `next`·`from`을 들고 `/welcome`으로 보낸다. 이 화면은 아이디·비밀번호 화면(`id`, 환영의 ‘아이디로 로그인’)과
+ * 강제 로그아웃 재로그인(`reason=signedout`)일 때만 그린다.
+ */
 export default function Login() {
+  const { next, from, id, reason } = useLocalSearchParams<{
+    next?: string;
+    from?: string;
+    id?: string;
+    reason?: string;
+  }>();
+  if (id === undefined && reason !== "signedout")
+    return (
+      <Redirect
+        href={{
+          pathname: "/welcome",
+          params: { ...(next ? { next } : {}), ...(from ? { from } : {}) },
+        }}
+      />
+    );
+  return <LoginForm />;
+}
+
+function LoginForm() {
   const { next, reason, from, id } = useLocalSearchParams<{
     next?: string;
     reason?: string;
@@ -105,7 +129,7 @@ export default function Login() {
       await refresh();
       // 관문에서 왔으면 누른 화면으로 돌아가 그 화면이 행동을 잇는다(resume). 아니면 next로
       if (resume && router.canGoBack()) router.back();
-      else router.replace((next && next.startsWith("/") ? next : "/") as never);
+      else router.replace((next && next.startsWith("/") && !next.startsWith("//") ? next : "/") as never);
     } catch {
       setFailed("로그인하지 못했어요. 다시 시도해 주세요.");
     } finally {
@@ -113,7 +137,8 @@ export default function Login() {
     }
   }
 
-  const target = next && next.startsWith("/") ? next : "/";
+  // 앱 안 경로만(`//다른-사이트`는 막는다)
+  const target = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
 
   // 아이디·비밀번호 로그인(DEV-363). 임시 비밀번호면 비밀번호 변경, 약관 동의 전이면 온보딩(SCR-06)으로.
   // 실패는 폼이 보인다(틀리면 한 문구, 잠기면 남은 분)

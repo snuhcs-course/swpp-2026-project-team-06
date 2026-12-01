@@ -208,6 +208,8 @@ async function logoutViaTabs(page: Page) {
 async function loginViaTabs(page: Page, name: string) {
   await page.getByText("내 정보", { exact: true }).last().click();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
+  // DEV-527: 로그인 입구는 환영 화면
+  await page.getByRole("link", { name: "아이디로 로그인" }).click();
   await page.getByRole("radio").filter({ hasText: name }).click();
   await page.getByRole("button", { name: /로그인$/ }).click();
   await expect(page).toHaveURL(/\/me$/);

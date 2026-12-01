@@ -13,7 +13,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 const HOLD_MS = 2500;
 
 async function consumerLogin(page: Page, name = "김민지") {
-  await page.goto(`${consumerUrl}/login`);
+  await page.goto(`${consumerUrl}/login?id=0`);
   await page.getByRole("radio").filter({ hasText: name }).click();
   await page.getByRole("button", { name: `${name}로 로그인` }).click();
   await expect(page).not.toHaveURL(/\/login/);
