@@ -52,7 +52,8 @@ test("DEV-94 AC-01-20: a Kakao consumer withdraws from 내 정보 and is signed 
   await page.goto(`${consumerUrl}/me`);
   await page.getByText("회원 탈퇴").click();
   await withdrawInSheet(page);
-  await expect(page).toHaveURL(new RegExp(`^${consumerUrl}/?$`));
+  // 탈퇴도 로그아웃처럼 환영 화면으로(DEV-525 AC-01-40)
+  await expect(page).toHaveURL(`${consumerUrl}/welcome`);
   await page.goto(`${consumerUrl}/me`);
   await expect(page.getByText("로그인이 필요해요")).toBeVisible();
   // 탈퇴한 토큰은 더 쓰지 않는다(로그아웃으로 지워짐)
