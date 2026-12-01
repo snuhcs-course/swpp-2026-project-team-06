@@ -3,7 +3,7 @@
 ## DEV-531 환영은 소개, 로그인 요청은 시트
 - FEAT-01 AC-01-41(DEV-527을 대신함). `login.tsx`의 `/welcome` Redirect를 없앴다: `/login`은 다시 일반 로그인 화면. `welcome.tsx`의 진입 모드(next·from·닫기·이어 갈 일 줄·resume)를 없앴다 — 목적지는 늘 홈.
 - 관문 시트(`lib/session.tsx`)가 카카오 설정을 한 번 읽어(`useAsync(withTimeout(auth.kakaoConfig()))`) 켜졌으면 ‘카카오로 시작하기’(노랑)·‘아이디로 로그인’(outline, `/login?…&id=1`), 꺼졌거나 못 읽으면 ‘로그인’ 한 버튼(`/login?next&from`). 시트 카카오는 `startKakaoLogin(..., stay: !!resume)` — Mock은 로그인 뒤 화면을 옮기지 않고 보던 화면이 resume으로 잇는다(상품 상세 `resume.next === here`), 실서버는 `/auth/kakao` 복귀가 next·resume을 되살린다.
-- 홈 머리 ‘로그인’은 `/welcome`을 push(소개). 환영의 ‘먼저 둘러볼게요’는 `canGoBack ? back : replace("/")`. 홈 ‘전체’는 `requireLogin("tab", "/chats?view=news", …)`.
+- 홈 머리 ‘로그인’은 `/welcome`을 push(소개). 환영의 ‘먼저 둘러볼게요’는 `canGoBack ? back : push("/")` — 첫 화면에서는 홈을 쌓아 홈에서 뒤로 = 소개(PM 12/02, DEV-528의 replace를 바꿈). 홈 ‘전체’는 `requireLogin("tab", "/chats?view=news", …)`.
 - e2e: CI는 카카오가 꺼져 있어 시트에 ‘로그인’ 한 버튼 → 테스트 계정이 보이는 로그인 화면. DEV-527에서 더한 ‘아이디로 로그인’ 한 번 더 누르기를 뺐다.
 
 ## DEV-529 환영 화면 움직임
