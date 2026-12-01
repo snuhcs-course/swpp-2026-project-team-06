@@ -138,6 +138,8 @@ The facilitator (DEV-406, Zahra) records time, completion, help given and proble
 
 Findings are triaged by Dec 2 (DEV-407) and fixed and retested before the Beta build (`i5-beta-rc`, DEV-417, Dec 6). Results go into the Testing Documentation (DEV-427).
 
+> **Alpha result, Dec 1 (after submission).** Four testers did the consumer tasks; none completed the optional farmer tasks, so O4 has no Alpha evidence and the farmer flows are first tried by outside testers in Beta. Two tester tabs recorded the same account ID and one left it blank, so Alpha results cannot be matched to PostHog by account; for Beta the team fills in each tester's account ID before testing. All Alpha traffic came from web browsers (desktop and iPhone), so the OneStore apps were not used; before Beta, one consumer flow on the Android store app is checked for its events in PostHog (DEV-417). Triage and fix issues: DEV-407.
+
 ---
 
 ## 4. Participants and distribution
@@ -374,3 +376,4 @@ Every number on the poster shows its source, sample size and cut-off date. Synth
 | 2026-11-29 | Before submission: status updated for the day: both OneStore apps approved (farmer app on Android now uses the store app), PostHog live in the store apps, DEV-492 events added, server errors in PostHog (DEV-498); DEV-436 and DEV-492 owners corrected | Pre-submission review against the current state |
 | 2026-11-29 | Before submission: O1 and O2 targets lowered (follow rate 40%, time to follow under 10 min, returning followers a third, reservation completion 70%, time to reserve under 10 min). Alpha keeps both consumer and farmer tasks (§3) | PM review: the first targets were too strict for first-time users of a new app with a small tester group |
 | 2026-12-01 | After submission: two corrections added as notes below the original text, which is left unchanged: M13's Sentry ANR rate counts users, not sessions (§5.1a); source maps are not uploaded for Beta (§5.6) | Found on Dec 1 while checking the Sentry setup for the privacy policy (DEV-503) |
+| 2026-12-01 | After submission: Alpha result note under §3. Farmer flows (O4) are first tried by outside testers in Beta; tester account IDs are filled in by the team before Beta; the store-app events are checked on Android before Beta (DEV-417) | Alpha triage (DEV-407): no tester completed F1/F2, sheet tester IDs were duplicated or blank, and PostHog shows Alpha traffic only from web browsers |
