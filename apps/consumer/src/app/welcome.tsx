@@ -32,8 +32,10 @@ export default function Welcome() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
-  // 로그인한 채 열면 홈으로
-  if (getToken()) return <Redirect href="/" />;
+  // 로그인한 채 열면 홈으로. 연 순간에 한 번만 본다: 이 화면에서 카카오로 로그인하면 토큰이 먼저 생기는데,
+  // 그때 다시 그리며 홈으로 보내면 로그인 흐름의 이동(처음 가입이면 온보딩)과 겹친다
+  const [loggedInAtOpen] = useState(() => !!getToken());
+  if (loggedInAtOpen) return <Redirect href="/" />;
 
   // 사진은 화면 위 약 70%, 아래로 갈수록 강조색으로 녹는다(보드 시안 B)
   const photoHeight = Math.round(Math.max(height, 640) * 0.72);

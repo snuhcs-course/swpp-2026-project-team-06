@@ -70,3 +70,9 @@ test("AC_01_40 the welcome screen and the login screen start Kakao through the s
   for (const src of [welcome, login]) assert.match(src, /startKakaoLogin\(/);
   assert.doesNotMatch(login, /beginKakaoLogin|openKakaoAuth/);
 });
+
+test("AC_01_40 the welcome screen decides 'already logged in' once at open, so a Kakao login started there is not cut off", () => {
+  const welcome = read("apps/consumer/src/app/welcome.tsx");
+  assert.match(welcome, /useState\(\(\) => !!getToken\(\)\)/);
+  assert.doesNotMatch(welcome, /if \(getToken\(\)\) return <Redirect/);
+});
