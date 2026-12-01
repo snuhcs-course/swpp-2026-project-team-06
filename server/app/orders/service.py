@@ -15,13 +15,14 @@ from app.core.errors import conflict, invalid, not_found
 from app.core.ids import new_id
 from app.notifications import service as notifications
 from app.orders.deposit_code import code_name, pick_code
-from app.orders.models import Order, Payment, Refund
+from app.orders.models import FarmerNote, Order, Payment, Refund
 from app.orders.schemas import (
     Dashboard,
     DashboardProduct,
     DashboardStage,
     DashboardStageOption,
     DashboardTodo,
+    FarmerNoteView,
     HarvestedOrders,
     HarvestStarted,
     HarvestTarget,
@@ -190,6 +191,7 @@ def order_view(db: Session, o: Order) -> OrderView:
         address=o.address,
         address_detail=o.address_detail,
         actions=_actions(o),
+        farmer_note=consumer_farmer_note(db, o),
     )
 
 
@@ -1067,8 +1069,14 @@ def dashboard(db: Session, farm) -> Dashboard:
 _UNDO_UNREAD = object()
 
 
-def producer_order_view(db: Session, order: Order, undo_action=_UNDO_UNREAD) -> ProducerOrder:
-    """undo_action을 넘기면(목록의 묶음 조회) 주문마다 다시 읽지 않는다."""
+def producer_order_view(
+    db: Session,
+    order: Order,
+    undo_action=_UNDO_UNREAD,
+    fan_number=_UNDO_UNREAD,
+    farmer_note=_UNDO_UNREAD,
+) -> ProducerOrder:
+    """undo_action·fan_number·farmer_note를 넘기면(목록의 묶음 조회) 주문마다 다시 읽지 않는다."""
     from app.catalog import service as catalog
     from app.orders.undo import current_action
 
@@ -1078,6 +1086,13 @@ def producer_order_view(db: Session, order: Order, undo_action=_UNDO_UNREAD) -> 
     # 배송 완료 뒤 환불돼 상태가 바뀌어도 배송 정보는 다시 노출하지 않는다(R-15).
     delivered = order.delivered_at is not None or order.status in ("DELIVERED", "COMPLETED")
     hide = delivered or order.paid_at is None
+    if fan_number is _UNDO_UNREAD:
+        fan_number = top_fan_numbers(db, item.product.farm_id, [order.consumer_id]).get(
+            order.consumer_id
+        )
+    if farmer_note is _UNDO_UNREAD:
+        note = db.get(FarmerNote, order.id)
+        farmer_note = note.body if note else None
     return ProducerOrder(
         undo_action=current_action(db, order) if undo_action is _UNDO_UNREAD else undo_action,
         order_id=order.id,
@@ -1107,7 +1122,83 @@ def producer_order_view(db: Session, order: Order, undo_action=_UNDO_UNREAD) -> 
         postal_code="" if hide else order.postal_code,
         address="" if hide else order.address,
         address_detail="" if hide else order.address_detail,
+        top_fan=fan_number is not None,
+        fan_number=fan_number,
+        farmer_note=farmer_note,
     )
+
+
+NOTE_OPEN = ("DELIVERED", "COMPLETED")
+
+
+def top_fan_numbers(db: Session, farm_id: str, consumer_ids) -> dict[str, int]:
+    """AC-FAN-2: 지금 팔로우 중이고 손님 번호가 10 이하인 소비자 → 번호. 나머지는 빠진다."""
+    from app.engagement.models import TOP_FAN_LIMIT, FollowReceipt
+    from app.farms.models import Follow
+
+    ids = sorted(set(consumer_ids))
+    if not ids:
+        return {}
+    rows = db.execute(
+        select(FollowReceipt.consumer_id, FollowReceipt.fan_number)
+        .join(
+            Follow,
+            (Follow.consumer_id == FollowReceipt.consumer_id)
+            & (Follow.farm_id == FollowReceipt.farm_id),
+        )
+        .where(
+            FollowReceipt.farm_id == farm_id,
+            FollowReceipt.consumer_id.in_(ids),
+            FollowReceipt.fan_number <= TOP_FAN_LIMIT,
+        )
+    )
+    return {consumer_id: number for consumer_id, number in rows}
+
+
+def consumer_farmer_note(db: Session, order: Order) -> FarmerNoteView | None:
+    """AC-FAN-3: 출하 뒤 있음만, 배송 완료·구매 확정 뒤 내용. 그 밖(환불 포함)은 없음."""
+    if order.refunded_at is not None or order.status not in ("SHIPPED", *NOTE_OPEN):
+        return None
+    note = db.get(FarmerNote, order.id)
+    if note is None:
+        return None
+    if order.status == "SHIPPED":
+        return FarmerNoteView(state="SEALED")
+    return FarmerNoteView(state="OPEN", body=note.body)
+
+
+def _note_target(db: Session, farm_id: str, order_id: str) -> Order:
+    existing = db.get(Order, order_id)
+    if existing is None or not order_belongs_to_farm(db, existing, farm_id):
+        raise not_found("주문을 찾을 수 없어요.")
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order.status != "PREPARING":
+        raise conflict("INVALID_TRANSITION", "쪽지는 출하 전(배송 대기) 주문에만 쓸 수 있어요.")
+    if order.consumer_id not in top_fan_numbers(db, farm_id, [order.consumer_id]):
+        raise conflict("NOT_TOP_FAN", "쪽지는 ★ 우리 팬 주문에만 쓸 수 있어요.")
+    return order
+
+
+def save_farmer_note(db: Session, farm_id: str, order_id: str, body: str) -> Order:
+    order = _note_target(db, farm_id, order_id)
+    note = db.get(FarmerNote, order.id)
+    at = now()
+    if note is None:
+        db.add(FarmerNote(order_id=order.id, body=body, created_at=at, updated_at=at))
+    else:
+        note.body = body
+        note.updated_at = at
+    db.flush()
+    return order
+
+
+def delete_farmer_note(db: Session, farm_id: str, order_id: str) -> Order:
+    order = _note_target(db, farm_id, order_id)
+    note = db.get(FarmerNote, order.id)
+    if note is not None:
+        db.delete(note)
+        db.flush()
+    return order
 
 
 def producer_tracking_response(db: Session, farm_id: str, order_id: str, response: dict) -> dict:
@@ -1151,9 +1242,19 @@ def producer_orders(
         query = query.where(Order.product_id == product_id)
     rows = list(db.scalars(query.order_by(Order.created_at.desc(), Order.id.desc())))
     undo = current_actions(db, rows)
+    fans = top_fan_numbers(db, farm_id, [row.consumer_id for row in rows])
+    notes = dict(
+        db.execute(
+            select(FarmerNote.order_id, FarmerNote.body).where(
+                FarmerNote.order_id.in_([row.id for row in rows])
+            )
+        ).all()
+    ) if rows else {}
     result = []
     for row in rows:
-        view = producer_order_view(db, row, undo[row.id])
+        view = producer_order_view(
+            db, row, undo[row.id], fans.get(row.consumer_id), notes.get(row.id)
+        )
         # 돈 없이 끝난 취소는 실행 취소할 수 있는 동안만 보인다(R-15, DEV-455)
         if row.status == "CANCELED" and row.paid_at is None and view.undo_action is None:
             continue
