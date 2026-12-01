@@ -36,6 +36,11 @@ This document describes the implemented architecture and cites the [I4 product s
 | 4.0 | 2026-11-19 | Team 6 | I4 account, order and editor design with testing-driven decisions |
 | 4.1 | 2026-11-21 | Team 6 | DEV-377: installed app names match the store titles (`farmclub`, `farmclub 농가`); identifiers unchanged |
 | 4.2 | 2026-11-22 | Team 6 | DEV-435: no iPad support; unused Android permissions blocked before store review |
+| 4.3 | 2026-11-26 | Team 6 | DEV-436: PostHog events also from the store builds of the apps (no replay); privacy policy updated, effective 2026-11-27 |
+| 4.4 | 2026-11-28 | Team 6 | DEV-496: crash and ANR telemetry through PostHog (uncaught JS errors as `$exception`, 5-second JS freezes as `app_not_responding`); privacy policy updated, effective 2026-11-29 |
+| 4.5 | 2026-11-28 | Team 6 | DEV-498: unexpected server errors (HTTP 500) are also reported to PostHog as `$exception` from the server (route template, error type, first line of the scrubbed message without SQL or parameters, and stack frames only; no request data; off when no key is set) |
+| 4.6 | 2026-11-29 | Team 6 | DEV-497: the iOS/Android apps report Android ANRs, native crashes and JS errors to Sentry (DSN only from the EAS environment, no default PII, internal user ID only, no screenshots, replay or tracing); PostHog freeze events stay as the backup. The privacy policy change is tracked in #890 |
+| 4.7 | 2026-12-01 | Team 6 | DEV-503: the privacy policy names Sentry (Functional Software, Inc., US) for app crash and ANR records: what is sent, no IP address stored, 90-day retention, effective 2026-12-01 |
 
 
 ## 1. System Architecture
@@ -57,7 +62,8 @@ Figure 1. Retained I2 component overview; the current tables and I3 lifecycle se
 | PostgreSQL 16 | Relational business data, job leases, private inquiry attachments, immutable snapshots, idempotency and spend records | SQLAlchemy + psycopg; Alembic migrations `0001`–`0026` |
 | Cloudflare R2 | Private source originals/prepared files; public-media objects delivered through application routes | Server-only S3-compatible credentials; source bucket is not public |
 | AI providers | Anthropic Claude Haiku 4.5 for existing text drafting/CS; OpenRouter Gemini 3 Flash Preview for source analysis | Separate adapters/configuration, structured outputs, validation and explicit failure states |
-| PostHog | Client page/funnel events, producer workflow events for the pilot metrics (DEV-312), masked replay and heatmaps when enabled at build time, on the production hosts only | US Cloud; internal user identifier, no network/console recording; event properties are IDs, enum codes, flags and durations, never names, message text, tracking numbers or rejection reasons |
+| PostHog | Client page/funnel events, producer workflow events for the pilot metrics (DEV-312), masked replay and heatmaps when enabled at build time, on the production hosts only; the store builds of the iOS/Android apps send the same events without replay (key in the EAS production and preview environments, because the OneStore apps are internal builds on the preview channel; team test installs are filtered out by the test-account flag, DEV-436) | US Cloud; internal user identifier, no network/console recording; event properties are IDs, enum codes, flags and durations, never names, message text, tracking numbers or rejection reasons. Error tracking (DEV-496): uncaught JS errors and promise rejections on web and apps, with emails, 4+ digit numbers and URL queries removed from messages and messages cut to 200 characters; the apps also report JS freezes of 5 s or more as `app_not_responding` (backup ANR rate = sessions with one / all sessions). Native crashes and Android ANRs go to Sentry (next row) |
+| Sentry | Android ANRs (UI thread blocked 5 s), Java/Kotlin and NDK crashes and JS errors from the iOS/Android store builds (DEV-497); release, build number and update channel on every event. Not in the web apps | Starts only when the EAS environment has `EXPO_PUBLIC_SENTRY_DSN`; `sendDefaultPii` off, internal user ID only, no screenshots, view hierarchy, replay or tracing; JS error messages and breadcrumbs scrubbed with the same rules as PostHog, console breadcrumbs dropped. ANR rate = users with an ANR / all users (Sentry release health). US region, IP addresses not stored (project setting), 90-day retention; named in the privacy policy from 2026-12-01 (DEV-503) |
 
 ### 1.1 External libraries and runtime
 
@@ -339,7 +345,7 @@ Where older source documents contain dated decisions, use their current-contract
 
 ### Reservation period identity (DEV-336, AC-05-4)
 
-Period updates match existing rows by stageId, reject unknown or duplicate IDs, and delete only omitted IDs. Rows without an ID create new periods. Date order determines sequential labels; reservations and order snapshots remain attached to the original period ID. Date/deletion locks and allocated-stock checks use that ID.
+Period updates match existing rows by stageId, reject unknown or duplicate IDs, and delete only omitted IDs. Rows without an ID create new periods. Date order determines sequential labels; reservations and order snapshots remain attached to the original period ID. Deletion locks (since DEV-489 dates of a period with orders may change) and allocated-stock checks use that ID.
 
 
 ### Consumer price freshness (DEV-337, AC-08-8)

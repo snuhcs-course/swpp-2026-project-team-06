@@ -8,12 +8,14 @@
 
 ## 구조
 - `src/index.ts`: 공개 API. `src/client.ts`(웹, posthog-js 초기화·pageview·identify·reset·`track`) / `src/client.native.ts`(iOS·Android, posthog-react-native: `screen`·identify·reset·`track`, 녹화 없음, 허용 호스트 검사 없음, DEV-33)
-- `src/privacy.ts`: posthog-js 없이 도는 개인정보 규칙(가릴 경로, 녹화 글자 가리기, 속성 허용 목록, URL 쿼리 지우기). `scripts/test-analytics.mjs`가 검사한다
+- `src/privacy.ts`: posthog-js 없이 도는 개인정보 규칙(가릴 경로, 녹화 글자 가리기, 속성 허용 목록, URL 쿼리 지우기, Sentry 옵션·이벤트 정리). `scripts/test-analytics.mjs`가 검사한다
+- `src/crash.ts`(웹, 아무것도 안 함) / `src/crash.native.ts`(iOS·Android, `@sentry/react-native`: `startCrashReporting`·`setCrashUser`, DEV-497)
 
 ## 계약
 - 빌드 변수 `EXPO_PUBLIC_POSTHOG_KEY`(없으면 꺼짐), `EXPO_PUBLIC_POSTHOG_HOST`(기본 `https://us.i.posthog.com`), `EXPO_PUBLIC_POSTHOG_HOSTS`(쉼표 구분 허용 호스트, 기본 `farmclub.kr,farm.farmclub.kr`). 배포는 레포 변수 `APP_POSTHOG_KEY`·`APP_POSTHOG_HOST`
 - 접속 호스트가 허용 목록에 정확히 일치할 때만 켠다(`isAllowedHost`). `*.vercel.app`·`demo.farmclub.kr`·localhost에서는 키가 있어도 꺼진다(DEV-125)
 - 앱은 `SessionProvider`에서 `useAnalytics`를 한 번 부르고, 화면은 `track`만 쓴다
+- Sentry(DEV-497): 빌드 변수 `EXPO_PUBLIC_SENTRY_DSN`(EAS 환경 변수, 없으면 꺼짐). 앱 루트 `_layout.tsx`가 모듈을 읽을 때 `startCrashReporting(app)`을 한 번 부르고, 사용자는 `useAnalytics`가 `setCrashUser(userId)`로 넣는다
 - 화면 일부만 녹화에서 가릴 때는 글자에 `<T masked>`(packages/ui), 영역에 `data-ph-private` 속성(`privateArea`를 View에 펼침)
 
 ## 구현 결정
@@ -30,3 +32,8 @@
 | 2026-10-23 | 키·웹 검사 다음에 접속 호스트를 허용 목록(`PRODUCTION_HOSTS`, 정확히 일치)과 비교해 아니면 초기화하지 않는다. 목록은 빌드 변수 `EXPO_PUBLIC_POSTHOG_HOSTS`로만 바꾸고 배포 워크플로 변수는 늘리지 않는다 | 같은 운영 빌드가 `*.vercel.app`·`demo.farmclub.kr`에서도 열려 팀원·평가자 접속이 실사용자 지표에 섞였다. 운영 도메인은 ADR 0012에 고정돼 있어 레포 변수로 둘 이유가 없고, 필요하면 빌드 변수로 덮어쓴다. `www.farmclub.kr`은 308 리다이렉트라 뺀다 | DEV-125 |
 | 2026-10-23 | 네이티브는 `client.native.ts`(posthog-react-native). 화면 전환은 `screen(pathname)`, 앱 수명 이벤트는 SDK가 보내고 세션 녹화는 끈다. 허용 호스트 검사(DEV-125)는 웹에만 둔다 | 네이티브 빌드는 운영 서버에만 붙고 호스트가 없다. 키는 EAS 환경 변수 `EXPO_PUBLIC_POSTHOG_KEY` | DEV-33 |
 | 2026-11-12 | 생산자 앱 이벤트 8개(`product_editor_opened`·`draft_requested`·`sale_start_requested`·`deposit_decided`·`invoice_saved`·`order_shipped`·`producer_reply_sent`·`form_error_shown`)와 기존 이름 `draft_created`를 `AppEvents`에 더한다. enum 속성 값은 `ENUM_VALUES` 한 곳에서 타입과 `cleanProps` 런타임 검사를 함께 만들고, 정해진 값이 아니면 버린다. 숫자는 유한한 0 이상만 남긴다 | enum 자리로 사유·메시지 글자가 새지 않게(N-05). 파일럿 지표(트래킹 플랜 "파일럿 지표") | DEV-312 |
+| 2026-11-28 | 오류 추적은 PostHog SDK의 자동 수집(잡히지 않은 예외·Promise 거부, 콘솔 제외)을 웹·앱에서 켜고, `before_send`의 `scrubException`이 오류 메시지의 이메일·4자리 이상 숫자·URL 쿼리를 지우고 200자로 자른다. 파일·함수·줄 위치는 남긴다 | TA 필수 telemetry(Crash report). 새 의존성·수탁자 없이 JS만 바꿔 원스토어 앱에 `eas update`로 보낸다. 오류 메시지에 입력값이 섞일 수 있다(N-05) | DEV-496 |
+| 2026-11-28 | 앱 멈춤은 `anr.ts`가 1초 타이머의 늦음으로 잰다. 앱이 앞에 있는 동안 5초 이상 늦으면 `app_not_responding`(blockedMs)을 한 번 보내고, 백그라운드에서 돌아오면 다시 잰다. 네이티브(UI 스레드) 멈춤은 잡지 않는다 | TA 필수 telemetry(ANR rate < 1%). Android ANR 기준 5초 | DEV-496 |
+| 2026-11-29 | 앱 ANR·네이티브 크래시는 Sentry(`@sentry/react-native` ~7.11.0, Expo SDK 57 권장 버전)로 모은다. DSN이 없으면 초기화하지 않고, 웹은 `crash.ts`(빈 함수)라 웹 번들에 SDK가 없다. 옵션은 `privacy.ts` `crashReportingOptions` 한곳: `sendDefaultPii: false`, 화면 캡처·뷰 계층 끔, 리플레이·트레이싱·프로파일링 키 없음, 네이티브 크래시·ANR·NDK 켬, 세션 켬. release·dist는 SDK의 네이티브 값, environment는 EAS Update 채널 | TA 필수 telemetry(ANR rate). 원스토어 앱이라 PostHog로는 Android ANR을 못 잰다. N-05 | DEV-497 |
+| 2026-11-29 | JS 이벤트는 `beforeSend`(`scrubCrashEvent`)가 메시지·예외 값을 `scrubErrorText`로, 파일·요청 주소의 쿼리를 지우고, 요청은 주소만·사용자는 ID만 남긴다. 브레드크럼은 `beforeBreadcrumb`(`scrubCrashBreadcrumb`)가 콘솔·터치·UI 기록을 버리고 data는 url·method·status_code·from·to만 남긴다. 네이티브 ANR·크래시 이벤트는 `beforeSend`를 거치지 않지만 거기 붙는 브레드크럼·사용자는 JS에서 정리된 것이 복사된다 | PostHog `$exception`(DEV-496)과 같은 규칙. 오류 메시지·콘솔에 입력값이 섞일 수 있다 | DEV-497 |
+| 2026-11-29 | PostHog 오류 추적과 `app_not_responding`(DEV-496)은 그대로 둔다 | 베타 백업(새 빌드 심사가 12/5까지 안 끝나면 이 값으로 보고), 웹 오류는 PostHog만 | DEV-497 |

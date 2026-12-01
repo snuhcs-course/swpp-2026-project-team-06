@@ -6,6 +6,7 @@
   "types": "src/index.ts",
   "peerDependencies": {
     "expo-router": "*",
+    "expo-updates": "*",
     "react": "*",
     "react-native": "*"
   },
@@ -13,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@sentry/react-native": "~7.11.0",
     "posthog-js": "1.434.14",
     "posthog-react-native": "^4.81.10"
   }

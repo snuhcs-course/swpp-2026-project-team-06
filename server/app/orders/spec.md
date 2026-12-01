@@ -33,10 +33,12 @@
   - ai: I1에는 없다. (I2) 출하 문장 해석(FEAT-17)은 ai 어댑터가 후보 주문을 돌려주고, 확정·반영은 이 모듈이 한다. AI에 받는 사람 이름·주소를 보내지 않는다(M-18).
   - farms: 농가 정지(R-24) 때 farms가 이 모듈의 일괄 환불을 부른다.
   - analytics: `order_paid`, `order_canceled` 서버 이벤트.
+  - notifications(DEV-495, FEAT-18): `request_deposit`이 입금 대기로 바꾼 직후 `notifications.order_awaiting_deposit`, `report_deposit`이 `deposit_reported_at`을 처음 채운 때 `notifications.deposit_reported`를 같은 세션으로 부른다. 알림 쪽은 savepoint 안에서 행만 넣고 실패해도 예외를 올리지 않으며, 외부 발송은 커밋 뒤 발송 루프가 한다. 주문 쪽은 알림 결과를 기다리거나 보지 않는다.
 
 ## 구현 결정
 | 날짜 | 결정 | 이유 | 관련 AC |
 | --- | --- | --- | --- |
+| 2026-11-23 | ship_order는 농가·상태 검사 뒤 송장 번호를 trim하고, 번호가 있는데 carrier가 없으면 상태·출하일 변경 전에 invalid carrier 오류를 낸다. 빈 번호는 None으로 정규화하고 carrier 선택 입력을 유지한다. | UI 검증을 우회한 직접 API 호출도 같은 조건을 지킴(DEV-442) | AC-17-5, R-19 |
 | 2026-10-07 | 물량 차감은 트랜잭션 + `SELECT … FOR UPDATE`(StageAllocation 행 잠금) | 동시 결제 시 초과 판매 방지(R-06, ADR 0007) | AC-09-1 |
 | 2026-10-07 | 주문은 배송지를 참조하지 않고 주문 시점 주소를 `Order`에 복사 | 저장 배송지 수정·삭제가 지난 주문에 영향 없게(팀 결정) | AC-08-5 |
 | 2026-10-07 | 라우터 prefix는 `/orders` | ia.md 경로와 같은 말 | — |

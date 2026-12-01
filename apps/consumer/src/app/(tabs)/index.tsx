@@ -21,12 +21,21 @@ import {
   md,
   reservedText,
 } from "@farmclub/ui";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import { useSession } from "../../lib/session";
 import { useFocusedAsync } from "../../lib/useFocusedAsync";
+import { needsWelcome } from "../../lib/welcome";
 
+// DEV-525: 로그인하지 않은 첫 방문자는 홈 대신 환영 화면(/welcome)을 먼저 본다. 처음 그릴 때 한 번만 정한다
 export default function Home() {
+  const [welcome] = useState(needsWelcome);
+  if (welcome) return <Redirect href="/welcome" />;
+  return <HomeFeed />;
+}
+
+function HomeFeed() {
   const router = useRouter();
   const { user } = useSession();
   const home = useFocusedAsync(() => farms.home(), []);

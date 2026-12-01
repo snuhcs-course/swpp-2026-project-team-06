@@ -1,3 +1,4 @@
+import { track } from "@farmclub/analytics";
 import {
   farms, messaging, newIdempotencyKey, privateImage, uploadAttachment,
   getToken, isMock, ApiError, type ChatPage,
@@ -243,9 +244,23 @@ export default function Chat() {
             ? { orderId: selected.orderId } : { threadId: page.thread.threadId }))}
           edit={(id, text, version, key) => withVisit(() => messaging.editChatMessage(id, text, version, key))}
           replies
-          send={(text, ids, key, replyToMessageId, emoticonId) => withVisit(() => messaging.send(
-            farmId, text, ids, selected?.orderId, key, productId, replyToMessageId, emoticonId,
-          ))}
+          send={(text, ids, key, replyToMessageId, emoticonId) => {
+            const sent = withVisit(() => messaging.send(
+              farmId, text, ids, selected?.orderId, key, productId, replyToMessageId, emoticonId,
+            ));
+            // 보낸 뒤에만 센다. 글자는 보내지 않는다(DEV-492)
+            void sent.then(
+              () =>
+                track("consumer_message_sent", {
+                  farmId,
+                  room: "direct",
+                  contentKind: emoticonId ? "sticker" : ids.length ? "photo" : "text",
+                  aboutOrder: Boolean(selected?.orderId),
+                }),
+              () => {},
+            );
+            return sent;
+          }}
           report={(id, key) => withVisit(() => messaging.reportAiAnswer(farmId, id, key))}
           forwardStatus={forwardStatus}
           systemLine={systemLine}

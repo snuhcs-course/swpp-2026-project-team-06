@@ -1,5 +1,20 @@
 # apps/consumer spec
 
+## DEV-527 환영 화면 = 로그인 입구
+- FEAT-01 AC-01-41. 입구 판단은 `app/login.tsx`의 기본 내보내기 한 곳: `id`·`reason=signedout`가 없으면 `next`·`from`을 들고 `/welcome`으로 Redirect, 있으면 아이디·비밀번호 화면(LoginForm). 로그인을 부르는 13곳(세션 관문 시트, 탭, 내 정보, 주문서, 채팅방, 오류 화면, 카카오 복귀 오류, 계정 삭제 안내 등)은 그대로 `/login`을 연다.
+- `app/welcome.tsx` 진입 모드 = `next` 있음: 닫기·이어 갈 일 한 줄, 로그인 목적지 `next`, 관문 행동(resume)은 `from`이 있을 때만(로그인 화면과 같은 규칙). ‘아이디로 로그인’·카카오 꺼짐은 이 화면을 `/login?id=1`로 replace(로그인 뒤 뒤로가 환영에 걸리지 않게).
+- 첫 화면 모드의 ‘먼저 둘러볼게요’는 `router.push("/")`(뒤로 = 환영). 환영이 다시 포커스를 받을 때 토큰이 있으면 목적지로 replace(연 순간 판단은 DEV-525 그대로라 이 화면에서 시작한 카카오 로그인과 겹치지 않음).
+- e2e: `/login`을 바로 여는 스펙은 `/login?id=0`(접힌 아이디 칸, 예전과 같은 화면). 관문 ‘로그인’ 뒤에는 환영의 ‘아이디로 로그인’을 한 번 더 누른다.
+
+## DEV-525 환영 화면
+- FEAT-01 AC-01-39·40. `app/welcome.tsx`는 루트 Stack 화면(탭 밖)이라 하단 탭이 없다. 홈 `(tabs)/index.tsx`만 첫 렌더에서 `lib/welcome.ts`의 needsWelcome(토큰 없음 + 이번 방문 둘러보기 없음, 규칙은 의존성 없는 `lib/welcomeRule.ts`)을 한 번 읽어 `/welcome`으로 Redirect한다. 다른 주소(농가·상품 링크 등)는 건드리지 않는다. 바로 읽으므로 로딩 화면이 없다(DEV-481 결정 유지).
+- 둘러보기 기억은 방문 단위(PM 12/01: 로그아웃 상태로 새로 열면 매번 환영): 웹 sessionStorage `farmclub-consumer:welcome-browsed`(탭마다, 새로고침 유지) + 앱 실행 메모리. 기기 저장소(localStorage·SecureStore)에는 쓰지 않는다. 로그아웃이 지운다.
+- 로그아웃(`session.logout`, 탈퇴·비밀번호 변경·온보딩의 로그아웃 포함)은 dismissAll 뒤 `/welcome`으로 replace(아래 탭·화면이 남지 않게, DEV-222와 같은 방식). 쓰던 중 401·WRONG_APP은 지금처럼 `/login?reason=signedout`을 push하고, 그 로그인의 닫기는 dismissAll 뒤 `/welcome`. 앱을 열 때 이미 만료된 토큰(사용자 확인 전 토큰이 지워짐)은 onAuthChange에서 지금 주소가 홈이면 `/welcome`으로 replace.
+- 카카오 시작은 로그인 화면과 환영 화면이 `lib/kakaoStart.ts`의 startKakaoLogin을 같이 쓴다(Mock 바로 로그인, 웹 리다이렉트, 앱 인증 세션). 환영 화면은 카카오가 꺼졌거나 설정을 못 읽으면 `/login`으로 보낸다.
+- 사진·그림은 앱 자산 `assets/welcome/`(앱에서도 보이게 require). 사진은 `public/photos/farmer.jpg`(780×560)에서 농부 손이 가운데 오게 세로(약 2:3)로 자른 WebP 사본(가로 사진을 그대로 cover하면 손이 오른쪽 끝으로 밀린다). 웹 Image는 width를 주지 않으면 원본 폭으로 그려 넓은 화면 오른쪽이 비므로 `width: "100%"`. 그림은 `packages/ui/assets/source/headings/*.display.webp` 사본.
+- 제목 32/40은 토큰 표(최대 22) 밖의 히어로 크기다. 이 화면에서만 쓰고 토큰에는 넣지 않는다(PM 승인 보드 기준).
+- e2e: 기존 스펙은 홈에서 시작하므로 `playwright.config.ts`의 `use.storageState`가 모든 컨텍스트에 `test-skip-welcome`을 넣는다. 앱은 이 표시를 개발 빌드·Mock에서만 읽는다(release는 무시). `scripts/e2e/welcome.spec.ts`만 비운다.
+
 ## DEV-481 탭 레이아웃 key
 `(tabs)/_layout`의 Tabs `key`는 세션의 `tabsKey`(`lib/tabsKey.ts`의 `TabsKey`)다. 인증 이벤트(onAuthChange) 때만 바뀐다: 토큰이 생기거나 바뀌면 늘 바꾸고, 토큰이 지워지면 그 토큰으로 사용자를 확인(auth.me 성공)한 적이 있을 때만 바꾼다. 같은 사용자의 auth.me 답(첫 확인·실패 뒤 다시 확인)으로는 안 바뀌고, 지금 탭에서 확인한 사용자와 다른 사용자가 확인되면(웹에서 다른 브라우저 탭이 계정을 바꿔 토큰이 알림 없이 바뀜) 바뀐다. 전 key `user?.userId ?? "guest"`(DEV-3)는 저장된 토큰으로 연 첫 실행에서 답이 오는 순간 탭을 다시 만들어 그 사이 누른 동작을 지웠다. 저장된 토큰이 있을 때 탭을 auth.me까지 그리지 않는 방법(생산자 앱 DEV-56)은 소비자 앱에 없던 로딩 화면이 생겨 쓰지 않았다. `scripts/test-tabs-key.mjs`, e2e `scripts/e2e/session-restore-taps.spec.ts`.
 
@@ -141,6 +156,7 @@ DEV-112: `/auth/kakao`는 생산자 앱(DEV-108)과 같은 모양(닫기 + 가�
 ## DEV-33 EAS 네이티브 빌드 (ADR 0013)
 
 - 식별자 `kr.farmclub.consumer`, 스킴 `farmclub-consumer`, 설치 이름(`expo.name`) `farmclub`(DEV-377, 스토어 제목과 같게), `runtimeVersion` 정책 `fingerprint`. `eas.json` 프로필 `development`·`preview`(채널 preview, 스토어 형식)·`production`. `updates.url`·`extra.eas.projectId`는 `eas init`·`eas update:configure`가 썼다(2026-10-23, Expo 조직 `snu-omm`, `owner` 필드). `internal` 프로필은 채널 `preview`를 그대로 쓴다.
+- DEV-497: 앱 오류·ANR 수집은 Sentry(`@sentry/react-native`, Expo 권장 `~7.11.0`). `app.json` 플러그인 `@sentry/react-native`(Android `build.gradle`에 `sentry.gradle`을 붙이고 `sentry.properties`를 씀), `eas.json` `preview`·`production` env `SENTRY_DISABLE_AUTO_UPLOAD=true`(소스맵 업로드 끔, `SENTRY_AUTH_TOKEN` 없이 빌드 성공). 초기화는 루트 `_layout.tsx`의 `startCrashReporting`(`packages/analytics` `crash.native.ts`), DSN은 EAS 환경 변수 `EXPO_PUBLIC_SENTRY_DSN`. 네이티브 모듈이라 fingerprint가 바뀐다
 - DEV-435: iPad 미지원(`ios.supportsTablet: false`). `android.blockedPermissions`로 `SYSTEM_ALERT_WINDOW`·`VIBRATE`·`USE_BIOMETRIC`·`USE_FINGERPRINT`·`BIND_GET_INSTALL_REFERRER_SERVICE`를 막는다(템플릿·androidx.biometric·expo-application의 installreferrer가 더하고 앱은 안 씀). 저장소 권한(Android 12 이하)은 남긴다: 사진 선택(`pickPhoto.native.ts`·`pick.native.ts`·`sourceFiles.native.ts`)이 `requestMediaLibraryPermissionsAsync`를 먼저 부르고, expo-image-picker가 Android 12 이하에서 이 권한을 요청해 매니페스트에 없으면 거절로 끝난다. iOS 아이콘은 모든 픽셀이 불투명이어야 한다(prebuild가 흰 바탕 위에 다시 그려 RGB로 냄). 검사는 `scripts/test-native-config.mjs`·`scripts/test-brand-meta.mjs` DEV-435.
 - 플랫폼 분기는 `*.native.ts` 쌍(Metro가 고른다)이 우선이고, 웹 파일은 런타임 import 없이 두어 Node 테스트가 읽는다. `lib/kakao.ts`(웹: sessionStorage, `window.location.origin`) / `lib/kakao.native.ts`(메모리, `EXPO_PUBLIC_CONSUMER_URL`, state `app-` 접두어), `lib/kakaoAuth.ts`(페이지 이동) / `lib/kakaoAuth.native.ts`(`expo-web-browser` 인증 세션).
 - 카카오 복귀(앱): 인가 요청의 복귀 주소는 웹과 같은 `https://farmclub.kr/auth/kakao`. 웹 복귀 화면 `/auth/kakao`는 `state`가 `app-`이면 `appReturnUrl`로 코드를 `farmclub-consumer://auth/kakao?code&state`에 넘기고 ‘앱으로 돌아가는 중’ + ‘앱 열기’ 버튼을 보인다. 앱의 `login.tsx`는 인증 세션 결과를 받아 같은 `/auth/kakao` 화면을 열고, 그 화면이 메모리 복귀 정보로 `state`를 대조한 뒤 `POST /api/auth/kakao`(`redirectUri`는 `kakaoCallbackUri()`)를 부른다. 서버 변경 없음.

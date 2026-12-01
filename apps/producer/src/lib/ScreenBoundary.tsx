@@ -17,6 +17,8 @@ import {
 } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
 import { Platform } from "react-native";
+import { useEffect } from "react";
+import { errorArea, track } from "@farmclub/analytics";
 
 import { homeFor } from "./gate";
 import { useSession } from "./session";
@@ -95,6 +97,11 @@ function ScreenBoundary({
   retry,
   aboveTabs,
 }: ErrorBoundaryProps & { aboveTabs: boolean }) {
+  // 오류 안내가 뜰 때 한 번(DEV-492). 오류 내용은 $exception(DEV-496)이 따로 보낸다
+  const shownAt = usePathname();
+  useEffect(() => {
+    track("app_error_shown", { area: errorArea(shownAt), boundary: "screen" });
+  }, [error]);
   const r = useRouter();
   const home = useGoHome(retry);
   const { user } = useSession();
@@ -132,6 +139,11 @@ export function StackScreenBoundary(props: ErrorBoundaryProps) {
  * 홈은 `/`(관문이 상태별 첫 화면으로 보낸다), 운영팀은 상태와 상관없이 열리는 `/support`.
  * 웹은 주소를 바꿔 앱을 새로 띄우고(지금 주소를 바꿔 써서 뒤로 가기로 돌아오지 않는다), 앱은 다시 그린 뒤 이동한다 */
 export function RootBoundary({ error, retry }: ErrorBoundaryProps) {
+  // 세션·내비게이터가 없으니 웹은 지금 주소, 앱은 other(DEV-492)
+  useEffect(() => {
+    const path = Platform.OS === "web" && typeof window !== "undefined" ? window.location.pathname : "";
+    track("app_error_shown", { area: path ? errorArea(path) : "other", boundary: "root" });
+  }, [error]);
   const go = (path: string) => {
     if (Platform.OS === "web" && typeof window !== "undefined") {
       window.location.replace(path);

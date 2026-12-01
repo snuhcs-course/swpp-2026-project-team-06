@@ -1,3 +1,5 @@
+import { SourceGuidedStory } from "./SourceGuidedStory";
+import { getSourceStoryDesign } from "./sourceStoryDesign";
 import type { ReactNode } from "react";
 import {
   Image,
@@ -258,11 +260,26 @@ export function ModuleStory({
   content,
   mediaUrl = (uri: string) => uri,
   editing,
+  design,
+  reviewNotes,
+  sectionAccessory,
+  sectionFooter,
 }: {
+  /** DEV-452: owner-only control at the end of a section in the read-only page (e.g. the size picture choice). */
+  sectionFooter?: (sectionId: string) => ReactNode;
+  /**
+   * DEV-452: small control at a section heading in the read-only page (e.g. "확인 2 · 고치기").
+   * Gets the section id ("intro" for the cover) and its module ids. Not used while editing.
+   */
+  sectionAccessory?: (sectionId: string, moduleIds: string[], title: string) => ReactNode;
+  design?: unknown;
+  reviewNotes?: Readonly<Record<string, readonly string[]>>;
   editing?: StoryEditing;
   content: { modules: StoryModule[]; hiddenSectionIds?: string[] };
   mediaUrl?: (uri: string) => string;
 }) {
+  const sourceDesign = !editing && design !== undefined ? getSourceStoryDesign(content.modules, design) : null;
+  if (sourceDesign) return <SourceGuidedStory content={content} design={sourceDesign} mediaUrl={mediaUrl} reviewNotes={reviewNotes} />;
   const hidden = editing?.hiddenSectionIds ?? content.hiddenSectionIds ?? [];
   const introHidden = hidden.includes("intro");
   const introDim =
@@ -273,6 +290,7 @@ export function ModuleStory({
   const summary = filled.find((module) => module.id === "summary");
   const showHero = !introHidden || editing?.revealedModuleId === "hero";
   const showSummary = !introHidden || editing?.revealedModuleId === "summary";
+  const introAccessory = !editing && sectionAccessory ? sectionAccessory("intro", ["hero", "summary"], "상품 소개") : null;
   const heroBody = hero && showHero ? <>
     {editing ? editing.photos(hero, hero.photos.map((photo, i) => <SourcePhoto key={i} uri={mediaUrl(photo.uri)} alt={photo.alt} />)) : hero.photos.map((photo, i) => <SourcePhoto key={i} uri={mediaUrl(photo.uri)} alt={photo.alt} />)}
     <View style={{ paddingHorizontal: tokens.space.gutter, paddingTop: 24, gap: 16 }}>
@@ -282,7 +300,15 @@ export function ModuleStory({
         return (
           <View key={text.fieldKey} style={showLabel ? { gap: 8 } : undefined}>
             {showLabel ? <ModuleSubheading>상품 소개</ModuleSubheading> : null}
-            {editing ? editing.text(hero, i, heroTextStyle(text.fieldKey)) : (
+            {editing ? editing.text(hero, i, heroTextStyle(text.fieldKey)) : !editing && introAccessory && hero.texts.findIndex((t) => t.value.trim()) === i ? (
+              // DEV-452 (round 3): the button sits on the right of the heading row, like the other sections.
+              <View style={{ justifyContent: "center", paddingHorizontal: 72 }}>
+                <T center accessibilityRole={text.fieldKey === "name" ? "header" : "text"} style={heroTextStyle(text.fieldKey)}>
+                  {text.value}
+                </T>
+                <View testID="intro-accessory" style={{ position: "absolute", right: 0, top: 0, bottom: 0, justifyContent: "center" }}>{introAccessory}</View>
+              </View>
+            ) : (
               <T center accessibilityRole={text.fieldKey === "name" ? "header" : "text"} style={heroTextStyle(text.fieldKey)}>
                 {text.value}
               </T>
@@ -304,6 +330,7 @@ export function ModuleStory({
           style={{ paddingTop: 12, paddingBottom: 18 }}
         >
           {editing ? <View style={{ position: "absolute", right: tokens.space.gutter, top: 0, zIndex: 1 }}>{editing.sectionControl("intro", "상품 소개")}</View> : null}
+          {!editing && introAccessory && !(hero && showHero && hero.texts.some((t) => t.value.trim())) ? <View style={{ paddingHorizontal: tokens.space.gutter, flexDirection: "row", justifyContent: "flex-end" }}>{introAccessory}</View> : null}
           {showHero || showSummary ? (
             <>
               {hero && showHero ? (editing ? editing.wrap(hero, heroBody) : heroBody) : null}
@@ -334,7 +361,8 @@ export function ModuleStory({
         const isHidden = hidden.includes(group.id);
         const dim =
           isHidden || !!(editing && !group.modules.some(editing.active));
-        if (!modules.length || (!editing && isHidden)) return null;
+        const footer = !editing && !isHidden && sectionFooter ? sectionFooter(group.id) : null;
+        if ((!modules.length && !footer) || (!editing && isHidden)) return null;
         return (
           <View
             key={group.id}
@@ -382,6 +410,7 @@ export function ModuleStory({
                 }}
               />
               {editing?.sectionControl(group.id, group.title)}
+              {!editing && sectionAccessory ? sectionAccessory(group.id, group.modules, group.title) : null}
             </View>
             {modules
               .filter((module) => !isHidden || module.id === editing?.revealedModuleId)
@@ -393,6 +422,7 @@ export function ModuleStory({
                   editing={editing}
                 />
               ))}
+            {footer}
           </View>
         );
       })}

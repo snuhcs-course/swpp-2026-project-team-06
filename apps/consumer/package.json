@@ -7,6 +7,7 @@
     "@farmclub/analytics": "*",
     "@farmclub/api": "*",
     "@farmclub/ui": "*",
+    "@sentry/react-native": "~7.11.0",
     "expo": "~57.0.27",
     "expo-application": "~57.0.3",
     "expo-clipboard": "~57.0.2",

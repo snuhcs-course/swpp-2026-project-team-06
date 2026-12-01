@@ -200,11 +200,16 @@ async function logoutViaTabs(page: Page) {
   await openList(page);
   await page.getByText("내 정보", { exact: true }).last().click();
   await page.getByText("로그아웃", { exact: true }).click();
+  // 로그아웃 → 환영 화면(DEV-525) → 둘러보기로 탭이 있는 홈
+  await expect(page).toHaveURL(`${consumerUrl}/welcome`);
+  await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
   await expect(page).toHaveURL(`${consumerUrl}/`);
 }
 async function loginViaTabs(page: Page, name: string) {
   await page.getByText("내 정보", { exact: true }).last().click();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
+  // DEV-527: 로그인 입구는 환영 화면
+  await page.getByRole("link", { name: "아이디로 로그인" }).click();
   await page.getByRole("radio").filter({ hasText: name }).click();
   await page.getByRole("button", { name: /로그인$/ }).click();
   await expect(page).toHaveURL(/\/me$/);

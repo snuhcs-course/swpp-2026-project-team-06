@@ -1,3 +1,4 @@
+import { track, type FarmVia } from "@farmclub/analytics";
 import {
   farms,
   messaging,
@@ -22,7 +23,7 @@ import {
   fansText,
 } from "@farmclub/ui";
 import { Pressable } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession, useHideTabBar } from "./session";
 import { useToast } from "./toast";
@@ -66,6 +67,16 @@ export default function FarmRoom() {
     else if (farm.data) setGoneId(null);
   }, [farm.error, farm.data, farmId]);
   const notFound = goneId === farmId;
+  // 같은 방이 /farms/와 /news/ 두 주소로 열린다. 어느 쪽으로 들어왔는지만 보낸다(DEV-492)
+  const via: FarmVia = usePathname().startsWith("/news") ? "news_room" : "farm_page";
+  // 농가를 처음 불러왔을 때 한 번(같은 농가를 다시 불러와도 다시 보내지 않는다, DEV-492)
+  const viewed = useRef<string | null>(null);
+  useEffect(() => {
+    const id = farm.data?.farmId;
+    if (!id || viewed.current === id) return;
+    viewed.current = id;
+    track("farm_viewed", { farmId: id, via });
+  }, [farm.data?.farmId, via]);
   useHideTabBar(!notFound);
   const products = useAsync(
     () => productPrices(farm.data?.products ?? []),
@@ -97,6 +108,9 @@ export default function FarmRoom() {
       if (!farm.data) return;
       const result = await welcome.change(farm.data, target);
       if (!result || !valid()) return;
+      if (target)
+        track("farm_followed", { farmId, via, followerCount: result.followerCount });
+      else track("farm_unfollowed", { farmId, via });
       farm.setData((p) =>
         p
           ? {
@@ -180,12 +194,29 @@ export default function FarmRoom() {
           makeKey={newIdempotencyKey}
           edit={(id, text, version, key) => messaging.editRoomMessage(farmId, id, text, version, key)}
           // 고른 소식·비공개 사진을 함께 보낸다(DEV-467). 사진은 1:1과 같은 비공개 저장
-          send={(body, key, _replyId, _version, extra) => messaging.sendRoom(farmId, body, key, undefined, undefined, extra)}
+          send={(body, key, _replyId, _version, extra) => {
+            const sent = messaging.sendRoom(farmId, body, key, undefined, undefined, extra);
+            // 보낸 뒤에만 센다. 실패는 원래 약속(sent)이 화면에 알린다(DEV-492)
+            void sent.then(
+              () =>
+                track("consumer_message_sent", {
+                  farmId,
+                  room: "news",
+                  contentKind: extra?.emoticonId ? "sticker" : extra?.attachmentIds?.length ? "photo" : "text",
+                  aboutOrder: false,
+                }),
+              () => {},
+            );
+            return sent;
+          }}
           upload={(file) => uploadAttachment(file, { roomFarmId: farmId })}
           loadPhoto={privateImage}
-          react={(id, liked) =>
-            liked ? messaging.unreact(id) : messaging.react(id)
-          }
+          react={(id, liked) => {
+            if (liked) return messaging.unreact(id);
+            const reacted = messaging.react(id);
+            void reacted.then(() => track("post_reacted", { farmId }), () => {});
+            return reacted;
+          }}
           // 팔로워가 맨 아래에서 본 가장 최근 소식까지 읽음을 남긴다(DEV-297, 화면 변화 없음)
           markRead={markRead}
           onRefollow={join}

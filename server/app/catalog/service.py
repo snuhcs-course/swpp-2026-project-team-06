@@ -900,13 +900,10 @@ def apply_stages(db: Session, item: Loaded, stages_input: list[StageInput]) -> N
         used = db.scalar(select(Order.id).where(Order.stage_id == s.id).limit(1)) is not None
         match = incoming.get(s.id)
         replacement = match[1] if match is not None else None
-        dates_changed = replacement is None or (
-            replacement.starts_at != s.starts_at or replacement.ends_at != s.ends_at
-        )
-        if used and dates_changed:
-            raise conflict(
-                "PERIOD_LOCKED", "주문이 있는 예약 기간은 날짜를 바꾸거나 지울 수 없어요."
-            )
+        # DEV-489: 주문이 있는 기간도 날짜는 고칠 수 있다.
+        # 받은 주문은 그 기간에 그대로 속하고, 지우기만 막는다
+        if used and replacement is None:
+            raise conflict("PERIOD_LOCKED", "주문이 있는 예약 기간은 지울 수 없어요.")
         reserved = {
             oid: a.reserved_count for (sid, oid), a in item.allocations.items() if sid == s.id
         }
@@ -1078,8 +1075,19 @@ def product_changes(db: Session, product_id: str, limit: int) -> list[ProductCha
 
 
 def create_capacity_request(
-    db: Session, farm_id: str, product_id: str, requested_total_grams: int, version: int
+    db: Session,
+    farm_id: str,
+    product_id: str,
+    requested_total_grams: int,
+    version: int,
+    *,
+    page=None,
 ) -> CapacityRequestView:
+    # Match source/page publication's batch -> product lock order.
+    from app.farms.models import Farm
+    from app.source_analysis.workspace import product_lock
+
+    product_lock(db, db.get(Farm, farm_id), product_id)
     item = load_my_product(db, farm_id, product_id, lock=True)
     p = item.product
     if version != p.version:
@@ -1100,6 +1108,10 @@ def create_capacity_request(
                 "NO_FARM_ACCOUNT",
                 "입금 계좌를 먼저 등록해 주세요. 소비자가 그 계좌로 직접 입금해요.",
             )
+        from app.source_analysis.source_sale import apply_for_sale
+
+        apply_for_sale(db, farm_id, p, page)
+        item = load_my_product(db, farm_id, product_id)
         missing = missing_fields(item)
         if missing:
             raise invalid(
@@ -1180,8 +1192,10 @@ def decide_capacity_request(
             item = load_products(db, [product])[0]
             if missing_fields(item):
                 raise conflict("INVALID_TRANSITION", "필수 상품 정보를 확인해 주세요.")
-            product.sales_limit_grams = request.requested_total_grams
             product.status = "PUBLISHED"
+        # DEV-487: 총 물량은 승인 물량 하나다.
+        # 증액 승인도 판매 한도를 같이 올린다(한도 입력 화면이 없음)
+        product.sales_limit_grams = request.requested_total_grams
         product.approved_supply_grams = request.requested_total_grams
         product.reject_reason = None
         request.status = "APPROVED"

@@ -16,6 +16,7 @@ from app.engagement import models as _engagement_models  # noqa: F401
 from app.farms import models as _farms_models  # noqa: F401
 from app.media import models as _media_models  # noqa: F401
 from app.messaging import models as _messaging_models  # noqa: F401
+from app.notifications import models as _notifications_models  # noqa: F401
 from app.orders import models as _orders_models  # noqa: F401
 from app.source_analysis import models as _source_models  # noqa: F401
 
