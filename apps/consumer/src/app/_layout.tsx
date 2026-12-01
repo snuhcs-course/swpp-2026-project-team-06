@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 
 import { RootBoundary, StackScreenBoundary } from "../lib/ScreenBoundary";
 import { SessionProvider } from "../lib/session";
+import { AnrTestButtons } from "../lib/AnrTestButtons";
 
 // DEV-497: 앱 오류·ANR 수집(Sentry)을 화면을 그리기 전에 켠다. 웹·DSN 없는 빌드에서는 아무것도 하지 않는다
 startCrashReporting("consumer");
@@ -28,6 +29,8 @@ export default function Layout() {
           }}
         />
       </KeyboardRoot>
+      {/* DEV-497 throwaway ANR test build only. Never merge */}
+      <AnrTestButtons />
     </SessionProvider>
   );
 }

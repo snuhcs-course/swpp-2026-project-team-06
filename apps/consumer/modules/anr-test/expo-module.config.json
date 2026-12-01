@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["kr.farmclub.anrtest.AnrTestModule"]
+  }
+}
