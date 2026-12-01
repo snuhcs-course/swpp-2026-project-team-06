@@ -88,11 +88,11 @@ export default function Welcome() {
   }
 
   // ‘먼저 둘러볼게요’: 홈 머리 ‘로그인’으로 열었으면(아래에 홈이 있음) 돌아가고, 처음 열 때·로그아웃 뒤면
-  // 이 화면을 홈으로 바꿔 끼운다. 어느 쪽이든 뒤로로 이 화면이 다시 나오지 않는다(DEV-528)
+  // 홈을 위에 쌓는다 — 홈에서 뒤로를 누르면 이 소개 화면으로 돌아오고, 여기서 뒤로는 나간다(PM 12/02, DEV-531)
   function browse() {
     markBrowsed();
     if (router.canGoBack()) router.back();
-    else router.replace("/");
+    else router.push("/");
   }
 
   return (

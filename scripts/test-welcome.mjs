@@ -84,11 +84,11 @@ test("AC_01_41 DEV-531 /login is the plain login page again (no redirect to the 
   assert.match(login, /const target = next && next\.startsWith\("\/"\) && !next\.startsWith\("\/\/"\) \? next : "\/";/);
 });
 
-test("AC_01_41 DEV-531 the welcome screen is intro only: no close/next handling; browse goes back or replaces, never pushes", () => {
+test("AC_01_41 DEV-531 the welcome screen is intro only: no close/next handling; browse goes back, or pushes home so Back returns here", () => {
   const welcome = read("apps/consumer/src/app/welcome.tsx");
   assert.doesNotMatch(welcome, /useLocalSearchParams|label="닫기"/);
   const browse = welcome.slice(welcome.indexOf("function browse()"), welcome.indexOf("return (", welcome.indexOf("function browse()")));
-  assert.match(browse, /markBrowsed\(\);\s*if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\("\/"\);/);
+  assert.match(browse, /markBrowsed\(\);\s*if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.push\("\/"\);/);
 });
 
 test("AC_01_41 DEV-531 mid-task login lives in the gate sheet (Kakao when on, ID/login otherwise); home '전체' and header", () => {

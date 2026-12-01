@@ -173,7 +173,7 @@ test("AC-01-39: small phone (360×640) — both buttons are reachable on the fir
   await expect(page.getByRole("button", { name: "먼저 둘러볼게요" })).toBeInViewport();
 });
 
-test("AC-01-41 DEV-528: after '먼저 둘러볼게요', Back leaves instead of showing the sign-in screen", async ({ page }) => {
+test("AC-01-41 DEV-531: after '먼저 둘러볼게요', Back returns to the welcome intro; Back again leaves", async ({ page }) => {
   const assertClean = monitor(page);
   await page.goto("about:blank");
   await page.goto(consumerUrl);
@@ -181,11 +181,16 @@ test("AC-01-41 DEV-528: after '먼저 둘러볼게요', Back leaves instead of s
   await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
   await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
   await page.goBack();
+  await expect(page).toHaveURL(`${consumerUrl}/welcome`);
+  await expect(headline(page)).toBeVisible();
+  // 소개만: 닫기·로그인 화면이 아니다
+  await expect(page.getByRole("button", { name: "닫기" })).toHaveCount(0);
+  await page.goBack();
   await expect(page).toHaveURL("about:blank");
   assertClean();
 });
 
-test("AC-01-41 DEV-531: the home header '로그인' opens the welcome intro; '먼저 둘러볼게요' goes back and Back never lands on sign-in", async ({ page }) => {
+test("AC-01-41 DEV-531: the home header '로그인' opens the welcome intro; '먼저 둘러볼게요' goes back to the feed", async ({ page }) => {
   const assertClean = monitor(page);
   await page.goto("about:blank");
   await page.goto(consumerUrl);
@@ -200,8 +205,9 @@ test("AC-01-41 DEV-531: the home header '로그인' opens the welcome intro; '�
   await expect(page.getByRole("button", { name: "닫기" })).toHaveCount(0);
   await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
   await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
+  // 머리로 연 소개는 기록에 남지 않고, 그 아래 첫 소개로 돌아간다
   await page.goBack();
-  await expect(page).toHaveURL("about:blank");
+  await expect(page).toHaveURL(`${consumerUrl}/welcome`);
   assertClean();
 });
 
