@@ -19,7 +19,7 @@ import {
   useAsync,
   withTimeout,
 } from "@farmclub/ui";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 
@@ -34,31 +34,8 @@ const consumerOnly = (list: TestAccount[] | null) =>
 // 시드 계정은 개발 빌드·명시적 Mock에서만 쓴다(AC-01-34). release 실서버 앱은 목록도 요청하지 않는다.
 const testLoginAvailable = __DEV__ || isMock;
 
-/**
- * DEV-527: 로그인·가입 입구는 환영 화면이다. 탭·관문 시트·내 정보·주문서 등은 지금처럼 `/login`을 열고,
- * 여기서 `next`·`from`을 들고 `/welcome`으로 보낸다. 이 화면은 아이디·비밀번호 화면(`id`, 환영의 ‘아이디로 로그인’)과
- * 강제 로그아웃 재로그인(`reason=signedout`)일 때만 그린다.
- */
+// DEV-531: 로그인 화면은 다시 하나뿐인 일반 로그인 화면이다(환영으로 보내지 않음). 쓰는 중 로그인 요청은 관문 시트가 받는다
 export default function Login() {
-  const { next, from, id, reason } = useLocalSearchParams<{
-    next?: string;
-    from?: string;
-    id?: string;
-    reason?: string;
-  }>();
-  if (id === undefined && reason !== "signedout")
-    return (
-      <Redirect
-        href={{
-          pathname: "/welcome",
-          params: { ...(next ? { next } : {}), ...(from ? { from } : {}) },
-        }}
-      />
-    );
-  return <LoginForm />;
-}
-
-function LoginForm() {
   const { next, reason, from, id } = useLocalSearchParams<{
     next?: string;
     reason?: string;

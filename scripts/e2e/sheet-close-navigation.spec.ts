@@ -63,13 +63,11 @@ test("DEV-225 decision 25: gate sheet is gone on login and option sheet is gone 
   await expect(gate).toBeVisible();
   const resume = await freezeAnimations(page);
   await page.getByRole("button", { name: "로그인", exact: true }).click();
-  // DEV-527: 로그인 입구는 환영 화면. 시트는 그 위에 남지 않는다
-  await expect(page).toHaveURL(/\/welcome/);
-  await expect(page.getByRole("button", { name: "카카오로 시작하기" })).toBeVisible();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole("button", { name: "김민지로 로그인" })).toBeVisible();
   await expect(gate).toHaveCount(0);
   await expect(page.getByText("옵션과 수량", { exact: true })).toHaveCount(0);
   await resume();
-  await page.getByRole("link", { name: "아이디로 로그인" }).click();
   await page.getByRole("button", { name: "김민지로 로그인" }).click();
   await expect(page).toHaveURL(/\/checkout\/p-house/);
   await expect(page.getByText("옵션과 수량", { exact: true })).toHaveCount(0);

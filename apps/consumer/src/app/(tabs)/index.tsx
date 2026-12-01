@@ -38,7 +38,7 @@ export default function Home() {
 
 function HomeFeed() {
   const router = useRouter();
-  const { user, ready } = useSession();
+  const { user, ready, requireLogin } = useSession();
   const home = useFocusedAsync(() => farms.home(), []);
   const news = useAsync(async () => {
     if (!home.data) return [];
@@ -71,12 +71,12 @@ function HomeFeed() {
         logo="wordmark"
         right={
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            {/* DEV-528: 로그인하지 않았으면 가입·로그인 입구(환영 화면, 닫기 있음). 뒤로로는 환영이 나오지 않으므로 여기서 찾게 한다 */}
+            {/* DEV-528·531: 로그인하지 않았으면 가입·로그인 입구(환영 소개 화면). 뒤로로는 환영이 나오지 않으므로 여기서 찾게 한다 */}
             {ready && !user ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="로그인 또는 가입"
-                onPress={() => router.push({ pathname: "/login", params: { next: "/" } })}
+                onPress={() => router.push("/welcome")}
                 style={{ minHeight: 48, minWidth: 48, paddingHorizontal: 8, justifyContent: "center" }}
               >
                 <T variant="sub" weight="semibold" color={tokens.color.accent}>
@@ -96,7 +96,8 @@ function HomeFeed() {
         <SectionHead
           title="농가 소식"
           link="전체"
-          onLink={() => router.push("/chats?view=news")}
+          // DEV-531: 소식방 목록은 로그인이 필요하다. 탭처럼 관문 시트를 먼저(바로 넘어가면 로그인 화면이 갑자기 뜬다)
+          onLink={() => requireLogin("tab", "/chats?view=news", () => router.push("/chats?view=news"))}
         />
         {home.error || news.error ? (
           <View style={{ paddingHorizontal: gutter, gap: 8 }}>
