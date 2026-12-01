@@ -255,6 +255,7 @@ screens.md 1.0과 다르게 정한 것이다. SWPP-81에서 스펙 1.1에 반영
 | 협업 지도 영어판(기본) 사본 (DEV-437, 2026-11-27, 원본 `docs/collaboration/index.html`, 공개 `/collaboration/`) | [proposals/DEV-437/redesign-v2-page-en.html](proposals/DEV-437/redesign-v2-page-en.html) | 1280×12280 |
 | 협업 지도 단계 이동·EN \| 한국어, 넓은 화면은 아래 가운데 조작부 (DEV-437, 2026-11-27 오너 요청·피드백) | [proposals/DEV-437/nav-and-switch.html](proposals/DEV-437/nav-and-switch.html) | 1400×22420 |
 | 소비자 환영 화면(`/welcome`): 지금 \| 시안 A 주황 + 아치 사진(추천) · B 사진 전면 · C 크림 + 일러스트, 흐름·규칙 (DEV-525) | [proposals/dev-525-welcome-screen.html](proposals/dev-525-welcome-screen.html) | 1440×4504 |
+| 소비자 홈 ‘농가 둘러보기’ 가로 목록: 지금 \| 시안 A 사진 카드(추천) · B 동그란 사진, 규칙·문서 변경 (DEV-532) | [proposals/dev-532-home-farm-row.html](proposals/dev-532-home-farm-row.html) | 1440×2240 |
 
 ## 스펙 1.2~1.5 반영 (SWPP-83)
 
