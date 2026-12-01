@@ -1,5 +1,5 @@
 // 환영 화면 움직임(DEV-529). 화면 파일은 모양만 두고 움직임은 여기 모은다.
-// - 사진: 수확 사진 3장이 7초마다 천천히 바뀌고, 사진이 아주 조금(4%) 천천히 확대·축소된다
+// - 사진: 수확 사진 3장이 5초마다 천천히 바뀌고, 사진이 천천히(8%) 확대·축소된다
 // - 차례로 나타나기: 로고 → 제목 → 부제 → 카드 → 버튼이 아래에서 살짝 떠오르며 나타난다
 // PM 12/01: 움직임이 많으면 산만하다. 카드는 움직이지 않는다
 // 기기의 ‘동작 줄이기’가 켜져 있으면 움직이지 않고 처음부터 다 보인다(접근성).
@@ -69,7 +69,7 @@ export function Rise({
         style,
         {
           opacity: v,
-          transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+          transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }],
         },
       ]}
     >
@@ -83,7 +83,7 @@ export function PhotoBackdrop({
   photos,
   height,
   reduce,
-  intervalMs = 7000,
+  intervalMs = 5000,
 }: {
   photos: ImageSourcePropType[];
   height: number;
@@ -105,7 +105,7 @@ export function PhotoBackdrop({
       fades.map((v, i) =>
         Animated.timing(v, {
           toValue: i === index ? 1 : 0,
-          duration: 1800,
+          duration: 1400,
           easing: Easing.inOut(Easing.quad),
           useNativeDriver: NATIVE,
         }),
@@ -115,7 +115,7 @@ export function PhotoBackdrop({
     return () => a.stop();
   }, [index, fades]);
 
-  // 아주 조금 천천히 확대·축소(1.0 ↔ 1.04)
+  // 천천히 확대·축소(1.0 ↔ 1.08)
   useEffect(() => {
     if (reduce) {
       zoom.setValue(0);
@@ -124,8 +124,8 @@ export function PhotoBackdrop({
     const ease = Easing.inOut(Easing.quad);
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(zoom, { toValue: 1, duration: 12000, easing: ease, useNativeDriver: NATIVE }),
-        Animated.timing(zoom, { toValue: 0, duration: 12000, easing: ease, useNativeDriver: NATIVE }),
+        Animated.timing(zoom, { toValue: 1, duration: 9000, easing: ease, useNativeDriver: NATIVE }),
+        Animated.timing(zoom, { toValue: 0, duration: 9000, easing: ease, useNativeDriver: NATIVE }),
       ]),
     );
     loop.start();
@@ -143,7 +143,7 @@ export function PhotoBackdrop({
         style={{
           width: "100%",
           height,
-          transform: [{ scale: zoom.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }) }],
+          transform: [{ scale: zoom.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }],
         }}
       >
         {photos.map((source, i) => (
