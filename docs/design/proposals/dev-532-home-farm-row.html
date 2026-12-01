@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>홈 농가 둘러보기 DEV-532</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 레이아웃: 위에 문제·근거, 가운데 지금 | 시안 A(추천) · B 390 프레임, 아래에 규칙·문서 변경·질문.
+   휴대폰 프레임 안은 앱 토큰(packages/ui/src/tokens.ts)만 쓴다. */
+:root {
+  --bg: #EFEEEA; --panel: #FFFFFF; --ink: #111111; --ink-2: #5E5D59; --rule: #DAD9D4;
+  --mark: #C94F0C; --mark-ink: #FFFFFF; --bad: #B42318; --good: #2F6B3A;
+  --app-bg: #FFFFFF; --app-text: #111111; --app-muted: #6B6B6B; --app-surface: #F5F5F3; --app-border: #E8E8E6; --app-accent: #C94F0C;
+  --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+* { box-sizing: border-box; }
+body { word-break: keep-all; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 22px; padding: 32px 16px 64px; }
+.wrap { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 44px; }
+h1 { font-size: 28px; line-height: 36px; letter-spacing: -0.02em; margin: 0; }
+h2 { font-size: 22px; line-height: 30px; margin: 0; }
+h3 { font-size: 17px; line-height: 25px; margin: 0; }
+p { margin: 0; }
+.eyebrow { font-size: 13px; line-height: 18px; letter-spacing: 0.04em; color: var(--ink-2); font-weight: 600; }
+.lede { max-width: 76ch; color: var(--ink-2); font-size: 17px; line-height: 26px; }
+.head { display: flex; flex-direction: column; gap: 12px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; background: var(--rule); padding: 1px 5px; border-radius: 4px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px; }
+.card p { color: var(--ink-2); }
+
+.frames { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 12px; width: 390px; max-width: 100%; }
+.tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; }
+.tag i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.tag.before i { background: var(--bad); } .tag.after i { background: var(--good); } .tag.alt i { background: var(--ink-2); }
+.note { color: var(--ink-2); font-size: 14px; line-height: 20px; }
+
+/* 휴대폰 프레임 */
+.phone { width: 390px; height: 844px; background: var(--app-bg); border-radius: 28px; overflow: hidden; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 28px rgba(0,0,0,.08); color: var(--app-text); }
+.phone img.shot { width: 390px; display: block; }
+.scroll { position: absolute; inset: 0 0 72px 0; overflow: hidden; }
+.bar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.logo { font-weight: 900; font-size: 22px; letter-spacing: -0.02em; } .logo b { color: #8A9A4B; } .logo span { color: #F08A24; }
+.bar .r { display: flex; gap: 16px; align-items: center; font-size: 14px; color: var(--app-accent); font-weight: 600; }
+.sec { padding: 20px 0 0; }
+.sh { display: flex; justify-content: space-between; align-items: baseline; padding: 0 16px 12px; }
+.sh h4 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 700; }
+.sh a { font-size: 14px; color: var(--app-muted); }
+.row { display: flex; gap: 12px; padding: 0 16px; overflow: hidden; }
+.news { flex: 0 0 260px; background: var(--app-surface); border-radius: 16px; overflow: hidden; }
+.news .ph { height: 150px; background: center/cover; }
+.news .b { padding: 10px 12px 12px; font-size: 14px; line-height: 20px; }
+.news .who { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.av { width: 24px; height: 24px; border-radius: 999px; background: center/cover; flex: none; }
+
+/* 시안 A: 사진 카드 */
+.farm { flex: 0 0 148px; display: flex; flex-direction: column; gap: 2px; position: relative; }
+.farm .ph { width: 148px; height: 148px; border-radius: 16px; background: var(--app-surface) center/cover; margin-bottom: 8px; display: grid; place-items: center; font-size: 40px; font-weight: 700; color: var(--app-muted); }
+.farm .n { font-size: 16px; line-height: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.farm .m { font-size: 14px; line-height: 20px; color: var(--app-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.farm .f { font-size: 12px; line-height: 16px; color: var(--app-muted); }
+
+/* 시안 B: 동그란 사진 */
+.dot { flex: 0 0 76px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.dot .ph { width: 72px; height: 72px; border-radius: 999px; background: var(--app-surface) center/cover; display: grid; place-items: center; font-size: 26px; font-weight: 700; color: var(--app-muted); }
+.dot .n { font-size: 13px; line-height: 18px; font-weight: 600; width: 76px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dot .f { font-size: 12px; line-height: 16px; color: var(--app-muted); margin-top: -4px; }
+
+.prod { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px; }
+.prod .ph { aspect-ratio: 1; border-radius: 16px; background: center/cover; }
+.notebox { margin: 0 16px 16px; padding: 14px 16px; border-radius: 16px; background: var(--app-surface); font-size: 14px; line-height: 20px; }
+.tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; border-top: 1px solid var(--app-border); background: #fff; display: grid; grid-template-columns: repeat(4,1fr); font-size: 12px; color: var(--app-muted); text-align: center; padding-top: 14px; }
+.tabs .on { color: var(--app-accent); font-weight: 700; }
+.callout { position: absolute; border: 2px dashed var(--app-accent); border-radius: 12px; pointer-events: none; }
+.pin { position: absolute; background: var(--app-accent); color: #fff; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+
+table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 16px; overflow: hidden; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--rule); vertical-align: top; font-size: 14px; line-height: 20px; }
+th { color: var(--ink-2); font-weight: 600; width: 220px; }
+ol, ul { margin: 0; padding-left: 20px; } li + li { margin-top: 6px; }
+</style>
+<body>
+<div class="wrap">
+
+<header class="head">
+  <span class="eyebrow">DEV-532 · 소비자 SCR-01 홈 · FEAT-06 · 2026-12-01 · 제안 → 시안 B로 결정(Zahra 12/2)</span>
+  <h1>홈에 ‘농가 둘러보기’ 가로 목록을 넣어요</h1>
+  <p class="lede">farmclub은 좋아하는 농가를 팔로우하고 수확 전에 예약하는 서비스인데, 홈에서는 농가를 고를 자리가 없어요. 농가는 소식·상품 카드 안의 작은 이름으로만 보이고, 농가 목록(SCR-02)은 헤더의 검색 아이콘 뒤에 있어요. ‘농가 소식’과 ‘제철 상품’ 사이에 농가 카드 한 줄을 둬요. 서버는 바꾸지 않아요(<code>GET /api/home</code>의 <code>farms</code>가 이미 사진·이름·지역·팬 수를 줘요).</p>
+</header>
+
+<section class="cards">
+  <div class="card"><h3>지금 문제</h3><p>검색 아이콘은 ‘찾기’로 읽혀 ‘둘러보기’로 누르지 않아요. 소식이 적은 농가는 홈에 아예 안 보여요. DEV-268 감사: 소식·상품이 비면 첫 방문자가 할 일이 없어 나가요.</p></div>
+  <div class="card"><h3>왜 지금 규칙이 있나</h3><p>‘농가 프로필만 나열하는 홈 영역은 없다’는 DEV-51(Figma v6 대화 중심 시안, 10/16)에서 들어왔고 이유 기록은 없어요. 그 전 시안(screens.md 결정 23)에는 ‘농가 둘러보기’가 있었어요.</p></div>
+  <div class="card"><h3>정한 것 (Zahra 12/1)</h3><p>위치는 소식과 상품 사이. 카드 내용은 사진·농가명·지역·‘팬 N명’만. 카드를 누르면 농가 정보(<code>/farms/:id/info</code>). ‘전체’ → 농가 목록. 보일 농가가 없으면 섹션째 숨김.</p></div>
+</section>
+
+<section class="frames">
+  <div class="col">
+    <span class="tag before"><i></i>지금 (Mock, 390)</span>
+    <div class="phone"><img class="shot" src="DEV-532/before-home.png" alt="지금 홈: 농가 소식 다음 바로 제철 상품"></div>
+    <p class="note">농가 소식 → 제철 상품. 농가를 고르려면 오른쪽 위 검색 아이콘을 눌러야 해요.</p>
+  </div>
+
+  <div class="col">
+    <span class="tag alt"><i></i>시안 A · 사진 카드</span>
+    <div class="phone">
+      <div class="scroll">
+        <div class="bar"><span class="logo"><b>FARM</b> <span>CLUB</span></span><span class="r">로그인 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span></div>
+        <div class="sec">
+          <div class="sh"><h4>농가 소식</h4><a>전체</a></div>
+          <div class="row">
+            <div class="news"><div class="ph" style="background-image:url(DEV-532/greenhouse.jpg)"></div><div class="b"><div class="who"><i class="av" style="background-image:url(DEV-532/farmer.jpg)"></i>강씨네 귤밭</div>하우스 안 온도가 잘 유지돼서 실측 11.8Brix 나왔어요. 10일 전후로 첫 수확…</div></div>
+            <div class="news"><div class="b"><div class="who"><i class="av" style="background-image:url(DEV-532/harvest-hand.jpg)"></i>한라네 과수원</div>태풍 지나가고 밭 둘러봤는데…</div></div>
+          </div>
+        </div>
+        <div class="sec" style="padding-top:28px;position:relative">
+          <div class="sh"><h4>농가 둘러보기</h4><a>전체</a></div>
+          <div class="row">
+            <div class="farm"><div class="ph" style="background-image:url(DEV-532/farmer.jpg)"></div><span class="n">강씨네 귤밭</span><span class="m">제주 서귀포</span><span class="f">팬 128명</span></div>
+            <div class="farm"><div class="ph" style="background-image:url(DEV-532/harvest-hand.jpg)"></div><span class="n">한라네 과수원</span><span class="m">제주 제주시</span><span class="f">팬 86명</span></div>
+            <div class="farm"><div class="ph" style="background-image:url(DEV-532/greenhouse-aisle.jpg)"></div><span class="n">효돈 하우스농원</span><span class="m">제주 서귀포</span><span class="f">팬 41명</span></div>
+          </div>
+          <span class="callout" style="left:8px;top:16px;width:374px;height:290px"></span>
+          <span class="pin" style="right:16px;top:4px">새 섹션</span>
+        </div>
+        <div class="sec" style="padding-top:28px">
+          <div class="sh"><h4>제철 상품</h4></div>
+          <div class="notebox"><b>일찍 예약할수록 싸요.</b> 농가가 기간마다 가격을 정하고…</div>
+          <div class="prod"><div class="ph" style="background-image:url(DEV-532/basket.jpg)"></div><div class="ph" style="background-image:url(DEV-532/greenhouse-aisle.jpg)"></div></div>
+        </div>
+      </div>
+      <div class="tabs"><span class="on">발견</span><span>내 주문</span><span>채팅</span><span>내 정보</span></div>
+    </div>
+    <p class="note">카드 폭 148(세 번째 카드가 잘려 옆으로 넘길 수 있다는 게 보여요), 정사각 사진 모서리 16, 농가명 16 semibold 한 줄, 지역 14 보조, ‘팬 N명’ 12 보조. 사진이 없으면 면색 위 농가명 첫 글자.</p>
+  </div>
+
+  <div class="col">
+    <span class="tag after"><i></i>시안 B · 동그란 사진 (결정)</span>
+    <div class="phone">
+      <div class="scroll">
+        <div class="bar"><span class="logo"><b>FARM</b> <span>CLUB</span></span><span class="r">로그인 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span></div>
+        <div class="sec">
+          <div class="sh"><h4>농가 소식</h4><a>전체</a></div>
+          <div class="row">
+            <div class="news"><div class="ph" style="background-image:url(DEV-532/greenhouse.jpg)"></div><div class="b"><div class="who"><i class="av" style="background-image:url(DEV-532/farmer.jpg)"></i>강씨네 귤밭</div>하우스 안 온도가 잘 유지돼서 실측 11.8Brix 나왔어요. 10일 전후로 첫 수확…</div></div>
+            <div class="news"><div class="b"><div class="who"><i class="av" style="background-image:url(DEV-532/harvest-hand.jpg)"></i>한라네 과수원</div>태풍 지나가고 밭 둘러봤는데…</div></div>
+          </div>
+        </div>
+        <div class="sec" style="padding-top:28px;position:relative">
+          <div class="sh"><h4>농가 둘러보기</h4><a>전체</a></div>
+          <div class="row" style="gap:10px">
+            <div class="dot"><div class="ph" style="background-image:url(DEV-532/farmer.jpg)"></div><span class="n">강씨네 귤밭</span><span class="f">팬 128명</span></div>
+            <div class="dot"><div class="ph" style="background-image:url(DEV-532/harvest-hand.jpg)"></div><span class="n">한라네 과수원</span><span class="f">팬 86명</span></div>
+            <div class="dot"><div class="ph" style="background-image:url(DEV-532/greenhouse-aisle.jpg)"></div><span class="n">효돈 하우스농원</span><span class="f">팬 41명</span></div>
+            <div class="dot"><div class="ph" style="background-image:url(DEV-532/branch.jpg)"></div><span class="n">남원 귤빛농원</span><span class="f">팬 19명</span></div>
+            <div class="dot"><div class="ph">위</div><span class="n">위미 감귤농장</span><span class="f">팬 0명</span></div>
+          </div>
+          <span class="callout" style="left:8px;top:16px;width:374px;height:178px"></span>
+          <span class="pin" style="right:16px;top:4px">새 섹션</span>
+        </div>
+        <div class="sec" style="padding-top:28px">
+          <div class="sh"><h4>제철 상품</h4></div>
+          <div class="notebox"><b>일찍 예약할수록 싸요.</b> 농가가 기간마다 가격을 정하고…</div>
+          <div class="prod"><div class="ph" style="background-image:url(DEV-532/basket.jpg)"></div><div class="ph" style="background-image:url(DEV-532/greenhouse-aisle.jpg)"></div></div>
+        </div>
+      </div>
+      <div class="tabs"><span class="on">발견</span><span>내 주문</span><span>채팅</span><span>내 정보</span></div>
+    </div>
+    <p class="note">높이를 아껴 상품이 더 위로 와요. 대신 지역이 빠지고(정한 카드 내용과 다름), 사진 72는 농가를 알아보기 작고, 위 소식 카드의 동그란 프로필과 겹쳐 보여요.</p>
+  </div>
+</section>
+
+<section class="head">
+  <h2>규칙 (처음 쓴 시안 A 기준. 결정은 B, 아래 ‘결정과 구현’)</h2>
+  <table>
+    <tr><th>위치·순서</th><td>‘농가 소식’ 다음, ‘제철 상품’ 앞. 순서는 <code>GET /api/home</code>의 <code>farms</code> 그대로(농가 목록과 같은 마감 임박순), <code>home_recommend_limit</code>개까지. 테스트 농가는 지금처럼 일반 소비자에게 안 와요(AC-06-10).</td></tr>
+    <tr><th>섹션 머리</th><td>‘농가 둘러보기’ 18 굵게 + 오른쪽 ‘전체’ 14 보조 → 농가 목록 <code>/farms</code>. ‘농가 소식 · 전체’와 같은 모양.</td></tr>
+    <tr><th>카드</th><td>폭 148, 간격 12, 좌우 16, 가로 스와이프(소식 목록과 따로). 정사각 사진 148 모서리 16 → 농가명 16/24 semibold 한 줄 말줄임 → 지역 14/20 보조 한 줄 → ‘팬 N명’ 12/16 보조(0명도 그대로). 카드 전체가 누름 영역.</td></tr>
+    <tr><th>사진 없음</th><td>면색 #F5F5F3 위 농가명 첫 글자 40 보조색. 빈 사진 아이콘은 쓰지 않아요.</td></tr>
+    <tr><th>누르면</th><td>농가 정보 <code>/farms/:id/info</code>. 뒤로 → 홈. ‘홈·검색·상품의 모든 농가 링크는 소식방’(conversation-ui-1.6) 규칙의 예외로 적어요. 소식 카드·상품 카드의 농가 링크는 그대로 소식방.</td></tr>
+    <tr><th>빈 상태·로딩·오류</th><td>보일 농가가 없으면 섹션째 숨김. 로딩은 카드 모양 회색 자리 3개. 홈 조회 실패는 지금처럼 화면 위 한 곳의 ‘다시 시도’로(섹션마다 따로 두지 않음).</td></tr>
+    <tr><th>문구</th><td>새 문구는 ‘농가 둘러보기’ 하나. ‘팔로워’ 대신 ‘팬 N명’(AC-06-9).</td></tr>
+  </table>
+</section>
+
+<section class="head">
+  <h2>결정과 구현 (12/2)</h2>
+  <p class="lede">Zahra가 시안 B를 골랐어요. 그 뒤 크기를 키워 4칸이 화면 폭을 꽉 채워요(390에서 80, 최대 폭 480에서 103, 사이 12). 사진은 칸 폭만 한 원(없으면 농가명 첫 글자), 농가명 12 semibold 한 줄, ‘팬 N명’ 12 보조(0명이면 줄 없음, 다른 화면과 같은 M-24 규칙), 지역은 보이지 않아요. 누르면 농가 정보, ‘전체’ → 농가 목록, 없으면 섹션째 숨김. 높이가 낮아 첫 화면에 상품 사진이 걸려 보이므로 위치는 소식과 상품 사이 그대로예요.</p>
+  <div class="phone" style="margin-top:12px"><img class="shot" src="DEV-532/after-home.png" alt="구현한 홈: 농가 소식 다음 농가 둘러보기 동그란 사진 목록"></div>
+</section>
+
+<section class="head">
+  <h2>승인되면 고칠 문서</h2>
+  <ul>
+    <li><code>docs/spec/functional/FEAT-06</code>: 정상 흐름 1)에 농가 둘러보기, 입력·검증의 ‘농가 프로필만 나열하는 홈 영역은 없다’ 삭제, 새 AC(카드 내용·누르면 농가 정보·없으면 숨김).</li>
+    <li><code>docs/spec/screens.md</code> SCR-01 ‘프로필 나열 … 없음’ 고침, <code>ia.md</code> SCR-01 줄, <code>conversation-ui-1.6.md</code> SCR-01 줄과 ‘모든 농가 링크는 소식방’ 예외, <code>docs/design/README.md</code> SCR-01 줄, <code>docs/wiki/</code> 영문 요약.</li>
+    <li>Figma v6 소비자 홈. 이번 PR에서 못 하면 PR 본문 <code>Figma:</code> 줄에 후속 이슈.</li>
+  </ul>
+</section>
+
+<section class="head">
+  <h2>질문</h2>
+  <ol>
+    <li>시안 A(사진 카드)와 B(동그란 사진) 중 어느 쪽으로 갈까요? 추천은 A예요: 정한 카드 내용(지역 포함)이 다 들어가고, 농가를 사진으로 알아볼 수 있어요.</li>
+    <li>섹션이 들어가면 첫 화면(390×844)에서 제철 상품 사진이 아래로 밀려 안 보여요. 괜찮을까요? 아니면 농가 둘러보기를 상품 뒤로 둘까요?</li>
+  </ol>
+</section>
+
+</div>
+</body>
+</html>
