@@ -1,6 +1,6 @@
 """API 프로세스 안 알림 발송 루프(DEV-495 결정 4).
 
-lifespan이 NOTIFY_PROVIDER=solapi일 때만 데몬 스레드로 시작한다. 5초마다 보낼 행
+lifespan이 NOTIFY_PROVIDER=sens일 때만 데몬 스레드로 시작한다. 5초마다 보낼 행
 (PENDING이고 때가 됐거나, 임대가 끝난 SENDING)을 `FOR UPDATE SKIP LOCKED`로 몇 건 가져와
 보내기 직전 검사를 하고 임대(60초)를 커밋한 뒤 트랜잭션 밖에서 보낸다. 자료 분석 워커
 (`source_analysis/worker.py` claim)와 같은 방식이라 여러 프로세스가 떠도 한 행을 같이 보내지 않는다.
@@ -23,7 +23,13 @@ from app.core.db import get_sessionmaker
 from app.core.ids import new_id
 from app.core.masking import phone_tail
 from app.notifications.models import Notification
-from app.notifications.sender import OutgoingMessage, Sender, SendResult, build_sender, template_id
+from app.notifications.sender import (
+    OutgoingMessage,
+    Sender,
+    SendResult,
+    build_sender,
+    template_code,
+)
 from app.notifications.service import (
     DEPOSIT_REPORTED,
     ORDER_AWAITING_DEPOSIT,
@@ -31,6 +37,7 @@ from app.notifications.service import (
     reported_key,
     skip_reason,
 )
+from app.notifications.templates import TemplateError, buttons, render
 
 logger = logging.getLogger(__name__)
 
@@ -141,9 +148,15 @@ def _prepare(db: Session, row: Notification) -> Job | None:
         logger.warning("notification rate limited id=%s farm=%s", row.id, row.farm_id)
         _finish(row, "SKIPPED", reason="rate_limited")
         return None
-    template = template_id(settings, row.event)
-    if not template:
+    code = template_code(settings, row.event)
+    if not code:
         _finish(row, "FAILED", error="template_missing")
+        return None
+    try:
+        # SENS는 템플릿과 같은 완성된 본문을 받는다(templates.py). 변수가 빠졌으면 보내지 않는다
+        content = render(row.event, dict(row.variables or {}))
+    except TemplateError:
+        _finish(row, "FAILED", error="template_render")
         return None
     to = mobile_digits(farm.contact_phone)
     row.status, row.lease_token = "SENDING", new_id("lease")
@@ -151,7 +164,7 @@ def _prepare(db: Session, row: Notification) -> Job | None:
     row.attempts += 1
     row.phone_last4 = to[-4:]
     return Job(row.id, row.lease_token, row.order_id, row.event, OutgoingMessage(
-        to=to, template_id=template, variables=dict(row.variables or {})
+        to=to, template_code=code, content=content, buttons=buttons(row.event)
     ))
 
 
@@ -226,9 +239,9 @@ def run_once(sender: Sender, batch: int = BATCH) -> int:
 
 
 def start() -> Callable[[], None] | None:
-    """NOTIFY_PROVIDER=solapi면 발송 루프를 시작하고 멈추는 함수를 돌려준다. 아니면 None."""
+    """NOTIFY_PROVIDER=sens면 발송 루프를 시작하고 멈추는 함수를 돌려준다. 아니면 None."""
     settings = get_settings()
-    if settings.notify_provider != "solapi":
+    if settings.notify_provider != "sens":
         return None
     sender = build_sender(settings)
     stop = Event()

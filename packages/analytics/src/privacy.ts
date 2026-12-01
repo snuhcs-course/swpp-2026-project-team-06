@@ -1,4 +1,4 @@
-// 개인정보 보호 규칙(N-05, ADR 0005). posthog-js에 의존하지 않는 순수 함수만 둔다(scripts/test-analytics.mjs가 직접 읽음).
+// 개인정보 보호 규칙(N-05, ADR 0005). posthog-js·Sentry에 의존하지 않는 순수 함수만 둔다(scripts/test-analytics.mjs가 직접 읽음).
 // - 녹화: 입력칸은 전부 가리고, 개인정보가 보이는 경로는 글자 전부, 그 밖의 경로는 data-ph-private 영역만 가린다.
 // - 이벤트: 트래킹 플랜에 있는 속성만 보내고, URL 쿼리는 지운다.
 
@@ -118,6 +118,31 @@ export const ENUM_VALUES = {
     "reason_required",
     "other",
   ],
+  /** 소비자가 농가 방에 들어온 경로·팔로우한 곳(DEV-492). 같은 방이 두 주소로 열린다 */
+  via: ["farm_page", "news_room", "order_done"],
+  /** 소비자가 보낸 메시지 종류(DEV-492). 글자는 보내지 않는다 */
+  contentKind: ["text", "photo", "sticker"],
+  /** 메시지를 보낸 방: 농가 1:1 대화 · 농가 소식방(DEV-492) */
+  room: ["direct", "news"],
+  /** 오류 안내가 뜬 화면 묶음(DEV-492). 주소의 첫 칸만, 목록에 없으면 other */
+  area: [
+    "home",
+    "farms",
+    "news",
+    "products",
+    "chats",
+    "orders",
+    "me",
+    "checkout",
+    "login",
+    "onboarding",
+    "ship",
+    "settings",
+    "support",
+    "other",
+  ],
+  /** 어느 경계가 받았는지: 화면 한 장 · 앱 전체(DEV-492) */
+  boundary: ["screen", "root"],
 } as const;
 type Enum<K extends keyof typeof ENUM_VALUES> = (typeof ENUM_VALUES)[K][number];
 export type ProductFlow = Enum<"flow">;
@@ -129,6 +154,19 @@ export type RequestKind = Enum<"requestKind">;
 export type ReplyKind = Enum<"kind">;
 export type ProducerScreen = Enum<"screen">;
 export type FormErrorCode = Enum<"code">;
+export type FarmVia = Enum<"via">;
+export type ContentKind = Enum<"contentKind">;
+export type MessageRoom = Enum<"room">;
+export type ErrorArea = Enum<"area">;
+export type ErrorBoundaryKind = Enum<"boundary">;
+
+/** 주소(쿼리 없는 경로)의 첫 칸을 오류 화면 묶음으로 바꾼다. `/`는 home, 목록에 없으면 other(DEV-492) */
+export function errorArea(pathname: string): ErrorArea {
+  const first = stripQuery(pathname).split("/").filter(Boolean)[0] ?? "home";
+  return (ENUM_VALUES.area as readonly string[]).includes(first)
+    ? (first as ErrorArea)
+    : "other";
+}
 
 /** 앱이 직접 보내는 화면 이벤트(트래킹 플랜). 값은 내부 ID·수량·결과·enum·불리언·ms만(N-05) */
 export type AppEvents = {
@@ -162,6 +200,19 @@ export type AppEvents = {
   form_error_shown: { screen: ProducerScreen; code: FormErrorCode };
   // 앱 멈춤(ANR, DEV-496): JS 스레드가 멈춰 있던 시간(ms)만. 두 앱 공통
   app_not_responding: { blockedMs: number };
+  // 소비자 팬 행동(DEV-492). 내부 ID·enum·숫자만, 메시지 글자·이름은 넣지 않는다
+  farm_viewed: { farmId: string; via: FarmVia };
+  farm_followed: { farmId: string; via: FarmVia; followerCount?: number };
+  farm_unfollowed: { farmId: string; via: FarmVia };
+  consumer_message_sent: {
+    farmId: string;
+    room: MessageRoom;
+    contentKind: ContentKind;
+    aboutOrder: boolean;
+  };
+  post_reacted: { farmId: string };
+  // 화면 오류 안내(ScreenError)가 뜸(DEV-492). 두 앱 공통. 오류 내용은 $exception(DEV-496)이 따로 보낸다
+  app_error_shown: { area: ErrorArea; boundary: ErrorBoundaryKind };
 };
 export type AppEventName = keyof AppEvents;
 
@@ -180,6 +231,12 @@ const ALLOWED_PROPS: { [E in AppEventName]: readonly (keyof AppEvents[E])[] } = 
   producer_reply_sent: ["kind"],
   form_error_shown: ["screen", "code"],
   app_not_responding: ["blockedMs"],
+  farm_viewed: ["farmId", "via"],
+  farm_followed: ["farmId", "via", "followerCount"],
+  farm_unfollowed: ["farmId", "via"],
+  consumer_message_sent: ["farmId", "room", "contentKind", "aboutOrder"],
+  post_reacted: ["farmId"],
+  app_error_shown: ["area", "boundary"],
 };
 
 /** 이벤트 이름 목록(테스트·문서 대조용) */
@@ -287,4 +344,140 @@ export function scrubException(event: string, props: Props): void {
         if (typeof f[k] === "string") f[k] = stripQuery(f[k] as string);
     }
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sentry 오류·ANR 수집 규칙(DEV-497). SDK를 부르는 곳은 crash.native.ts 하나이고, 옵션과 정리 규칙은 여기 둔다.
+// - DSN이 비면 옵션을 만들지 않는다(null) → 초기화하지 않는다. 로컬·Mock·웹·CI·테스트에서 외부 전송 없음.
+// - 개인정보 기본 전송 끔, 화면 캡처·뷰 계층·세션 리플레이·성능 트레이싱 없음.
+// - JS에서 만든 이벤트와 브레드크럼은 PostHog `$exception`(DEV-496)과 같은 규칙(scrubErrorText·stripQuery)으로 정리한다.
+//   네이티브(ANR·Java/NDK 크래시) 이벤트는 SDK가 네이티브에서 바로 보내 beforeSend를 거치지 않는다. 그 이벤트에 붙는
+//   브레드크럼·사용자는 JS에서 넣을 때(beforeBreadcrumb·setUser) 이미 정리된 것이 네이티브로 복사된다.
+
+/** Sentry 환경 이름. 개발 빌드는 development, 그 밖에는 EAS Update 채널(preview·production), 채널이 없으면 local */
+export function crashEnvironment(dev: boolean, channel: string | null | undefined): string {
+  if (dev) return "development";
+  const c = (channel || "").trim();
+  return c || "local";
+}
+
+type Breadcrumb = {
+  category?: string;
+  type?: string;
+  message?: string;
+  data?: Record<string, unknown>;
+};
+
+/** 브레드크럼 data에서 남기는 키. 주소는 쿼리를 지운다 */
+const BREADCRUMB_DATA_KEYS = ["url", "method", "status_code", "from", "to"] as const;
+const URL_KEYS = new Set(["url", "from", "to"]);
+
+/**
+ * beforeBreadcrumb(DEV-497). 콘솔 글(입력값이 섞일 수 있음)과 터치·UI 기록(화면 글자·라벨)은 버리고,
+ * 나머지는 메시지를 정리하고 data를 허용 키만 남긴다(주소는 쿼리 없이).
+ */
+export function scrubCrashBreadcrumb<B extends Breadcrumb>(crumb: B | null | undefined): B | null {
+  if (!crumb) return null;
+  const category = String(crumb.category || "");
+  if (category === "console" || category === "touch" || category.startsWith("ui.")) return null;
+  if (typeof crumb.message === "string") crumb.message = scrubErrorText(crumb.message);
+  if (crumb.data && typeof crumb.data === "object") {
+    const kept: Record<string, unknown> = {};
+    for (const key of BREADCRUMB_DATA_KEYS) {
+      const v = crumb.data[key];
+      if (v === undefined) continue;
+      if (typeof v === "string") kept[key] = URL_KEYS.has(key) ? stripQuery(v) : v.slice(0, 16);
+      else if (typeof v === "number" && Number.isFinite(v)) kept[key] = v;
+    }
+    crumb.data = kept;
+  }
+  return crumb;
+}
+
+type Frame = { filename?: string; abs_path?: string };
+type CrashEvent = {
+  message?: string;
+  logentry?: { message?: string; params?: unknown[] };
+  exception?: { values?: { value?: string; stacktrace?: { frames?: Frame[] } }[] };
+  request?: { url?: string };
+  user?: { id?: string | number } | null;
+  breadcrumbs?: Breadcrumb[];
+};
+
+/**
+ * beforeSend(DEV-497). JS에서 만든 오류 이벤트의 메시지·주소를 PostHog `$exception`(DEV-496)과 같은 규칙으로 정리한다.
+ * 오류 종류와 코드 위치(파일·함수·줄)는 남기고, 사용자는 내부 ID만, 요청은 쿼리 없는 주소만 남긴다.
+ */
+export function scrubCrashEvent<E extends CrashEvent>(event: E | null | undefined): E | null {
+  if (!event) return null;
+  if (typeof event.message === "string") event.message = scrubErrorText(event.message);
+  if (event.logentry) {
+    if (typeof event.logentry.message === "string") event.logentry.message = scrubErrorText(event.logentry.message);
+    delete event.logentry.params;
+  }
+  for (const ex of event.exception?.values ?? []) {
+    if (typeof ex.value === "string") ex.value = scrubErrorText(ex.value);
+    for (const f of ex.stacktrace?.frames ?? []) {
+      if (typeof f.filename === "string") f.filename = stripQuery(f.filename);
+      if (typeof f.abs_path === "string") f.abs_path = stripQuery(f.abs_path);
+    }
+  }
+  if (event.request) {
+    event.request = typeof event.request.url === "string" ? { url: stripQuery(event.request.url) } : {};
+  }
+  if (event.user) {
+    const id = event.user.id;
+    event.user = id === undefined || id === null || id === "" ? {} : { id: String(id) };
+  }
+  if (Array.isArray(event.breadcrumbs)) {
+    event.breadcrumbs = event.breadcrumbs
+      .map((b) => scrubCrashBreadcrumb(b))
+      .filter((b): b is Breadcrumb => b !== null);
+  }
+  return event;
+}
+
+export type CrashOptionsInput = {
+  /** 빌드 변수 EXPO_PUBLIC_SENTRY_DSN. 비면 null을 돌려준다 */
+  dsn: string | undefined;
+  app: AppName;
+  dev: boolean;
+  /** expo-updates의 채널(preview·production). 개발 빌드·채널 없는 빌드는 null */
+  channel: string | null | undefined;
+};
+
+/**
+ * Sentry.init 옵션(DEV-497). DSN이 없으면 null(초기화하지 않음).
+ * release·dist는 넣지 않는다: SDK가 네이티브 값으로 `<패키지>@<versionName>+<versionCode>`, dist `<versionCode>`를 채운다.
+ * 트레이싱 키(tracesSampleRate·tracesSampler)는 값이 undefined여도 넣으면 켜지므로 아예 두지 않는다.
+ */
+export function crashReportingOptions(input: CrashOptionsInput) {
+  const dsn = (input.dsn || "").trim();
+  if (!dsn) return null;
+  return {
+    dsn,
+    environment: crashEnvironment(input.dev, input.channel),
+    initialScope: { tags: { app: input.app } },
+    // N-05: IP·쿠키·기기 이름 등 기본 개인정보를 보내지 않는다. 사용자는 setCrashUser가 내부 ID만 넣는다
+    sendDefaultPii: false,
+    // 네이티브 SDK: Java/Kotlin 크래시·Android ANR(5초, AnrIntegration)·NDK 크래시. ANR 감지는 이 값이 false면 빠진다
+    enableNative: true,
+    enableNativeCrashHandling: true,
+    enableNdk: true,
+    // 릴리스 상태(세션): ANR rate·crash-free rate의 분모
+    enableAutoSessionTracking: true,
+    // 화면이 담기는 첨부는 끈다(세션 리플레이는 mobileReplayIntegration·replays* 옵션을 넣지 않아 꺼져 있다)
+    attachScreenshot: false,
+    attachViewHierarchy: false,
+    // 실패한 HTTP 요청을 오류로 보내지 않는다(주소·헤더가 섞일 수 있음)
+    enableCaptureFailedRequests: false,
+    // 성능 트레이싱 끔: 오류·ANR 수집에는 필요 없고 화면 경로·요청 주소가 span으로 나간다
+    enableAutoPerformanceTracing: false,
+    enableAppStartTracking: false,
+    enableNativeFramesTracking: false,
+    enableStallTracking: false,
+    enableUserInteractionTracing: false,
+    beforeSend: scrubCrashEvent,
+    beforeBreadcrumb: scrubCrashBreadcrumb,
+  };
 }

@@ -17,6 +17,8 @@ import {
 } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
 import { Platform } from "react-native";
+import { useEffect } from "react";
+import { errorArea, track } from "@farmclub/analytics";
 
 import { useSession } from "./session";
 
@@ -92,6 +94,11 @@ function ScreenBoundary({
   retry,
   aboveTabs,
 }: ErrorBoundaryProps & { aboveTabs: boolean }) {
+  // 오류 안내가 뜰 때 한 번(DEV-492). 오류 내용은 $exception(DEV-496)이 따로 보낸다
+  const shownAt = usePathname();
+  useEffect(() => {
+    track("app_error_shown", { area: errorArea(shownAt), boundary: "screen" });
+  }, [error]);
   const home = useGoHome(retry);
   const support = useOpenSupport();
   // 죽은 화면이 운영팀 방 자신이면 같은 방을 또 열어 다시 죽으므로 링크를 숨긴다
@@ -120,6 +127,11 @@ export function StackScreenBoundary(props: ErrorBoundaryProps) {
 /** 마지막 그물. 루트 레이아웃(세션)이 통째로 빠진 상태라 세션·내비게이터를 쓰지 않는다.
  * 웹은 주소를 바꿔 앱을 새로 띄우고(지금 주소를 바꿔 써서 뒤로 가기로 돌아오지 않는다), 앱은 다시 그린 뒤 이동한다 */
 export function RootBoundary({ error, retry }: ErrorBoundaryProps) {
+  // 세션·내비게이터가 없으니 웹은 지금 주소, 앱은 other(DEV-492)
+  useEffect(() => {
+    const path = Platform.OS === "web" && typeof window !== "undefined" ? window.location.pathname : "";
+    track("app_error_shown", { area: path ? errorArea(path) : "other", boundary: "root" });
+  }, [error]);
   const go = (path: string) => {
     if (Platform.OS === "web" && typeof window !== "undefined") {
       window.location.replace(path);
