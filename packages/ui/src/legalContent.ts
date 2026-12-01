@@ -151,6 +151,9 @@ const ORDER_NOTIFY_EFFECTIVE = "2026년 11월 29일";
 /** 판매자 주문 알림 수탁자를 네이버클라우드(SENS)로 바로잡은 정정분의 고지일 = 시행일(배포일). PM 11/29 결정(발송 대행사 변경), ORDER_NOTIFY_EFFECTIVE와 같은 규칙.
  * 머지·배포가 늦어지면 배포일로 고치고 scripts/test-legal.mjs의 같은 날짜도 고친다 */
 const ORDER_NOTIFY_PROCESSOR_FIX_EFFECTIVE = "2026년 11월 29일";
+/** 앱 오류·ANR 기록(Sentry, DEV-497) 수탁자 추가분(DEV-503)의 고지일 = 시행일(배포일). DEV-436과 같은 PM 규칙으로 바로 시행하고 동의 버전은 올리지 않는다.
+ * 머지·배포가 늦어지면 배포일로 고치고 scripts/test-legal.mjs의 같은 날짜도 고친다 */
+const SENTRY_EFFECTIVE = "2026년 12월 1일";
 
 /** 처리방침 제3조 표에서 탈퇴 뒤에도 남는 행([정보, 보유 기간, 근거]). 처리방침 표와 계정 삭제 안내(DEV-423)가 같은 배열을 쓴다.
  * 처리방침 본문이다: 바꾸면 처리방침 시행일과 제14조 변경 이력도 고친다(안내에서만 다르게 쓸 말은 RETAINED_PERIOD_SHORT로). test-legal.mjs가 글자를 고정해 확인한다 */
@@ -318,6 +321,7 @@ export const privacyPolicy: LegalDoc = {
               ["Anthropic, PBC", "AI 안내 답변 생성(Claude)"],
               ["OpenRouter, Inc.", "생산자 상품 자료 분석용 AI 모델 호출 중계"],
               ["PostHog, Inc.", "이용 통계 분석(웹·앱)과 세션 녹화 분석(웹)"],
+              ["Functional Software, Inc.(Sentry)", "앱(iOS·Android) 오류·멈춤(ANR) 기록 분석"],
               ["네이버클라우드 주식회사", "판매자(농가)에게 주문 알림 발송(카카오 알림톡, 알림톡을 받을 수 없으면 문자)"],
             ],
           },
@@ -330,7 +334,7 @@ export const privacyPolicy: LegalDoc = {
       title: "제6조 (개인정보의 국외 이전)",
       body: [
         "회사는 이용자와의 계약(서비스 이용)을 맺고 이행하는 데 필요한 제5조의 위탁 업무를 위해, 아래 사항을 이 처리방침에 공개하고 개인정보를 국외로 이전(처리위탁·보관)합니다(「개인정보 보호법」 제28조의8 제1항 제3호 가목).",
-        "이전 시기와 방법: 서비스를 이용할 때마다(PostHog는 웹 화면이나 앱을 쓰는 동안 수시로) 암호화된 네트워크(HTTPS)로 전송합니다.",
+        "이전 시기와 방법: 서비스를 이용할 때마다(PostHog는 웹 화면이나 앱을 쓰는 동안 수시로, Sentry는 앱에서 오류가 생기거나 앱이 멈췄을 때) 암호화된 네트워크(HTTPS)로 전송합니다.",
         {
           table: {
             head: ["이전받는 자(연락처)", "국가", "이전 항목", "목적", "보유·이용 기간"],
@@ -347,11 +351,19 @@ export const privacyPolicy: LegalDoc = {
                 "이용 통계와 화면 사용 흐름 분석(오류·불편 찾기, 서비스 개선). 공식 주소(farmclub.kr, farm.farmclub.kr)의 웹 화면과 앱 마켓(원스토어 등)에 배포한 iOS·Android 앱에서만 보냄(팀이 같은 앱을 테스트 기기에 설치해 쓴 기록도 가지만, 테스트 계정의 기록은 분석에서 뺌)",
                 "PostHog의 보관 기준에 따라 이용 기록은 수집한 날부터 최대 7년, 세션 녹화는 녹화한 날부터 30일 안에 PostHog가 지움. 내부 회원 ID와 계정 종류는 회사가 지울 때까지",
               ],
+              [
+                "Functional Software, Inc.(Sentry) (compliance@sentry.io)",
+                "미국",
+                "앱 오류·멈춤 기록(앱이 강제 종료되거나 5초 이상 응답하지 않은 일, 오류의 종류와 코드 위치, 이메일·4자리 이상 숫자·주소 뒤 값을 지운 오류 메시지), 기기 정보(기기 모델, 운영체제와 버전, 메모리 등 기기 상태), 앱 버전·빌드 번호, 오류 직전의 앱 동작 기록(앱 열기·전환, 본 화면, 주소 뒤 값을 지운 요청 주소와 결과 코드), 사용자 식별자(로그인하면 서비스 내부 회원 ID). 접속 IP 주소는 저장하지 않으며, 이름·연락처·주소·메시지 본문·입력한 글·화면 캡처는 보내지 않음",
+                "앱 안정성 확인(오류·멈춤 원인 찾기와 수정). 앱 마켓(원스토어 등)에 배포한 iOS·Android 앱에서만 보냄(웹 화면에서는 보내지 않음)",
+                "Sentry의 보관 기준에 따라 받은 날부터 90일이 지나면 Sentry가 지움",
+              ],
             ],
           },
         },
         "국외 이전을 원하지 않으면 회원 탈퇴를 요청하거나 해당 기능(채팅·AI 안내 등) 이용을 멈출 수 있습니다. 다만 서버·파일 저장은 서비스 제공에 꼭 필요해, 이전을 거부하면 서비스를 이용할 수 없습니다.",
         "PostHog로의 이전(이용 통계·세션 녹화)은 서비스 안에 따로 끄는 설정이 아직 없습니다. 웹 화면에서는 광고·추적 차단 확장 프로그램 등으로 PostHog 주소(us.i.posthog.com)로 가는 전송을 막을 수 있고, 막아도 서비스 이용에는 지장이 없습니다. 앱에는 전송을 막는 설정이 아직 없으니, 원하지 않으면 웹 화면을 이용하세요. 이미 보낸 기록은 제12조의 연락처로 삭제를 요구할 수 있습니다(제8조).",
+        "Sentry로의 이전(앱 오류·멈춤 기록)도 앱 안에 끄는 설정이 아직 없습니다. 원하지 않으면 웹 화면을 이용하세요(웹 화면에서는 Sentry로 보내지 않습니다). 이미 보낸 기록은 제12조의 연락처로 삭제를 요구할 수 있습니다(제8조).",
       ],
     },
     {
@@ -395,6 +407,7 @@ export const privacyPolicy: LegalDoc = {
         `서비스는 로그인 상태를 유지하기 위해 로그인 토큰을 이용자의 기기에 저장합니다. 웹 화면에서는 브라우저 저장소(localStorage)에, iOS·Android 앱에서는 기기의 보안 저장소(iOS 키체인, Android Keystore로 암호화한 저장소)에 저장하고, 로그아웃하면 지웁니다(앱 부분은 ${TOKEN_STORAGE_NOTICE_EFFECTIVE}부터 시행).`,
         "공식 주소(farmclub.kr, farm.farmclub.kr)의 웹 화면에서는 이용 통계 도구 PostHog(제6조)가 쿠키와 브라우저 저장소에 익명 ID를 저장하고, 이용 기록과 세션 녹화(화면의 구성과 움직임. 입력칸과 개인정보 글자는 *로 가림)를 PostHog로 보냅니다. 로그인하면 기록을 서비스 내부 회원 ID로 묶습니다. 다른 주소(미리보기·데모 등)에서는 보내지 않습니다.",
         `iOS·Android 앱에서는 PostHog가 기기 저장소에 익명 ID를 저장하고, 이용 기록(앱 설치·열기·백그라운드 전환, 본 화면, 상품 조회·주문 같은 이벤트)을 PostHog로 보냅니다. 로그인하면 기록을 서비스 내부 회원 ID로 묶습니다. 앱에서는 세션 녹화를 하지 않습니다(${APP_ANALYTICS_EFFECTIVE}부터 시행). 웹 화면과 앱에서 오류가 생기거나 앱이 5초 이상 멈추면 그 오류 기록(제6조)도 PostHog로 보냅니다(${ERROR_TRACKING_EFFECTIVE}부터 시행).`,
+        `iOS·Android 앱에서는 오류 분석 도구 Sentry(제6조)가 앱이 강제 종료되거나 멈춘 기록을 Sentry로 보냅니다. 바로 보내지 못한 기록은 기기 저장소에 잠시 저장했다가 다음에 앱을 열 때 보내고 지웁니다. 로그인하면 기록을 서비스 내부 회원 ID로 묶습니다(${SENTRY_EFFECTIVE}부터 시행).`,
         "브라우저 설정에서 쿠키·저장소를 막거나 지울 수 있습니다. 막으면 로그인이 유지되지 않을 수 있습니다. 쿠키·저장소를 막아도 PostHog 전송은 이어질 수 있으니, 전송을 막으려면 제6조의 방법을 쓰세요.",
       ],
     },
@@ -449,7 +462,8 @@ export const privacyPolicy: LegalDoc = {
         `${ERROR_TRACKING_EFFECTIVE} 변경: 웹 화면과 앱에서 생긴 오류와 앱이 멈춘 시간을 서비스 안정성 확인을 위해 PostHog로 보내도록 하고, 그 항목(오류 종류와 코드 위치, 개인정보를 지운 오류 메시지, 멈춘 시간)을 적었습니다(제6조·제10조). 이용 목적(서비스 개선과 안정성)과 처리 근거(계약 이행), 동의를 받는 항목은 바뀌지 않아 다시 동의를 받지 않습니다.`,
         `${ORDER_NOTIFY_EFFECTIVE} 변경: 판매자(농가)에게 새 주문과 소비자의 입금 알림을 카카오 알림톡(받을 수 없으면 문자)으로 보내는 목적을 제1조에 더하고, 발송을 맡기는 솔라피 주식회사와 보내는 항목, 솔라피의 발송 내역 보관 기간을 제5조에 적었습니다. 수집하는 항목과 처리 근거(계약 이행), 동의를 받는 항목은 바뀌지 않아 다시 동의를 받지 않습니다.`,
         `${ORDER_NOTIFY_PROCESSOR_FIX_EFFECTIVE} 정정: 판매자 주문 알림 발송을 맡기는 곳을 솔라피 주식회사에서 네이버클라우드 주식회사로 바꾸어 제5조의 수탁자와 발송 내역 보관 기간을 고쳤습니다. 주문 알림 발송을 아직 시작하지 않아 솔라피 주식회사에 개인정보를 보낸 적은 없습니다. 보내는 항목과 이용 목적, 동의를 받는 항목은 바뀌지 않아 다시 동의를 받지 않습니다.`,
-        `이 처리방침은 ${PRIVACY_EFFECTIVE}부터 시행합니다. 그 전 처리방침은 2026년 11월 13일부터 시행했고, ${POSTCODE_NOTICE_EFFECTIVE} 변경분(제2조 ‘우편번호 찾기’ 안내)은 ${POSTCODE_NOTICE_EFFECTIVE}부터, 2026년 11월 17일 변경분(제2조 입금자명)은 ${DEPOSIT_CODE_EFFECTIVE}부터 시행했습니다. ${TOKEN_STORAGE_NOTICE_DATE} 변경분(제10조 앱의 로그인 토큰 저장 위치)은 ${TOKEN_STORAGE_NOTICE_EFFECTIVE}부터 시행합니다. ${APP_ANALYTICS_EFFECTIVE} 변경분(앱 이용 통계)은 ${APP_ANALYTICS_EFFECTIVE}부터, ${ERROR_TRACKING_EFFECTIVE} 변경분(오류 기록)은 ${ERROR_TRACKING_EFFECTIVE}부터 시행합니다. ${ORDER_NOTIFY_EFFECTIVE} 변경분(판매자 주문 알림 발송 위탁)은 ${ORDER_NOTIFY_EFFECTIVE}부터, ${ORDER_NOTIFY_PROCESSOR_FIX_EFFECTIVE} 정정분(판매자 주문 알림 수탁자)은 ${ORDER_NOTIFY_PROCESSOR_FIX_EFFECTIVE}부터 시행합니다.`,
+        `${SENTRY_EFFECTIVE} 변경: 앱(iOS·Android)이 강제 종료되거나 멈춘 기록을 분석하려고 Functional Software, Inc.(Sentry, 미국)에 처리를 맡기고, 보내는 항목·목적·보관 기간과 거부 방법(제5조·제6조), 기기에 잠시 저장하는 기록(제10조)을 적었습니다. 이용 목적(서비스 개선과 안정성)과 처리 근거(계약 이행), 동의를 받는 항목은 바뀌지 않아 다시 동의를 받지 않습니다.`,
+        `이 처리방침은 ${PRIVACY_EFFECTIVE}부터 시행합니다. 그 전 처리방침은 2026년 11월 13일부터 시행했고, ${POSTCODE_NOTICE_EFFECTIVE} 변경분(제2조 ‘우편번호 찾기’ 안내)은 ${POSTCODE_NOTICE_EFFECTIVE}부터, 2026년 11월 17일 변경분(제2조 입금자명)은 ${DEPOSIT_CODE_EFFECTIVE}부터 시행했습니다. ${TOKEN_STORAGE_NOTICE_DATE} 변경분(제10조 앱의 로그인 토큰 저장 위치)은 ${TOKEN_STORAGE_NOTICE_EFFECTIVE}부터 시행합니다. ${APP_ANALYTICS_EFFECTIVE} 변경분(앱 이용 통계)은 ${APP_ANALYTICS_EFFECTIVE}부터, ${ERROR_TRACKING_EFFECTIVE} 변경분(오류 기록)은 ${ERROR_TRACKING_EFFECTIVE}부터 시행합니다. ${ORDER_NOTIFY_EFFECTIVE} 변경분(판매자 주문 알림 발송 위탁)은 ${ORDER_NOTIFY_EFFECTIVE}부터, ${ORDER_NOTIFY_PROCESSOR_FIX_EFFECTIVE} 정정분(판매자 주문 알림 수탁자)은 ${ORDER_NOTIFY_PROCESSOR_FIX_EFFECTIVE}부터, ${SENTRY_EFFECTIVE} 변경분(앱 오류·멈춤 기록의 Sentry 위탁)은 ${SENTRY_EFFECTIVE}부터 시행합니다.`,
       ],
     },
   ],

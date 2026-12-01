@@ -460,8 +460,34 @@ test("DEV-495: privacy policy names NAVER Cloud (SENS) as the order notification
   // 제14조: 처음 고지 기록(배포된 그대로)과 정정 기록, 시행일
   assert.match(history, new RegExp(`${EFFECTIVE} 변경: 판매자\\(농가\\)에게 새 주문과 소비자의 입금 알림을[^<]*다시 동의를 받지 않습니다`));
   assert.match(history, new RegExp(`${FIX} 정정: 판매자 주문 알림 발송을 맡기는 곳을 솔라피 주식회사에서 네이버클라우드 주식회사로 바꾸어[^<]*솔라피 주식회사에 개인정보를 보낸 적은 없습니다[^<]*다시 동의를 받지 않습니다`));
-  assert.ok(history.includes(`${EFFECTIVE} 변경분(판매자 주문 알림 발송 위탁)은 ${EFFECTIVE}부터, ${FIX} 정정분(판매자 주문 알림 수탁자)은 ${FIX}부터 시행합니다.`));
+  assert.ok(history.includes(`${EFFECTIVE} 변경분(판매자 주문 알림 발송 위탁)은 ${EFFECTIVE}부터, ${FIX} 정정분(판매자 주문 알림 수탁자)은 ${FIX}부터`));
   // 처리 근거·동의 항목은 그대로라 문서 시행일·동의 버전은 올리지 않는다
+  assert.equal(content.privacyPolicy.effective, "2026년 11월 20일");
+  assert.equal(content.LEGAL_VERSION, "2026-11-20");
+});
+
+test("DEV-503: privacy policy names Sentry for app crash and ANR records, effective immediately, without a version bump", () => {
+  // legalContent.ts의 SENTRY_EFFECTIVE와 같아야 한다. 배포가 밀리면 둘을 함께 고친다(DEV-436과 같은 PM 규칙)
+  const EFFECTIVE = "2026년 12월 1일";
+  const html = pages.pageHtml(content.privacyPolicy);
+  const article = (title) => html.split(title)[1].split("<h2")[0];
+  // 제5조: 수탁자 표
+  assert.ok(article("제5조 (개인정보 처리의 위탁)").includes("<td>Functional Software, Inc.(Sentry)</td><td>앱(iOS·Android) 오류·멈춤(ANR) 기록 분석</td>"));
+  // 제6조: 국외 이전 표의 Sentry 행(미국, IP 저장 안 함, 개인정보 빼고, 90일)
+  const row = html.match(/<tr><td>Functional Software, Inc\.\(Sentry\) \(compliance@sentry\.io\)<\/td>(.*?)<\/tr>/s)?.[1];
+  assert.ok(row, "Sentry row in the transfer table");
+  assert.ok(row.startsWith("<td>미국</td>"));
+  assert.ok(row.includes("접속 IP 주소는 저장하지 않으며, 이름·연락처·주소·메시지 본문·입력한 글·화면 캡처는 보내지 않음"));
+  assert.ok(row.includes("사용자 식별자(로그인하면 서비스 내부 회원 ID)"));
+  assert.ok(row.includes("웹 화면에서는 보내지 않음"));
+  assert.ok(row.includes("받은 날부터 90일이 지나면 Sentry가 지움"));
+  assert.ok(article("제6조 (개인정보의 국외 이전)").includes("Sentry로의 이전(앱 오류·멈춤 기록)도 앱 안에 끄는 설정이 아직 없습니다."));
+  // 제10조: 기기에 잠시 저장하는 기록과 시행일
+  assert.ok(article("제10조 (자동 수집 장치의 설치·운영과 거부)").includes(`바로 보내지 못한 기록은 기기 저장소에 잠시 저장했다가 다음에 앱을 열 때 보내고 지웁니다. 로그인하면 기록을 서비스 내부 회원 ID로 묶습니다(${EFFECTIVE}부터 시행).`));
+  // 제14조: 변경 기록과 시행일
+  const history = article("제14조 (처리방침의 변경)");
+  assert.match(history, new RegExp(`${EFFECTIVE} 변경: 앱\\(iOS·Android\\)이 강제 종료되거나 멈춘 기록을[^<]*다시 동의를 받지 않습니다`));
+  assert.ok(history.includes(`${EFFECTIVE} 변경분(앱 오류·멈춤 기록의 Sentry 위탁)은 ${EFFECTIVE}부터 시행합니다.`));
   assert.equal(content.privacyPolicy.effective, "2026년 11월 20일");
   assert.equal(content.LEGAL_VERSION, "2026-11-20");
 });
