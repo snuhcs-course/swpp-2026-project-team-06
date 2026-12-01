@@ -27,6 +27,7 @@ import { chatViewState } from "./chatViewState";
 import { GateSummary } from "./GateSummary";
 import { ChatSessionController } from "./chatSession";
 import { TabsKey } from "./tabsKey";
+import { markWelcomeSeen } from "./welcome";
 
 configureApi({ namespace: "consumer" });
 
@@ -78,7 +79,7 @@ type Session = {
   clearResume: () => void;
   /** 카카오 리다이렉트처럼 페이지가 새로 뜬 뒤 저장해 둔 행동을 되살린다(/auth/kakao) */
   restoreResume: (r: Resume) => void;
-  /** 사용자가 직접 로그아웃(토큰 삭제 후 첫 화면). before는 토큰을 지우기 전에 실행(데모 초기화 등) */
+  /** 사용자가 직접 로그아웃(토큰 삭제 후 환영 화면, DEV-525). before는 토큰을 지우기 전에 실행(데모 초기화 등) */
   logout: (before?: () => void) => void;
   tabBarHidden: boolean;
   setTabBarHidden: (v: boolean) => void;
@@ -144,6 +145,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const u = await auth.me();
       const scope = controller.authorize(ticket, getToken(), u.userId);
       if (scope) {
+        // 한 번 로그인한 기기는 나중에 로그인이 풀려도 홈에서 환영 화면으로 보내지 않는다(DEV-525)
+        markWelcomeSeen();
         setTabsKey(tabs.current!.confirm(u.userId));
         setChatViewScope(scope);
         // 내용이 같으면 같은 객체(DEV-494: 403마다 다시 읽어도 [user] effect가 요청을 되풀이하지 않게)
@@ -256,7 +259,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       before?.();
       auth.logout();
       setResume(null);
-      router.replace("/");
+      // 로그아웃·탈퇴 뒤에는 환영 화면(DEV-525). 둘러보기 기억과 관계없이 한 번 보인다
+      router.replace("/welcome");
     },
     [router, invalidateSession],
   );
