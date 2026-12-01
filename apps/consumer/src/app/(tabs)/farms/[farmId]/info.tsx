@@ -97,7 +97,7 @@ export default function FarmInfo() {
             {followError ? <T color={tokens.color.error}>{followError}</T> : null}
             <FollowButton following={farm.data.isFollowing} loading={welcome.busy} onPress={() => requireLogin("follow", here, () => void follow())} />
             {/* DEV-364 AC-FAN-1: 로그인한 소비자에게만. 팔로우 변경·계정 전환 때 다시 읽는다 */}
-            {user ? <FanCard key={`${farmId}:${session.key}:${farm.data.isFollowing}`} farmId={farmId} farmName={farm.data.name} /> : null}
+            {user ? <FanCard key={`fan:${farmId}:${session.key}:${farm.data.isFollowing}`} farmId={farmId} farmName={farm.data.name} /> : null}
             <Button
               label="소식방으로"
               onPress={() => router.replace(`/farms/${farmId}`)}
