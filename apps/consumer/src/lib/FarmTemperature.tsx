@@ -5,13 +5,31 @@ import { Pressable, View } from "react-native";
 import { useFocusedAsync } from "./useFocusedAsync";
 import { useEngagementSession } from "./engagementSession";
 
-export function FarmTemperature({ farmId }: { farmId: string }) {
+/** compact: 농가 정보 숫자 띠의 한 칸(DEV-534). 누르면 같은 설명 시트 */
+export function FarmTemperature({ farmId, compact = false }: { farmId: string; compact?: boolean }) {
   const temperature = useFocusedAsync(() => farms.temperature(farmId), [farmId]);
   const [explaining, setExplaining] = useState(false);
   const data = temperature.data;
   return (
     <>
-      {data ? (
+      {compact ? (
+        <Pressable
+          testID="farm-temperature"
+          accessibilityRole="button"
+          accessibilityLabel={data ? `농가 온도 ${(data.temperatureTenths / 10).toFixed(1)}도, 산정 기준 보기` : temperature.error ? "농가 온도 다시 불러오기" : "농가 온도 불러오는 중"}
+          onPress={() => (data ? setExplaining(true) : temperature.error ? void temperature.reload() : undefined)}
+          style={({ pressed, ...state }) => [{ flex: 1, minHeight: 64, alignItems: "center", justifyContent: "center", gap: 2, opacity: pressed ? 0.7 : 1 }, (state as { focused?: boolean }).focused && focusRing]}
+        >
+          {data ? (
+            <T variant="heading" weight="bold" color={tokens.color.accent}>{(data.temperatureTenths / 10).toFixed(1)}°C</T>
+          ) : temperature.error ? (
+            <T variant="sub" weight="semibold">다시 시도</T>
+          ) : (
+            <Skeleton width={64} height={22} />
+          )}
+          <T variant="caption" muted>농가 온도 ›</T>
+        </Pressable>
+      ) : data ? (
         <Pressable
           testID="farm-temperature"
           accessibilityRole="button"
@@ -37,7 +55,7 @@ export function FarmTemperature({ farmId }: { farmId: string }) {
       ) : temperature.loading ? (
         <View accessibilityLabel="농가 온도 불러오는 중" style={{ gap: 8 }}><Skeleton width="100%" height={104} /></View>
       ) : null}
-      {temperature.error ? (
+      {temperature.error && !compact ? (
         <Notice title="농가 온도를 불러오지 못했어요" tone="error" action={<Button label="온도 다시 불러오기" variant="text" onPress={() => void temperature.reload()} />} />
       ) : null}
       <Sheet visible={explaining} title="농가 온도는 어떻게 오르나요?" onClose={() => setExplaining(false)}>

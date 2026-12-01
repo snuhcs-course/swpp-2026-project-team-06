@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>농가 정보 화면 다시 그리기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 지금 화면 | 시안 A(추천) | 시안 B, 390×844. 휴대폰 안은 앱 토큰만. */
+:root { --bg:#EFEEEA; --panel:#fff; --ink:#111; --ink-2:#5E5D59; --rule:#DAD9D4; --good:#2F6B3A; --bad:#B42318;
+  --app-text:#111; --muted:#6B6B6B; --surface:#F5F5F3; --border:#E8E8E6; --accent:#C94F0C; --accent-p:#A8400A; --accent-soft:#FDECE2;
+  --font:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); padding:32px 16px 64px; word-break:keep-all; font-size:15px; line-height:22px; }
+.wrap { max-width:1360px; margin:0 auto; display:flex; flex-direction:column; gap:40px; }
+h1 { font-size:28px; line-height:36px; margin:0; letter-spacing:-.02em; } h2 { font-size:21px; margin:0; } h3 { font-size:16px; margin:0; } p { margin:0; }
+.lede { color:var(--ink-2); font-size:17px; line-height:26px; max-width:74ch; }
+.eyebrow { font-size:13px; font-weight:600; color:var(--ink-2); letter-spacing:.04em; }
+.grid { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+.grid li { background:var(--panel); border-radius:16px; padding:18px; display:flex; flex-direction:column; gap:6px; }
+.grid li p { color:var(--ink-2); font-size:14px; line-height:21px; }
+.frames { display:flex; flex-wrap:wrap; gap:28px; align-items:flex-start; }
+.col { width:390px; display:flex; flex-direction:column; gap:10px; }
+.tag { font-size:13px; font-weight:700; letter-spacing:.06em; display:inline-flex; gap:8px; align-items:center; }
+.tag i { width:10px; height:10px; border-radius:99px; display:inline-block; }
+.before i { background:var(--bad); } .after i { background:var(--good); }
+.cap { font-size:14px; line-height:21px; color:var(--ink-2); } .cap b { color:var(--ink); }
+img.shot { width:390px; border-radius:32px; border:1px solid var(--rule); display:block; }
+.panel { background:var(--panel); border-radius:16px; padding:22px; display:flex; flex-direction:column; gap:12px; }
+ol.q { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:12px; } ol.q p { color:var(--ink-2); }
+.rec { color:var(--good); font-weight:700; }
+
+/* phone */
+.phone { width:390px; height:844px; border-radius:32px; overflow:hidden; border:1px solid var(--rule); background:#fff; color:var(--app-text); position:relative; display:flex; flex-direction:column; font-size:16px; line-height:24px; }
+.scroll { flex:1; overflow:hidden; }
+.tabbar { height:64px; border-top:1px solid var(--border); display:grid; grid-template-columns:repeat(4,1fr); font-size:11px; color:var(--muted); text-align:center; padding-top:10px; flex:none; background:#fff; }
+.tabbar b { color:var(--accent); }
+.s14 { font-size:14px; line-height:21px; } .s12 { font-size:12px; line-height:18px; } .muted { color:var(--muted); }
+.btn { height:48px; border-radius:16px; display:flex; align-items:center; justify-content:center; gap:6px; font-weight:700; font-size:15px; }
+.btn.primary { background:var(--accent); color:#fff; } .btn.ghost { background:var(--surface); } .btn.line { border:1.5px solid #D6D4CE; }
+.ic { width:48px; height:48px; border-radius:16px; background:var(--surface); display:grid; place-items:center; font-size:18px; flex:none; }
+
+/* A */
+.hero { position:relative; height:250px; background:url(DEV-534/farmer.jpg) center/cover; }
+.hero::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,0) 45%,rgba(0,0,0,.7) 100%); }
+.hero .top { position:absolute; z-index:1; top:0; left:0; right:0; height:56px; display:flex; align-items:center; justify-content:space-between; padding:0 12px; color:#fff; font-size:22px; }
+.hero .top span { width:40px; height:40px; border-radius:99px; background:rgba(0,0,0,.28); display:grid; place-items:center; font-size:18px; }
+.hero .id { position:absolute; z-index:1; left:20px; right:20px; bottom:34px; color:#fff; }
+.hero .id b { font-size:26px; line-height:32px; display:block; letter-spacing:-.01em; }
+.stats { display:grid; grid-template-columns:1fr 1fr 1fr; margin:0 16px; background:#fff; border-radius:16px; box-shadow:0 2px 10px rgba(0,0,0,.08); transform:translateY(-22px); }
+.stats div { padding:12px 8px; text-align:center; } .stats div + div { border-left:1px solid var(--border); }
+.stats b { display:block; font-size:18px; line-height:24px; } .stats b.hot { color:var(--accent); }
+.sec { padding:0 16px; display:flex; flex-direction:column; gap:12px; }
+.sechead { display:flex; justify-content:space-between; align-items:baseline; }
+.sechead h4 { margin:0; font-size:17px; } .sechead span { font-size:14px; color:var(--muted); }
+.prods { display:flex; gap:12px; overflow:hidden; }
+.prod { width:150px; flex:none; display:flex; flex-direction:column; gap:6px; }
+.prod .ph { height:112px; border-radius:12px; background-size:cover; background-position:center; position:relative; }
+.prod .dd { position:absolute; left:8px; top:8px; background:var(--accent); color:#fff; font-size:11px; font-weight:700; border-radius:6px; padding:1px 6px; }
+.prod .so { position:absolute; inset:0; border-radius:12px; background:rgba(255,255,255,.55); display:grid; place-items:center; font-weight:700; font-size:13px; color:#333; }
+.prod b { font-size:15px; } .price { font-weight:800; font-size:15px; }
+.fan { background:var(--surface); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+.fan .t { display:flex; justify-content:space-between; align-items:flex-start; }
+.chip { font-size:12px; font-weight:700; color:var(--accent-p); background:var(--accent-soft); border-radius:99px; padding:2px 8px; white-space:nowrap; }
+.stamps { display:flex; justify-content:space-between; }
+.stamp { width:70px; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; }
+.stamp svg { display:block; } .stamp.off { color:var(--muted); } .stamp.off svg { filter:grayscale(1); opacity:.45; }
+.more { display:flex; justify-content:space-between; font-weight:700; font-size:15px; padding-top:10px; border-top:1px solid var(--border); }
+.foot { padding:8px 16px 24px; display:flex; gap:16px; font-size:13px; color:var(--muted); }
+.intro { background:var(--surface); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+.story { display:flex; gap:12px; align-items:center; padding-top:12px; border-top:1px solid var(--border); }
+.story .sph { width:48px; height:48px; border-radius:10px; background-size:cover; background-position:center; flex:none; }
+.closed { display:flex; gap:12px; align-items:center; padding:10px; border-radius:14px; background:var(--surface); }
+.closed .ph { width:52px; height:52px; border-radius:10px; background-size:cover; background-position:center; filter:grayscale(.6); opacity:.8; flex:none; }
+.new { outline:2px dashed var(--good); outline-offset:3px; border-radius:16px; }
+
+/* B */
+.bar { height:56px; display:flex; align-items:center; justify-content:space-between; padding:0 16px; font-weight:700; font-size:18px; flex:none; }
+.idrow { display:flex; gap:14px; align-items:center; padding:4px 16px 0; }
+.avatar { width:72px; height:72px; border-radius:99px; background:url(DEV-534/farmer.jpg) center/cover; flex:none; border:3px solid #fff; box-shadow:0 0 0 2px var(--accent-soft); }
+.meta { display:flex; flex-wrap:wrap; gap:6px; }
+.pill { font-size:12px; border-radius:99px; padding:2px 9px; background:var(--surface); color:#444; font-weight:600; }
+.pill.hot { background:var(--accent-soft); color:var(--accent-p); }
+.list { padding:0 16px; display:flex; flex-direction:column; }
+.li { display:flex; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); }
+.li .ph { width:64px; height:64px; border-radius:12px; background-size:cover; background-position:center; flex:none; }
+</style>
+<body><div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:10px">
+  <span class="eyebrow">농가 정보(SCR-03 하위, /farms/:farmId/info) · 디자인 제안 · 2026-12-02 · DEV-534 · 12/02 Zahra 승인: 시안 A(마감 상품은 맨 아래, 농가 소개 칸, 우리 밭 이야기 화면)</span>
+  <h1>농가 정보를 '버튼 목록'에서 '가게 앞'으로: 누구인지 → 무엇을 파는지 → 나와의 관계</h1>
+  <p class="lede">지금 화면은 온도 카드가 농가 이름보다 먼저 나오고, 작은 사진 아래 글줄이 떨어져 있고, 화면 절반이 같은 무게의 버튼 4개다. 파는 상품은 하나도 보이지 않는다. 데이터는 이미 다 있다(사진·지역·팬 수·소개·판매 상품·온도·팬 카드). 배치만 바꾼다.</p>
+</header>
+
+<section style="display:flex;flex-direction:column;gap:12px">
+  <h2>지금 화면의 문제</h2>
+  <ul class="grid">
+    <li><h3>1. 순서가 거꾸로</h3><p>'농가 온도'가 맨 위, 농가 이름은 그 아래. 처음 온 사람은 이 농가가 누구인지보다 숫자를 먼저 본다.</p></li>
+    <li><h3>2. 파는 게 안 보임</h3><p>판매 상품(products)을 받아 오지만 그리지 않는다. 소개를 읽고 사고 싶어도 소식방으로 돌아가 판매 품목 줄을 펼쳐야 한다.</p></li>
+    <li><h3>3. 버튼만 많음</h3><p>팔로잉·소식방으로·1:1 채팅·링크 공유·농가 신고가 세로로 나열. 주황 큰 버튼이 '소식방으로'인데, 대부분 소식방에서 들어왔다(뒤로와 같은 일).</p></li>
+    <li><h3>4. 사진이 작고 비어 보임</h3><p>64px 원 사진 + 큰 여백. 농부·밭 사진이 이 화면의 가장 좋은 재료인데 거의 안 보인다. 팬 수(팬 128명)도 이 화면엔 없다.</p></li>
+  </ul>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:12px">
+  <h2>화면</h2>
+  <div class="frames">
+    <div class="col">
+      <span class="tag before"><i></i>지금 (PR #931 팬 카드 포함)</span>
+      <img class="shot" src="DEV-534/before-farm-info.png" alt="지금 농가 정보 화면">
+      <p class="cap">아래로 소식방으로 · 1:1 채팅 · 농가 링크 공유 · 농가 신고가 이어진다.</p>
+    </div>
+
+    <!-- A -->
+    <div class="col">
+      <span class="tag after"><i></i>시안 A · 사진 머리 + 숫자 띠 <span class="rec">추천</span></span>
+      <div class="phone" role="img" aria-label="시안 A, 전체 스크롤" style="height:auto">
+        <div class="scroll">
+          <div class="hero"><div class="top"><span>‹</span><span>⤴</span></div>
+            <div class="id"><b>강씨네 귤밭</b><span class="s14">제주 서귀포</span></div></div>
+          <div class="stats new">
+            <div><b class="hot">36.8°C</b><span class="s12 muted">농가 온도 ›</span></div>
+            <div><b>128명</b><span class="s12 muted">팬</span></div>
+            <div><b>1개</b><span class="s12 muted">예약 중</span></div>
+          </div>
+          <div class="sec" style="margin-top:-8px">
+            <div style="display:flex;gap:8px"><div class="btn ghost" style="flex:1">✓ 팔로잉</div><div class="btn primary" style="flex:1">1:1 채팅</div><div class="ic" style="font-size:12px;font-weight:700">소식방</div></div>
+          </div>
+          <div class="sec new" style="margin-top:20px">
+            <div class="sechead"><h4>농가 소개</h4></div>
+            <div class="intro">
+              <p style="font-size:16px;line-height:25px">3대째 효돈 하우스 감귤. 밭 소식은 일주일에 두 번, 당도는 잴 때마다 올려요.</p>
+              <div class="story"><div class="sph" style="background-image:url(DEV-534/greenhouse.jpg)"></div><div style="flex:1"><b style="font-size:15px">우리 밭 이야기</b><div class="s12 muted">하우스 온도부터 수확까지, 농부님이 직접 쓴 글</div></div><span style="font-weight:700;color:var(--accent)">더 보기 ›</span></div>
+            </div>
+          </div>
+          <div class="sec new" style="margin-top:24px">
+            <div class="sechead"><h4>지금 예약할 수 있어요</h4><span>1개</span></div>
+            <div class="prods">
+              <div class="prod"><div class="ph" style="background-image:url(DEV-534/basket.jpg)"><span class="dd">D-3</span></div><b>하우스 감귤 5kg</b><span class="price">29,000원</span><span class="s12 muted">당도 12브릭스 · 38명 예약</span></div>
+            </div></div>
+          </div>
+          <div class="sec" style="margin-top:20px">
+            <div class="fan">
+              <div class="t"><div><div class="s12 muted">내 팬 카드</div><b style="font-size:18px">2번째 소중한 손님</b></div><span class="chip">★ 우리 팬</span></div>
+              <div class="stamps">
+                <div class="stamp"><svg width="52" height="52" viewBox="0 0 60 60"><circle cx="30" cy="30" r="29" fill="#FFF1DE"/><circle cx="30" cy="30" r="26" fill="none" stroke="#F0A040" stroke-width="2" stroke-dasharray="3 3"/><path d="M17 31h26l-3 14a3 3 0 0 1-3 2H23a3 3 0 0 1-3-2z" fill="#C98A4B"/><circle cx="23" cy="27" r="6" fill="#F28C28"/><circle cx="37" cy="27" r="6" fill="#F28C28"/><circle cx="30" cy="24" r="6.5" fill="#F7A33A"/><path d="M15 31h30" stroke="#8A5A2B" stroke-width="2.5" stroke-linecap="round"/></svg>첫 예약</div>
+                <div class="stamp"><svg width="52" height="52" viewBox="0 0 60 60"><circle cx="30" cy="30" r="29" fill="#FFF7D6"/><circle cx="30" cy="30" r="26" fill="none" stroke="#F0C040" stroke-width="2" stroke-dasharray="3 3"/><circle cx="44" cy="17" r="5" fill="#FFD23F"/><circle cx="29" cy="34" r="12" fill="#F28C28"/><circle cx="25" cy="32" r="1.6" fill="#3A2410"/><circle cx="32" cy="32" r="1.6" fill="#3A2410"/><path d="M29 22q4-6 9-4q-3 5-9 4z" fill="#4C8C3A"/></svg>얼리버드</div>
+                <div class="stamp off"><svg width="52" height="52" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="#fff" stroke="#C9C7C1" stroke-width="2" stroke-dasharray="4 4"/><rect x="16" y="14" width="26" height="32" rx="4" fill="#FFFDF7" stroke="#C98A4B" stroke-width="2"/><path d="M36 46l10-10" stroke="#F28C28" stroke-width="4.5" stroke-linecap="round"/></svg>첫 후기</div>
+                <div class="stamp off"><svg width="52" height="52" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="#fff" stroke="#C9C7C1" stroke-width="2" stroke-dasharray="4 4"/><path d="M30 46C14 36 12 24 20 19c5-3 10 0 10 5 0-5 5-8 10-5 8 5 6 17-10 27z" fill="#F28C28"/></svg>단골</div>
+              </div>
+              <div class="more">받은 쪽지 1장 <span>›</span></div>
+            </div>
+          </div>
+          <div class="sec new" style="margin-top:24px">
+            <div class="sechead"><h4>마감된 상품</h4><span>1개</span></div>
+            <div class="closed">
+              <div class="ph" style="background-image:url(DEV-534/tangerine-box.jpg)"></div>
+              <div style="flex:1"><b style="font-size:15px">레드향 3kg</b><div class="s12 muted">이번 판매 기간 마감 · 다음 기간 12월 10일부터</div></div>
+              <span class="s14 muted">36,000원~</span>
+            </div>
+          </div>
+          <div class="foot" style="margin-top:12px"><span>소식방으로</span><span>링크 공유</span><span>농가 신고</span></div>
+        </div>
+        <div class="tabbar"><b>발견</b><span>내 주문</span><span>채팅</span><span>내 정보</span></div>
+      </div>
+      <p class="cap"><b>사진이 머리</b>(밭·농부 사진 250px, 아래로 어둡게 겹쳐 이름·지역·한 줄 소개). 아래 <b>숫자 띠</b>: 농가 온도(누르면 지금의 설명 시트)·팬 수·판매 중 개수. 버튼은 한 줄: 팔로우 · 1:1 채팅(주황) · 소식방 아이콘. <b>농가 소개</b> 칸(제목, 소개 글, 농가가 쓴 상세 페이지가 있으면 '우리 밭 이야기 · 더 보기'로 전체 이야기 화면) 다음에 <b>지금 예약할 수 있는 상품만 가로 카드</b>(상품 상세로). 이번 기간 마감·품절·판매 종료 상품은 맨 아래 <b>마감된 상품</b> 목록(흐린 사진, 다음 기간 날짜가 있으면 함께, 눌러 상세로). 숫자 띠의 상품 수도 예약 중인 것만. 팬 카드는 상품 아래. 링크 공유·신고는 맨 아래 작은 글씨. 사진이 없는 농가는 크림색 바탕 + 귤 그림 머리.</p>
+    </div>
+
+    <!-- A-2: 우리 밭 이야기 -->
+    <div class="col">
+      <span class="tag after"><i></i>시안 A · '더 보기' → 우리 밭 이야기</span>
+      <div class="phone" role="img" aria-label="시안 A 우리 밭 이야기 화면">
+        <div class="bar"><span>‹ 우리 밭 이야기</span><span style="font-size:18px">⤴</span></div>
+        <div class="scroll" style="display:flex;flex-direction:column;gap:18px;padding:0 16px 24px">
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:36px;height:36px;border-radius:99px;background:url(DEV-534/farmer.jpg) center/cover"></div><div><b style="font-size:15px">강씨네 귤밭</b><div class="s12 muted">제주 서귀포 · 농부님이 직접 쓴 글</div></div></div>
+          <div style="height:200px;border-radius:16px;background:url(DEV-534/greenhouse.jpg) center/cover"></div>
+          <div style="display:flex;flex-direction:column;gap:6px"><b style="font-size:19px">3대째 지켜 온 효돈 하우스</b><p style="font-size:16px;line-height:26px;color:#333">할아버지가 심은 나무에서 아직도 귤을 땁니다. 하우스 안은 낮 25도, 밤 10도를 넘지 않게 맞춰 천천히 익혀요.</p></div>
+          <div style="height:170px;border-radius:16px;background:url(DEV-534/basket.jpg) center/cover"></div>
+          <div style="display:flex;flex-direction:column;gap:6px"><b style="font-size:19px">당도는 잴 때마다 올려요</b><p style="font-size:16px;line-height:26px;color:#333">수확 전 매주 같은 나무 열 그루의 당도를 재서 소식방에 올립니다. 12브릭스가 넘을 때부터 예약 상품을 보내요.</p></div>
+        </div>
+        <div class="tabbar"><b>발견</b><span>내 주문</span><span>채팅</span><span>내 정보</span></div>
+      </div>
+      <p class="cap">농가가 생산자 앱 '농가 상세 페이지 편집'에서 쓴 글(detailContent: 제목·본문 칸과 사진 칸)을 <b>상품 상세의 이야기와 같은 모양</b>(DetailStory)으로 보인다. 위에 농가 이름 한 줄, 맨 아래는 비움(상품·팔로우는 농가 정보에 있음). 뒤로는 농가 정보. 글이 없는 농가는 '더 보기' 줄이 없어 이 화면에 올 일이 없다. 예시 글은 시안용.</p>
+    </div>
+
+    <!-- B -->
+    <div class="col">
+      <span class="tag after"><i></i>시안 B · 프로필 줄 + 목록</span>
+      <div class="phone" role="img" aria-label="시안 B">
+        <div class="bar"><span>‹ 농가 정보</span><span style="font-size:18px">⤴</span></div>
+        <div class="scroll" style="display:flex;flex-direction:column;gap:16px">
+          <div class="idrow"><div class="avatar"></div><div style="display:flex;flex-direction:column;gap:6px"><b style="font-size:22px">강씨네 귤밭</b><div class="meta"><span class="pill">제주 서귀포</span><span class="pill">팬 128명</span><span class="pill hot">36.8°C ›</span></div></div></div>
+          <p class="s14" style="padding:0 16px;color:#333">3대째 효돈 하우스 감귤. 밭 소식은 일주일에 두 번, 당도는 잴 때마다 올려요.</p>
+          <div style="display:flex;gap:8px;padding:0 16px"><div class="btn ghost" style="flex:1">✓ 팔로잉</div><div class="btn primary" style="flex:1">1:1 채팅</div></div>
+          <div class="sec"><div class="fan" style="padding:14px"><div class="t"><b style="font-size:16px">2번째 소중한 손님</b><span class="chip">★ 우리 팬</span></div><div class="s14 muted">배지 2/4 · 받은 쪽지 1장 ›</div></div></div>
+          <div><div class="sec"><div class="sechead"><h4>판매 상품</h4><span>2개</span></div></div>
+            <div class="list new" style="margin:0 16px;padding:0">
+              <div class="li"><div class="ph" style="background-image:url(DEV-534/basket.jpg)"></div><div style="flex:1"><b>하우스 감귤 5kg</b><div class="s12 muted">당도 12브릭스 · D-3 · 38명 예약</div></div><span class="price">29,000원</span></div>
+              <div class="li"><div class="ph" style="background-image:url(DEV-534/tangerine-box.jpg)"></div><div style="flex:1"><b>레드향 3kg</b><div class="s12 muted">이번 기간 마감 · 다음 12.10</div></div><span class="price">36,000원</span></div>
+            </div></div>
+          <div class="foot"><span>소식방으로</span><span>농가 신고</span></div>
+        </div>
+        <div class="tabbar"><b>발견</b><span>내 주문</span><span>채팅</span><span>내 정보</span></div>
+      </div>
+      <p class="cap">지금 구조를 크게 안 바꾸는 안. 사진 72px + 이름 옆에 <b>지역·팬 수·온도 알약</b>. 버튼 두 개 한 줄. 팬 카드는 <b>한 줄로 접고</b>(누르면 배지·쪽지 시트). 상품은 <b>세로 목록</b>. 사진이 없는 농가도 덜 비어 보이고 작업이 작다. 대신 첫인상은 A보다 약하다.</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>두 안 공통</h2>
+  <ul class="cap" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+    <li>새 서버 API 없음: 농가(사진·지역·팬 수·소개·products)·온도·팬 카드 응답을 그대로 쓴다. 예약 가능 상품은 홈과 같은 마감 임박순(AC-07-3). 예약할 수 없는 상품(이번 기간 마감·품절·판매 일시 중지)은 가로 카드에 넣지 않고 맨 아래 '마감된 상품'으로 모은다(12/02 Zahra).</li>
+    <li>'소식방으로'는 큰 주황 버튼에서 내린다. 뒤로가 소식방이고(IA 4장), 링크로 바로 들어온 사람을 위해 머리/아래에 남긴다.</li>
+    <li>팔로우 전에는 팔로우가 주황(주 버튼), 1:1 채팅이 회색. 팔로잉이면 위 그림처럼 뒤바뀐다.</li>
+    <li>로그인 전에는 팬 카드 자리가 없다. 신고·공유는 그대로 동작, 위치만 옮긴다.</li>
+    <li>농가 상세 페이지(생산자 앱 '농가 상세 페이지 편집', detailContent)는 지금 소비자 앱 어디에도 안 보인다. '더 보기'로 여는 전체 이야기 화면(상품 상세와 같은 DetailStory)을 더한다. 스펙 1.5의 '긴 이야기는 상품 상세에만'을 바꾸는 결정이다.</li>
+    <li>바뀌는 문서: <code>docs/spec/ia.md</code> SCR-03 하위 줄, <code>docs/spec/storefront-1.5.md</code>(짧은 농가 정보 구성), wiki 요약, Figma v6.</li>
+  </ul>
+</section>
+
+<section class="panel">
+  <h2>확인 질문 (추천은 <span class="rec">초록</span>)</h2>
+  <ol class="q">
+    <li><h3>Q1. A와 B 중 어느 쪽?</h3><p><span class="rec">추천: A.</span> 이 화면의 가장 좋은 재료가 농부·밭 사진이고, '산지 직거래'의 첫인상을 만든다.</p></li>
+    <li><h3>Q2. 판매 상품을 여기에 보일까?</h3><p><span class="rec">추천: 보인다.</span> 소식방 판매 품목 줄과 겹치지만, 소개를 읽은 뒤 바로 살 길이 없다는 게 가장 큰 구멍이다.</p></li>
+    <li><h3>Q3. 농가를 누르면 여전히 소식방이 먼저 열려야 할까?</h3><p>지금 규칙(스펙 1.5)은 그대로 두고, 소식방 머리의 농가 이름·사진을 누르면 이 화면으로 오는 것을 더 잘 보이게(→ 화살표) 하는 것까지만. 순서를 바꾸려면 별도 결정.</p></li>
+    <li><h3>Q4. 이번 PR #931에 넣을까?</h3><p><span class="rec">추천: 아니오, 새 이슈·새 PR.</span> #931은 리뷰 직전이고 고위험이다. 이 화면은 디자인 변경만이라 따로 작게 낸다.</p></li>
+  </ol>
+</section>
+</div></body></html>
