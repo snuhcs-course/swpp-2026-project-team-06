@@ -177,6 +177,9 @@ PRD 4장 지표를 계산하는 데 필요한 이벤트다. 이벤트 속성에 
 | `farm_unfollowed` | 팔로우 끊기 성공(속성: farmId, via, DEV-492) | 팔로우 유지 |
 | `consumer_message_sent` | 소비자가 농가 1:1 대화(room=direct) 또는 소식방(room=news)에 메시지를 보낸 뒤(속성: farmId, room, contentKind=text·photo·sticker, aboutOrder. 글자는 보내지 않음, DEV-492) | 농가와의 대화, 채팅 이용 |
 | `post_reacted` | 소식에 반응(좋아요)을 누른 뒤(속성: farmId, DEV-492) | 소식 반응 |
+| `farmer_note_saved` | 생산자가 ★ 우리 팬 주문에 농부님의 쪽지를 저장한 뒤(속성: orderId, length=글자 수. 쪽지 글자는 보내지 않음, DEV-364) | 쪽지 사용 |
+| `farmer_note_deleted` | 생산자가 출하 전 쪽지를 지운 뒤(속성: orderId, DEV-364) | 쪽지 사용 |
+| `farmer_note_opened` | 소비자가 배송 완료 뒤 쪽지를 연 뒤(속성: orderId, farmId, DEV-364) | 쪽지 열람률 |
 | `app_error_shown` | 두 앱에서 화면 오류 안내(ScreenError)가 뜰 때 한 번(속성: area=주소 첫 칸 묶음, boundary=screen·root. 오류 내용은 `$exception`, DEV-492) | 오류 안내 비율 |
 | `$exception` | 잡히지 않은 JS 예외·Promise 거부(PostHog 오류 추적이 보냄, 웹·앱. 앱을 죽인 예외는 다음 실행 때 보냄. 메시지의 이메일·4자리 이상 숫자·URL 쿼리는 지우고 200자로 자름, DEV-496) | Crash report |
 | `$exception` (server) | 서버의 예상 못 한 오류(500)를 서버가 직접 보냄(`source=server`, distinct_id 고정 `server`). 속성: `$exception_list`(type, 정리한 메시지, 스택의 파일·함수·줄), `$exception_level=error`, 경로 템플릿 `route`(예: `/api/orders/{order_id}`, 쿼리 없음), `method`. 요청 본문·헤더·쿠키·쿼리 값·소스 줄·지역 변수는 보내지 않음. 메시지는 첫 줄만, SQLAlchemy `[SQL: …]`·`[parameters: …]` 앞까지 자른 뒤 앱과 같은 규칙으로 정리. `POSTHOG_PROJECT_API_KEY`가 비면 안 보냄(DEV-498) | Crash report |

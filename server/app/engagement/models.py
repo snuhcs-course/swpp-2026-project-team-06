@@ -15,6 +15,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
 
+# DEV-364 AC-FAN-2: ★ 우리 팬 = 지금 팔로우 중 + 손님 번호가 이 값 이하
+TOP_FAN_LIMIT = 10
+
 
 class FollowReceipt(Base):
     __tablename__ = "follow_receipts"

@@ -86,3 +86,42 @@ GET /api/engagement/achievements: Consumer 자기 레코드만. task id/title/de
 |수명주기|레거시 backfill·upgrade/downgrade·정리 preview/commit|실제 Follow 기준 순번, 기존 데이터 유지, preview rollback·허용한 정리만 commit|
 
 실행 결과: 전체 서버2191통과/1skip(신규44케이스), 전체Mock497통과/1skip(신규6그룹), 실제 브라우저18통과, CI선택22통과, 모든 타입·lint·마이그레이션 검사 통과. 구체적 명령은 tasks/DEV-465.md 및 PR에 기록했다.
+
+## 팬 카드·배지·농부님의 쪽지 — DEV-364
+
+2026-12-01 · Zahra 승인 [보드](../design/proposals/dev-364-fan-badges-note.html). 랭킹·포인트·시즌 TOP 10은 없다. 손님 번호는 AC-ENG-1의 FollowReceipt를 그대로 쓴다.
+
+## AC-FAN-1 팬 카드·배지
+- GET /api/engagement/farms/{farmId}/fan-card: Consumer 본인 것만. R-29에서 본인에게 공개인 농가만(숨긴 농가는 404). {farmId, fanNumber:int|null, following:boolean, topFan:boolean, badges:[{id,title,description,earned}], notes:[{orderId, productName, body, deliveredAt}]}.
+- fanNumber가 null(이 농가를 팔로우한 적 없음)이면 앱은 팬 카드를 그리지 않는다.
+- 배지 4개, 이 농가 주문만, 저장된 기록으로 매번 계산한다. 쓰기 API·로컬 저장·낙관적 표시 없음. 근거가 사라지면 다시 미획득.
+
+|id|이름|획득 조건|
+|---|---|---|
+|first_reservation|첫 예약|paid_at 있고 상태가 CANCELED·REFUNDED가 아닌 주문 ≥ 1|
+|early_bird|얼리버드|위 주문 중 stage_id가 그 상품 Stage 중 seq가 가장 작은 것(첫 판매 기간)인 주문 ≥ 1|
+|first_review|첫 후기|AC-ENG-3 유효 주문(COMPLETED·completed_at 있음·refunded_at 없음)에 본인 별점 ≥ 1|
+|regular|단골|COMPLETED·completed_at 있음·refunded_at 없음 주문 ≥ 2|
+
+- 농가 소개(SCR 농가 정보) '팔로잉' 아래 팬 카드: "내 팬 카드", "{N}번째 소중한 손님", topFan이면 "★ 우리 팬", 배지 4개(승인 A안 귤 스탬프 그림: 획득=크림 스탬프·점선 테두리, 미획득=회색 그림·점선 원, 순서 없음), notes가 있으면 "받은 쪽지 N장". 배지를 누르면 이름·조건 한 줄 시트. focus마다 서버 재조회, 계정 전환 이전 데이터 노출 금지, 로딩·오류·재시도 구분.
+- 배지는 내 정보 '나의 작은 발자국'(AC-ENG-4)에 넣지 않는다.
+
+## AC-FAN-2 ★ 우리 팬
+- topFan = 주문자가 지금 이 농가를 팔로우 중(Follow 행 있음)이고 FollowReceipt.fan_number ≤ 10. 언팔하면 사라지고, 다시 팔로우하면 같은 번호로 돌아온다.
+- 생산자 주문 목록·주문 응답(ProducerOrder)에 topFan:boolean, fanNumber:int|null(topFan일 때만, 아니면 null)을 더한다. 번호 11 이상과 팔로우 여부는 생산자에게 보내지 않는다.
+- 생산자 앱 배송 현황 카드: topFan이면 이름 옆 "★ 우리 팬 · {N}번째".
+
+## AC-FAN-3 농부님의 쪽지
+- 저장: 주문당 1개(order_id PK), 앞뒤 공백을 뺀 1~200자, 줄바꿈 허용. PUT /api/orders/{orderId}/farmer-note {body} → ProducerOrder, DELETE /api/orders/{orderId}/farmer-note → ProducerOrder. 그 농가 생산자만(남의 주문 404). 쓰기·고치기·지우기는 topFan 주문이고 상태가 PREPARING일 때만, 아니면 409. 출하 되돌리기(DEV-455)로 PREPARING이 되면 다시 고칠 수 있다.
+- ProducerOrder.farmerNote: string|null(생산자 본인 것).
+- 소비자 OrderView.farmerNote: null | {state:"SEALED"} | {state:"OPEN", body}. SHIPPED이면 SEALED(내용 없음), DELIVERED·COMPLETED이면 OPEN. PREPARING·CANCELED·REFUNDED이면 null. 본인 주문에서만.
+- 쪽지는 운영자 API, 다른 소비자, 소식방·채팅에 나오지 않는다. 서버는 내용을 걸러 내지 않고, 쓰기 시트에 "전화번호·계좌번호는 쓰지 말아 주세요"를 보인다.
+- 생산자 앱: topFan·PREPARING 카드에 "농부님의 쪽지 쓰기"(점선), 쓴 뒤 첫 줄과 "고치기". 시트: 제목 "{받는 사람} 님께 쪽지", 글자 수 n/200, "쪽지 저장", 쓴 쪽지가 있으면 "쪽지 지우기". 출하 뒤 카드에는 "쪽지 담김"만.
+- 소비자 앱 주문 상세: SEALED이면 "이번 박스엔 농부님의 마음이 담겨 있어요 / 도착하면 열어 볼 수 있어요", OPEN이면 "농부님의 쪽지가 도착했어요 · 쪽지 열기" → 시트("{농가명}에서 온 쪽지", 내용, "{농가명} · {N}번째 손님께"는 번호가 있을 때만, "농가에 답장하기"=기존 1:1 채팅 이동, "닫기").
+- 출하 알림(FEAT-18) 문구와 푸시는 바꾸지 않는다.
+- PostHog: farmer_note_saved {orderId, length}, farmer_note_deleted {orderId}, farmer_note_opened {orderId, farmId}. 내용은 보내지 않는다.
+
+## AC-FAN-4 테스트
+- pytest: 배지 4개 획득·미획득·취소/환불 반전, early_bird 경계(첫 Stage vs 둘째), topFan 9/10/11·언팔·재팔로우, 쪽지 0/1/200/201자·공백만·상태별 409·남의 주문 404·non-topFan 409·되돌리기 뒤 수정, OrderView 상태별 null/SEALED/OPEN, 다른 소비자·운영자 비노출.
+- scripts/test-*.mjs Mock 계약: 같은 규칙.
+- Playwright: 생산자 ★ 카드에서 쪽지 저장 → 출하 → 소비자 SEALED → 배송 완료 → 쪽지 열기, 팬 카드 배지.

@@ -263,7 +263,24 @@ export function order(d: DB, o: OrderRec): Order {
     address: o.address,
     addressDetail: o.addressDetail,
     actions: orderActions(o),
+    farmerNote: consumerFarmerNote(o),
   };
+}
+
+/** ★ 우리 팬(DEV-364 AC-FAN-2): 지금 팔로우 중 + 손님 번호 ≤ 10 → 번호, 아니면 null */
+export const TOP_FAN_LIMIT = 10;
+export function topFanNumber(d: DB, farmId: string, userId: string): number | null {
+  if (!d.follows.some((f) => f.userId === userId && f.farmId === farmId)) return null;
+  const receipt = (d.followReceipts ?? []).find((r) => r.userId === userId && r.farmId === farmId);
+  return receipt && receipt.fanNumber <= TOP_FAN_LIMIT ? receipt.fanNumber : null;
+}
+
+/** AC-FAN-3: 출하 뒤 있음만, 배송 완료·구매 확정 뒤 내용, 그 밖(환불 포함)은 없음 */
+export function consumerFarmerNote(o: OrderRec): Order["farmerNote"] {
+  if (!o.farmerNote || o.refundedAt) return null;
+  if (o.status === "SHIPPED") return { state: "SEALED" };
+  if (o.status === "DELIVERED" || o.status === "COMPLETED") return { state: "OPEN", body: o.farmerNote };
+  return null;
 }
 
 export function producerOrder(d: DB, o: OrderRec): ProducerOrder {
@@ -304,6 +321,10 @@ export function producerOrder(d: DB, o: OrderRec): ProducerOrder {
     postalCode: hide ? "" : o.postalCode,
     address: hide ? "" : o.address,
     addressDetail: hide ? "" : o.addressDetail,
+    ...((fan) => ({ topFan: fan !== null, fanNumber: fan }))(
+      p ? topFanNumber(d, p.farmId, o.consumerId) : null,
+    ),
+    farmerNote: o.farmerNote ?? null,
   };
 }
 

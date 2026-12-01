@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>팬 배지·농부님의 쪽지 DEV-364</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 레이아웃: 위에 문제·결정, 가운데 지금 화면 | 시안 390×844 프레임(소비자 3, 생산자 2), 아래에 규칙·흐름·문서 변경·질문.
+   휴대폰 프레임 안은 앱 토큰(packages/ui/src/tokens.ts)과 DEV-465 승인 화면 규칙(본문16·보조14·메타12, 16px 모서리)만 쓴다. */
+:root {
+  --bg: #EFEEEA; --panel: #FFFFFF; --ink: #111111; --ink-2: #5E5D59; --rule: #DAD9D4;
+  --mark: #C94F0C; --mark-ink: #FFFFFF; --bad: #B42318; --good: #2F6B3A;
+  --app-bg: #FFFFFF; --app-text: #111111; --app-muted: #6B6B6B; --app-surface: #F5F5F3; --app-border: #E8E8E6;
+  --app-accent: #C94F0C; --app-accent-pressed: #A8400A; --app-accent-soft: #FDECE2; --app-cream: #FFF4E8;
+  --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #171716; --panel: #22221F; --ink: #F1F0EC; --ink-2: #A9A7A0; --rule: #3A3935; --mark: #E2733A; --mark-ink: #1A0E07; --bad: #F08A7E; --good: #8CC79A; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { word-break: keep-all; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 22px; padding: 32px 16px 64px; }
+.wrap { max-width: 1380px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px; }
+h1 { font-size: 28px; line-height: 36px; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+h2 { font-size: 22px; line-height: 30px; margin: 0; }
+h3 { font-size: 17px; line-height: 25px; margin: 0; }
+p { margin: 0; }
+.eyebrow { font-size: 13px; letter-spacing: 0.04em; color: var(--ink-2); font-weight: 600; }
+.lede { max-width: 72ch; color: var(--ink-2); font-size: 17px; line-height: 26px; }
+.head { display: flex; flex-direction: column; gap: 12px; }
+code { font-family: ui-monospace, Menlo, monospace; font-size: 0.88em; background: var(--rule); padding: 1px 5px; border-radius: 4px; }
+.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.grid li { background: var(--panel); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px; }
+.grid li p { color: var(--ink-2); }
+.frames { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 12px; width: 390px; max-width: 100%; }
+.tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; }
+.tag i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.tag.before i { background: var(--bad); } .tag.after i { background: var(--good); }
+.cap { font-size: 14px; line-height: 21px; color: var(--ink-2); }
+.cap b { color: var(--ink); }
+img.shot { width: 390px; max-width: 100%; border-radius: 32px; border: 1px solid var(--rule); display: block; }
+.panel { background: var(--panel); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 12px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 21px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; }
+ol.q { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 14px; }
+ol.q li p { color: var(--ink-2); }
+.rec { color: var(--good); font-weight: 700; }
+
+/* ---------- 휴대폰 프레임 (앱 토큰만) ---------- */
+.phone { width: 390px; height: 844px; border-radius: 32px; overflow: hidden; position: relative; border: 1px solid var(--rule); background: var(--app-bg); color: var(--app-text); display: flex; flex-direction: column; font-size: 16px; line-height: 24px; color-scheme: light; }
+.bar { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 18px; font-weight: 700; flex: none; }
+.bar .back { font-size: 24px; font-weight: 400; width: 24px; }
+.body { flex: 1; overflow: hidden; padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 16px; }
+.muted { color: var(--app-muted); }
+.s14 { font-size: 14px; line-height: 21px; } .s12 { font-size: 12px; line-height: 18px; }
+.card { background: var(--app-surface); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.temp { display: flex; justify-content: space-between; align-items: center; }
+.temp b { color: var(--app-accent); font-size: 26px; }
+.meter { height: 5px; border-radius: 9px; background: var(--app-border); } .meter i { display: block; height: 100%; width: 37%; border-radius: 9px; background: var(--app-accent); }
+.btn { height: 48px; border-radius: 16px; display: grid; place-items: center; font-weight: 700; }
+.btn.primary { background: var(--app-accent); color: #fff; }
+.btn.ghost { background: var(--app-surface); }
+.btn.line { border: 1.5px solid var(--app-text); }
+.pill { height: 28px; border-radius: 999px; background: var(--app-surface); display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+.new { outline: 2px dashed var(--good); outline-offset: 4px; border-radius: 16px; }
+
+.fan { background: var(--app-cream); }
+.fan-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fan-no { font-size: 22px; line-height: 28px; font-weight: 800; letter-spacing: -0.01em; }
+.star { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--app-accent-soft); color: var(--app-accent-pressed); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.badges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.badge { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 12px; line-height: 16px; }
+.badge .dot { width: 52px; height: 52px; border-radius: 999px; display: grid; place-items: center; font-size: 22px; background: var(--app-accent); color: #fff; }
+.badge.off .dot { background: transparent; border: 2px dashed #C9C7C1; color: #B4B2AC; }
+.badge.off span { color: var(--app-muted); }
+.row-link { display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 4px; font-weight: 700; border-top: 1px solid rgba(0,0,0,.06); }
+
+.steps { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.steps div { border-top: 4px solid var(--app-text); padding-top: 8px; font-size: 12px; }
+.steps div.off { border-color: var(--app-border); color: var(--app-muted); }
+.item { display: flex; gap: 12px; align-items: center; }
+.thumb { width: 56px; height: 56px; border-radius: 12px; background: linear-gradient(135deg,#7C9A4A,#E39A3B); flex: none; }
+.note-teaser { background: var(--app-cream); border-radius: 16px; padding: 16px; display: flex; gap: 12px; align-items: center; }
+.env { width: 44px; height: 44px; border-radius: 12px; background: #fff; display: grid; place-items: center; font-size: 22px; flex: none; }
+.kv { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--app-border); font-size: 15px; }
+.kv span:first-child { color: var(--app-muted); }
+
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.42); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 24px 24px 0 0; padding: 12px 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+.grab { width: 40px; height: 4px; border-radius: 9px; background: var(--app-border); margin: 0 auto 4px; }
+.letter { background: var(--app-cream); border-radius: 16px; padding: 20px; font-size: 16px; line-height: 26px; }
+.letter .sign { margin-top: 12px; text-align: right; color: var(--app-muted); font-size: 14px; }
+.ta { border: 1.5px solid var(--app-text); border-radius: 12px; padding: 12px; min-height: 120px; font-size: 16px; line-height: 24px; }
+
+.p-tabs { display: flex; gap: 22px; padding: 0 16px; border-bottom: 1px solid var(--app-border); font-size: 15px; color: var(--app-muted); flex: none; }
+.p-tabs b { color: var(--app-text); border-bottom: 2px solid var(--app-text); padding-bottom: 10px; }
+.p-tabs b em { color: var(--app-accent); font-style: normal; }
+.p-tabs span { padding-bottom: 10px; }
+.p-body { background: var(--app-surface); flex: 1; padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.ocard { background: #fff; border-radius: 16px; overflow: hidden; }
+.ocard .in { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.ohead { display: flex; gap: 12px; align-items: flex-start; }
+.chk { width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid var(--app-border); flex: none; margin-top: 4px; }
+.status { margin-left: auto; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--app-accent-soft); color: var(--app-accent); font-size: 13px; font-weight: 700; display: grid; place-items: center; white-space: nowrap; }
+.track { background: var(--app-surface); border-radius: 12px; padding: 10px 12px; color: var(--app-muted); font-size: 14px; }
+.notebtn { border: 1.5px dashed var(--app-accent); color: var(--app-accent-pressed); border-radius: 12px; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 15px; }
+.notedone { background: var(--app-cream); border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 21px; display: flex; justify-content: space-between; gap: 8px; }
+.ofoot { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--app-border); }
+.ofoot div { height: 48px; display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+.ofoot div + div { border-left: 1px solid var(--app-border); }
+</style>
+<body>
+<div class="wrap">
+
+<header class="head">
+  <span class="eyebrow">DEV-364 · 디자인 제안 · 2026-12-01 · DEV-465(손님 번호·도전과제) 위에 얹음</span>
+  <h1>팬이 "이 농가의 몇 번째 손님"임을 모아 보고, 농부는 앞선 손님 10명에게 박스 속 쪽지를 남긴다</h1>
+  <p class="lede">지금은 팔로우와 손님 번호(환영 화면에서 한 번 보임)뿐이라 팬이라는 표시가 남지 않는다. 랭킹 없이 두 가지만 더한다: 농가 소개의 <b>팬 카드</b>(번호 + 배지 4개)와, 생산자가 배송 대기 주문에 붙이는 <b>농부님의 쪽지</b>. 새 화면은 쪽지 열기 시트 하나뿐이다.</p>
+</header>
+
+<section class="head">
+  <h2>정해진 것 (12/01 Zahra)</h2>
+  <ul class="grid">
+    <li><h3>랭킹은 만들지 않는다</h3><p>시즌 포인트·상위 10명 목록·시즌 TOP 10 배지는 뺀다.</p></li>
+    <li><h3>새 번호 체계를 만들지 않는다</h3><p>DEV-465의 손님 번호(첫 팔로우 순서, 언팔해도 유지)와 별점 기록을 그대로 쓴다.</p></li>
+    <li><h3>★ 우리 팬 = 손님 번호 10 이하</h3><p>농부가 고르지 않는다. 서버가 규칙으로 표시하고, 쪽지는 ★ 주문에만 쓸 수 있다.</p></li>
+  </ul>
+</section>
+
+<section class="head">
+  <h2>화면 1 · 소비자 · 농가 소개의 팬 카드</h2>
+  <div class="frames">
+    <div class="col">
+      <span class="tag before"><i></i>지금</span>
+      <img class="shot" src="DEV-364/before-consumer-farm-info.png" alt="지금 농가 소개 화면: 농가 온도, 프로필, 팔로잉, 소식방으로, 1:1 채팅">
+      <p class="cap">팔로우 중이라는 것만 보인다. 환영 화면의 "7번째 소중한 손님"은 다시 볼 곳이 없다.</p>
+    </div>
+    <div class="col">
+      <span class="tag after"><i></i>시안</span>
+      <div class="phone" role="img" aria-label="시안: 팔로잉 버튼 아래 팬 카드">
+        <div class="bar"><span class="back">‹</span>농가 정보</div>
+        <div class="body">
+          <div class="card"><div class="temp"><div><b style="font-size:16px;color:var(--app-text)">농가 온도</b><div class="s14 muted">함께 쌓아 가는 따뜻한 관계</div></div><b>36.6°C</b></div><div class="meter"><i></i></div></div>
+          <div style="display:flex;gap:12px;align-items:center"><div class="thumb" style="border-radius:999px;width:56px;height:56px"></div><div><b style="font-size:22px">강씨네 귤밭</b><div class="s14 muted">제주 서귀포</div></div></div>
+          <div class="pill">✓ 팔로잉</div>
+          <div class="card fan new">
+            <div class="fan-top"><div><div class="s12 muted">내 팬 카드</div><div class="fan-no">7번째 소중한 손님</div></div><span class="star">★ 우리 팬</span></div>
+            <div class="badges">
+              <div class="badge"><div class="dot">🧺</div><span>첫 예약</span></div>
+              <div class="badge"><div class="dot">🐣</div><span>얼리버드</span></div>
+              <div class="badge off"><div class="dot">✎</div><span>첫 후기</span></div>
+              <div class="badge off"><div class="dot">♥</div><span>단골</span></div>
+            </div>
+            <div class="row-link">받은 쪽지 1장 <span>›</span></div>
+          </div>
+          <div class="btn primary">소식방으로</div>
+          <div class="btn ghost">1:1 채팅</div>
+        </div>
+      </div>
+      <p class="cap"><b>팬 카드</b>는 손님 번호가 있는 사람에게만 보인다(팔로우한 적 없으면 카드 없음). 배지는 DEV-465 도전과제처럼 채운 원/점선 원, 순서 강요 없음. 시안의 그림 글자는 자리표시이고 실제로는 <code>packages/ui</code> Icon을 쓴다. 배지를 누르면 얻는 방법 한 줄 시트. ★는 번호 10 이하일 때만.</p>
+    </div>
+  </div>
+</section>
+
+<section class="head">
+  <h2>화면 2 · 생산자 · 배송 대기 카드의 ★와 쪽지 쓰기</h2>
+  <div class="frames">
+    <div class="col">
+      <span class="tag before"><i></i>지금</span>
+      <img class="shot" src="DEV-364/before-producer-ship-preparing.png" alt="지금 배송 현황 배송 대기 탭: 주문 카드 목록">
+      <p class="cap">누가 오래된 팬인지 알 수 없다.</p>
+    </div>
+    <div class="col">
+      <span class="tag after"><i></i>시안 · 카드</span>
+      <div class="phone" role="img" aria-label="시안: ★ 우리 팬 주문 카드에 쪽지 쓰기 버튼">
+        <div class="bar"><span class="back">‹</span>배송 현황</div>
+        <div class="p-tabs"><span>전체 42</span><span>입금 대기 0</span><b>배송 대기 <em>37</em></b><span>출하 3</span></div>
+        <div class="p-body">
+          <div class="s14 muted">★ 우리 팬 주문 2건 · 쪽지는 선택이에요</div>
+          <div class="ocard new"><div class="in">
+            <div class="ohead"><div class="chk"></div><div><b style="font-size:18px">김민지</b> <span class="star">★ 우리 팬 · 7번째</span><div class="s14 muted">FC-1201-0042 · 12.01 09:12</div></div><div class="status">배송 대기</div></div>
+            <div class="item"><div class="thumb"></div><div style="flex:1"><b>하우스 감귤</b><div class="s14 muted">5kg × 1</div></div><b>29,000원</b></div>
+            <div class="notebtn">✉ 농부님의 쪽지 쓰기</div>
+          </div><div class="ofoot"><div>주문 상세 ⌄</div><div>송장 입력</div></div></div>
+          <div class="ocard"><div class="in">
+            <div class="ohead"><div class="chk"></div><div><b style="font-size:18px">안태민</b> <span class="star">★ 우리 팬 · 2번째</span><div class="s14 muted">FC-1007-0036 · 10.07 13:58</div></div><div class="status">배송 대기</div></div>
+            <div class="notedone"><span>"올해 첫 수확이라 제일 단 걸로 골라 담았어요. 맛있게…"</span><b style="white-space:nowrap">고치기</b></div>
+          </div></div>
+        </div>
+      </div>
+      <p class="cap">★ 주문에만 점선 <b>쪽지 쓰기</b> 버튼. 쓴 뒤에는 첫 줄과 <b>고치기</b>. ★가 아닌 주문 카드는 지금과 같다. 쪽지는 출하 처리 전까지만 쓰고 고칠 수 있다.</p>
+    </div>
+    <div class="col">
+      <span class="tag after"><i></i>시안 · 쪽지 시트</span>
+      <div class="phone" role="img" aria-label="시안: 쪽지 쓰기 시트">
+        <div class="bar"><span class="back">‹</span>배송 현황</div>
+        <div class="p-body"></div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <b style="font-size:20px">김민지 님께 쪽지</b>
+          <p class="s14 muted">7번째 손님이에요. 박스가 도착하면 김민지 님만 열어 볼 수 있어요.</p>
+          <div class="ta">올해 첫 수확이라 제일 단 걸로 골라 담았어요. 맛있게 드시고 소식방에서 또 만나요!</div>
+          <div class="s12 muted" style="display:flex;justify-content:space-between"><span>전화번호·계좌번호는 쓰지 말아 주세요</span><span>52/200</span></div>
+          <div class="btn primary">쪽지 저장</div>
+          <div class="btn" style="color:var(--app-muted)">쪽지 지우기</div>
+        </div>
+      </div>
+      <p class="cap">1~200자, 줄바꿈 허용. 저장은 주문당 1개(덮어쓰기). 지우기는 출하 전까지만. 출하 처리 뒤 카드에는 "쪽지 담김" 표시만 남는다.</p>
+    </div>
+  </div>
+</section>
+
+<section class="head">
+  <h2>화면 3 · 소비자 · 주문 상세의 쪽지 예고와 열기</h2>
+  <div class="frames">
+    <div class="col">
+      <span class="tag before"><i></i>지금 (배송 완료)</span>
+      <img class="shot" src="DEV-364/before-consumer-order-delivered.png" alt="지금 주문 상세 배송 완료 화면">
+      <p class="cap">배송 대기 화면은 <a href="DEV-364/before-consumer-order-preparing.png">별도 캡처</a>.</p>
+    </div>
+    <div class="col">
+      <span class="tag after"><i></i>시안 · 배송 중</span>
+      <div class="phone" role="img" aria-label="시안: 배송 중 주문 상세에 잠긴 쪽지 예고">
+        <div class="bar"><span class="back">‹</span>주문 상세</div>
+        <div class="body">
+          <div class="s14 muted">FC-1201-0042 · 12월 1일 예약</div>
+          <b style="font-size:24px">배송 중</b>
+          <div class="steps"><div>배송 대기</div><div>배송 중</div><div class="off">배송 완료</div></div>
+          <div class="note-teaser new"><div class="env">✉</div><div><b>이번 박스엔 농부님의 마음이 담겨 있어요</b><div class="s14 muted">도착하면 열어 볼 수 있어요</div></div></div>
+          <div class="item"><div class="thumb"></div><div><b>하우스 감귤 5kg × 1</b><div class="s14 muted">강씨네 귤밭 · 예약가 29,000원</div></div></div>
+          <div><div class="kv"><span>합계</span><b>29,000원</b></div><div class="kv"><span>받는 사람</span><span>김민지</span></div></div>
+        </div>
+      </div>
+      <p class="cap">쪽지 내용은 숨긴다. 쪽지가 없는 주문은 지금과 같다.</p>
+    </div>
+    <div class="col">
+      <span class="tag after"><i></i>시안 · 배송 완료 → 쪽지 열기</span>
+      <div class="phone" role="img" aria-label="시안: 배송 완료 뒤 쪽지 열기 시트">
+        <div class="bar"><span class="back">‹</span>주문 상세</div>
+        <div class="body">
+          <b style="font-size:24px">배송 완료</b>
+          <div class="note-teaser"><div class="env">✉</div><div style="flex:1"><b>농부님의 쪽지가 도착했어요</b></div><b style="color:var(--app-accent)">쪽지 열기</b></div>
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <b style="font-size:20px">강씨네 귤밭에서 온 쪽지</b>
+          <div class="letter">올해 첫 수확이라 제일 단 걸로 골라 담았어요. 맛있게 드시고 소식방에서 또 만나요!<div class="sign">강씨네 귤밭 · 7번째 손님께</div></div>
+          <div class="btn ghost">농가에 답장하기</div>
+          <div class="btn" style="color:var(--app-muted)">닫기</div>
+        </div>
+      </div>
+      <p class="cap">배송 완료(DELIVERED) 또는 구매 확정 뒤에 열린다. 다시 보기: 주문 상세, 팬 카드 "받은 쪽지". <b>답장하기</b>는 기존 1:1 채팅으로 이동만 한다(새 답장 기능 없음).</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>배지 4개 (이 농가 기준, 저장된 기록으로 매번 계산)</h2>
+  <table>
+    <tr><th>배지</th><th>얻는 조건</th><th>근거 데이터</th><th>빠지는 경우</th></tr>
+    <tr><td>🧺 첫 예약</td><td>이 농가 주문 1건 이상 입금 확인</td><td>Order.paid_at</td><td>그 주문이 취소·환불되면</td></tr>
+    <tr><td>🐣 얼리버드</td><td>상품의 첫 판매 기간 가격으로 입금 확인된 주문</td><td>Order.stage_id = 그 상품의 가장 이른 Stage</td><td>취소·환불</td></tr>
+    <tr><td>✎ 첫 후기</td><td>이 농가 완료 주문에 별점 1개 이상</td><td>DEV-465 별점(AC-ENG-3)</td><td>환불</td></tr>
+    <tr><td>♥ 단골</td><td>이 농가 구매 확정 주문 2건 이상</td><td>COMPLETED·환불 없음</td><td>환불로 2건 미만</td></tr>
+  </table>
+  <p class="cap">뺀 것: <b>함께 기다림</b>(모든 주문이 선주문이라 첫 예약과 같은 사람이 받음), <b>2시즌 단골</b>(베타 12/7~ 동안 받을 사람이 없어 '단골'로 대신), <b>시즌 TOP 10</b>(랭킹 없음). 배지 쓰기 API·로컬 저장 없음(DEV-465와 같은 원칙).</p>
+</section>
+
+<section class="panel">
+  <h2>규칙</h2>
+  <table>
+    <tr><th>항목</th><th>규칙</th></tr>
+    <tr><td>★ 우리 팬</td><td>주문자의 이 농가 손님 번호 ≤ 10. 생산자 주문 목록 응답에 <code>fanNumber</code>(≤10일 때만)·<code>topFan</code>을 더한다. 번호 11 이상은 생산자에게 보내지 않는다.</td></tr>
+    <tr><td>쪽지 저장</td><td>주문당 1개, trim 1~200자. ★ 주문이고 상태가 배송 대기(PREPARING)일 때만 쓰기·고치기·지우기. 출하 처리 뒤 잠김. <code>server/app/orders/**</code> → <b>고위험</b>.</td></tr>
+    <tr><td>쪽지 공개</td><td>그 주문의 소비자 본인과 그 농가 생산자만. 소비자에게는 SHIPPED에 "있음"만, DELIVERED·COMPLETED에 내용. 운영자 API·다른 소비자·소식방에 노출하지 않는다.</td></tr>
+    <tr><td>환불·취소</td><td>출하 전 취소되면 쪽지도 보이지 않는다(데이터는 주문과 함께 남김).</td></tr>
+    <tr><td>개인정보</td><td>시트 안내로 전화번호·계좌번호를 쓰지 않게 한다. 서버는 내용을 걸러 내지 않는다(주문 메모와 같은 수준).</td></tr>
+    <tr><td>분석</td><td>PostHog: <code>farmer_note_saved</code>(길이만), <code>farmer_note_opened</code>. 내용은 보내지 않는다.</td></tr>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>문서 변경 (개발 PR에서 함께)</h2>
+  <ul class="cap" style="margin:0;padding-left:18px">
+    <li><code>docs/spec/customer-engagement.md</code>에 새 절 <b>AC-FAN-1 팬 카드·배지</b>, <b>AC-FAN-2 ★ 우리 팬</b>, <b>AC-FAN-3 농부님의 쪽지</b>. FEAT-10·FEAT-17에 한 줄씩 링크.</li>
+    <li><code>docs/wiki/Customer-Engagement.md</code> 영문 요약.</li>
+    <li>Figma v6 '현재 시안' 소비자(농가 정보·주문 상세)·생산자(배송 현황)에 반영, 못 하면 후속 이슈.</li>
+  </ul>
+</section>
+
+<section class="panel">
+  <h2>확인 질문 (추천은 <span class="rec">초록</span>)</h2>
+  <ol class="q">
+    <li><h3>Q1. 언팔한 손님 번호 10 이하도 ★인가요?</h3><p><span class="rec">추천: 지금 팔로우 중일 때만 ★.</span> 번호는 언팔해도 남지만, 떠난 사람에게 "우리 팬"은 어색하다. 다시 팔로우하면 같은 번호로 ★가 돌아온다.</p></li>
+    <li><h3>Q2. 쪽지는 언제 열리나요?</h3><p><span class="rec">추천: 배송 완료 뒤.</span> 대안은 출하 즉시(언박싱 느낌이 줄어든다).</p></li>
+    <li><h3>Q3. 출하 알림(FEAT-18)에 "농부님의 마음" 예고를 넣나요?</h3><p><span class="rec">추천: 이번엔 넣지 않고 주문 상세에서만.</span> 알림 문구까지 바꾸면 알림 템플릿·테스트가 늘어난다. 12/4 일정 때문에 범위를 작게.</p></li>
+    <li><h3>Q4. 배지를 내 정보 '나의 작은 발자국'(DEV-465)에도 모으나요?</h3><p><span class="rec">추천: 농가 소개 팬 카드에만.</span> 도전과제 5개는 앱 전체 기준, 배지는 농가별이라 섞으면 헷갈린다.</p></li>
+  </ol>
+</section>
+
+</div>
+</body>
+</html>
