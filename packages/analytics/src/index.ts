@@ -1,5 +1,7 @@
 // 공개 API. 전송 구현은 플랫폼별 파일: client.ts(웹, posthog-js) · client.native.ts(iOS·Android, posthog-react-native, DEV-33)
+// 오류·ANR 수집: crash.ts(웹, 아무것도 안 함) · crash.native.ts(iOS·Android, @sentry/react-native, DEV-497)
 export { track, useAnalytics } from "./client";
+export { startCrashReporting } from "./crash";
 export {
   PRIVATE_PATHS,
   PRODUCTION_HOSTS,
@@ -7,6 +9,7 @@ export {
   isPrivatePath,
   parseHosts,
   privateArea,
+  errorArea,
   type AppEventName,
   type AppEvents,
   type AppName,
@@ -19,4 +22,9 @@ export {
   type ReasonKind,
   type ReplyKind,
   type RequestKind,
+  type FarmVia,
+  type ContentKind,
+  type MessageRoom,
+  type ErrorArea,
+  type ErrorBoundaryKind,
 } from "./privacy";

@@ -27,7 +27,7 @@ for (const [app, { id, scheme, host }] of Object.entries(APPS)) {
     assert.ok(expo.ios.associatedDomains.includes(`applinks:${host}`));
     assert.equal(expo.web.output, "single", "웹 출력은 그대로 SPA");
     const names = expo.plugins.map((p) => (Array.isArray(p) ? p[0] : p));
-    for (const p of ["expo-router", "expo-secure-store", "expo-web-browser", "expo-image-picker"])
+    for (const p of ["expo-router", "expo-secure-store", "expo-web-browser", "expo-image-picker", "@sentry/react-native"])
       assert.ok(names.includes(p), `plugin ${p}`);
     // eas init·eas update:configure가 쓴 값(2026-10-23, 계정 snu-omm). 서로 같아야 한다
     const projectId = expo.extra?.eas?.projectId;
@@ -81,6 +81,12 @@ for (const [app, { id, scheme, host }] of Object.entries(APPS)) {
       assert.equal(b.env.EXPO_PUBLIC_CONSUMER_URL, "https://farmclub.kr");
       assert.equal(b.env.EXPO_PUBLIC_PRODUCER_URL, "https://farm.farmclub.kr");
       for (const v of Object.values(b.env)) assert.ok(!/phc_|EXPO_TOKEN|secret/i.test(v), "비밀값 없음");
+    }
+    // DEV-497: Sentry 소스맵·디버그 심볼 자동 업로드 끔(SENTRY_AUTH_TOKEN 없이 빌드가 성공하게). internal은 preview를 이어받는다
+    for (const profile of ["preview", "production"]) {
+      assert.equal(eas.build[profile].env.SENTRY_DISABLE_AUTO_UPLOAD, "true", `${profile}: SENTRY_DISABLE_AUTO_UPLOAD`);
+      for (const key of Object.keys(eas.build[profile].env))
+        assert.ok(!/^(EXPO_PUBLIC_)?SENTRY_(DSN|AUTH_TOKEN)$/.test(key), `${profile}: ${key}는 EAS 환경 변수로만 둔다`);
     }
     assert.ok(eas.submit.preview && eas.submit.production);
     // 내부 테스트(I2): Expo 무료 계정만으로 Android APK·iOS 시뮬레이터 빌드
@@ -208,6 +214,7 @@ test("네이티브 쌍이 있는 파일은 같은 이름을 내보낸다(양방�
     ["packages/api/src/storage.ts", "packages/api/src/storage.native.ts"],
     ["packages/api/src/objectUrl.ts", "packages/api/src/objectUrl.native.ts"],
     ["packages/analytics/src/client.ts", "packages/analytics/src/client.native.ts"],
+    ["packages/analytics/src/crash.ts", "packages/analytics/src/crash.native.ts"],
     ["packages/ui/src/pickPhoto.ts", "packages/ui/src/pickPhoto.native.ts"],
     ["apps/consumer/src/lib/kakaoAuth.ts", "apps/consumer/src/lib/kakaoAuth.native.ts"],
     ["apps/producer/src/lib/kakaoAuth.ts", "apps/producer/src/lib/kakaoAuth.native.ts"],
@@ -232,3 +239,22 @@ test("AC-01-34 폐기한 평가용 로그인 플래그가 EAS 빌드 프로필�
     assert.doesNotMatch(read(wf), /EXPO_PUBLIC_EVALUATOR_LOGIN/, wf);
   }
 });
+
+// DEV-497: Sentry(@sentry/react-native)는 네이티브 전용이다. 웹 번들에 들어가지 않게 *.native.ts에서만 불러오고,
+// 두 앱과 packages/analytics가 같은 버전을 쓰며(Expo SDK 권장 버전, npx expo install), DSN은 레포에 쓰지 않는다.
+test("DEV-497 Sentry는 네이티브 파일에서만 불러오고, 버전이 같고, DSN·토큰이 레포에 없다", () => {
+  const all = [...NATIVE_SRC.flatMap(files), "apps/consumer/src/app/_layout.tsx"].map((f) => [f, read(f)]);
+  const importers = all.filter(([, c]) => /(?:from\s+|require\(\s*|import\(\s*)["']@sentry\//.test(c)).map(([f]) => f);
+  assert.deepEqual(importers, ["packages/analytics/src/crash.native.ts"]);
+  const version = json("packages/analytics/package.json").dependencies["@sentry/react-native"];
+  assert.match(version, /^~\d+\.\d+\.\d+$/);
+  for (const app of Object.keys(APPS)) {
+    assert.equal(json(`apps/${app}/package.json`).dependencies["@sentry/react-native"], version, `${app} package.json`);
+    // 앱 루트가 화면을 그리기 전에 켠다(웹·DSN 없는 빌드에서는 아무것도 하지 않음)
+    assert.match(read(`apps/${app}/src/app/_layout.tsx`), new RegExp(`startCrashReporting\\("${app}"\\)`));
+    for (const f of [`apps/${app}/app.json`, `apps/${app}/eas.json`, `apps/${app}/app.config.js`])
+      assert.doesNotMatch(read(f), /ingest\.(?:[a-z]+\.)?sentry\.io|sntrys_|SENTRY_AUTH_TOKEN"\s*:/, `${f}에 DSN·토큰 없음`);
+  }
+  for (const [f, c] of all) assert.doesNotMatch(c, /https:\/\/[0-9a-f]+@[^"'\s]*sentry\.io/, `${f}에 DSN 없음`);
+});
+
