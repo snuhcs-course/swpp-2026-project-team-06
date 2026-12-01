@@ -4,38 +4,64 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-import { WELCOME_SEEN, shouldShowWelcome } from "../apps/consumer/src/lib/welcomeRule.ts";
+import {
+  WELCOME_BROWSED,
+  WELCOME_TEST_SKIP,
+  shouldShowWelcome,
+} from "../apps/consumer/src/lib/welcomeRule.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const read = (p) => readFileSync(path.join(root, p), "utf8");
 
-test("AC_01_39 first visit without a token and without the seen mark shows the welcome screen", () => {
-  assert.equal(shouldShowWelcome(false, null), true);
+test("AC_01_39 logged out and not browsing yet this visit → welcome (every fresh open, PM 12/01)", () => {
+  assert.equal(shouldShowWelcome(false, false), true);
 });
 
-test("AC_01_39 browsing once (seen mark) or being logged in skips the welcome screen", () => {
-  assert.equal(shouldShowWelcome(false, "1"), false);
-  assert.equal(shouldShowWelcome(true, null), false);
-  assert.equal(shouldShowWelcome(true, "1"), false);
-  assert.equal(WELCOME_SEEN, "welcome-seen");
+test("AC_01_39 browsing chosen this visit, or logged in → no welcome", () => {
+  assert.equal(shouldShowWelcome(false, true), false);
+  assert.equal(shouldShowWelcome(true, false), false);
+  assert.equal(shouldShowWelcome(true, true), false);
+});
+
+test("AC_01_39 browsing is remembered per visit (sessionStorage / this run), not on the device", () => {
+  const src = read("apps/consumer/src/lib/welcome.ts");
+  assert.equal(WELCOME_BROWSED, "welcome-browsed");
+  assert.match(src, /sessionStorage/);
+  // 기기에 남는 저장소(localStorage·SecureStore)에 둘러보기를 쓰지 않는다
+  assert.doesNotMatch(src, /writeStore\(/);
+});
+
+test("AC_01_39 the e2e skip mark is read only in development builds or Mock, never in release", () => {
+  const src = read("apps/consumer/src/lib/welcome.ts");
+  assert.match(src, /\(__DEV__ \|\| isMock\) && readStore\(WELCOME_TEST_SKIP\) === "1"/);
+  assert.equal(WELCOME_TEST_SKIP, "test-skip-welcome");
+  assert.match(read("playwright.config.ts"), /test-skip-welcome/);
 });
 
 test("AC_01_39 only home (/) redirects; the welcome route sits outside the tabs so the tab bar is hidden", () => {
   const home = read("apps/consumer/src/app/(tabs)/index.tsx");
   assert.match(home, /needsWelcome/);
   assert.match(home, /<Redirect href="\/welcome" \/>/);
-  // 탭 밖(루트 스택) 화면
   assert.doesNotThrow(() => read("apps/consumer/src/app/welcome.tsx"));
   assert.throws(() => read("apps/consumer/src/app/(tabs)/welcome.tsx"));
 });
 
-test("AC_01_40 logout (and withdrawal, which calls logout) goes to the welcome screen", () => {
+test("AC_01_40 logout (and withdrawal, which calls logout) clears this visit's browsing and goes to welcome", () => {
   const session = read("apps/consumer/src/lib/session.tsx");
   const logout = session.slice(session.indexOf("const logout = useCallback"), session.indexOf("useAnalytics("));
-  assert.match(logout, /router\.replace\("\/welcome"\)/);
+  assert.match(logout, /clearBrowsed\(\);[\s\S]*?router\.dismissAll\(\);\s*router\.replace\("\/welcome"\)/);
   assert.doesNotMatch(logout, /router\.replace\("\/"\)/);
-  // 한 번 로그인하면 기억해 나중에 로그인이 풀려도 홈에서 환영으로 튕기지 않는다
-  assert.match(session, /markWelcomeSeen\(\)/);
+});
+
+test("AC_01_40 a token that was already expired at launch sends home to welcome; a forced sign-out mid-use still opens login", () => {
+  const session = read("apps/consumer/src/lib/session.tsx");
+  assert.match(session, /reason: "signedout"/);
+  assert.match(session, /here\.current === "\/" && needsWelcome\(\)\) \{[\s\S]*?router\.replace\("\/welcome"\)/);
+});
+
+test("AC_01_40 closing the login opened by a forced sign-out goes to welcome, other closes go back", () => {
+  const login = read("apps/consumer/src/app/login.tsx");
+  assert.match(login, /if \(reason === "signedout"\) \{\s*if \(router\.canDismiss\(\)\) router\.dismissAll\(\);\s*router\.replace\("\/welcome"\);\s*\} else if \(router\.canGoBack\(\)\) router\.back\(\);/);
 });
 
 test("AC_01_40 the welcome screen and the login screen start Kakao through the same function", () => {

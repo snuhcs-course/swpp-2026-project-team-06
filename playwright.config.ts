@@ -13,16 +13,17 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const quarantinedTitles = (quarantine.tests ?? []).map((t) => escape(t.title));
 
 // DEV-525: 소비자 앱은 로그인하지 않은 첫 방문에 홈 대신 환영 화면(/welcome)을 연다. 기존 스펙은 홈에서 시작하므로
-// 모든 컨텍스트(직접 만든 browser.newContext 포함)에 ‘환영 화면 봄’ 표시를 미리 넣는다. 환영 화면 스펙(welcome.spec.ts)만 비운다.
+// 모든 컨텍스트(직접 만든 browser.newContext 포함)에 e2e 전용 건너뛰기 표시를 미리 넣는다(앱은 개발 빌드·Mock에서만 읽음).
+// 환영 화면 스펙(welcome.spec.ts)만 비운다.
 const consumerOrigin = new URL(process.env.FARMCLUB_CONSUMER_URL ?? "http://localhost:8081").origin;
-export const welcomeSeenState = {
+export const welcomeSkipState = {
   cookies: [],
   origins: [
     {
       origin: consumerOrigin,
       // 실서버(farmclub-consumer)와 공유 Mock(farmclub-consumer-shared-v1) 이름공간 둘 다
       localStorage: ["farmclub-consumer", "farmclub-consumer-shared-v1"].map((ns) => ({
-        name: `${ns}:welcome-seen`,
+        name: `${ns}:test-skip-welcome`,
         value: "1",
       })),
     },
@@ -50,6 +51,6 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
-    storageState: welcomeSeenState,
+    storageState: welcomeSkipState,
   },
 });
