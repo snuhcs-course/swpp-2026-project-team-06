@@ -10,6 +10,8 @@ import type { Resume } from "./session";
 /**
  * 'unsupported'면 이 브라우저에서는 카카오 로그인을 쓸 수 없다(아이디 로그인 안내).
  * Mock 로그인이 실패하면 throw한다.
+ * stay: 관문 시트에서 바로 로그인할 때(DEV-531). Mock에서 로그인이 끝나도 화면을 옮기지 않는다 —
+ * 보던 화면이 이어서 할 행동(resume)을 스스로 잇는다. 실서버 카카오는 복귀 화면(/auth/kakao)이 next로 보낸다.
  */
 export async function startKakaoLogin({
   config,
@@ -17,12 +19,14 @@ export async function startKakaoLogin({
   resume,
   refresh,
   router,
+  stay = false,
 }: {
   config: KakaoConfig;
   target: string;
   resume: Resume | null;
   refresh: () => Promise<void>;
   router: ReturnType<typeof useRouter>;
+  stay?: boolean;
 }): Promise<"started" | "unsupported"> {
   if (isMock) {
     // Mock: 리다이렉트 없이 바로 로그인(카카오 계정 u-kakao). 처음이면 가입 동의(DEV-132) → 온보딩
@@ -30,6 +34,7 @@ export async function startKakaoLogin({
     await refresh();
     if (!res.user || res.user.needsOnboarding)
       router.replace({ pathname: "/onboarding", params: { next: target } });
+    else if (stay && resume) return "started";
     else if (resume && router.canGoBack()) router.back();
     else router.replace(target as never);
     return "started";
