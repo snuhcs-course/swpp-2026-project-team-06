@@ -256,6 +256,8 @@ Consumer My info identifies accounts with a username as “아이디 계정” (
 - **THEN** the direct room, adjacent follow action and collapsible product shelf remain usable; short information opens from the profile
 - **AND** products appear before the story
 
+**Farm profile page (DEV-534, 2 December 2026).** The short farm profile opens from the room header. It starts with the farm photo, name and region, then a strip with the farm temperature, fan count and the number of products open for reservation. Follow, 1:1 chat and news room buttons sit on one row. A "farm introduction" section shows the intro; if the farmer wrote a full farm story, "our field story · more" opens it on its own page, laid out like a product story (before this change the farm story was not shown to buyers at all). Only reservable products appear in the horizontal product row. Products closed for this period, sold out, paused, ended or not yet open are listed at the bottom with the reason and the next period date. The fan card sits between them, and share and report are small links at the bottom.
+
 ### FEAT-03: AI-assisted drafting
 
 **As a** producer, **I want to** turn my existing sales text into an editable product draft, **so that** I don't have to write the same thing again.
