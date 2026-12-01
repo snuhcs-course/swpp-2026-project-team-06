@@ -1,12 +1,12 @@
 // 환영 화면(DEV-525, 시안 B 승인 12/01) — 로그인하지 않은 첫 방문자와 로그아웃 직후. 탭 밖 화면이라 하단 탭이 없다.
 // 디자인: docs/design/proposals/dev-525-welcome-screen.html. 농가·상품 링크는 이 화면을 거치지 않는다(홈 /에서만 보냄)
-// DEV-527: 로그인·가입 입구이기도 하다. `/login`이 `next`·`from`을 들고 여기로 보낸다(진입 모드: 닫기, 이어 갈 일 한 줄, 로그인하면 next로)
+// DEV-531: 소개만 한다(처음 열 때·로그아웃 뒤·홈 머리 ‘로그인’). 쓰는 중 로그인 요청은 관문 시트, 아이디는 로그인 화면
 import { auth, getToken } from "@farmclub/api";
-import { BrandLogo, IconButton, Screen, T, safe, tokens, useAsync, withTimeout } from "@farmclub/ui";
+import { BrandLogo, Screen, T, safe, tokens, useAsync, withTimeout } from "@farmclub/ui";
 import { LinearGradient } from "expo-linear-gradient";
-import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { startKakaoLogin } from "../lib/kakaoStart";
@@ -33,17 +33,9 @@ const CARDS = [
 
 export default function Welcome() {
   const router = useRouter();
-  const { next, from } = useLocalSearchParams<{ next?: string; from?: string }>();
-  // 진입 모드: 로그인이 필요한 곳에서 왔다(`/login` → 여기). 첫 화면 모드는 next가 없다
-  const entry = !!next;
-  // 앱 안 경로만(`//다른-사이트`는 막는다)
-  const target = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
-  const { refresh, resume: pending, clearResume } = useSession();
-  // 이어서 할 행동은 관문 시트에서 온 진입(from)만 쓴다(로그인 화면과 같은 규칙, DEV-222 결정 25)
-  const resume = from ? pending : null;
-  useEffect(() => {
-    if (!from) clearResume();
-  }, [from, clearResume]);
+  // 로그인하면 홈으로. 하던 일을 잇는 로그인은 관문 시트가 맡는다(DEV-531)
+  const target = "/";
+  const { refresh } = useSession();
   const { height } = useWindowDimensions();
   const kakao = useAsync(() => withTimeout(auth.kakaoConfig()), []);
   const [busy, setBusy] = useState(false);
@@ -76,7 +68,7 @@ export default function Welcome() {
     setFailed(null);
     setBusy(true);
     try {
-      const started = await startKakaoLogin({ config, target, resume, refresh, router });
+      const started = await startKakaoLogin({ config, target, resume: null, refresh, router });
       if (started === "unsupported")
         setFailed("이 브라우저에서는 카카오 로그인을 쓸 수 없어요. 아이디로 로그인해 주세요.");
     } catch {
@@ -91,22 +83,15 @@ export default function Welcome() {
   function openIdLogin() {
     router.replace({
       pathname: "/login",
-      params: { next: target, id: "1", ...(from ? { from } : {}) },
+      params: { next: target, id: "1" },
     });
   }
 
-  // 진입 모드 닫기: 원래 화면으로, 행동은 실행하지 않는다
-  function close() {
-    clearResume();
-    if (router.canGoBack()) router.back();
-    else router.replace("/");
-  }
-
-  // 첫 화면 모드: 환영을 홈으로 바꿔 끼운다(replace). 뒤로로 로그인(환영) 화면이 다시 나오지 않게(DEV-528, PM 12/01).
-  // 진입 모드에서는 닫기와 같다
+  // ‘먼저 둘러볼게요’: 홈 머리 ‘로그인’으로 열었으면(아래에 홈이 있음) 돌아가고, 처음 열 때·로그아웃 뒤면
+  // 이 화면을 홈으로 바꿔 끼운다. 어느 쪽이든 뒤로로 이 화면이 다시 나오지 않는다(DEV-528)
   function browse() {
     markBrowsed();
-    if (entry) close();
+    if (router.canGoBack()) router.back();
     else router.replace("/");
   }
 
@@ -149,7 +134,6 @@ export default function Welcome() {
           >
             <BrandLogo variant="full" width={92} />
           </Rise>
-          {entry ? <IconButton icon="close" label="닫기" onPhoto onPress={close} /> : null}
         </View>
 
         {/* 사진이 보이는 빈 자리. 작은 화면에서는 줄어든다 */}
@@ -212,11 +196,6 @@ export default function Welcome() {
         </View>
 
         <Rise delay={780} reduce={reduce} style={{ paddingHorizontal: 20, gap: 10 }}>
-          {entry ? (
-            <T variant="body" weight="semibold" color="#FFFFFF" center>
-              {from === "reserve" ? "로그인하고 예약을 이어 가요" : "로그인하면 보던 화면으로 돌아와요"}
-            </T>
-          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="카카오로 시작하기"
