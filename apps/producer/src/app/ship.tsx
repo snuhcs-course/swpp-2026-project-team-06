@@ -47,6 +47,7 @@ import { goBackOr } from "../lib/nav";
 import { setChatDraft } from "../lib/chatDraft";
 import { OrderCard, orderTime, type CardAction } from "../lib/OrderCard";
 import { track, type FormErrorCode } from "@farmclub/analytics";
+import { FarmerNoteRow, FarmerNoteSheet } from "../lib/FarmerNoteSheet";
 
 /** 출하 처리 화면의 오류 안내 위치·종류만 보낸다(글자 없음, DEV-312) */
 const shownError = (code: FormErrorCode) => track("form_error_shown", { screen: "ship", code });
@@ -112,6 +113,7 @@ export default function Ship() {
   const [confirm, setConfirm] = useState(false);
   const [depositFor, setDepositFor] = useState<ProducerOrder | null>(null);
   const [busy, setBusy] = useState(false);
+  const [noteFor, setNoteFor] = useState<ProducerOrder | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // 줄 안 미승인 칸(DEV-68). 한 번에 한 줄만 펼친다
   const [reject, setReject] = useState<Reject | null>(null);
@@ -916,7 +918,15 @@ export default function Ship() {
                 {o.deliveryWindow ? (
                   <T variant="caption" muted>배송 예정 {o.deliveryWindow.start} ~ {o.deliveryWindow.end}</T>
                 ) : null}
+                {/* DEV-364 AC-FAN-3 */}
+                {o.topFan ? (
+                  <View style={{ marginTop: tokens.space.sm }}>
+                    <FarmerNoteRow order={o} disabled={busy} onWrite={() => setNoteFor(o)} />
+                  </View>
+                ) : null}
               </View>
+            ) : o.farmerNote ? (
+              <FarmerNoteRow order={o} onWrite={() => undefined} />
             ) : null;
             const hidden = awaiting || !o.address;
             const detail = open ? (
@@ -1018,6 +1028,15 @@ export default function Ship() {
           </View>
         </BottomBar>
       ) : null}
+
+      <FarmerNoteSheet
+        order={noteFor}
+        onClose={() => setNoteFor(null)}
+        onSaved={() => {
+          setNoteFor(null);
+          void load();
+        }}
+      />
 
       {/* 택배사·송장 번호(선택) — design: s-29-invoice */}
       <Sheet visible={!!invoiceFor} onClose={() => { if (!busy) setInvoiceFor(null); }}>

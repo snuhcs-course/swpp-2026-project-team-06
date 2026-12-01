@@ -338,3 +338,6 @@ Local recovery editor uses the actual private workspace endpoints and inline edi
 
 ### DEV-452 unified setup, user-directed local candidate
 New source-enabled products enter `/product-setup`: sources/pasted text and SalesTermsEditor with total quantity on one screen. Partial private save is explicit; generate flushes pasted material and posts current workspace/batch versions with all entered inputs. Generated composer receives `from=setup`, shows the saved sale summary, supports review/edit, then final preview/request without the old separate sale step. Product detail reopening restores this route mode from saved setupInputs. Existing live-product and disabled-source flows remain. Figma follow-up DEV-430.
+
+## DEV-364 ★ 우리 팬·농부님의 쪽지 (2026-12-01)
+배송 현황 `OrderCard`에 ★ 우리 팬 · N번째 칩, 배송 대기 ★ 카드에 `FarmerNoteRow`·`FarmerNoteSheet`(1~200자, 저장 뒤 목록 다시 읽기). 출하 뒤에는 '쪽지 담김'만.

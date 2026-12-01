@@ -7,16 +7,19 @@ from sqlalchemy import case, distinct, exists, func, select
 from sqlalchemy.orm import Session, aliased
 
 from app.accounts.models import User
-from app.catalog.models import Product
+from app.catalog.models import Product, Stage
 from app.core.clock import now
 from app.core.errors import conflict, invalid, not_found
 from app.core.ids import new_id
 from app.core.pagination import decode_cursor, encode_cursor
 from app.core.schemas import Paged
-from app.engagement.models import CustomerReview, FarmReport, FollowReceipt
+from app.engagement.models import TOP_FAN_LIMIT, CustomerReview, FarmReport, FollowReceipt
 from app.engagement.schemas import (
     Achievement,
     Achievements,
+    FanBadge,
+    FanCard,
+    FanNote,
     ReportDecision,
     ReportRecord,
     ReportView,
@@ -26,7 +29,7 @@ from app.engagement.schemas import (
 from app.farms import service as farms
 from app.farms.models import Farm, Follow
 from app.messaging.models import Broadcast, Reaction, RoomReply, Thread, ThreadMessage
-from app.orders.models import Order
+from app.orders.models import FarmerNote, Order
 
 VALID_CONSUMER = (User.role == "CONSUMER", User.deleted_at.is_(None))
 VALID_PURCHASE = (
@@ -275,6 +278,101 @@ def achievements(db: Session, consumer_id: str) -> Achievements:
         for id_, title, description, done, action in definitions
     ]
     return Achievements(tasks=tasks, completed_count=sum(task.completed for task in tasks))
+
+
+def fan_card(db: Session, consumer, farm_id: str) -> FanCard:
+    """AC-FAN-1: 이 농가에서의 손님 번호·★·배지 4개·받은 쪽지. 본인 것만."""
+    approved_farm(db, farm_id, consumer)
+    receipt = db.get(FollowReceipt, (consumer.id, farm_id))
+    following = db.get(Follow, (consumer.id, farm_id)) is not None
+    fan_number = receipt.fan_number if receipt else None
+    rows = list(
+        db.execute(
+            select(Order, Product.name)
+            .join(Product, Product.id == Order.product_id)
+            .where(Order.consumer_id == consumer.id, Product.farm_id == farm_id)
+            .order_by(Order.delivered_at.desc().nulls_last(), Order.id)
+        )
+    )
+    reserved = [
+        o for o, _ in rows if o.paid_at is not None and o.status not in ("CANCELED", "REFUNDED")
+    ]
+    first_stages = _first_stage_ids(db, {o.product_id for o in reserved})
+    completed = [
+        o
+        for o, _ in rows
+        if o.status == "COMPLETED" and o.completed_at is not None and o.refunded_at is None
+    ]
+    reviewed = bool(completed) and bool(
+        db.scalar(
+            select(exists().where(CustomerReview.order_id.in_([o.id for o in completed])))
+        )
+    )
+    definitions = [
+        ("first_reservation", "첫 예약", "이 농가 상품을 처음 예약해요", bool(reserved)),
+        (
+            "early_bird",
+            "얼리버드",
+            "첫 판매 기간에 예약해요",
+            any(o.stage_id in first_stages for o in reserved),
+        ),
+        ("first_review", "첫 후기", "받은 상품에 별점을 남겨요", reviewed),
+        ("regular", "단골", "구매 확정 주문이 2건이 돼요", len(completed) >= 2),
+    ]
+    note_orders = {
+        o.id: (o, name)
+        for o, name in rows
+        if o.status in ("DELIVERED", "COMPLETED") and o.refunded_at is None
+    }
+    notes = []
+    if note_orders:
+        bodies = dict(
+            db.execute(
+                select(FarmerNote.order_id, FarmerNote.body).where(
+                    FarmerNote.order_id.in_(list(note_orders))
+                )
+            ).all()
+        )
+        notes = [
+            FanNote(
+                order_id=order.id,
+                product_name=name,
+                body=bodies[order.id],
+                delivered_at=order.delivered_at,
+            )
+            for order, name in note_orders.values()
+            if order.id in bodies
+        ]
+    return FanCard(
+        farm_id=farm_id,
+        fan_number=fan_number,
+        following=following,
+        top_fan=following and fan_number is not None and fan_number <= TOP_FAN_LIMIT,
+        badges=[
+            FanBadge(id=id_, title=title, description=description, earned=earned)
+            for id_, title, description, earned in definitions
+        ],
+        notes=notes,
+    )
+
+
+def _first_stage_ids(db: Session, product_ids: set[str]) -> set[str]:
+    """얼리버드 기준: 상품마다 seq가 가장 작은 판매 기간."""
+    if not product_ids:
+        return set()
+    first = (
+        select(Stage.product_id, func.min(Stage.seq).label("seq"))
+        .where(Stage.product_id.in_(product_ids))
+        .group_by(Stage.product_id)
+        .subquery()
+    )
+    return set(
+        db.scalars(
+            select(Stage.id).join(
+                first, (first.c.product_id == Stage.product_id) & (first.c.seq == Stage.seq)
+            )
+        )
+    )
 
 
 def list_reports(db: Session, status: str, limit: int, cursor: str | None) -> Paged[ReportRecord]:

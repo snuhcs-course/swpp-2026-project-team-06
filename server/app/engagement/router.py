@@ -12,6 +12,7 @@ from app.core.security import Admin, Consumer, OnboardedConsumer, OptionalUser
 from app.engagement import service
 from app.engagement.schemas import (
     Achievements,
+    FanCard,
     ReportDecision,
     ReportInput,
     ReportRecord,
@@ -34,6 +35,12 @@ def temperature(db: Db, farm_id: str, user: OptionalUser):
 @router.get("/achievements", response_model=Achievements)
 def achievements(db: Db, user: Consumer):
     return service.achievements(db, user.id)
+
+
+@router.get("/farms/{farm_id}/fan-card", response_model=FanCard)
+def fan_card(db: Db, farm_id: str, user: Consumer):
+    """DEV-364 AC-FAN-1: 이 농가에서의 내 손님 번호·★·배지·받은 쪽지."""
+    return service.fan_card(db, user, farm_id)
 
 
 @router.get("/reviews/{order_id}", response_model=ReviewView)

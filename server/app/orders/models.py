@@ -114,3 +114,14 @@ class Refund(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     # 농가가 입금했던 계좌로 송금한 시각(DEV-68). 없으면 송금 대기
     settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class FarmerNote(Base):
+    """DEV-364 AC-FAN-3: 농부님의 쪽지. 주문당 하나, 그 주문의 소비자와 농가만 본다."""
+
+    __tablename__ = "farmer_notes"
+
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), primary_key=True)
+    body: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
