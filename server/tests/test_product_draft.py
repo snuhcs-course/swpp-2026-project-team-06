@@ -905,3 +905,25 @@ def test_AC_SRC_9_DEV_361_pre_sale_reapply_keeps_one_uploaded_cover(client, logi
     again = apply_latest(client, login, row, "p-hallabong")
     assert again.status_code == 200, again.text
     assert mine(client, login, "p-hallabong")["photos"] == photos
+
+
+def test_AC_SRC_1_DEV_452_applying_the_page_keeps_the_setup_answers(client, login):
+    """PM preview round 2 (11/30): a submit/apply rebuilt the snapshot and dropped setupInputs,
+    which opened the product in the old editor."""
+    set_modules()
+    row = workspace(client, login)
+    info = {"productName": "카라향", "terms": {"options": []}}
+    with get_sessionmaker()() as db:
+        ws = db.get(ProductWorkspace, "p-house")
+        ws.snapshot = {**ws.snapshot, "setupInputs": info}
+        ws.published_snapshot = {**ws.published_snapshot, "setupInputs": info}
+        db.commit()
+    view = put_draft(client, login, "p-house", row["version"], {"name": "응답 유지"}).json()
+    applied = apply_all(
+        client, login, "p-house", view["version"], page=page_draft(client, login, row)
+    )
+    assert applied.status_code == 200, applied.text
+    with get_sessionmaker()() as db:
+        ws = db.get(ProductWorkspace, "p-house")
+        assert ws.snapshot["setupInputs"] == info
+        assert ws.published_snapshot["setupInputs"] == info

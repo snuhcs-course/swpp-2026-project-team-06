@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEV-452 자료에서 더 찾은 문장 (after)</title>
+<style>
+:root{--text:#111;--muted:#6B6B6B;--bg:#fff;--surface:#F5F5F3;--border:#E8E8E6;--accent:#C94F0C;--accent-soft:#FDECE2;--error:#B42318}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--text);font-size:16px;line-height:24px}
+.phone{width:390px;margin:0 auto;background:var(--bg);padding:0 16px 0;min-height:100vh}
+header{height:56px;display:flex;align-items:center;font-size:18px;line-height:26px;font-weight:700}
+h2{font-size:18px;line-height:26px;margin:24px 0 4px}
+.sub{font-size:14px;line-height:20px;color:var(--muted);margin:0}
+.meta{font-size:12px;line-height:16px;color:var(--muted)}
+.card{border:1px solid var(--border);border-radius:16px;padding:16px;margin-top:12px}
+.card b{font-weight:600}
+.row{display:flex;gap:8px;margin-top:12px}
+.btn{min-height:48px;border-radius:16px;border:1px solid var(--border);background:#fff;font:600 16px/24px inherit;font-family:inherit;padding:0 16px;flex:1;color:var(--text)}
+.btn.main{background:var(--accent);border-color:var(--accent);color:#fff;font-size:17px}
+.btn.small{min-height:32px;font-size:14px;flex:none;padding:0 12px;border-radius:16px}
+.list{margin-top:12px;border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.head{padding:16px;background:var(--surface)}
+.head .bulk{display:flex;gap:8px;margin-top:12px}
+.item{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:12px;align-items:flex-start;min-height:72px}
+.item p{margin:0;flex:1;font-size:16px;line-height:24px}
+.seg{display:flex;flex:none;border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.seg span{min-width:52px;height:48px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--muted)}
+.seg .on{background:var(--text);color:#fff}
+.item.keep{background:var(--accent-soft)}
+.item.keep .seg .on{background:var(--accent)}
+.bar{margin:24px -16px 0;background:#fff;border-top:1px solid var(--border);padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.chip{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:16px;padding:2px 10px;font-size:12px;line-height:16px;font-weight:600}
+.safe{border-color:var(--error)}
+.note{font-size:14px;line-height:20px;color:var(--muted);margin:12px 0 0}
+</style></head><body>
+<div class="phone">
+<header>‹&nbsp; 자료 확인</header>
+<p class="sub">확인할 항목 4개(안전 2 + 문장 목록 2) · 자료 3쪽 (예시 문장은 모두 지어낸 것)</p>
+
+<h2>안전 확인 (따로 하나씩)</h2>
+<div class="card safe"><span class="chip">가격</span>
+<p style="margin:8px 0 0">“가정용 5kg 28,000원”</p>
+<p class="sub" style="margin-top:4px">가격은 판매 설정이 정해요. 상세에 둘까요?</p>
+<div class="row"><button class="btn">괜찮아요</button><button class="btn">고치기</button><button class="btn">빼기</button></div></div>
+<div class="card safe"><span class="chip">건강</span>
+<p style="margin:8px 0 0">“먹으면 감기가 낫는 귤”</p>
+<p class="sub" style="margin-top:4px">건강 효능 표현은 그대로 쓸 수 없어요.</p>
+<div class="row"><button class="btn">고치기</button><button class="btn">빼기</button></div></div>
+
+<h2>자료 2쪽에서 더 찾은 문장</h2>
+<p class="sub">자료에 있었지만 상세페이지에 아직 들어가지 않은 문장 6개예요. 남길 문장만 ‘남기기’로 바꿔 주세요. 처음에는 모두 ‘빼기’예요.</p>
+<div class="list">
+ <div class="head">
+  <span class="meta">남기기 2 · 빼기 4</span>
+  <div class="bulk"><button class="btn small">전체 남기기</button><button class="btn small">전체 빼기</button></div>
+ </div>
+ <div class="item keep"><p>가지에서 바로 딴 귤만 골라 담아요.</p><div class="seg"><span class="on">남기기</span><span>빼기</span></div></div>
+ <div class="item"><p>올해는 비가 적어 당도가 높아요.</p><div class="seg"><span>남기기</span><span class="on">빼기</span></div></div>
+ <div class="item keep"><p>수확 후 이틀 안에 포장해서 보내 드려요.</p><div class="seg"><span class="on">남기기</span><span>빼기</span></div></div>
+ <div class="item"><p>농장 뒤편에서 본 사진이에요.</p><div class="seg"><span>남기기</span><span class="on">빼기</span></div></div>
+ <div class="item"><p>문의는 전화보다 채팅이 빨라요.</p><div class="seg"><span>남기기</span><span class="on">빼기</span></div></div>
+ <div class="item"><p>작은 귤은 껍질이 얇아 까기 쉬워요.</p><div class="seg"><span>남기기</span><span class="on">빼기</span></div></div>
+</div>
+<p class="note">‘남기기’를 고른 문장은 원문 그대로 상세페이지 초안에 들어가요. 고치고 싶은 문장은 상세페이지 편집에서 고칠 수 있어요.</p>
+<div class="bar"><button class="btn main">이 쪽 확인 끝내기 (남기기 2 · 빼기 4)</button></div>
+
+<h2>자료 3쪽에서 더 찾은 문장</h2>
+<div class="card"><p style="margin:0">문장 4개 · 아직 확인 전</p>
+<p class="sub">펼쳐서 확인하기</p></div>
+</div>
+</body></html>
