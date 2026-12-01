@@ -1,5 +1,13 @@
 # apps/consumer spec
 
+## DEV-525 환영 화면
+- FEAT-01 AC-01-39·40. `app/welcome.tsx`는 루트 Stack 화면(탭 밖)이라 하단 탭이 없다. 홈 `(tabs)/index.tsx`만 첫 렌더에서 `lib/welcome.ts`의 needsWelcome(토큰 없음 + `welcome-seen` 기억 없음, 규칙은 의존성 없는 `lib/welcomeRule.ts`)을 한 번 읽어 `/welcome`으로 Redirect한다. 다른 주소(농가·상품 링크 등)는 건드리지 않는다. 기기 저장소를 바로 읽으므로 로딩 화면이 없다(DEV-481 결정 유지).
+- 기억(`welcome-seen`)은 ‘먼저 둘러볼게요’와 세션의 auth.me 확인 성공 때 쓴다. 로그아웃(`session.logout`, 탈퇴 포함)은 기억과 관계없이 `/welcome`으로 replace한다.
+- 카카오 시작은 로그인 화면과 환영 화면이 `lib/kakaoStart.ts`의 startKakaoLogin을 같이 쓴다(Mock 바로 로그인, 웹 리다이렉트, 앱 인증 세션). 환영 화면은 카카오가 꺼졌거나 설정을 못 읽으면 `/login`으로 보낸다.
+- 사진·그림은 앱 자산 `assets/welcome/`(앱에서도 보이게 require). 사진은 `public/photos/farmer.jpg`를 1000px WebP로 줄인 사본, 그림은 `packages/ui/assets/source/headings/*.display.webp` 사본.
+- 제목 32/40은 토큰 표(최대 22) 밖의 히어로 크기다. 이 화면에서만 쓰고 토큰에는 넣지 않는다(PM 승인 보드 기준).
+- e2e: 기존 스펙은 홈에서 시작하므로 `playwright.config.ts`의 `use.storageState`가 모든 컨텍스트에 `welcome-seen`을 넣는다. `scripts/e2e/welcome.spec.ts`만 비운다.
+
 ## DEV-481 탭 레이아웃 key
 `(tabs)/_layout`의 Tabs `key`는 세션의 `tabsKey`(`lib/tabsKey.ts`의 `TabsKey`)다. 인증 이벤트(onAuthChange) 때만 바뀐다: 토큰이 생기거나 바뀌면 늘 바꾸고, 토큰이 지워지면 그 토큰으로 사용자를 확인(auth.me 성공)한 적이 있을 때만 바꾼다. 같은 사용자의 auth.me 답(첫 확인·실패 뒤 다시 확인)으로는 안 바뀌고, 지금 탭에서 확인한 사용자와 다른 사용자가 확인되면(웹에서 다른 브라우저 탭이 계정을 바꿔 토큰이 알림 없이 바뀜) 바뀐다. 전 key `user?.userId ?? "guest"`(DEV-3)는 저장된 토큰으로 연 첫 실행에서 답이 오는 순간 탭을 다시 만들어 그 사이 누른 동작을 지웠다. 저장된 토큰이 있을 때 탭을 auth.me까지 그리지 않는 방법(생산자 앱 DEV-56)은 소비자 앱에 없던 로딩 화면이 생겨 쓰지 않았다. `scripts/test-tabs-key.mjs`, e2e `scripts/e2e/session-restore-taps.spec.ts`.
 
