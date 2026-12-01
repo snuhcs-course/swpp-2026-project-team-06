@@ -27,6 +27,7 @@ import { chatViewState } from "./chatViewState";
 import { GateSummary } from "./GateSummary";
 import { ChatSessionController } from "./chatSession";
 import { TabsKey } from "./tabsKey";
+import { clearBrowsed, needsWelcome } from "./welcome";
 
 configureApi({ namespace: "consumer" });
 
@@ -78,7 +79,7 @@ type Session = {
   clearResume: () => void;
   /** 카카오 리다이렉트처럼 페이지가 새로 뜬 뒤 저장해 둔 행동을 되살린다(/auth/kakao) */
   restoreResume: (r: Resume) => void;
-  /** 사용자가 직접 로그아웃(토큰 삭제 후 첫 화면). before는 토큰을 지우기 전에 실행(데모 초기화 등) */
+  /** 사용자가 직접 로그아웃(토큰 삭제 후 환영 화면, DEV-525). before는 토큰을 지우기 전에 실행(데모 초기화 등) */
   logout: (before?: () => void) => void;
   tabBarHidden: boolean;
   setTabBarHidden: (v: boolean) => void;
@@ -168,6 +169,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           pathname: "/login",
           params: { next: here.current, reason: "signedout" },
         });
+      } else if (!getToken() && here.current === "/" && needsWelcome()) {
+        // 저장된 토큰이 앱을 열 때부터 만료돼 있었다(확인 전 401): 홈에 있으면 새로 연 것과 같게 환영 화면(DEV-525)
+        router.replace("/welcome");
       }
       void refresh();
     });
@@ -256,7 +260,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       before?.();
       auth.logout();
       setResume(null);
-      router.replace("/");
+      // 로그아웃·탈퇴 뒤에는 환영 화면(DEV-525). 이번 방문의 둘러보기 기억도 지운다
+      clearBrowsed();
+      // 아래에 남은 화면(탭·비밀번호 변경·온보딩)을 걷어 낸다. 남기면 뒤로가 로그인 화면으로 돌아간다(DEV-222와 같은 방식)
+      if (router.canDismiss()) router.dismissAll();
+      router.replace("/welcome");
     },
     [router, invalidateSession],
   );

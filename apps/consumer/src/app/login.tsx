@@ -23,8 +23,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 
-import { beginKakaoLogin, kakaoRedirectUri } from "../lib/kakao";
-import { openKakaoAuth } from "../lib/kakaoAuth";
+import { startKakaoLogin } from "../lib/kakaoStart";
 import { accountGatePath, useSession } from "../lib/session";
 import { isStatus } from "../lib/views";
 
@@ -128,38 +127,18 @@ export default function Login() {
     else router.replace(target as never);
   }
 
-  // 카카오로 시작하기(FEAT-01 I2). 돌아갈 화면·행동을 저장하고 카카오 인가 화면으로 나간다. 복귀는 /auth/kakao
+  // 카카오로 시작하기(FEAT-01 I2). 환영 화면(DEV-525)과 같은 함수(lib/kakaoStart.ts)
   async function kakaoLogin() {
     const cfg = kakao.data;
     if (!cfg?.enabled || busy) return;
     setFailed(null);
-    if (isMock) {
-      // Mock: 리다이렉트 없이 바로 로그인(카카오 계정 u-kakao). 처음이면 가입 동의(DEV-132) → 온보딩
-      setBusy(true);
-      try {
-        const res = await auth.kakaoLogin("mock", kakaoRedirectUri(cfg));
-        await refresh();
-        if (!res.user || res.user.needsOnboarding)
-          router.replace({ pathname: "/onboarding", params: { next: target } });
-        else if (resume && router.canGoBack()) router.back();
-        else router.replace(target as never);
-      } catch {
-        setFailed("카카오 로그인에 실패했어요. 다시 시도해 주세요.");
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
-    const url = beginKakaoLogin(cfg, target, resume);
-    if (!url) {
-      setFailed("이 브라우저에서는 카카오 로그인을 쓸 수 없어요. 아이디로 로그인해 주세요.");
-      return;
-    }
-    // 웹: 페이지째 카카오로 이동(돌아오지 않음). 앱: 인증 세션이 닫히면 받은 코드로 복귀 화면을 연다(DEV-33)
     setBusy(true);
     try {
-      const result = await openKakaoAuth(url);
-      if (result) router.replace({ pathname: "/auth/kakao", params: result });
+      const started = await startKakaoLogin({ config: cfg, target, resume, refresh, router });
+      if (started === "unsupported")
+        setFailed("이 브라우저에서는 카카오 로그인을 쓸 수 없어요. 아이디로 로그인해 주세요.");
+    } catch {
+      setFailed("카카오 로그인에 실패했어요. 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }
@@ -172,7 +151,11 @@ export default function Login() {
         onBack={() => {
           // 닫기: 원래 화면으로, 행동은 실행하지 않는다
           clearResume();
-          if (router.canGoBack()) router.back();
+          // 서버가 로그인을 풀어 온 로그인(401·WRONG_APP)을 닫으면 로그아웃처럼 환영 화면(DEV-525)
+          if (reason === "signedout") {
+            if (router.canDismiss()) router.dismissAll();
+            router.replace("/welcome");
+          } else if (router.canGoBack()) router.back();
           else router.replace("/");
         }}
       />
