@@ -800,6 +800,9 @@ export function NewsRoom({
             editable={ready && !busy}
             maxLength={producer ? 2000 : 1000}
             onSend={submit}
+            // 웹은 Enter로 보내고 Shift·Cmd·Ctrl+Enter로 줄바꿈(DEV-549). 생산자는 보내기 버튼처럼 확인 시트를 연다. 앱 리턴 키는 줄바꿈 그대로
+            sendOnEnter={Platform.OS === "web"}
+            enterHint={false}
             canSend={ready && !uploading && (!!selectedEmoticon || !!body.trim() || (!producer && photoIds.length > 0))}
             busy={busy}
             tool={tools.tool}
