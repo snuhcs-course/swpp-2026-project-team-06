@@ -859,6 +859,8 @@ export type ChatSummary = {
   lastSenderType: SenderType;
   lastAt: ISODate;
   unreadCount: number;
+  /** 그 방의 응답 주체(DEV-538). 대화 조회 farmReply.mode와 같은 규칙: 방 AUTO + 농가 AI ON일 때만 AI(AC-13-9). farmclub 문의 행은 FARM */
+  farmReplyMode: "AI" | "FARM";
   /** farmclub 문의 대화방(DEV-150). farmId는 SUPPORT_ID, 대화는 messaging.supportMessages로 연다 */
   isSupport?: boolean;
 };
