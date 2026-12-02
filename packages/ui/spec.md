@@ -1,6 +1,6 @@
 # packages/ui spec
 
-## DEV-549 입력줄 Enter 전송 (FEAT-12 AC-12-1)
+## DEV-549 입력줄 Enter 전송 (FEAT-12 AC-12-25)
 - `Composer`의 `sendOnEnter`는 1:1 채팅(`ChatThread`)과 소식방(`NewsRoom`, 웹에서만 켬)이 같이 쓴다. 웹 Enter 전송은 마우스·실물 키보드가 있는 기기에서만 한다: `matchMedia("(hover: hover) and (pointer: fine)")`를 키를 누를 때마다 다시 본다(PM 12/2). 폰·태블릿 브라우저는 리턴 키가 줄바꿈, 보내기 버튼이 전송이고 `enterKeyHint`도 `enter`다. matchMedia가 없으면 데스크톱으로 본다. 앱(네이티브)은 그대로다(1:1은 보내기 키, 소식방은 줄바꿈).
 - 데스크톱에서 Shift+Enter는 브라우저 줄바꿈, Cmd/Ctrl+Enter는 keydown을 막고 `execCommand("insertText", "\n")`로 커서 자리에 넣는다(되돌리기·maxLength를 브라우저가 처리, 실패하면 값을 이어 붙이고 커서를 옮김). Safari는 이 삽입을 `insertParagraph` beforeinput으로 알리므로 넣는 동안 `allowNewline`을 켜 전송을 건너뛴다.
 - 빈 입력칸 안내 `· Enter로 전송`은 Enter가 보낼 때만 붙는다(데스크톱 1:1 채팅, 앱 1:1). 소식방은 `enterHint={false}`로 정해진 안내 문구를 그대로 둔다.
