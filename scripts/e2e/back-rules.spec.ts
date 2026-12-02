@@ -124,6 +124,33 @@ test("DEV-224 c1: producer product sub-screens opened directly go back to the pr
   await ctx.close();
 });
 
+// DEV-513 (FEAT-10 AC-10-10): 알파 T4는 주문 상세에서 뒤로를 누르자 앱이 닫혔다. 앞 화면 기록이 없을 때(주소·알림으로 열기,
+// 주문 완료의 '주문 상세 보기'는 replace) 뒤로는 주문 내역이다. 웹은 헤더 뒤로로 본다. Android 하드웨어 뒤로는
+// 같은 처리 함수를 Mock 테스트(test-back-rules.mjs)가 본다. 환영·로그인 화면은 나오지 않는다(DEV-528 규칙).
+test("AC-10-10: order detail with no history goes back to the order list", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const assertClean = monitor(page);
+  await loginConsumer(page);
+  // 주소로 바로 연 주문 상세(새 탭이라 앞 기록 없음)
+  const direct = await ctx.newPage();
+  await direct.goto(`${consumerUrl}/orders/o-11`);
+  await expect(direct.getByText("주문 상세", { exact: true })).toBeVisible();
+  await back(direct);
+  await expect.poll(() => path(direct)).toMatch(/^\/orders(\?filter=[a-z_]+)?$/);
+  await expect(direct).not.toHaveURL(/\/(welcome|login)/);
+  await direct.close();
+  // 주문 완료 → '주문 상세 보기'(replace) → 뒤로
+  await page.goto(`${consumerUrl}/orders/o-11/done`);
+  await page.getByRole("button", { name: /^주문 상세( 보기)?$/ }).click();
+  await expect(page).toHaveURL(/\/orders\/o-11$/);
+  await back(page);
+  await expect.poll(() => path(page)).toMatch(/^\/orders(\?filter=[a-z_]+)?$/);
+  await expect(page).not.toHaveURL(/\/(welcome|login)/);
+  assertClean();
+  await ctx.close();
+});
+
 test("DEV-224 d1: a link to a farm that does not exist shows the not-found screen", async ({ page }) => {
   const assertClean = monitor(page, [/404/, /Failed to load resource/]);
   await page.goto(`${consumerUrl}/farms/f-nope`);
