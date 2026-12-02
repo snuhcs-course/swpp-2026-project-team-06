@@ -2,7 +2,7 @@
 
 Team 6 | Farmclub | Iteration 5 | 3 December 2026
 
-**I5 reading guide.** I5 implementation reference: [`108a53ff`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/108a53ff) (main on 2 December 2026). Section 2.10 describes the I5 design changes and Section 2.11 links the Figma v6 frames. Section 3 presents two design patterns, each with a diagram, a code excerpt and a justification. The I4 text below is kept as the I4 record.
+**I5 reading guide.** I5 implementation reference: [`1bd56ba5`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/1bd56ba5) (main on 3 December 2026). Section 2.10 describes the I5 design changes and Section 2.11 links the Figma v6 frames. Section 3 presents two design patterns, each with a diagram, a code excerpt and a justification. The I4 text below is kept as the I4 record.
 
 This document describes the implemented architecture and cites the [I4 product snapshot at `77b2be33`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/77b2be3326ebed5fd728c93669c202eec4a1cd1b). It retains the architecture figures and records from earlier iterations. Section 2.9 describes the I4 changes to runtime boundaries, editing, and order data. Test evidence is in the [Testing Documentation](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Testing-Documentation).
 
@@ -45,7 +45,7 @@ This document describes the implemented architecture and cites the [I4 product s
 | 4.5 | 2026-11-28 | Team 6 | DEV-498: unexpected server errors (HTTP 500) are also reported to PostHog as `$exception` from the server (route template, error type, first line of the scrubbed message without SQL or parameters, and stack frames only; no request data; off when no key is set) |
 | 4.6 | 2026-11-29 | Team 6 | DEV-497: the iOS/Android apps report Android ANRs, native crashes and JS errors to Sentry (DSN only from the EAS environment, no default PII, internal user ID only, no screenshots, replay or tracing); PostHog freeze events stay as the backup. The privacy policy change is tracked in #890 |
 | 4.7 | 2026-12-01 | Team 6 | DEV-503: the privacy policy names Sentry (Functional Software, Inc., US) for app crash and ANR records: what is sent, no IP address stored, 90-day retention, effective 2026-12-01 |
-| 5.0 | 2026-12-03 | Team 6 | DEV-399: I5 edition. Reference `108a53ff`; Section 2.10 I5 design changes (migrations 0037–0043); Section 2.11 Figma v6 frames from DEV-430; Section 3 completes two design patterns (Strategy for notification senders, Memento for producer order undo); Section 4 I5 status |
+| 5.0 | 2026-12-03 | Team 6 | DEV-399: I5 edition. Reference `1bd56ba5`; Section 2.10 I5 design changes (migrations 0037–0043); Section 2.11 Figma v6 frames from DEV-430; Section 3 completes two design patterns (Strategy for notification senders, Memento for producer order undo); Section 4 I5 status |
 
 
 ## 1. System Architecture
@@ -538,7 +538,7 @@ The two I5 patterns above are the full discussion. The idempotent-command and op
 
 The [I4 testing record](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Testing-Documentation#iteration-4--hardening-and-user-acceptance-testing) records the functional checks, pilot observations and participant outcomes for this implementation.
 
-**I5 changes to the table above (reference `108a53ff`).**
+**I5 changes to the table above (reference `1bd56ba5`).**
 - *Notifications:* producers now get Alimtalk for new orders and deposit reports (FEAT-18). Production sending is off until a human sets templates and variables, and production delivery is **not yet verified**. Consumer notifications, app push and web push remain out of scope.
 - *Monitoring:* Server failures go to PostHog. The December 2 check verified web PostHog reporting. Crash and freeze reporting in the installed apps still needs a device check. Sentry support for Android ANRs and native crashes is implemented in code, with store build approval and end-to-end verification still pending. If either new build still lacks approval by December 5, Beta reports PostHog JavaScript-thread freezes, with installed-app verification still required. Langfuse remains pending.
 - *Fulfillment:* deposit confirmation now moves an order straight to the shipping queue (DEV-443), and producers can undo their last order action (Section 3.2).

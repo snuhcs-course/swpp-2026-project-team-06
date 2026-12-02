@@ -2,7 +2,7 @@
 
 Team 6 | Farmclub | Iteration 5 | 3 December 2026
 
-**I5 reading guide.** Implementation reference for I5: [`108a53ff`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/108a53ff) (main on 2 December 2026). [Section 8.1](#81-changes-since-i4-changed-feat-ids) lists each FEAT ID changed since the I4 reference, with its pull requests and acceptance criteria. Section 8 gives the release scope and the remaining boundaries. Behavior that has not been verified or has been deferred is marked as such there and in the linked feature pages.
+**I5 reading guide.** Implementation reference for I5: [`1bd56ba5`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/1bd56ba5) (main on 3 December 2026). [Section 8.1](#81-changes-since-i4-changed-feat-ids) lists each FEAT ID changed since the I4 reference, with its pull requests and acceptance criteria. Section 8 gives the release scope and the remaining boundaries. Behavior that has not been verified or has been deferred is marked as such there and in the linked feature pages.
 
 ### I4 local editor follow-up — 8 November 2026 (DEV-287)
 
@@ -47,7 +47,7 @@ Implementation reference for I4: [`77b2be33`](https://github.com/snuhcs-course/s
 | 4.5 | 2026-12-01 | Team 6 | DEV-528: Back never shows the welcome/sign-in screen; logged-out home header gets a "로그인" button |
 | 4.6 | 2026-12-01 | Team 6 | DEV-529: welcome screen motion — photo crossfade with a slow zoom and a staged entrance; still with "reduce motion" |
 | 4.7 | 2026-12-01 | Team 6 | DEV-531: welcome is the intro only; mid-task login happens inside the gate sheet (Kakao / ID); `/login` is the single plain login page; "전체" shows the sheet |
-| 5.0 | 2026-12-03 | Team 6 | DEV-399: I5 edition. Reference `108a53ff`; FEAT-18 order notifications added to Section 5; Section 8 status updated for I5; new Section 8.1 lists the changed FEAT IDs since I4 with PRs and acceptance criteria |
+| 5.0 | 2026-12-03 | Team 6 | DEV-399: I5 edition. Reference `1bd56ba5`; FEAT-18 order notifications added to Section 5; Section 8 status updated for I5; new Section 8.1 lists the changed FEAT IDs since I4 with PRs and acceptance criteria |
 
 ## 1. Project Abstract
 
@@ -1256,7 +1256,7 @@ Reading a room never follows the farm automatically.
 
 ## 8. Implementation Status and References
 
-**I5 status (reference `108a53ff`).** The table below adds what changed in I5. The I4 table after it is kept unchanged as the I4 record.
+**I5 status (reference `1bd56ba5`).** The table below adds what changed in I5. The I4 table after it is kept unchanged as the I4 record.
 
 | Area | Implemented in the I5 reference | Remaining boundary |
 | --- | --- | --- |
@@ -1264,7 +1264,7 @@ Reading a room never follows the farm automatically.
 | Checkout and orders | Checkout asks the buyer to confirm when price, period or box weight changed, and a stock shortfall returns to the product. Deposit confirmation moves an order straight to the shipping queue. Producers manage orders as cards with a status change and an undo of their last action. | Bank transfers are still reconciled by hand. Undo is refused when a later action or the remaining stock blocks it. [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778) · [#780](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/780) · [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802) · [#819](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/819) |
 | Notifications | Producers get a KakaoTalk Alimtalk for each new order and deposit report (FEAT-18) through NAVER Cloud SENS. | Production sending starts only after template approval and production variables. The human delivery check (AC-18-8) is **not yet verified**. Consumers get no notifications. [#875](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/875) · [#892](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/892) |
 | Sales management | Sale periods are validated and can change dates after orders exist; only deletion is blocked. Producers set terms from a sales management sheet on the product card, without per-period box counts. A failed save keeps the producer's input. | — [#783](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/783) · [#784](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/784) · [#858](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/858) · [#860](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/860) · [#861](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/861) · [#862](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/862) |
-| Chat and news | In web 1:1 chat, Enter sends a message once IME composition is complete. Multiline input remains available. In farm news composers, Enter adds a line at this snapshot. Chats have Farmclub emoticons, a shared photo/sticker panel, and a safety notice with a guide sheet in every room. News posts are cards; a consumer reply can target one post and carry up to three private photos. | Videos are not supported in replies. [#782](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/782) · [#820](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/820) · [#835](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/835) · [#836](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/836) · [#844](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/844) |
+| Chat and news | In web 1:1 chat, Enter sends a message once IME composition is complete. Multiline input remains available. On desktop browsers, Enter also sends in farm news composers; Shift, Cmd or Ctrl with Enter adds a line. On phone and tablet browsers and in the apps, the return key adds a line and the send button sends (AC-12-25). Chats have Farmclub emoticons, a shared photo/sticker panel, and a safety notice with a guide sheet in every room. News posts are cards; a consumer reply can target one post and carry up to three private photos. | Videos are not supported in replies. [#782](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/782) · [#820](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/820) · [#835](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/835) · [#836](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/836) · [#844](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/844) |
 | Customer engagement | First-follow welcome with a fan number, farm temperature from a published formula, verified order ratings, customer challenges and top-fan badges with a farmer's note. | No rankings or cash rewards. The temperature formula is Farmclub's own, not a quality guarantee. [#814](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/814) · [#931](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/931) |
 | Producer drafts from sources | The source-preserving pipeline keeps the producer's wording, checks bounded OCR, sentence and repetition issues, and asks the owner to confirm conditional information within a combined product setup. | It does not approve every claim. Producers still review drafts before applying them. [#885](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/885) |
 | Visibility and operations | Farms of test accounts, with their products and news, are visible only to signed-in test accounts (R-29). Operators can hide or show one product with a reason, and retire UAT farms while keeping their history. | Product hiding is separate from approval and from test-account visibility. [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778) · [#827](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/827) · [#841](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/841) |
@@ -1303,7 +1303,7 @@ Sources: [PRD](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/m
 
 ### 8.1 Changes since I4 (changed FEAT IDs)
 
-Range: I4 reference `77b2be33` → I5 reference `108a53ff`. The list was built from the merged PRs and the `docs/spec/functional` diff in that range. The Korean product spec and folder implementation records provide the governing rules. The linked wiki pages give the English details. Wording-only and documentation-only PRs are not listed.
+Range: I4 reference `77b2be33` → I5 reference `1bd56ba5`. The list was built from the merged PRs and the `docs/spec/functional` diff in that range. The Korean product spec and folder implementation records provide the governing rules. The linked wiki pages give the English details. Wording-only and documentation-only PRs are not listed.
 
 | FEAT | What changed | Acceptance criteria / rules | PRs |
 | --- | --- | --- | --- |
@@ -1327,7 +1327,7 @@ Range: I4 reference `77b2be33` → I5 reference `108a53ff`. The list was built f
 | FEAT-34 Support | Chat safety notice also in farmclub support rooms | AC-34-6 | [#836](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/836) |
 | Engagement extension (FEAT-06/12/15) | Farm temperature, verified ratings and reports, customer challenges, fan cards and farmer's note ([Customer Engagement](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Customer-Engagement)) | AC-ENG-1–6, AC-FAN-1–4 | [#814](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/814) · [#931](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/931) |
 
-The December 2 implementation reference also includes the following changes. For the team's rationale and the recorded Figma status, see [Design Documentation, Sections 2.10 and 2.11](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Design-Documentation#210-iteration-5-design-changes).
+The December 3 implementation reference also includes the following changes. For the team's rationale and the recorded Figma status, see [Design Documentation, Sections 2.10 and 2.11](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Design-Documentation#210-iteration-5-design-changes).
 
 | FEAT | What changed | Merged PR |
 | --- | --- | --- |
@@ -1336,6 +1336,9 @@ The December 2 implementation reference also includes the following changes. For
 | FEAT-03 extension (AC-SRC) | Draft paragraph formatting uses OpenRouter Haiku. | [#958](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/958) |
 | FEAT-08 | One order allows up to 10 boxes, subject to lower remaining stock. Checkout shows the number of boxes left. | [#963](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/963) |
 | FEAT-12, FEAT-13, FEAT-15 | Farm news moves out of the chat tab, product inquiries start from chats, and eligible chats show the 24-hour support chip. Consumers can open their replies per post, and copy applies only to the selected message. Producer toast dismissals apply to the specific toast instance, so a previous timer cannot dismiss a newer message. | [#949](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/949), [#951](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/951), [#957](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/957), [#969](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/969) |
+| FEAT-12 | Enter sends in 1:1 chat and farm news on desktop browsers; Shift, Cmd or Ctrl with Enter adds a line; phone and tablet browsers and the apps keep the return key as a new line (AC-12-25). | [#973](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/973) |
+| FEAT-12, FEAT-15 | A producer notice can only be closed by its own timer, so an older notice no longer hides a newer one (reliability fix, no AC change). | [#969](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/969) |
+| FEAT-17 | The producer Shipped tab lists orders by shipping time, newest first (AC-17-14, UAT cycle 2 finding P1.5). | [#982](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/982) |
 
 
 ### DEV-179 producer workflow decisions (owner, 2026-11-02)
