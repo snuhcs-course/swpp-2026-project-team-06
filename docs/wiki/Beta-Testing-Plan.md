@@ -250,6 +250,8 @@ During Alpha, each core task is run once by a team member watching PostHog live.
 - Testers agree to the analytics notice before testing. Interview notes record no personal details.
 - Chat questions used in the AI review (§6) are read only by the team. They are added to the evaluation set only after personal details are removed.
 
+> **Discovered Dec 2, after the deadline (§5.5):** team members use regular Kakao or ID accounts, so seeded test accounts (`isTestAccount`) alone do not cover them. From DEV-504 the apps send a person property `isTester` to PostHog: true for seeded test accounts and for accounts an operator marked with 「테스트로 표시」 in admin. The internal-users filter becomes "`isTester` is not true", and the hand-kept ID list is dropped. Database metrics (M1–M12) use the same rule: a seeded test account or an admin-marked account is left out. A mark reaches PostHog the next time that account logs in or opens the app.
+
 ### 5.6 What telemetry cannot show
 
 Telemetry cannot show *why* someone stopped, or whether they trust the farm. It also cannot show visits that never reached the official domains.
@@ -377,3 +379,4 @@ Every number on the poster shows its source, sample size and cut-off date. Synth
 | 2026-11-29 | Before submission: O1 and O2 targets lowered (follow rate 40%, time to follow under 10 min, returning followers a third, reservation completion 70%, time to reserve under 10 min). Alpha keeps both consumer and farmer tasks (§3) | PM review: the first targets were too strict for first-time users of a new app with a small tester group |
 | 2026-12-01 | After submission: two corrections added as notes below the original text, which is left unchanged: M13's Sentry ANR rate counts users, not sessions (§5.1a); source maps are not uploaded for Beta (§5.6) | Found on Dec 1 while checking the Sentry setup for the privacy policy (DEV-503) |
 | 2026-12-01 | After submission: Alpha result note under §3. Farmer flows (O4) are first tried by outside testers in Beta; tester account IDs are filled in by the team before Beta; the store-app events are checked on Android before Beta (DEV-417) | Alpha triage (DEV-407): no tester completed F1/F2, sheet tester IDs were duplicated or blank, and PostHog shows Alpha traffic only from web browsers |
+| 2026-12-02 | After the deadline: note under §5.5. Team accounts are left out by one rule, `isTester` (seeded test account or admin mark), in PostHog and in the database metrics | Team members use regular accounts, which the seeded-account filter missed (DEV-504) |

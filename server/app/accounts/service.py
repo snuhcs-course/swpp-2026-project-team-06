@@ -171,6 +171,7 @@ def user_view(db: Session, user: User) -> UserView:
         name=user.name,
         role=user.role,
         is_test_account=user.is_test_account,
+        ops_tester=bool(user.ops_tester),
         farm_id=farm.id if farm else None,
         farm_status=farm.approval_status if farm else "NONE",
         suspend_reason=farm.suspend_reason if farm else None,

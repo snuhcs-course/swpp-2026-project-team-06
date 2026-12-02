@@ -15,6 +15,7 @@ import {
   isAllowedHost,
   isPrivatePath,
   parseHosts,
+  personProps,
   maskText,
   scrubCrashBreadcrumb,
   scrubCrashEvent,
@@ -514,3 +515,16 @@ test("DEV-497: the SDK is called only from the native file, with the DSN from EX
   assert.doesNotMatch(web, /from\s+["']@sentry|require\(["']@sentry|import\(["']@sentry/, "웹 파일은 Sentry를 불러오지 않는다");
 });
 
+
+test("DEV-504: isTester is true for seeded test accounts and admin-marked accounts, and identify sends only these four", () => {
+  assert.deepEqual(personProps("consumer", { role: "CONSUMER", isTestAccount: false, opsTester: false }), {
+    app: "consumer", role: "CONSUMER", isTestAccount: false, isTester: false,
+  });
+  assert.equal(personProps("consumer", { role: "CONSUMER", isTestAccount: false, opsTester: true }).isTester, true);
+  assert.equal(personProps("producer", { role: "PRODUCER", isTestAccount: true }).isTester, true);
+  assert.equal(personProps("producer", {}).isTester, false); // 이전 서버 응답(opsTester 없음)
+  for (const file of ["client.ts", "client.native.ts"]) {
+    const src = readFileSync(new URL(`../packages/analytics/src/${file}`, import.meta.url), "utf8");
+    assert.match(src, /identify\(userId, personProps\(app, \{ role, isTestAccount, opsTester \}\)\)/, file);
+  }
+});

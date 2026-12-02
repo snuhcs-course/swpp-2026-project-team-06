@@ -21,6 +21,7 @@ import { ANR_TICK_MS, createStallDetector } from "./anr";
 import { setCrashUser } from "./crash";
 import {
   cleanProps,
+  personProps,
   scrubException,
   scrubUrls,
   type AppEventName,
@@ -110,6 +111,8 @@ type AnalyticsUser = {
   userId: string;
   role: string;
   isTestAccount: boolean;
+  /** 관리자 「테스트로 표시」(DEV-504). 없으면 false */
+  opsTester?: boolean;
 } | null;
 
 /**
@@ -132,6 +135,7 @@ export function useAnalytics(
   const userId = user?.userId ?? null;
   const role = user?.role;
   const isTestAccount = user?.isTestAccount;
+  const opsTester = user?.opsTester;
   // Sentry 사용자: 내부 userId만(DEV-497, N-05). 로그아웃하면 지운다
   useEffect(() => {
     if (!ready) return;
@@ -145,14 +149,10 @@ export function useAnalytics(
     if (userId) {
       // 다른 계정으로 바뀌었으면 이전 사람과 섞이지 않게 먼저 끊는다
       if (identifiedAs && identifiedAs !== userId) restart(ph, app);
-      ph.identify(userId, {
-        app,
-        role: role ?? "",
-        isTestAccount: isTestAccount ?? false,
-      });
+      ph.identify(userId, personProps(app, { role, isTestAccount, opsTester }));
       identifiedAs = userId;
     } else if (identifiedAs) {
       restart(ph, app);
     }
-  }, [app, ready, userId, role, isTestAccount]);
+  }, [app, ready, userId, role, isTestAccount, opsTester]);
 }
