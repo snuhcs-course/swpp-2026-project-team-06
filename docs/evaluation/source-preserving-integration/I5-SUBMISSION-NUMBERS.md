@@ -2,7 +2,11 @@
 
 ## Submission copy
 
-The November 29 source-draft benchmark (v3.1) covered 47 development sources in two trials and 12 held-out sources in one run. Draft-page text contained **96.9% and 96.6%** of annotated facts on the development trials and **88.8% (119/134)** on the holdout. When material surfaced for farmer review is included, **97.0% (130/134)** of held-out facts were available. Held-out text (**79.6%**) and PDF (**88.9%**) fell below the 95% page-text comparison line. Four flagged lines appeared on the draft page without an owner question. The farmer reviews every draft before publication and may enter content manually.
+On 12 held-out sources that the team had not seen or tuned on, draft-page text contained **88.8% (119/134)** of annotated facts in a single run on November 29 (source-draft benchmark v3.1). When material surfaced for farmer review is included, **97.0% (130/134)** of held-out facts were available, including all 33 critical facts. The drafts contained **0 unsupported numbers**. Held-out text (**79.6%**) and PDF (**88.9%**) fell below the 95% page-text comparison line, and four flagged lines appeared on the draft page without an owner question. The farmer reviews every draft before publication and may enter content manually.
+
+For context, the 47 development sources used while building the pipeline reached **96.9% and 96.6%** page-text coverage in two trials. These are not a generalization estimate because the rules were tuned on them.
+
+After the single holdout run, the team opened the holdout, diagnosed the misses and wrote three rule fixes from them. Re-scoring the same 12 sources with those fixes gave 128/134 (95.5%). That figure is diagnostic only: the fixes were written from those sources, so it does not measure performance on new material.
 
 ## Results and interpretation
 
