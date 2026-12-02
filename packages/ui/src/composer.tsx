@@ -54,6 +54,7 @@ export function Composer({
   trailing,
   onFocus,
   sendOnEnter = false,
+  enterHint = sendOnEnter,
 }: {
   value: string;
   onChangeText: (text: string) => void;
@@ -81,6 +82,8 @@ export function Composer({
    * 앱(네이티브)에서 켜면 키보드 보내기 키가 보낸다.
    */
   sendOnEnter?: boolean;
+  /** 빈 입력칸 안내 뒤에 '· Enter로 전송'을 붙인다(기본: sendOnEnter와 같음). 소식방은 승인된 안내 문구를 그대로 둔다(DEV-549) */
+  enterHint?: boolean;
   /** 입력칸 안 오른쪽 버튼(예: 이모티콘 웃는 얼굴, DEV-478). 있으면 입력칸과 한 알약 안에 놓는다 */
   trailing?: ReactNode;
   /** 입력칸에 포커스가 가면(예: 이모티콘 패널 닫기, DEV-478) */
@@ -157,7 +160,7 @@ export function Composer({
     <TextInput
       ref={setRef}
       accessibilityLabel={accessibilityLabel}
-      placeholder={sendOnEnter && !value ? `${placeholder} · Enter로 전송` : placeholder}
+      placeholder={sendOnEnter && enterHint && !value ? `${placeholder} · Enter로 전송` : placeholder}
       placeholderTextColor={tokens.color.textMuted}
       value={value}
       onChangeText={onChangeText}
