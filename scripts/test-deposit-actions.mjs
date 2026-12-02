@@ -33,7 +33,7 @@ test("AC-09-15: other states keep their bars (reserved cancel, delivery-window c
   assert.equal(cancelInBody(window), false);
 });
 
-test("AC-09-15: order detail has one 'I made the deposit' button, primary in the bar, and a text-style cancel", () => {
+test("AC-09-15: order detail has one 'I made the deposit' button, primary in the bar, and a red text-style cancel", () => {
   const src = readFileSync(new URL("../apps/consumer/src/app/(tabs)/orders/[orderId]/index.tsx", import.meta.url), "utf8");
   const reports = src.split('label="입금을 마쳤어요"');
   assert.equal(reports.length - 1, 1, "one report button");
@@ -42,5 +42,7 @@ test("AC-09-15: order detail has one 'I made the deposit' button, primary in the
   assert.ok(src.indexOf('label="입금을 마쳤어요"') > bar);
   assert.equal(/label="입금을 마쳤어요"\s*\n\s*variant=/.test(src), false);
   const bodyCancel = src.slice(src.indexOf("cancelInBody(o) ?"), bar);
-  assert.match(bodyCancel, /label="예약 취소하기"\s*\n\s*variant="text"/);
+  // 본문 끝 취소는 테두리·배경 없는 글자 버튼, 글자는 오류 색 토큰(PM 12/03)
+  assert.match(bodyCancel, /accessibilityLabel="예약 취소하기"/);
+  assert.match(bodyCancel, /color=\{tokens\.color\.error\}>\s*\n\s*예약 취소하기/);
 });

@@ -1,5 +1,5 @@
 // DEV-521 (FEAT-09 AC-09-15, AC-09-10): 입금 대기 주문 상세에서 ‘입금을 마쳤어요’는 하단에 고정된 주 버튼(채운 색) 하나,
-// ‘예약 취소하기’는 본문 끝의 글자 버튼이다. 취소는 기존 확인 시트를 거친다. 주문은 API로 만든다. 휴대폰 폭 390×844.
+// ‘예약 취소하기’는 본문 끝의 빨간(오류 색) 글자 버튼이다. 취소는 기존 확인 시트를 거친다. 주문은 API로 만든다. 휴대폰 폭 390×844.
 import { expect, test, type APIRequestContext } from "./fixtures";
 
 import { apiLogin, apiUrl, consumerUrl, loginConsumer, monitor } from "./helpers";
@@ -62,6 +62,12 @@ test("DEV-521 AC-09-15: 'I made the deposit' is the one primary bar button and c
   });
   expect(cancelStyle.bg).toBe("rgba(0, 0, 0, 0)");
   expect(cancelStyle.border).toBe("0px");
+  // 취소 글자는 오류 색(tokens.color.error #B42318), ‘농가에 물어보기 ›’는 기본 글자색이라 구분된다(PM 12/03)
+  await expect(cancel.getByText("예약 취소하기", { exact: true })).toHaveCSS("color", "rgb(180, 35, 24)");
+  await expect(page.getByRole("button", { name: "농가에 물어보기 ›" }).getByText("농가에 물어보기 ›")).not.toHaveCSS(
+    "color",
+    "rgb(180, 35, 24)",
+  );
   // 취소 글자 버튼은 본문 끝(주문 정보 표 아래), 바로 위에 입금 전 취소 안내
   await cancel.scrollIntoViewIfNeeded();
   await expect(page.getByText("입금 전에는 바로 취소돼요.", { exact: true })).toBeVisible();
