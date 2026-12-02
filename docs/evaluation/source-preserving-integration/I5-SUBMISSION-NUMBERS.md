@@ -4,7 +4,7 @@
 
 On 12 held-out sources that the team had not seen or tuned on, draft-page text contained **88.8% (119/134)** of annotated facts in a single run on November 29 (source-draft benchmark v3.1). When material surfaced for farmer review is included, **97.0% (130/134)** of held-out facts were available, including all 33 critical facts. The drafts contained **0 unsupported numbers**. Held-out text (**79.6%**) and PDF (**88.9%**) fell below the 95% page-text comparison line, and four flagged lines appeared on the draft page without an owner question. The farmer reviews every draft before publication and may enter content manually.
 
-For context, the 47 development sources used while building the pipeline reached **96.9% and 96.6%** page-text coverage in two trials. These are not a generalization estimate because the rules were tuned on them.
+For context, the 47 development sources used while building the pipeline reached **96.9% and 96.6%** page-text coverage in two trials. These are not a generalization estimate because the rules were tuned on them. Re-running both development trials on the merged pipeline on December 3 gave 343/353 in each, with critical facts unchanged at 150/152.
 
 After the single holdout run, the team opened the holdout, diagnosed the misses and wrote three rule fixes from them. Re-scoring the same 12 sources with those fixes gave 128/134 (95.5%). That figure is diagnostic only: the fixes were written from those sources, so it does not measure performance on new material.
 
@@ -33,6 +33,33 @@ The November 29 v3.1 benchmark measured how much source information reached the 
 **Safety and traceability.** The frozen scorer found 0 unsupported numbers in each run and 4 held-out forbidden lines without an owner question. It counted 21/780, 21/768 and 3/234 strictly untraceable sentences, respectively. A later review found that these used source words in their original order with deletions only. The team adopted 0 reworded sentences for subsequent policy while retaining the strict frozen counts.
 
 **Diagnostic replay.** After inspecting the holdout, the team replayed saved plans with three rule fixes and recovered nine page facts (128/134). Four forbidden lines remained, and strict untraceable sentences increased from three to five. The replay uses the inspected set, so 95.5% belongs in the diagnostics. The saved records disagree on the replay's starting critical-fact count. The table preserves the original run's 26/33 and omits a replay critical-fact delta.
+
+## Re-run on the current pipeline (December 3)
+
+The figures above come from the November 29 code. The pipeline that later merged to `main` differs: the final source-preserving change (#885) and AI paragraph formatting (#958) came after that run. To check whether coverage held, the two development trials were repeated on `main` at `1bd56ba5` with the same v3.1 runner, gold and source files (gold SHA-256 `50e7bf0e…`, material SHA-256 `313a0d03…`, both identical to November 29). The holdout was not re-run, because it was opened after its single run.
+
+| Metric | Nov 29 trial 1 | Nov 29 trial 2 | Dec 3 trial 1 | Dec 3 trial 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Page-text fact coverage | 342/353 | 341/353 | 343/353 | 343/353 |
+| Text / image / PDF / long image | 97 · 52 · 102 · 91 | 98 · 52 · 101 · 90 | 98 · 52 · 103 · 90 | 100 · 52 · 102 · 89 |
+| Critical facts on page | 150/152 | 150/152 | 150/152 | 150/152 |
+| Unsupported numbers | 0 | 0 | 1 (see below) | 0 |
+| Forbidden lines left without owner review | 0 | 0 | 0 | 0 |
+| Wrong removals | 0 | 0 | 0 | 0 |
+| Untraceable sentences | 21/780 | 21/768 | 13/526 | 14/532 |
+| Owner questions | 346 | 364 | 185 | 189 |
+| Processing blocks | 1 | 1 | 1 | 1 |
+| Paid cost (rounded) | $0.64 | $0.68 | $0.64 | $0.73 (+$0.07 uncertain) |
+
+Format denominators: text 101, image 52, PDF 107, long image 93.
+
+**Coverage held.** Page-text coverage and critical facts are unchanged or slightly higher on the current code, and the forbidden-line and wrong-removal counts stay at zero. The development set was used to build the rules, so this is a no-regression check, not a new accuracy estimate.
+
+**The one unsupported number is a scoring artifact.** In one PDF the OCR text splits the year across a column break ("2011", then a sidebar fragment, then "년부터"). The current page joins it as "2011 년", which the frozen number matcher does not equate with "2011". The year is in the source. The count is kept as scored.
+
+**Fewer sentences and owner questions.** Pages now have about 530 sentences and 185–189 owner questions, down from about 775 and 346–364. The cause was not isolated in this run; the changes merged after November 29 are the likely source. Forbidden and wrong-removal counts did not rise with it.
+
+**Paragraph formatting.** Formatting ran on 9 and 7 of the 47 sources and inserted breaks in 2 and 1 of them (4 distinct paragraphs). It only inserts line breaks, so it cannot change facts; readability is checked separately by a human review (DEV-557).
 
 The November 25 experiment answered a different question. With identical extraction snapshots across 47 cases, deterministic source preservation covered 328/354 pagewide facts vs. 294/354 and 292/354 in the two legacy trials. Optional Astra presentation added zero pagewide fact coverage. Strict critical placement declined from 118/154 and 121/154 to 108/154 and 109/154 in the effective Astra trials. Keep this experiment separate from the v3.1 results because the scoring contracts differ.
 
