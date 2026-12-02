@@ -126,6 +126,44 @@ test("AC-10-10: order detail wires the Android Back to the same fallback as its 
   // 화면이 보이는 동안만(useFocusEffect), Android에서만 듣고, 떠나면 뗀다
   assert.match(nav, /useFocusEffect\(/);
   assert.match(nav, /Platform\.OS !== "android"/);
-  assert.match(nav, /"hardwareBackPress"[\s\S]*handleHardwareBack\(router, fallback( as Href)?\)/);
+  assert.match(nav, /"hardwareBackPress"[\s\S]*handleHardwareBack\(router, target as Href\)/);
   assert.match(nav, /sub\.remove\(\)/);
+});
+
+// DEV-513 (PM 12/03): 같은 길로 스택 바닥에 올 수 있는 화면(주문 완료·주문 문의·1:1 방)도 Android 뒤로가 헤더 뒤로와 같다.
+// 입금 안내는 탭 밖 루트 스택에서 늘 탭 위에 쌓여 바닥이 되지 않아 걸지 않는다(tasks/DEV-513.md).
+test("AC-10-10: Android Back with no history on order complete, inquiry and 1:1 chat opens the header Back target", () => {
+  const rows = [
+    // [화면, Android 뒤로가 쓰는 fallback, 기대]
+    ["order complete", consumerParent("/orders/o-11/done"), "/orders"],
+    ["order inquiry", consumerParent("/orders/o-11/inquiry"), "/orders/o-11"],
+    ["chat from order", roomBackTarget({ farmId: "f-halla", from: "order", fromOrder: "o-11" }) ?? "/chats", "/orders/o-11"],
+    ["chat from product", roomBackTarget({ farmId: "f-kang", start: "1", productId: "p-house" }) ?? "/chats", "/products/p-house"],
+    ["chat from farm info", roomBackTarget({ farmId: "f-kang", start: "1", from: "info" }) ?? "/chats", "/farms/f-kang/info"],
+    ["chat after inquiry or re-login", roomBackTarget({ farmId: "f-halla", orderId: "o-11" }) ?? "/chats", "/chats"],
+  ];
+  for (const [name, fallback, want] of rows) {
+    const r = fakeRouter(false);
+    assert.equal(handleHardwareBack(r, fallback), true, name);
+    assert.deepEqual(r.calls, [["replace", want]], name);
+    assert.doesNotMatch(want, /welcome|login/, name); // 뒤로로 환영·로그인이 나오지 않는다
+  }
+});
+
+test("AC-10-10: order complete, inquiry and 1:1 chat wire the Android Back like their header Back; pay does not", () => {
+  const read = (p) => readFileSync(p, "utf8");
+  const done = read("apps/consumer/src/app/(tabs)/orders/[orderId]/done.tsx");
+  const inquiry = read("apps/consumer/src/app/(tabs)/orders/[orderId]/inquiry.tsx");
+  const chat = read("apps/consumer/src/app/(tabs)/chats/[farmId].tsx");
+  const pay = read("apps/consumer/src/app/checkout/[productId]/pay.tsx");
+  // 인자 없는 훅 = useGoBack과 같은 parentOf
+  assert.match(done, /useHardwareBack\(\);/);
+  assert.match(inquiry, /useHardwareBack\(\);/);
+  assert.match(inquiry, /back = useGoBack\(\)/);
+  // 1:1 방은 헤더와 같은 roomBackTarget ?? "/chats"
+  assert.match(chat, /useHardwareBack\(roomBackTarget\(params\) \?\? "\/chats"\)/);
+  assert.match(chat, /goBackOr\(router, target \?\? "\/chats"\)/);
+  assert.doesNotMatch(pay, /useHardwareBack/);
+  const nav = read("apps/consumer/src/lib/nav.ts");
+  assert.match(nav, /const target = fallback \?\? parentOf\(pathname, params\)/);
 });
