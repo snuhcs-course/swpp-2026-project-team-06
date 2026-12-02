@@ -334,6 +334,7 @@ function ProductCard({
       >
         <Photo
           uri={p.photo}
+          resizeMode="contain"
           width={width}
           height={width}
           alt={p.name}

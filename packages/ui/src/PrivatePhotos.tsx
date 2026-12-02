@@ -1,5 +1,5 @@
 import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
-import { Image, Modal, Platform, Pressable, View } from "react-native";
+import { Image, Modal, Platform, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { safe } from "./web";
@@ -65,16 +65,18 @@ export function PrivatePhoto({
 export function ViewablePhoto({
   uri,
   children,
+  style,
   onLongPress,
 }: {
   uri: string;
   children: ReactNode;
+  style?: StyleProp<ViewStyle>;
   /** 앱에서 사진을 길게 누르면 바깥 메시지 메뉴를 연다(안쪽 칸이 터치를 가져가므로) */
   onLongPress?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <View>
+    <View style={style}>
       {children}
       <Pressable
         accessibilityRole="button"

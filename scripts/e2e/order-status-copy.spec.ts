@@ -63,7 +63,7 @@ test("DEV-207 AC-09-7/11-1: deposit-notice and refund copy follow who acts next"
   await expect(page.getByText(/입금해 주세요/)).toHaveCount(0);
   await expect(page.getByText("입금 기한", { exact: true })).toHaveCount(0);
   await expect(page.getByText("입금 알림", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "예약 취소하기" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^예약 취소/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "농가에 물어보기", exact: true })).toBeVisible();
 
   await page.goto(`${consumerUrl}/orders?filter=pending`);
@@ -79,7 +79,9 @@ test("DEV-207 AC-09-7/11-1: deposit-notice and refund copy follow who acts next"
   await page.goto(`${consumerUrl}/orders/${orderId}`);
   await expect(page.getByRole("heading", { name: "배송 대기" })).toBeVisible();
   await page.getByRole("button", { name: "예약 취소하기" }).click();
+  await expect(page.getByText("예약을 취소하면 농가에 환불 요청이 전달돼요.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "예약 취소하기" }).last().click();
+  await expect(page.getByText("농가에 환불 요청을 전달했어요.", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "환불 대기" })).toBeVisible();
   await expect(page.getByText(/보내면 ‘환불 완료’로 바뀌어요/)).toBeVisible();
   await expect(page.getByText("환불됨", { exact: true })).toHaveCount(0);

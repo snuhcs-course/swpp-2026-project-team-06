@@ -62,7 +62,7 @@ export function ReservableProducts({ products, onOpen }: { products: ProductCard
             style={({ pressed, ...state }) => [{ width: CARD, gap: 4, opacity: pressed ? 0.8 : 1 }, (state as { focused?: boolean }).focused && focusRing]}
           >
             <View>
-              <Photo uri={p.photo} width={CARD} height={112} alt={p.name} kind="product" style={{ borderRadius: tokens.radius.sm }} />
+              <Photo uri={p.photo} resizeMode="contain" width={CARD} height={112} alt={p.name} kind="product" style={{ borderRadius: tokens.radius.sm }} />
               {p.dDay !== null && p.dDay >= 0 ? (
                 <View style={styles.dday}><T variant="caption" weight="bold" color={tokens.color.onAccent}>{p.dDay === 0 ? "오늘 마감" : `D-${p.dDay}`}</T></View>
               ) : null}
@@ -92,7 +92,7 @@ export function ClosedProducts({ products, onOpen }: { products: ProductCard[]; 
           onPress={() => onOpen(p)}
           style={({ pressed, ...state }) => [styles.closed, pressed && { opacity: 0.75 }, (state as { focused?: boolean }).focused && focusRing]}
         >
-          <Photo uri={p.photo} width={52} height={52} alt="" kind="product" style={{ borderRadius: tokens.radius.sm, opacity: 0.6 }} />
+          <Photo uri={p.photo} resizeMode="contain" width={52} height={52} alt="" kind="product" style={{ borderRadius: tokens.radius.sm, opacity: 0.6 }} />
           <View style={{ flex: 1, gap: 2 }}>
             <T weight="semibold" numberOfLines={1}>{p.name}</T>
             <T variant="caption" muted numberOfLines={2}>{closedReason(p)}</T>

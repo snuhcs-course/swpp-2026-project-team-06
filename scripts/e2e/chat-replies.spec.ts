@@ -9,6 +9,37 @@ import {
   producerUrl,
 } from "./helpers";
 
+test("DEV-514: copy only the chosen message on first entry and after reload", async ({ page, request, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: consumerUrl });
+  const token = await apiLogin(request, "u-kang", "producer");
+  const stamp = crypto.randomUUID();
+  const body = `복사할 농가 메시지 ${stamp}`;
+  const response = await request.post(`${apiUrl}/api/messaging/producer/chats/u-minji/messages`, {
+    headers: { Authorization: `Bearer ${token}`, "Idempotency-Key": stamp },
+    data: { text: body },
+  });
+  expect(response.ok()).toBeTruthy();
+  await loginConsumer(page, "김민지");
+  await page.goto(`${consumerUrl}/chats/f-kang`);
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    const message = page.getByText(body, { exact: true });
+    await message.dblclick();
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
+    await page.evaluate(() => navigator.clipboard.writeText("이전 클립보드"));
+    await message.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "복사", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(body);
+    await page.evaluate(() => navigator.clipboard.writeText("이전 클립보드"));
+    const row = page.getByTestId(/^chat-message-/).filter({ hasText: body });
+    await row.locator('[tabindex="0"]').first().focus();
+    await page.keyboard.press("ControlOrMeta+a");
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
+    await page.keyboard.press("ControlOrMeta+c");
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(body);
+  }
+});
+
 test("DEV-289: consumer and producer quote, cancel, send, and reload replies", async ({ page, request }) => {
   test.setTimeout(120_000);
   const assertClean = monitor(page);

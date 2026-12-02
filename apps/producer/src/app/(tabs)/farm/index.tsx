@@ -17,7 +17,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, View } from "react-native";
 
-import { pickMedia } from "../../../lib/pick";
+import { pickMedia, type Picked } from "../../../lib/pick";
 import { useSession } from "../../../lib/session";
 import { consumerFarmTarget } from "../../../lib/consumerFarmLink";
 import { LoadError, PhotoShade, copyText, errMsg, openConsumerFarm } from "../../../lib/views";
@@ -107,7 +107,16 @@ export default function Farm() {
   }
   async function changePhoto() {
     setPhotoError(null);
-    const [x] = await pickMedia({ multiple: false });
+    let x: Picked | undefined;
+    try {
+      [x] = await pickMedia({
+        multiple: false,
+        onPermissionDenied: () => setPhotoError("사진 접근 권한이 필요해요. 기기 설정에서 팜클럽 농가의 사진 접근을 허용해 주세요."),
+      });
+    } catch {
+      setPhotoError("사진 선택기를 열지 못했어요. 다시 시도해 주세요.");
+      return;
+    }
     if (!x) return;
     if (!x.ok) return setPhotoError(x.reason);
     try {

@@ -10,6 +10,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
+import { ViewablePhoto } from "./PrivatePhotos";
 import { BrandLogo } from "./BrandLogo";
 import { Icon, type IconName } from "./Icon";
 import { T } from "./Text";
@@ -182,6 +183,8 @@ export function Photo({
   kind = "product",
   name,
   productFallback = true,
+  resizeMode = "cover",
+  viewable = false,
 }: {
   uri?: string | null;
   width: number | "100%";
@@ -194,11 +197,28 @@ export function Photo({
   name?: string;
   /** false면 상품 기본 사진 대신 작은 로고(상품 사진이 아닌 자리: 농가 대표 사진·소식 사진, DEV-322) */
   productFallback?: boolean;
+  resizeMode?: "cover" | "contain";
+  viewable?: boolean;
 }) {
   const ph = Math.max(20, Math.min(40, Math.round(height * 0.32)));
   // 불러오기 실패한 주소. 주소가 바뀌면 다시 시도한다
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const shown = uri && uri !== failedUri ? uri : null;
+  const imageUri = shown?.startsWith("/api/source-media/")
+    ? (process.env.EXPO_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "") + shown
+    : shown;
+  const image = imageUri ? (
+    <Image
+      source={{ uri: imageUri }}
+      onError={() => setFailedUri(shown)}
+      accessibilityLabel={alt}
+      resizeMode={resizeMode}
+      style={[
+        { width: "100%", height: "100%" },
+        dim && ({ opacity: 0.5, filter: "grayscale(1)" } as never),
+      ]}
+    />
+  ) : null;
   const missingLabel = alt ? `${alt} 사진 없음` : "사진 없음";
   return (
     <View
@@ -234,24 +254,9 @@ export function Photo({
           </View>
         )
       ) : null}
-      {shown ? (
-        <Image
-          source={{
-            uri: shown.startsWith("/api/source-media/")
-              ? (
-                  process.env.EXPO_PUBLIC_API_URL || "http://localhost:8000"
-                ).replace(/\/+$/, "") + shown
-              : shown,
-          }}
-          onError={() => setFailedUri(shown)}
-          accessibilityLabel={alt}
-          resizeMode="cover"
-          style={[
-            { width: "100%", height: "100%" },
-            dim && ({ opacity: 0.5, filter: "grayscale(1)" } as never),
-          ]}
-        />
-      ) : null}
+      {imageUri && viewable ? (
+        <ViewablePhoto uri={imageUri} style={StyleSheet.absoluteFill}>{image}</ViewablePhoto>
+      ) : image}
     </View>
   );
 }
@@ -300,6 +305,7 @@ export function ProductRow({
     >
       <Photo
         uri={photo}
+        resizeMode="contain"
         width={photoSize}
         height={photoSize}
         dim={dim}

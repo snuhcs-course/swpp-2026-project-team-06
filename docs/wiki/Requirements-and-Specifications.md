@@ -696,6 +696,13 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 
 **News moved out of the chat tab (DEV-518 and DEV-523, 2 December 2026, pre-beta step).** Testers said four times since 4 November that news rooms, 1:1 chats and product chats were confusing. The PM chose to turn news into a board outside the chat tab. Before the 7 December beta the consumer app ships the label-and-move part with no server change: the news room list now lives at `/news` inside the Discover tab ("Farm news · All" on Home opens it, and old `/chats?view=news` links redirect there). The chat tab shows 1:1 chats only, and a new-inquiry icon in its header opens a sheet of products from followed farms that starts the same chat as the product page. Above the consumer composer in a news room one line says who will read the reply ("Only the farm operator sees this"), because the posts there are shared with every follower. 1:1 and support rooms have no such line, since they are plainly private. AI rooms show a small "24-hour support" chip next to the farm name instead of the old explanation line. News cards show heart and speech-bubble icons only. The sale row in a news room uses the soft accent colour so it no longer looks like the grey safety band below it (DEV-523). Turning replies into comments under posts is a follow-up.
 
+**Reply mode in the chat list (DEV-538).** Each farm row of the consumer's 1:1 chat list now carries `farmReplyMode` (`AI` or `FARM`), using the same rule as `farmReply.mode` in that chat: `AI` only when the room is AUTO and the farm's AI is on (AC-13-9). The farmclub support row is always `FARM`. The app will use it for the "24시간 상담" chip (DEV-540); screens do not change yet.
+
+**AC-12-24: Chat list shows who answers (DEV-538)**
+- **GIVEN** my chat list has an AUTO room of a farm with AI on, a HUMAN room, a room of a farm with AI off, and the support row
+- **WHEN** I load the list
+- **THEN** only the first row is `AI` and the others are `FARM`, each farm row matches that chat's `farmReply.mode`, and the farms' AI settings are read in one query however many chats there are
+
 **Chat safety notice (DEV-475, rule M-25).** ONE store notice 29889 requires chat apps to keep a warning about sanctions, personal information and payment information permanently visible, or the app is rejected. All six chat rooms (consumer farm chat, news room and support room; producer buyer chat, own news room and support room) show a fixed band under the header. Tapping it opens a "chat guide" sheet that cites Terms Article 13, explains that phone and account numbers are masked (M-16), adds a side-specific line, and offers "Tell the team" (opens the support room; absent in the support rooms themselves). Per-message report and block are recommended, not required, and are left to a separate issue. The producer "post news" composer (SCR-27) is a writing screen, not a chat room, so it has no band.
 
 **AC-12-19: The warning stays in every chat room**
@@ -823,6 +830,18 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **GIVEN** a public post from a test farm
 - **WHEN** a signed-out visitor or a regular consumer opens the farm's news or public room, or likes the post
 - **THEN** they get 404; test accounts still see it
+
+**My comments per post (DEV-538).** Replies are already linked to the post they answer (AC-15-10·12). Two read-only endpoints let a consumer see their own replies by post, with no change to who can see them (only the author and the farm) and no data migration: `GET /api/messaging/rooms/{farmId}/broadcasts/{broadcastId}/my-replies` returns my replies linked to that post, and `GET /api/messaging/rooms/{farmId}/unlinked-replies` returns my replies to that farm that are linked to no post (sent when the farm had no posts), shown later as "예전 답장". Both are oldest first and use the news-room message shape. Screens come in DEV-540.
+
+**AC-15-16: My comments on one post (DEV-538)**
+- **GIVEN** as a follower I replied twice to public post B and once to follower-only post A, and another consumer replied to B
+- **WHEN** I load my comments on B
+- **THEN** I get only my two replies to B, oldest first; another farm's, a deleted or a missing post returns 404; after I unfollow, A returns 404 (AC-15-1) but my replies to B stay visible (AC-15-8); producers get 403
+
+**AC-15-17: Old replies without a post (DEV-538)**
+- **GIVEN** I replied to a farm when it had no posts
+- **WHEN** I load that farm's old replies
+- **THEN** only my unlinked replies come back, oldest first, they are not under any post, they stay visible after unfollowing, and a farm I cannot see returns 404
 
 ### FEAT-17: Order lookup and shipment
 
@@ -1318,3 +1337,5 @@ Deposit confirmation moves the order directly to the producer’s shipping queue
 Admin → Users → Producer detail includes an independent visibility badge and Hide / Show again action for each published or hidden product. An inline confirmation identifies the product, explains the effect, and requires a reason. Cancellation does not mutate data; failed requests preserve the input. The authenticated, audited endpoint requires an idempotency key and the current product version. Stale edits return 409.
 
 Hiding removes only that product from public discovery, detail, and general AI product context, and rejects new orders. Product and farm approval, sibling products, stock, prices, and all existing orders remain unchanged. Existing order lookup, payment instructions, fulfillment, refunds, and order inquiries continue. Restoring visibility never bypasses approval or sales eligibility. If a general AI reply is in progress when its product is hidden, the reply is discarded and the consumer question remains available for human response. Paid-order context is preserved. This flag is independent of test-account visibility (DEV-472).
+
+For FEAT-02 and FEAT-07, product thumbnails and galleries fit the full photo inside their frame. Story images stay within the text margins. Buyers can open product and farm detail photos at their original aspect ratio and close the viewer to resume reading at the same position (DEV-507, DEV-508).

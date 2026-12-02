@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Image, View } from "react-native";
+import { ViewablePhoto } from "./PrivatePhotos";
 import { T } from "./Text";
 import { tokens } from "./tokens";
 
 export type StoryBlock =
   | { id: string; type: "text"; title: string; body: string }
   | { id: string; type: "image"; uri: string; alt: string };
-export function StoryImage({ uri, alt }: { uri: string; alt: string }) {
+export function StoryImage({ uri, alt, viewable = false }: { uri: string; alt: string; viewable?: boolean }) {
   const [ratio, setRatio] = useState(1);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -25,13 +26,14 @@ export function StoryImage({ uri, alt }: { uri: string; alt: string }) {
       alive = false;
     };
   }, [uri]);
-  return failed ? (
+  if (failed) return (
     <View style={{ padding: tokens.space.gutter, backgroundColor: tokens.color.surface }}>
       <T muted center>
         {alt || "상세 사진"} · 사진을 불러오지 못했어요
       </T>
     </View>
-  ) : (
+  );
+  const image = (
     <Image
       source={{ uri }}
       accessibilityLabel={alt}
@@ -40,6 +42,7 @@ export function StoryImage({ uri, alt }: { uri: string; alt: string }) {
       resizeMode="contain"
     />
   );
+  return viewable ? <ViewablePhoto uri={uri}>{image}</ViewablePhoto> : image;
 }
 export function DetailStory({
   content,
@@ -72,7 +75,9 @@ export function DetailStory({
       </View>
       {blocks.map((b) =>
         b.type === "image" ? (
-          <StoryImage key={b.id} uri={b.uri} alt={b.alt} />
+          <View key={b.id} style={{ paddingHorizontal: tokens.space.gutter }}>
+            <StoryImage viewable uri={b.uri} alt={b.alt} />
+          </View>
         ) : (
           <View
             key={b.id}
