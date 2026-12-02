@@ -32,7 +32,7 @@ The November 29 v3.1 benchmark measured how much source information reached the 
 
 **Safety and traceability.** The frozen scorer found 0 unsupported numbers in each run and 4 held-out forbidden lines without an owner question. It counted 21/780, 21/768 and 3/234 strictly untraceable sentences, respectively. A later review found that these used source words in their original order with deletions only. The team adopted 0 reworded sentences for subsequent policy while retaining the strict frozen counts.
 
-**Diagnostic replay.** After inspecting the holdout, the team replayed saved plans with three rule fixes and recovered nine page facts (128/134). Four forbidden lines remained, and strict untraceable sentences increased from three to five. The replay uses the inspected set, so 95.5% belongs in the diagnostics. The saved records disagree on the replay's starting critical-fact count. The table preserves the original run's 26/33 and omits a replay critical-fact delta.
+**Diagnostic replay.** After inspecting the holdout, the team replayed saved plans with three rule fixes and recovered nine page facts (128/134). Four forbidden lines remained, and strict untraceable sentences increased from three to five. The replay uses the inspected set, so 95.5% belongs in the diagnostics. The two critical-fact figures in the records measure different things: the table's 26/33 is critical facts on the page (`critical_on_page`), while the replay note's 24 → 31/33 is critical facts in the page text (`critical_page_text`, 24/33 in the original run). Both come from the same saved holdout results. The replay raised the page-text figure from 24 to 31 of 33.
 
 ## Re-run on the current pipeline (December 3)
 
