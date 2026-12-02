@@ -694,6 +694,13 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **AND** this order is not made a linked order of the chat, so following after it was opened, or unfollowing after, keeps it a normal chat that stays visible while the deposit is awaited; if the order is canceled without payment a non-follower no longer sees it; once the deposit is confirmed it stays visible. Buyers still cannot start an order chat themselves from an unpaid order
 - **AND** a chat I only opened from the order without any message (and with no order chat or inquiry the buyer opened) is not listed for a buyer who does not follow my farm; it appears once any message exists. A follower's list and my own chat list do not change (DEV-362)
 
+**Reply mode in the chat list (DEV-538).** Each farm row of the consumer's 1:1 chat list now carries `farmReplyMode` (`AI` or `FARM`), using the same rule as `farmReply.mode` in that chat: `AI` only when the room is AUTO and the farm's AI is on (AC-13-9). The farmclub support row is always `FARM`. The app will use it for the "24시간 상담" chip (DEV-540); screens do not change yet.
+
+**AC-12-24: Chat list shows who answers (DEV-538)**
+- **GIVEN** my chat list has an AUTO room of a farm with AI on, a HUMAN room, a room of a farm with AI off, and the support row
+- **WHEN** I load the list
+- **THEN** only the first row is `AI` and the others are `FARM`, each farm row matches that chat's `farmReply.mode`, and the farms' AI settings are read in one query however many chats there are
+
 **Chat safety notice (DEV-475, rule M-25).** ONE store notice 29889 requires chat apps to keep a warning about sanctions, personal information and payment information permanently visible, or the app is rejected. All six chat rooms (consumer farm chat, news room and support room; producer buyer chat, own news room and support room) show a fixed band under the header. Tapping it opens a "chat guide" sheet that cites Terms Article 13, explains that phone and account numbers are masked (M-16), adds a side-specific line, and offers "Tell the team" (opens the support room; absent in the support rooms themselves). Per-message report and block are recommended, not required, and are left to a separate issue. The producer "post news" composer (SCR-27) is a writing screen, not a chat room, so it has no band.
 
 **AC-12-19: The warning stays in every chat room**
@@ -821,6 +828,18 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **GIVEN** a public post from a test farm
 - **WHEN** a signed-out visitor or a regular consumer opens the farm's news or public room, or likes the post
 - **THEN** they get 404; test accounts still see it
+
+**My comments per post (DEV-538).** Replies are already linked to the post they answer (AC-15-10·12). Two read-only endpoints let a consumer see their own replies by post, with no change to who can see them (only the author and the farm) and no data migration: `GET /api/messaging/rooms/{farmId}/broadcasts/{broadcastId}/my-replies` returns my replies linked to that post, and `GET /api/messaging/rooms/{farmId}/unlinked-replies` returns my replies to that farm that are linked to no post (sent when the farm had no posts), shown later as "예전 답장". Both are oldest first and use the news-room message shape. Screens come in DEV-540.
+
+**AC-15-16: My comments on one post (DEV-538)**
+- **GIVEN** as a follower I replied twice to public post B and once to follower-only post A, and another consumer replied to B
+- **WHEN** I load my comments on B
+- **THEN** I get only my two replies to B, oldest first; another farm's, a deleted or a missing post returns 404; after I unfollow, A returns 404 (AC-15-1) but my replies to B stay visible (AC-15-8); producers get 403
+
+**AC-15-17: Old replies without a post (DEV-538)**
+- **GIVEN** I replied to a farm when it had no posts
+- **WHEN** I load that farm's old replies
+- **THEN** only my unlinked replies come back, oldest first, they are not under any post, they stay visible after unfollowing, and a farm I cannot see returns 404
 
 ### FEAT-17: Order lookup and shipment
 

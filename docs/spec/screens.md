@@ -743,7 +743,7 @@ I1 열: Must 화면(4장)이 쓰는 API는 Must, 나머지는 Should다. 단 Mus
 | `PUT /api/messaging/news/{broadcastId}/reaction` | 소비자 | SCR-03, 18 | — | 반응 수, 내 반응 `true`. 볼 수 없는 소식이면 404 | FEAT-15 | Should |
 | `DELETE /api/messaging/news/{broadcastId}/reaction` | 소비자 | SCR-03, 18 | — | 반응 수, 내 반응 `false` | FEAT-15 | Should |
 | `POST /api/messaging/news` | 생산자 | SCR-27 | 본문, 첨부, `visibility`(`PUBLIC`·`FOLLOWERS`) | `broadcastId`, 작성 시각, 받을 팔로워 수 | FEAT-12 | Should |
-| `GET /api/messaging/chats` | 소비자 | SCR-15 | `cursor`, `limit` | 팔로우 중이거나 본인 결제 주문 문의가 있는 농가와의 1:1 목록, 그리고 자기 farmclub 문의 대화방 한 줄(`isSupport: true`, `farmId = u-farmclub`, 최근 순) | FEAT-12, 34 | Should |
+| `GET /api/messaging/chats` | 소비자 | SCR-15 | `cursor`, `limit` | 팔로우 중이거나 본인 결제 주문 문의가 있는 농가와의 1:1 목록, 그리고 자기 farmclub 문의 대화방 한 줄(`isSupport: true`, `farmId = u-farmclub`, 최근 순). 줄마다 응답 주체 `farmReplyMode`(`AI`·`FARM`, 대화 조회 `farmReply.mode`와 같은 규칙, 문의 행은 `FARM`, DEV-538) | FEAT-12, 13, 34 | Should |
 | `GET·POST /api/messaging/support/messages`, `PUT /api/messaging/support/read` | 소비자 본인(보내기는 온보딩·지금 버전 동의를 마친 소비자) | SCR-16 하위 | POST `text`(1~1,000자, `Idempotency-Key`), PUT `lastReadMessageId` | farmclub 문의 대화방 메시지(`CONSUMER`·`OPERATOR`), 보낸 문의(연락처 가림, `reply` null), 안 읽은 수(DEV-150) | FEAT-34 | Should |
 | `POST /api/messaging/chats` | 소비자 | SCR-03, 04, 12, 18(채팅하기·질문하기) | `farmId` | `farmId`, 자동 팔로우 여부. 팔로우하지 않았으면 팔로우하고, 기존 대화면 그대로 | FEAT-12 | Should |
 | `GET /api/messaging/chats/{farmId}/messages` | 소비자(팔로우 또는 본인 결제 주문 문의) | SCR-16 | `cursor`, `limit` | 메시지(`senderType`: `CONSUMER`·`PRODUCER`·`AI`, 본문, 시각, 근거 요약, `handoffStatus`). AI 답변 행에는 서버가 계산한 확인 요청 여부 `reported`와 깃발 상태 `checkState`(DEV-296) | FEAT-12, 13 | Should |
@@ -811,6 +811,8 @@ I1 열: Must 화면(4장)이 쓰는 API는 Must, 나머지는 Should다. 단 Mus
 | PUT /api/messaging/rooms/{farmId}/read | 팔로워(소비자). `lastReadMessageId` = 그 농가의 지우지 않은 소식, 위치는 앞으로만, 204(DEV-297) | SCR-03·18 · Should |
 | GET /api/messaging/rooms/{farmId}/broadcasts/{broadcastId}/replies | 해당 생산자. `filter`(all·unread), `cursor`, `limit` → `broadcast`·`total`·`unreadCount`·`lastReplyId`·`items`(DEV-297) | SCR-28 · Should |
 | PUT /api/messaging/rooms/{farmId}/broadcasts/{broadcastId}/replies/read | 해당 생산자. `lastReadMessageId`까지 읽음 → `unreadCount`(DEV-297) | SCR-28 · Should |
+| GET /api/messaging/rooms/{farmId}/broadcasts/{broadcastId}/my-replies | 소비자 본인. 그 소식에 연결된 본인 답장만, 오래된 순 `Paged<NewsRoomMessage>`. 볼 수 없는 소식(다른 농가·지움·없음·비팔로워의 팔로워 전용)은 404, 생산자 403(DEV-538, AC-15-16) | SCR-18 · Should |
+| GET /api/messaging/rooms/{farmId}/unlinked-replies | 소비자 본인. 그 농가에 보낸 본인 답장 중 연결된 소식이 없는 것('예전 답장'), 오래된 순, 팔로우와 무관(DEV-538, AC-15-17) | SCR-18 · Should |
 | GET/POST /api/messaging/producer/chats | 해당 생산자. POST `{consumerId?, roomReplyId?, orderId?}`: 기존 대화·소식방 답장한 팔로워·자기 농가 입금 대기 주문의 소비자만(DEV-342, M-04). 다른 농가·입금 대기가 아닌·없는 주문은 404. 목록에 farmclub 문의 대화방(`isSupport: true`, `consumerId = u-farmclub`)이 최근 순으로 함께 온다(FEAT-34). 줄마다 열린 AI 답변 확인 요청 수 `aiCheckRequests`(DEV-296) | SCR-28 · Should |
 | GET/POST /api/messaging/producer/chats/{consumerId}/messages | 해당 생산자. GET의 AI 답변 행에는 서버가 계산한 확인 요청 여부 `reported`와 `checkState`(DEV-296). POST가 확인 요청된 AI 답변을 인용(`replyToMessageId`)하면 그 요청을 바로잡기로 닫는다 | SCR-28 · Should |
 | POST /api/messaging/producer/chats/{consumerId}/messages/{messageId}/confirm | 그 농가 주인. ‘답이 맞아요’(DEV-296) | SCR-28 · Should |
