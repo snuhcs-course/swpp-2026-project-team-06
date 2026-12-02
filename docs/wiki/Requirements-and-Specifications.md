@@ -508,6 +508,7 @@ The current contract is [source-integration](https://github.com/snuhcs-course/sw
 - **WHEN** I tap Reserve (order creation or deposit step)
 - **THEN** the server answers 409 `NOT_ENOUGH_LEFT` with `remainingQuantity` N; the checkout shows "only N boxes left now" with a bottom button "Switch to N boxes" that changes only the quantity and keeps address, note and consents
 - **AND** "sold out" (`SOLD_OUT`/`TOTAL_LIMIT_REACHED` and the back-to-product modal) appears only when 0 boxes are left
+- **AND** while the cap notice or the "only N boxes left" notice shows, the deposit amount section (product amount, shipping, total) is hidden, because it would price a quantity that cannot be bought; it returns once the quantity is valid (after "Switch to N boxes" or a manual change, PM 12/2)
 
 **Why a fixed cap (DEV-542, PM 12/2).** Stock is held from the deposit step (R-28, 24-hour deadline). Without a cap one buyer could hold every box left (the sheet offered 42), never pay, and block everyone else until the deadline; a beta tester could do this by accident. Farmers did not want to enter a per-product cap after UAT, so the platform uses one value for every product.
 
