@@ -168,3 +168,70 @@ test("DEV-179 DEV-361 AC-SRC-11: composer buyer preview keeps sale rows once sal
   await expect(page.getByText(/도착 (예정|예상)|받는 시기 확정 전/).first()).toBeVisible();
   clean();
 });
+
+// DEV-543: the combined editor edits page text in a section's '문단 직접 고치기' sheet
+const storyBox = (page: Page) => page.getByLabel("상품 소개 보충 내용", { exact: true });
+async function openStory(page: Page) {
+  await page.getByRole("button", { name: "고치기", exact: true }).first().click();
+  await page.getByRole("button", { name: "문단 직접 고치기", exact: true }).click();
+  await expect(storyBox(page)).toBeVisible();
+}
+
+test("DEV-179 DEV-543 AC-SRC-5/11: the combined editor recovers from a network failure on open", async ({ page }) => {
+  await loginProducer(page, "강영수");
+  const fixture = contractFixture();
+  await serveContractReview(page, fixture);
+  let fail = true;
+  await page.route(`**/api/source-analysis/batches/${fixture.batch.id}/runs`, (route) => {
+    if (!fail) return route.fallback();
+    fail = false;
+    return route.abort("failed");
+  });
+  await openContractReview(page, fixture);
+  const refresh = page.getByRole("button", { name: "다시 확인", exact: true });
+  await expect(refresh).toBeVisible();
+  await refresh.click();
+  await expect(refresh).toHaveCount(0);
+  await openStory(page);
+  await expect(storyBox(page)).toHaveValue("제주에서 자란 감귤");
+});
+
+test("DEV-329 DEV-543: with unsaved page text the Brix field stays typeable and the page is saved before the product info", async ({ page }) => {
+  // the mocked batch has no source-copy endpoint on the server (404)
+  const clean = monitor(page, [/404/, /status of 409/]);
+  await loginProducer(page, "강영수");
+  const fixture = contractFixture();
+  await serveContractReview(page, fixture);
+  let accept = false;
+  const puts: string[] = [];
+  await page.route(`**/batches/${fixture.batch.id}/**`, (route) => {
+    const request = route.request();
+    if (request.method() !== "PUT") return route.fallback();
+    const sub = new URL(request.url()).pathname.split(`/batches/${fixture.batch.id}`)[1] ?? "";
+    if (!accept) return route.fulfill({ status: 409, json: { code: "VERSION_MISMATCH", message: "저장하지 못했어요(테스트)", details: { reason: "VERSION_MISMATCH" } } });
+    puts.push(sub);
+    if (sub === "/editor") return route.fulfill({ json: { drafts: [] } });
+    if (sub === "/basic-info") return route.fulfill({ json: { ...fixture.batch, version: 2, reviewVersion: 2 } });
+    return route.fallback();
+  });
+  await openContractReview(page, fixture);
+  // a failed page save leaves the page text unsaved
+  await openStory(page);
+  await storyBox(page).fill("새로 쓴 소개");
+  await page.getByRole("button", { name: "저장하고 닫기", exact: true }).click();
+  await expect(page.getByText("저장하지 못했어요(테스트)").first()).toBeVisible();
+  await page.getByRole("dialog").filter({ has: storyBox(page) }).getByRole("button", { name: "닫기", exact: true }).click();
+  // the Brix field is still typeable
+  const brix = (await openInfo(page)).getByLabel("측정 당도 (°Bx)", { exact: true });
+  await expect(brix).toBeEditable();
+  await brix.click();
+  await brix.pressSequentially("13");
+  await expect(brix).toHaveValue("13");
+  // saving again: the page text goes first, then the product info
+  accept = true;
+  await page.getByRole("button", { name: "저장하고 닫기", exact: true }).filter({ visible: true }).first().click();
+  await expect.poll(() => puts.includes("/basic-info")).toBe(true);
+  expect(puts.indexOf("/editor")).toBeGreaterThan(-1);
+  expect(puts.indexOf("/editor")).toBeLessThan(puts.indexOf("/basic-info"));
+  clean();
+});

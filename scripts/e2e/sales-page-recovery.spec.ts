@@ -161,6 +161,9 @@ test("DEV-332: cancel preserves page text; confirmed refresh fetches before disc
     const previousReads = fixture.reads();
     await confirm.click();
     await expect.poll(fixture.reads).toBeGreaterThan(previousReads);
+    // the confirmed refresh is still loading: nothing is discarded yet (the confirm sheet waits; a failed read keeps
+    // the text, see the next test)
+    await expect(page.getByText("판매페이지 수정을 버릴까요?", { exact: true })).toBeVisible();
     fixture.release();
     await expect(reopen).toHaveCount(0);
     await expect.poll(() => readStory(page)).toBe("다른 기기에서 저장한 최신 소개");

@@ -82,26 +82,39 @@ test("P02 AC-03-1: empty extraction strings and option arrays remain missing", a
   }
 });
 
-test("P03 AC-04-1 DEV-543: the sale request without origin or storage says where to fill them", async ({ page }) => {
+test("P03 AC-04-1 DEV-543: the sale request without name, origin, variety or storage says where to fill them", async ({ page }) => {
   test.skip(process.env.SOURCE_ANALYSIS_ENABLED !== "true", "Requires explicitly enabled local source API");
+  test.setTimeout(90000);
   await loginProducer(page, "강영수");
-  // 작성 중 한라봉의 원산지·보관을 비운 것처럼 보인다(시드는 바꾸지 않음)
-  let blank: Record<string, string> = { origin: "", storage: "" };
+  // 작성 중 한라봉의 칸을 비운 것처럼 보인다(시드는 바꾸지 않음). 품종은 묶음 대상(basicInfo)에서 읽는다
+  let blank: { name?: string; info?: Record<string, string>; variety?: string } = {};
   await page.route(`${apiUrl}/api/products/mine/p-hallabong`, async route => {
     if (route.request().method() !== "GET") return route.fallback();
     const response = await route.fetch();
     const product = await response.json();
-    await route.fulfill({ response, json: { ...product, info: { ...product.info, ...blank } } });
+    await route.fulfill({ response, json: { ...product, ...(blank.name !== undefined ? { name: blank.name } : {}), info: { ...product.info, ...blank.info } } });
+  });
+  await page.route(/\/api\/source-analysis\/batches\/[^/?]+$/, async route => {
+    if (route.request().method() !== "GET" || blank.variety === undefined) return route.fallback();
+    const response = await route.fetch();
+    const batch = await response.json();
+    const targets = batch.targets.map((t: { basicInfo?: Record<string, unknown> }) => ({ ...t, basicInfo: { ...t.basicInfo, variety: blank.variety } }));
+    await route.fulfill({ response, json: { ...batch, targets } });
   });
   const requests: string[] = [];
   page.on("request", r => { if (/\/capacity-requests/.test(r.url()) && r.method() === "POST") requests.push(r.url()); });
-  await page.goto(`${producerUrl}/products/p-hallabong/detail`);
-  await page.getByRole("button", { name: /^판매 시작 요청/ }).click();
-  await expect(page.getByText("원산지가 없어요. 위 ‘✎ 정보 고치기’에서 채워 주세요.", { exact: true }).filter({ visible: true }).first()).toBeVisible();
-  blank = { storage: "" };
-  await page.reload();
-  await page.getByRole("button", { name: /^판매 시작 요청/ }).click();
-  await expect(page.getByText("보관 방법이 없어요. 위 ‘✎ 정보 고치기’에서 채워 주세요.", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  const cases: [typeof blank, string][] = [
+    [{ name: "" }, "상품명이"],
+    [{ info: { origin: "" } }, "원산지가"],
+    [{ variety: "" }, "품종명이"],
+    [{ info: { storage: "" } }, "보관 방법이"],
+  ];
+  for (const [fields, label] of cases) {
+    blank = fields;
+    await page.goto(`${producerUrl}/products/p-hallabong/detail`);
+    await page.getByRole("button", { name: /^판매 시작 요청/ }).click();
+    await expect(page.getByText(`${label} 없어요. 위 ‘✎ 정보 고치기’에서 채워 주세요.`, { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  }
   expect(requests).toEqual([]);
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
