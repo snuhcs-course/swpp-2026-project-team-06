@@ -4,6 +4,7 @@ import {
   BrandHeader,
   Button,
   FeedCarousel,
+  Icon,
   IconButton,
   LegalFooter,
   NewsCard,
@@ -95,9 +96,8 @@ function HomeFeed() {
       <Scroll bottom={tokens.height.tabBarClearance} footer={<LegalFooter onOpen={(path) => router.push(path)} />}>
         <SectionHead
           title="농가 소식"
-          link="전체"
           // DEV-531: 소식방 목록은 로그인이 필요하다. 탭처럼 관문 시트를 먼저(바로 넘어가면 로그인 화면이 갑자기 뜬다)
-          onLink={() => requireLogin("tab", "/chats?view=news", () => router.push("/chats?view=news"))}
+          onMore={() => requireLogin("tab", "/chats?view=news", () => router.push("/chats?view=news"))}
         />
         {home.error || news.error ? (
           <View style={{ paddingHorizontal: gutter, gap: 8 }}>
@@ -139,8 +139,7 @@ function HomeFeed() {
           <>
             <SectionHead
               title="농가 둘러보기"
-              link="전체"
-              onLink={() => router.push("/farms")}
+              onMore={() => router.push("/farms")}
             />
             <ScrollView
               horizontal
@@ -241,15 +240,15 @@ function FarmDot({
   );
 }
 
-/** 섹션 제목 18 굵게 + 오른쪽 '전체'(14 보조색), 베이스라인 맞춤 */
+/** 섹션 제목 18 굵게 + 오른쪽 › 아이콘 버튼(DEV-539: 글자 ‘전체’ 대신). 터치 48, 아이콘 24 보조색, 제목과 세로 가운데,
+ *  버튼 오른쪽 여백 4라 아이콘이 오른쪽 내용 가장자리(16)에 맞는다(DEV-518 F1-home 보드). 이름은 ‘{제목} 전체 보기’ */
 function SectionHead({
   title,
-  link,
-  onLink,
+  onMore,
 }: {
   title: string;
-  link?: string;
-  onLink?: () => void;
+  /** 섹션 전체 보기로 가는 동작. 없으면 › 버튼도 없다(제철 상품) */
+  onMore?: () => void;
 }) {
   return (
     <View
@@ -259,7 +258,7 @@ function SectionHead({
         justifyContent: "space-between",
         minHeight: tokens.touchTarget.min,
         paddingLeft: tokens.space.gutter,
-        paddingRight: link ? 4 : tokens.space.gutter,
+        paddingRight: onMore ? 4 : tokens.space.gutter,
         paddingTop: tokens.space.lg,
         paddingBottom: 4,
       }}
@@ -267,22 +266,19 @@ function SectionHead({
       <T variant="heading" accessibilityRole="header">
         {title}
       </T>
-      {link && onLink ? (
+      {onMore ? (
         <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`${title} ${link}`}
-          onPress={onLink}
+          accessibilityRole="button"
+          accessibilityLabel={`${title} 전체 보기`}
+          onPress={onMore}
           style={{
-            minHeight: tokens.touchTarget.min,
-            minWidth: tokens.touchTarget.min,
-            paddingHorizontal: 12,
+            width: tokens.touchTarget.min,
+            height: tokens.touchTarget.min,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <T variant="sub" muted>
-            {link}
-          </T>
+          <Icon name="chevron" size={24} color={tokens.color.textMuted} />
         </Pressable>
       ) : null}
     </View>
