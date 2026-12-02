@@ -9,6 +9,7 @@ import {
   handleHardwareBack,
   parentOf as consumerParent,
   roomBackTarget,
+  leaveTabSafely,
   tabOf,
   withoutCurrentTab,
 } from "../apps/consumer/src/lib/backTargets.ts";
@@ -128,7 +129,7 @@ test("AC-10-10: order detail wires the Android Back to the same fallback as its 
   // 화면이 보이는 동안만(useFocusEffect), Android에서만 듣고, 떠나면 뗀다
   assert.match(nav, /useFocusEffect\(/);
   assert.match(nav, /Platform\.OS !== "android"/);
-  assert.match(nav, /"hardwareBackPress"[\s\S]*handleHardwareBack\(router, target as Href, leaveTab\)/);
+  assert.match(nav, /"hardwareBackPress"[\s\S]*handleHardwareBack\(router, target as Href, \(\) => leaveTab\(target\)\)/);
   assert.match(nav, /sub\.remove\(\)/);
 });
 
@@ -235,5 +236,67 @@ test("AC-10-10: product and farm pages wire the Android Back like their header B
   assert.match(farm, /useHardwareBack\("\/"\)/);
   assert.match(farm, /goBackOr\(router, "\/"\)/);
   const nav = readFileSync("apps/consumer/src/lib/nav.ts", "utf8");
-  assert.match(nav, /withoutCurrentTab\(state, target\)/);
+  assert.match(nav, /leaveTabSafely\(navRef, fallback/);
+});
+
+// DEV-513 PM 12/03 (a): 화면 위 헤더 뒤로(goBackOr, 호출 22곳)도 같은 탭 기록 정리를 쓴다. expo-router 내부 상태 모양이
+// 바뀌면 던지지 않고 정리 없이 replace만 한다.
+const tabsState = (history = ["products-k"]) => ({
+  type: "tab", key: "tab-1", index: 6,
+  routes: ["index", "orders", "news", "chats", "me", "farms", "products"].map((name) => ({ name, key: `${name}-k` })),
+  history: history.map((key) => ({ type: "route", key })),
+});
+const rootWith = (tabs) => ({
+  type: "stack", key: "root", index: 0,
+  routes: [{ name: "__root", key: "r", state: { type: "stack", key: "s", index: 0, routes: [{ name: "(tabs)", key: "t", state: tabs }] } }],
+});
+const fakeRef = (root) => {
+  const dispatched = [];
+  return { dispatched, getRootState: () => (typeof root === "function" ? root() : root), dispatch: (a) => dispatched.push(a) };
+};
+const fakeReset = (state) => ({ type: "RESET", payload: state });
+
+test("AC-10-10: the header Back helper drops the current tab before a cross-tab fallback, through the navigation ref", () => {
+  const ref = fakeRef(rootWith(tabsState()));
+  leaveTabSafely(ref, "/farms/f-hyodon", fakeReset);
+  assert.equal(ref.dispatched.length, 1);
+  assert.equal(ref.dispatched[0].target, "tab-1");
+  assert.equal(ref.dispatched[0].type, "RESET");
+  assert.deepEqual(ref.dispatched[0].payload.history, []);
+  // 같은 탭 안 fallback은 건드리지 않는다
+  const same = fakeRef(rootWith({ ...tabsState(["orders-k"]), index: 1 }));
+  leaveTabSafely(same, "/orders", fakeReset);
+  assert.equal(same.dispatched.length, 0);
+});
+
+test("AC-10-10: if expo-router's internal state shape changes, the cleanup does nothing and never throws (plain replace)", () => {
+  const shapes = [
+    undefined,
+    null,
+    "state",
+    {},
+    { type: "stack", index: 0 }, // routes 없음
+    rootWith({ ...tabsState(), history: undefined }), // 기록 없음
+    rootWith({ ...tabsState(), key: 7 }),
+    rootWith({ ...tabsState(), routes: [{ name: 1 }] }),
+    rootWith({ ...tabsState(), index: "6" }),
+    rootWith({ ...tabsState(), type: "expo-tab-v2" }), // 탭 type 이름이 바뀜
+  ];
+  for (const shape of shapes) {
+    const ref = fakeRef(shape);
+    assert.doesNotThrow(() => leaveTabSafely(ref, "/farms/f-hyodon", fakeReset), JSON.stringify(shape));
+    assert.equal(ref.dispatched.length, 0, JSON.stringify(shape));
+  }
+  // getRootState·dispatch·reset가 던져도 삼킨다
+  assert.doesNotThrow(() => leaveTabSafely(fakeRef(() => { throw new Error("internal"); }), "/farms/f", fakeReset));
+  assert.doesNotThrow(() =>
+    leaveTabSafely({ getRootState: () => rootWith(tabsState()), dispatch: () => { throw new Error("x"); } }, "/farms/f", fakeReset),
+  );
+  assert.doesNotThrow(() => leaveTabSafely(fakeRef(rootWith(tabsState())), "/farms/f", () => { throw new Error("x"); }));
+  assert.doesNotThrow(() => leaveTabSafely(null, "/farms/f", fakeReset)); // ref를 아직 못 받음
+  // 이때 goBackOr는 그대로 replace한다(정리는 replace 앞 단계일 뿐)
+  const nav = readFileSync("apps/consumer/src/lib/nav.ts", "utf8");
+  assert.match(nav, /if \(router\.canGoBack\(\)\) return router\.back\(\);\n  leaveTab\(fallback\);\n  router\.replace\(fallback as Href\);/);
+  const layout = readFileSync("apps/consumer/src/app/_layout.tsx", "utf8");
+  assert.match(layout, /useBackNavigationRef\(\);/);
 });
