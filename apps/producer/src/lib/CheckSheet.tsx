@@ -203,6 +203,7 @@ export function CheckSheet({
   onChanged,
   onConfirmPhoto,
   onRemovePhoto,
+  live = false,
 }: {
   batch: SourceBatch;
   targetId: string;
@@ -220,6 +221,8 @@ export function CheckSheet({
   onChanged: () => Promise<void>;
   onConfirmPhoto: (s: SourceAsset) => Promise<void>;
   onRemovePhoto: (s: SourceAsset) => Promise<void>;
+  /** A product buyers already see: the last step is '상품에 반영', not a sale request (DEV-543). */
+  live?: boolean;
 }) {
   const [data, setData] = useState<SourceCopyData | null>(null);
   const [index, setIndex] = useState(0);
@@ -432,7 +435,7 @@ export function CheckSheet({
   else if (!item) body = (
     <View style={{ gap: 12 }}>
       <T weight="semibold">{only ? "이 섹션에서 확인할 것을 모두 마쳤어요." : "확인할 것을 모두 마쳤어요."}</T>
-      <T variant="sub" muted>페이지를 한 번 훑어보고 판매 시작을 요청해 주세요.</T>
+      <T variant="sub" muted>{live ? "페이지를 한 번 훑어보고 고친 내용을 상품에 반영해 주세요." : "페이지를 한 번 훑어보고 판매 시작을 요청해 주세요."}</T>
       <Button label="닫기" onPress={onClose} />
     </View>
   );

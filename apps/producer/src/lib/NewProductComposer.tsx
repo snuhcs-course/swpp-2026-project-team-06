@@ -2118,7 +2118,10 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
             <View style={{ padding: 14, borderRadius: 14, backgroundColor: toCheck ? "#FFF7EB" : "#EDF4E8" }}>
               <T variant="sub" weight={toCheck ? "semibold" : undefined}>{toCheck
                 ? `섹션마다 ‘확인·고치기’를 눌러 확인해 주세요 · 남은 확인 ${toCheck}개`
-                : "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 판매 시작을 요청해 주세요."}</T>
+                : preSale
+                  ? "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 판매 시작을 요청해 주세요."
+                  // DEV-543: a product buyers already see is applied, not requested for sale
+                  : "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 고친 내용을 상품에 반영해 주세요."}</T>
             </View>
             {photoChecks ? (
               // DEV-452 (round 3): photos are not a section, so say where their checks are.
@@ -2759,6 +2762,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
       </CollapsingFrame>
       {reviewChrome && batch && target && reviewSheet && typeof reviewSheet === "object" ? (
         <CheckSheet
+          live={!preSale}
           batch={batch}
           targetId={target.id}
           photos={reviewSheet.only ? [] : photosInUse(batch, target.id).filter(needsPhotoConfirm)}
