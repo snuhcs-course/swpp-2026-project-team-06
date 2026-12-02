@@ -53,7 +53,7 @@ test("AC-06-12 DEV-532: home farm row opens farm info and the full farm list", a
   await expect(page).toHaveURL(/\/farms\/f-kang\/info$/);
 
   await page.goto(consumerUrl);
-  await page.getByRole("link", { name: "농가 둘러보기 전체" }).click();
+  await page.getByRole("button", { name: "농가 둘러보기 전체 보기" }).click();
   await expect(page).toHaveURL(/\/farms(\?|$)/);
   assertClean();
 });

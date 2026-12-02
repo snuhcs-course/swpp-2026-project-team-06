@@ -91,7 +91,7 @@ test("AC_01_41 DEV-531 the welcome screen is intro only: no close/next handling;
   assert.match(browse, /markBrowsed\(\);\s*if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.push\("\/"\);/);
 });
 
-test("AC_01_41 DEV-531 mid-task login lives in the gate sheet (Kakao when on, ID/login otherwise); home '전체' and header", () => {
+test("AC_01_41 DEV-531 mid-task login lives in the gate sheet (Kakao when on, ID/login otherwise); home news › and header", () => {
   const session = read("apps/consumer/src/lib/session.tsx");
   assert.match(session, /startKakaoLogin\(\{ config, target: g\.next, resume: r, refresh, router, stay: !!r \}\)/);
   assert.match(session, /label=\{kakaoOn \? "아이디로 로그인" : "로그인"\}/);

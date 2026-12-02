@@ -223,8 +223,8 @@ test("AC-01-41 DEV-531: mid-task login is the sheet; with Kakao off its '로그�
   await page.goto(consumerUrl);
   await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
   await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
-  // ‘전체’도 시트를 거친다(바로 로그인 화면으로 넘어가지 않음)
-  await page.getByText("전체", { exact: true }).first().click();
+  // 소식 ›(DEV-539, 전 ‘전체’)도 시트를 거친다(바로 로그인 화면으로 넘어가지 않음)
+  await page.getByRole("button", { name: "농가 소식 전체 보기" }).click();
   await expect(page.getByText("로그인이 필요해요", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(`${consumerUrl}/`);
   await page.getByRole("button", { name: "나중에" }).click();
