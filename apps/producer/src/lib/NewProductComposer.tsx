@@ -2128,7 +2128,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                   // DEV-543: a product buyers already see is applied, not requested for sale
                   : "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 고친 내용을 상품에 반영해 주세요."}</T>
             </View>}
-            {photoChecks ? (
+            {photoChecks && !readOnly ? (
               // DEV-452 (round 3): photos are not a section, so say where their checks are.
               <View testID="photo-check" style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#E9B980", gap: 8 }}>
                 <T variant="sub">{`자료에서 가져온 사진 ${photoChecks}장을 확인해야 해요. 쓸 사진은 ‘확인’, 아니면 ‘빼기’를 눌러 주세요.`}</T>
@@ -2626,7 +2626,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                                   </View>
                                 </View>
                               ) : null}
-                              {reviewChrome && (leftovers || autoRemoved) ? (
+                              {reviewChrome && !readOnly && (leftovers || autoRemoved) ? (
                                 <Pressable
                                   testID="leftover-row"
                                   accessibilityRole="button"
