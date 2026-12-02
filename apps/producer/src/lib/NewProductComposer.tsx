@@ -802,8 +802,10 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   useEffect(() => {
     if (!batch || !product || !form || openedUpload.current === batch.id) return;
     openedUpload.current = batch.id;
+    // DEV-543: the combined editor never pops the older AI sheet; materials are added on the setup screen
+    if (combinedSetup) return;
     if (batch.sourceCopyEnabled && ["DRAFT", "REJECTED"].includes(product.status) && !runs.length && !batch.sources.length) setSheetOpen(true);
-  }, [batch, product, form, runs.length]);
+  }, [batch, product, form, runs.length, combinedSetup]);
 
 
   // DEV-361: 구매자에게 보이는 상품의 판매 조건(화면 안 초안)과 서버 상품 초안
@@ -2640,7 +2642,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                               testID="detail-placeholder"
                               accessibilityRole="button"
                               accessibilityLabel="사진·자료 넣기"
-                              onPress={() => setSheetOpen(true)}
+                              // DEV-543: in the combined editor materials go in on the setup screen
+                              onPress={() => (combinedSetup && productId ? void openCombinedSetup() : setSheetOpen(true))}
                               style={{
                                 ...panel,
                                 margin: 20,
