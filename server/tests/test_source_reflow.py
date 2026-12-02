@@ -153,3 +153,18 @@ def test_AC_SRC_7_stale_reflowed_source_cannot_publish_after_owner_change(monkey
         service.validate_publication(None, batch, "t", ["올해 수확한 과일입니다."])
     assert exc.value.status == 409
     assert exc.value.details["reason"] == "SOURCE_REVIEW_CHANGED"
+
+
+def test_presentation_keeps_draft_lines_when_model_flattens_them():
+    from app.source_analysis.presentation_plan import admit
+
+    source = "제주에서 키웠어요.\n\n수확한 날에 골라요."
+    base = {
+        "planHash": "base",
+        "passages": [{"id": "p1", "candidateIds": ["c1"]}],
+        "modules": [{"module": "summary", "texts": [{"value": source, "passageIds": ["p1"]}]}],
+    }
+    text = {"textIds": ["t001"], "value": source.replace("\n\n", " "), "editingNotes": []}
+    output = {"modules": [{"module": "summary", "texts": [text]}], "excluded": []}
+    result = admit(base, {"id": "target"}, output)
+    assert result["modules"][0]["texts"][0]["value"] == source

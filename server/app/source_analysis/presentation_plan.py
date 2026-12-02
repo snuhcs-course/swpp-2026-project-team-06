@@ -171,7 +171,13 @@ def admit(base, target, output):
                 selected.sort(key=lambda t: ordinal[t["id"]])
             source = "\n\n".join(t["value"] for t in selected)
             value = text.value
-            if not _verifiable(value, source):
+            # The wording check ignores whitespace. Preserve the paragraph and option-row
+            # boundaries of the generated draft when the model joins them back together.
+            flattened = "\n" in source and (
+                [_surface(line) for line in value.splitlines()]
+                != [_surface(line) for line in source.splitlines()]
+            )
+            if flattened or not _verifiable(value, source):
                 value = source
                 retained += 1
             pids = list(dict.fromkeys(pid for t in selected for pid in t["passageIds"]))

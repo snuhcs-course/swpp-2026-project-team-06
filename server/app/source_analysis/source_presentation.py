@@ -7,6 +7,7 @@ import time
 
 from sqlalchemy import select
 
+from app.ai import draft_paragraphs as paragraphs
 from app.ai.source_analysis import ExtractionError, ExtractionResponse, extract
 from app.ai.source_assembly import ASSEMBLY_VERSION, PROMPT, AssemblyOutput, audit
 from app.core.config import get_settings
@@ -22,8 +23,10 @@ MAX_INPUT_CHARS = 64_000
 
 
 def enabled(batch):
-    return bool(
-        batch.source_copy_enabled and getattr(get_settings(), "source_presentation_enabled", False)
+    cfg = get_settings()
+    return batch.source_copy_enabled and (
+        cfg.source_presentation_enabled
+        or getattr(cfg, "source_analysis_provider", None) == "openrouter"
     )
 
 
@@ -117,6 +120,9 @@ def enqueue(db, batch, run, items):
             continue
         base, target = current(db, batch, named["id"])
         row = prepare(base, target)
+        formatting_only = not get_settings().source_presentation_enabled
+        if formatting_only and not paragraphs.candidates(base):
+            continue
         if not row["texts"]:
             continue
         used_passages = {pid for text in row["texts"] for pid in text.get("passageIds", [])}
@@ -140,7 +146,7 @@ def enqueue(db, batch, run, items):
                     "version": VERSION,
                     "assemblyVersion": ASSEMBLY_VERSION,
                     "provider": "mock" if run.mode == "mock" else "openrouter",
-                    "model": MODEL,
+                    "model": paragraphs.MODEL if formatting_only else MODEL,
                     "contentHash": content_hash(base, target),
                     "input": row,
                     "snapshot": state,
@@ -205,16 +211,26 @@ def resolve(db, batch, target, base):
         result["presentation"] = {"status": "FALLBACK", "reason": "NOT_GENERATED"}
     elif (
         item.refinement.get("version") != VERSION
+        or item.refinement.get("model")
+        != (MODEL if get_settings().source_presentation_enabled else paragraphs.MODEL)
         or item.refinement.get("assemblyVersion") != ASSEMBLY_VERSION
         or item.refinement.get("contentHash") != content_hash(base, target)
     ):
         result["presentation"] = {"status": "STALE", "reason": "SOURCE_CHANGED"}
     elif item.status in {"QUEUED", "RUNNING"}:
         result["presentation"] = {"status": "PENDING"}
-    elif item.status == "SUCCEEDED" and item.refinement.get("raw"):
+    elif item.status == "SUCCEEDED":
         try:
-            result = admit(base, target, AssemblyOutput.model_validate(item.refinement["raw"]))
+            if item.refinement.get("model") == paragraphs.MODEL:
+                if not item.refinement.get("paragraphs"):
+                    raise ValueError("Missing paragraph result")
+                result["presentation"] = {"status": "APPLIED"}
+            else:
+                result = admit(base, target, AssemblyOutput.model_validate(item.refinement["raw"]))
+            if saved := item.refinement.get("paragraphs"):
+                result = paragraphs.apply(result, paragraphs.ParagraphBreaks.model_validate(saved))
         except (ValueError, KeyError, TypeError):
+            result = copy.deepcopy(base)
             result["presentation"] = {"status": "FALLBACK", "reason": "ADMISSION_FAILED"}
     else:
         result["presentation"] = {
@@ -232,7 +248,8 @@ def check_inputs(db, context):
     if (
         saved.get("version") != VERSION
         or saved.get("assemblyVersion") != ASSEMBLY_VERSION
-        or saved.get("model") != MODEL
+        or saved.get("model")
+        != (MODEL if get_settings().source_presentation_enabled else paragraphs.MODEL)
     ):
         raise ExtractionError("PROMPT_CHANGED")
     from app.source_analysis.presentation_plan import content_hash
@@ -305,6 +322,7 @@ def process(item_id, token):
             base, target = check_inputs(db, context)
             _, _, run, item = context
             row, mode = item.refinement["input"], run.mode
+            formatting_only = item.refinement["model"] == paragraphs.MODEL
             if (
                 len(row["texts"]) > MAX_INPUT_TEXTS
                 or sum(len(text["value"]) for text in row["texts"]) > MAX_INPUT_CHARS
@@ -314,7 +332,9 @@ def process(item_id, token):
                 row["target"].get("name", "")
             ) != row["target"].get("name", ""):
                 raise ExtractionError("PRIVACY_CHANGED")
-        if mode == "mock":
+        if formatting_only:
+            response = None
+        elif mode == "mock":
             response = generate(mode, row)
         else:
             response = paid_vision_call(
@@ -330,28 +350,70 @@ def process(item_id, token):
                 guard=check_inputs,
                 reservation_mode="openrouter",
             )
-        output = AssemblyOutput.model_validate(response.extraction)
-        diagnostics = audit(output, row)
+        output = AssemblyOutput.model_validate(response.extraction) if response else None
+        diagnostics = audit(output, row) if output else None
         from app.source_analysis.presentation_plan import admit
 
+        plan = admit(base, target, output) if output else base
+        blocks = paragraphs.candidates(plan)
+        layout = paragraphs.ParagraphBreaks(breaks=[])
+        layout_error = None
+        if blocks and mode != "mock":
+            try:
+                layout_response = paid_vision_call(
+                    item_id,
+                    token,
+                    "paragraphs",
+                    paragraphs.MODEL,
+                    {"prompt": paragraphs.PROMPT, "blocks": blocks},
+                    [],
+                    [],
+                    lambda: extract(
+                        "openrouter",
+                        paragraphs.MODEL,
+                        {"blocks": blocks},
+                        [],
+                        [],
+                        prompt=paragraphs.PROMPT,
+                        output_model=paragraphs.ParagraphBreaks,
+                    ),
+                    guard=check_inputs,
+                    reservation_mode="openrouter",
+                )
+                layout = layout_response.extraction
+                paragraphs.apply(plan, layout)
+                if formatting_only:
+                    response = layout_response
+            except (ExtractionError, ValueError) as exc:
+                if formatting_only:
+                    raise
+                layout = paragraphs.ParagraphBreaks(breaks=[])
+                layout_error = exc.code if isinstance(exc, ExtractionError) else "INVALID_POSITIONS"
         with get_sessionmaker()() as db:
             context = lock_context(db, item_id, token)
             if not context:
                 return
             base, target = check_inputs(db, context)
             batch, _, _, item = context
-            admitted = admit(base, target, output)
+            admitted = (
+                admit(base, target, output)
+                if output
+                else {**base, "presentation": {"status": "APPLIED"}}
+            )
             meta = admitted["presentation"]
             item.refinement = {
                 **item.refinement,
-                "raw": output.model_dump(by_alias=True),
+                "raw": output.model_dump(by_alias=True) if output else None,
+                "paragraphs": layout.model_dump() if blocks or formatting_only else None,
+                "paragraphError": layout_error,
                 "audit": diagnostics,
                 "accepted": meta["status"] == "APPLIED",
                 "reason": meta.get("reason"),
                 "admission": meta,
             }
             item.status, item.error = "SUCCEEDED", None
-            item.usage, item.provider_request_id = response.usage, response.request_id
+            if response:
+                item.usage, item.provider_request_id = response.usage, response.request_id
             item.duration_ms = int((time.monotonic() - started) * 1000)
             if meta["status"] == "APPLIED":
                 batch.review_version += 1

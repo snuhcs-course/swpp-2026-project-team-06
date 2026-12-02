@@ -289,7 +289,7 @@ def extract(
                 "google/gemini-3-flash-preview": {"effort": "minimal", "exclude": True},
                 "openai/gpt-6.1-sol": {"effort": reasoning_effort or "low", "exclude": True},
                 "openai/gpt-6.2-astra": {"effort": reasoning_effort or "medium", "exclude": True},
-            }[model]
+            }.get(model)
             parts = [{"type": "text", "text": content[0]["text"]}]
             parts.extend(
                 {"type": "image_url", "image_url": {"url": "data:image/png;base64," + i}}
@@ -311,7 +311,7 @@ def extract(
                 },
                 max_tokens=settings.source_max_output_tokens,
                 extra_body={
-                    "reasoning": reasoning,
+                    **({"reasoning": reasoning} if reasoning else {}),
                     "provider": {
                         "require_parameters": True,
                         "allow_fallbacks": False,
