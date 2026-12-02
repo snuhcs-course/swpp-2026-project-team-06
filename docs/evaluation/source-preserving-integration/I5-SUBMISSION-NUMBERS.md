@@ -59,7 +59,7 @@ Format denominators: text 101, image 52, PDF 107, long image 93.
 
 **Fewer sentences and owner questions.** Pages now have about 530 sentences and 185–189 owner questions, down from about 775 and 346–364. The cause was not isolated in this run; the changes merged after November 29 are the likely source. Forbidden and wrong-removal counts did not rise with it.
 
-**Paragraph formatting.** Formatting ran on 9 and 7 of the 47 sources and inserted breaks in 2 and 1 of them (4 distinct paragraphs). It only inserts line breaks, so it cannot change facts; readability is checked separately by a human review (DEV-557).
+**Paragraph formatting.** Formatting ran on 9 and 7 of the 47 sources and inserted breaks in 2 and 1 of them (4 distinct paragraphs). It only inserts line breaks, so it cannot change facts. Human review (December 3, one reviewer, the PM): all 4 split paragraphs were judged easier to read after the split than before. The 4 long paragraphs the formatter left unsplit were not rated. This is a small sample and not a readability score.
 
 The November 25 experiment answered a different question. With identical extraction snapshots across 47 cases, deterministic source preservation covered 328/354 pagewide facts vs. 294/354 and 292/354 in the two legacy trials. Optional Astra presentation added zero pagewide fact coverage. Strict critical placement declined from 118/154 and 121/154 to 108/154 and 109/154 in the effective Astra trials. Keep this experiment separate from the v3.1 results because the scoring contracts differ.
 
