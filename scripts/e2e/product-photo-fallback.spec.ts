@@ -115,15 +115,18 @@ test("DEV-508 FEAT-07: photos fit the gallery and body, and closing the viewer r
   const open = page.getByRole("button", { name: "사진 크게 보기", exact: true });
   await page.screenshot({ path: test.info().outputPath("product-gallery-portrait.png") });
   await open.first().click();
-  const enlarged = page.getByRole("img", { name: "크게 본 사진", exact: true });
+  const enlarged = page.getByRole("dialog").getByRole("img", { name: "크게 본 사진", exact: true });
   await expect(enlarged).toHaveAttribute("src", portrait);
   await page.getByRole("button", { name: "닫기", exact: true }).click();
   const gallery = page.getByLabel(`${NAME} 사진 2장`, { exact: true });
-  await gallery.evaluate(element => element.scrollTo({ left: element.clientWidth }));
+  await expect(page.locator('[aria-modal="true"]')).toHaveCount(0);
+  await gallery.hover();
+  await page.mouse.wheel(await gallery.evaluate(element => element.clientWidth), 0);
   await expect(page.getByText("2 / 2", { exact: true })).toBeVisible();
   await open.nth(1).click();
   await expect(enlarged).toHaveAttribute("src", landscape);
   await page.keyboard.press("Escape");
+  await expect(page.locator('[aria-modal="true"]')).toHaveCount(0);
   await expect(page.getByText("2 / 2", { exact: true })).toBeVisible();
   const body = page.getByRole("img", { name: "가로 본문 사진", exact: true });
   await body.scrollIntoViewIfNeeded();
@@ -143,6 +146,7 @@ test("DEV-508 FEAT-07: photos fit the gallery and body, and closing the viewer r
   await open.last().click();
   await expect(enlarged).toHaveAttribute("src", landscape);
   await page.keyboard.press("Escape");
+  await expect(page.locator('[aria-modal="true"]')).toHaveCount(0);
   await expect(enlarged).toHaveCount(0);
   expect((await measure()).y).toBeCloseTo(before.y, 0);
 });
