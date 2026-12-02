@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소식방 판매 줄 진입점 DEV-519</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 레이아웃: 위에 문제·근거, 가운데 지금 | 시안 A(추천) | 시안 B, 아래에 규칙·문서 변경·질문.
+   휴대폰 프레임 안은 앱 토큰(packages/ui/src/tokens.ts)만 쓴다. */
+:root {
+  --bg: #EFEEEA; --panel: #FFFFFF; --ink: #111111; --ink-2: #5E5D59; --rule: #DAD9D4;
+  --bad: #B42318; --good: #2F6B3A;
+  --app-bg: #FFFFFF; --app-text: #111111; --app-muted: #6B6B6B; --app-surface: #F5F5F3; --app-border: #E8E8E6;
+  --app-accent: #C94F0C; --app-accent-pressed: #A8420A; --app-accent-soft: #FDECE2;
+  --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+* { box-sizing: border-box; }
+body { word-break: keep-all; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 22px; padding: 32px 16px 64px; }
+.wrap { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 44px; }
+h1 { font-size: 28px; line-height: 36px; letter-spacing: -0.02em; margin: 0; }
+h2 { font-size: 22px; line-height: 30px; margin: 0; }
+h3 { font-size: 17px; line-height: 25px; margin: 0; }
+p { margin: 0; }
+ul { margin: 0; padding-left: 20px; }
+.eyebrow { font-size: 13px; line-height: 18px; letter-spacing: 0.04em; color: var(--ink-2); font-weight: 600; }
+.lede { max-width: 76ch; color: var(--ink-2); font-size: 17px; line-height: 26px; }
+.head { display: flex; flex-direction: column; gap: 12px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; background: var(--rule); padding: 1px 5px; border-radius: 4px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px; }
+.card p, .card li { color: var(--ink-2); }
+.frames { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 12px; width: 390px; max-width: 100%; }
+.tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; }
+.tag i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.tag.before i { background: var(--bad); } .tag.after i { background: var(--good); } .tag.alt i { background: var(--ink-2); }
+.note { color: var(--ink-2); font-size: 14px; line-height: 20px; }
+.shot { width: 390px; max-width: 100%; border-radius: 28px; display: block; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 28px rgba(0,0,0,.08); }
+
+/* 휴대폰 윗부분(머리 + 판매 줄 + 주의 띠)만 그린다 */
+.phone { width: 390px; background: var(--app-surface); border-radius: 28px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 28px rgba(0,0,0,.08); color: var(--app-text); padding-bottom: 24px; }
+.hdr { height: 64px; background: var(--app-bg); display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--app-border); }
+.hdr .av { width: 40px; height: 40px; border-radius: 999px; background: #8A9A4B; flex: none; }
+.hdr .nm { flex: 1; } .hdr .nm b { display: block; font-size: 17px; } .hdr .nm span { font-size: 13px; color: var(--app-muted); }
+.chip { height: 32px; padding: 0 12px; border-radius: 999px; background: var(--app-accent); color: #fff; font-size: 13px; font-weight: 600; display: flex; align-items: center; }
+.shelf { background: var(--app-accent-soft); border-bottom: 1px solid var(--app-border); }
+.line { height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 8px; }
+.thumb { width: 32px; height: 32px; border-radius: 6px; background: url(DEV-534/tangerine-box.jpg) center/cover, #F08A24; flex: none; }
+.txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.txt b { color: var(--app-accent-pressed); }
+.chev { color: var(--app-accent-pressed); font-size: 18px; }
+.pill { height: 32px; padding: 0 8px 0 12px; border-radius: 999px; background: var(--app-bg); color: var(--app-accent-pressed); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 2px; flex: none; }
+.cardsrow { display: flex; gap: 8px; padding: 0 16px 12px; overflow: hidden; }
+.pcard { flex: 0 0 240px; padding: 12px; border-radius: 12px; background: var(--app-bg); display: flex; gap: 12px; align-items: center; }
+.pcard .ph { width: 48px; height: 48px; border-radius: 8px; background: url(DEV-534/tangerine-box.jpg) center/cover, #F08A24; flex: none; }
+.pcard b { display: block; font-size: 14px; } .pcard span { font-size: 13px; color: var(--app-text); }
+.band { padding: 10px 16px; font-size: 13px; color: var(--app-muted); background: var(--app-surface); border-bottom: 1px solid var(--app-border); }
+.body { height: 120px; margin: 16px; border-radius: 16px; background: var(--app-bg); display: grid; place-items: center; color: var(--app-muted); font-size: 13px; }
+</style>
+<body>
+<div class="wrap">
+
+<section class="head">
+  <span class="eyebrow">DEV-519 · 소비자 · SCR-03 농가 소식방 · 2026-12-03 · 승인 대기</span>
+  <h1>판매 줄이 ‘누르면 상품이 나오는 곳’으로 보이게</h1>
+  <p class="lede">알파(11/30) T3는 농가의 판매 상품을 어디서 보는지 찾기 어려웠고, 소식방 맨 위 ‘판매 중 1개’ 줄을 눌러 들어가면서도 그게 맞는 길인지 몰랐다. T1도 이 줄을 언급했다. 줄 오른쪽에 아래 화살표 아이콘 하나만 있어서 버튼으로 읽히지 않는다.</p>
+</section>
+
+<section class="cards">
+  <div class="card"><h3>지금 상품으로 가는 길 (12/03 main)</h3>
+    <ul>
+      <li>농가 탭 목록 줄 · 홈 소식 카드 → <code>/farms/:id</code> 소식방. 상품은 맨 위 접힌 판매 줄 뒤에만 있다.</li>
+      <li>홈 ‘농가 둘러보기’ → 농가 정보. 12/02 농가 프로필 개편 뒤 ‘예약 가능 상품’ 사진 카드가 이미 보인다(알파 이후 반영).</li>
+      <li>홈 ‘제철 상품’ 카드는 사진·이름·가격을 이미 보인다.</li>
+    </ul>
+    <p>→ 남은 약한 곳은 소식방 판매 줄 하나다.</p>
+  </div>
+  <div class="card"><h3>지키는 것</h3>
+    <ul>
+      <li>판매 줄은 기본 접힘(AC-12-12, PM 승인). 대화가 먼저 보인다.</li>
+      <li>높이 48, 연한 강조 바탕 · 진한 강조 ‘판매 중 N개’(12/02 배너 색 구분 결정).</li>
+      <li>화면 읽기 이름 ‘판매 품목’ + 펼침 상태(aria-expanded).</li>
+      <li>생산자 소식방 판매 줄은 그대로.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="frames">
+  <div class="col">
+    <span class="tag before"><i></i>지금</span>
+    <img class="shot" src="DEV-519/before-room-collapsed.png" alt="지금 소식방: 판매 중 1개 줄 오른쪽에 화살표 아이콘만 있다">
+    <p class="note">줄 끝 ⌄ 아이콘만으로는 누르는 곳인지, 무엇이 펼쳐지는지 알기 어렵다.</p>
+  </div>
+
+  <div class="col">
+    <span class="tag after"><i></i>시안 A · 추천 — 글자 알약 ‘상품 보기’</span>
+    <div class="phone">
+      <div class="hdr"><div class="av"></div><div class="nm"><b>강씨네 귤밭</b><span>팬 128명</span></div><div class="chip">팔로우</div></div>
+      <div class="shelf"><div class="line"><div class="thumb"></div><div class="txt"><b>판매 중 1개</b> · 하우스 감귤 5kg / 10kg 29,000원~</div><div class="pill">상품 보기 <span>⌄</span></div></div></div>
+      <div class="band">ⓘ 욕설·비방·음란·광고는 제재돼요. …</div>
+      <div class="body">소식 카드</div>
+    </div>
+    <p class="note">펼친 뒤</p>
+    <div class="phone">
+      <div class="hdr"><div class="av"></div><div class="nm"><b>강씨네 귤밭</b><span>팬 128명</span></div><div class="chip">팔로우</div></div>
+      <div class="shelf"><div class="line"><div class="thumb"></div><div class="txt"><b>판매 중 1개</b> · 하우스 감귤 5kg / 10kg 29,000원~</div><div class="pill">접기 <span>⌃</span></div></div>
+        <div class="cardsrow"><div class="pcard"><div class="ph"></div><div><b>하우스 감귤 5kg / 10kg</b><span>29,000원~</span></div></div></div></div>
+      <div class="band">ⓘ 욕설·비방·음란·광고는 제재돼요. …</div>
+    </div>
+    <p class="note">화살표 아이콘 자리에 흰 알약 ‘상품 보기 ⌄’(펼치면 ‘접기 ⌃’). 글자 13 굵게 진한 강조색, 높이 32(누르는 곳은 줄 전체 48). 기본 접힘·높이·색은 그대로라 대화 공간을 더 쓰지 않는다. 상품이 0개면 알약 없이 지금처럼 화살표만.</p>
+  </div>
+
+  <div class="col">
+    <span class="tag alt"><i></i>시안 B — 소비자는 처음부터 펼침</span>
+    <div class="phone">
+      <div class="hdr"><div class="av"></div><div class="nm"><b>강씨네 귤밭</b><span>팬 128명</span></div><div class="chip">팔로우</div></div>
+      <div class="shelf"><div class="line"><div class="thumb"></div><div class="txt"><b>판매 중 1개</b> · 하우스 감귤 5kg / 10kg 29,000원~</div><div class="pill">접기 <span>⌃</span></div></div>
+        <div class="cardsrow"><div class="pcard"><div class="ph"></div><div><b>하우스 감귤 5kg / 10kg</b><span>29,000원~</span></div></div></div></div>
+      <div class="band">ⓘ 욕설·비방·음란·광고는 제재돼요. …</div>
+      <div class="body">소식 카드</div>
+    </div>
+    <p class="note">상품 카드(사진·이름·가격)가 바로 보인다. 대신 AC-12-12 ‘소비자도 접힘으로 시작’(이전 PM 결정)을 되돌리고, 소식 본문이 약 70px 내려간다. PM 결정이 필요해 이 PR에는 구현하지 않는다.</p>
+  </div>
+</section>
+
+<section class="cards">
+  <div class="card"><h3>바뀌는 문서 (시안 A)</h3>
+    <ul>
+      <li><code>docs/spec/screens.md</code> SCR-03 · <code>docs/spec/conversation-ui-1.6.md</code> SCR-03 행: 소비자 판매 줄 오른쪽 ‘상품 보기’/‘접기’.</li>
+      <li><code>docs/wiki/Requirements-and-Specifications.md</code> 영문 요약 한 줄.</li>
+      <li>Figma v6 SCR-03(7:78) 판매 줄: 후속.</li>
+    </ul>
+  </div>
+  <div class="card"><h3>PM에게 묻는 것</h3>
+    <ul>
+      <li>A(접힘 유지 + 글자 알약)로 갈지, B(소비자는 펼침 시작)로 갈지.</li>
+      <li>알약 글자 ‘상품 보기’ / ‘접기’가 괜찮은지(다른 후보: ‘상품 전체’, ‘예약하기’는 상세로 가는 버튼과 헷갈려 제외).</li>
+      <li>화면 읽기 이름을 ‘판매 품목’으로 둘지, 보이는 글자를 넣어 ‘판매 품목, 상품 보기’로 할지.</li>
+    </ul>
+  </div>
+</section>
+
+</div>
+</body>
+</html>
