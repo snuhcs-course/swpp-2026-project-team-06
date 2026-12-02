@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from "./fixtures";
 
-import { apiLogin, apiUrl, loginProducer, monitor, producerUrl } from "./helpers";
+import { apiLogin, apiUrl, closeInfo, loginProducer, monitor, openInfo, openTermsSheet, producerUrl } from "./helpers";
 
 // DEV-361 PR C (FEAT-04·05, R-18·R-21·R-25, PM 11/17·11/18): 상품 수정은 판매페이지 화면(composer) 하나다.
 // 시드: 하우스 감귤(p-house) 판매 중·예약 있음, 한라봉(p-hallabong) 작성 중, 레드향(p-redhyang) 판매 중.
@@ -20,28 +20,6 @@ async function discardDraft(request: APIRequestContext, pid: string) {
   const view = await res.json();
   if (view.draft)
     await request.delete(`${apiUrl}/api/source-analysis/product-workspaces/${pid}/product-draft?version=${view.version}`, { headers });
-}
-
-/**
- * DEV-543: every product opens in the combined editor. Product fields and the sale-terms button live in the
- * '✎ 정보 고치기' sheet, not on the page.
- */
-async function openInfo(page: import("@playwright/test").Page) {
-  await page.getByRole("button", { name: "✎ 정보 고치기", exact: true }).click();
-  const facts = page.getByTestId("combined-facts");
-  await expect(facts).toBeVisible();
-  return facts;
-}
-/** Close the info sheet without saving (its edits stay in the editor, like the old inline fields). */
-async function closeInfo(page: import("@playwright/test").Page) {
-  await page.getByRole("button", { name: "닫기", exact: true }).filter({ visible: true }).first().click();
-  await expect(page.getByTestId("combined-facts")).toHaveCount(0);
-}
-/** The sale-terms sheet opens from the info sheet's sales block (which closes the info sheet). */
-async function openTermsSheet(page: import("@playwright/test").Page) {
-  await openInfo(page);
-  await page.getByRole("button", { name: "판매 조건 고치기", exact: true }).click();
-  await expect(page.getByTestId("sales-terms-editor")).toBeVisible();
 }
 
 test("AC-04-1 DEV-361 C-12: product cards open 상품 수정 and the second button follows the sale state", async ({ page }) => {
