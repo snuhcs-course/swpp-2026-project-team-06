@@ -1273,7 +1273,7 @@ Range: I4 reference `77b2be33` → I5 reference `cd5b3bdb`. The list was built f
 | FEAT-34 Support | Chat safety notice also in farmclub support rooms | AC-34-6 | [#836](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/836) |
 | Engagement extension (FEAT-06/12/15) | Farm temperature, verified ratings and reports, customer challenges, fan cards and farmer's note ([Customer Engagement](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Customer-Engagement)) | AC-ENG-1–6, AC-FAN-1–4 | [#814](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/814) · [#931](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/931) |
 
-The December 2 implementation reference also includes the following changes.
+The December 2 implementation reference also includes the following changes. For the team's rationale and the recorded Figma status, see [Design Documentation, Sections 2.10 and 2.11](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Design-Documentation#210-iteration-5-design-changes).
 
 | FEAT | What changed | Merged PR |
 | --- | --- | --- |
