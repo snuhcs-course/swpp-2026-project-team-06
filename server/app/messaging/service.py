@@ -8,6 +8,7 @@ import statistics
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import and_, delete, false, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -1353,7 +1354,7 @@ def typical_reply_hours(db: Session, farm_id: str) -> int | None:
     return hours
 
 
-def reply_mode(thread: Thread, farm_ai_enabled: bool) -> str:
+def reply_mode(thread: Thread, farm_ai_enabled: bool) -> Literal["AI", "FARM"]:
     """소비자에게 보이는 응답 주체(AC-13-9). 방 AUTO + 농가 AI ON일 때만 AI.
 
     대화 조회 `farmReply.mode`와 1:1 목록 `farmReplyMode`(DEV-538)가 같이 쓴다.
