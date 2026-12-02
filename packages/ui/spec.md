@@ -1,5 +1,12 @@
 # packages/ui spec
 
+## DEV-549 입력줄 Enter 전송 (FEAT-12 AC-12-1)
+- `Composer`의 `sendOnEnter`는 1:1 채팅(`ChatThread`)과 소식방(`NewsRoom`, 웹에서만 켬)이 같이 쓴다. 웹 Enter 전송은 마우스·실물 키보드가 있는 기기에서만 한다: `matchMedia("(hover: hover) and (pointer: fine)")`를 키를 누를 때마다 다시 본다(PM 12/2). 폰·태블릿 브라우저는 리턴 키가 줄바꿈, 보내기 버튼이 전송이고 `enterKeyHint`도 `enter`다. matchMedia가 없으면 데스크톱으로 본다. 앱(네이티브)은 그대로다(1:1은 보내기 키, 소식방은 줄바꿈).
+- 데스크톱에서 Shift+Enter는 브라우저 줄바꿈, Cmd/Ctrl+Enter는 keydown을 막고 `execCommand("insertText", "\n")`로 커서 자리에 넣는다(되돌리기·maxLength를 브라우저가 처리, 실패하면 값을 이어 붙이고 커서를 옮김). Safari는 이 삽입을 `insertParagraph` beforeinput으로 알리므로 넣는 동안 `allowNewline`을 켜 전송을 건너뛴다.
+- 빈 입력칸 안내 `· Enter로 전송`은 Enter가 보낼 때만 붙는다(데스크톱 1:1 채팅, 앱 1:1). 소식방은 `enterHint={false}`로 정해진 안내 문구를 그대로 둔다.
+- 생산자 소식방의 Enter는 보내기 버튼과 같은 `submit`이라 확인 시트를 연다.
+- 테스트: `scripts/e2e/chat-keyboard.spec.ts`(데스크톱·터치 컨텍스트, Chromium·WebKit).
+
 ## DEV-473 화면 오류 안내
 `ScreenError({error, retry, home, support, aboveTabs})`는 expo-router 오류 경계가 그리는 화면이다(screens.md 3장 ‘화면 오류’). 모양은 `EmptyState`·`LoadError`와 같은 결(아이콘 `alert` 32, 제목 18 굵게, 보조 14)이고 하단에 ‘다시 시도’(주요, 강조색 하나)·‘홈으로’(테두리 48), 본문 아래 글자 링크 ‘운영팀에 알리기’(`support`가 없으면 숨김). 문구와 개발 한 줄은 순수 모듈 `screenErrorText.ts`(`ScreenError.tsx`와 대소문자만 달라 이름을 달리함): `__DEV__`에서만 `error.message` 첫 줄 120자, 이름·스택은 그리지 않는다. `aboveTabs`면 하단 여백을 탭 바 높이만큼 올린다. 안내 묶음은 `accessibilityRole="alert"`·live region, 앱은 처음 그릴 때 `announceForAccessibility`로 제목을 읽히고, 본문은 ScrollView라 큰 글자에서도 버튼과 겹치지 않는다. 경로를 모르는 부품이라 이동은 앱의 `lib/ScreenBoundary.tsx`가 넘긴다. `scripts/test-screen-error.mjs`.
 
