@@ -91,3 +91,46 @@ export function withoutCurrentTab<S extends TabHistoryState>(state: S, fallback:
   if (!here || !to || to === here.name || !state.history) return null;
   return { ...state, history: state.history.filter((h) => h.key !== here.key) };
 }
+
+/** 내비게이션 컨테이너 ref 중 쓰는 부분. */
+export type NavRefLike = { getRootState(): unknown; dispatch(action: object): void };
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+/**
+ * 루트 상태에서 보이는 길을 따라 내려가 처음 만나는 탭 navigator 상태. expo-router 내부 모양(type "tab", key, index,
+ * routes[{key,name}], history[{key}])이 하나라도 다르면 null.
+ */
+export function focusedTabState(root: unknown): (TabHistoryState & { key: string }) | null {
+  let s: unknown = root;
+  for (let depth = 0; depth < 8 && isObj(s); depth++) {
+    const { type, key, index, routes, history } = s;
+    if (!Array.isArray(routes) || typeof index !== "number" || !Number.isInteger(index)) return null;
+    if (type === "tab") {
+      const ok =
+        typeof key === "string" &&
+        Array.isArray(history) &&
+        routes.every((r) => isObj(r) && typeof r.key === "string" && typeof r.name === "string") &&
+        history.every((h) => isObj(h) && typeof h.key === "string");
+      return ok ? (s as unknown as TabHistoryState & { key: string }) : null;
+    }
+    const focused = routes[index];
+    s = isObj(focused) ? focused.state : undefined;
+  }
+  return null;
+}
+
+/**
+ * 다른 탭으로 fallback하기 전 탭 기록 정리(DEV-513). 기록을 못 읽거나 모양이 다르거나 dispatch가 던지면 아무것도 하지 않아
+ * 호출한 쪽은 그냥 replace한다(예전 동작). 같은 탭 안 fallback·탭 밖 주소도 그대로.
+ */
+export function leaveTabSafely(ref: NavRefLike | null | undefined, fallback: string, reset: (state: object) => object): void {
+  try {
+    if (!ref) return;
+    const tabs = focusedTabState(ref.getRootState());
+    const next = tabs && withoutCurrentTab(tabs, fallback);
+    if (tabs && next) ref.dispatch({ ...reset(next), target: tabs.key });
+  } catch {
+    // expo-router 내부가 바뀌었다: 정리 없이 replace만(상품 ↔ 농가 고리는 다시 생길 수 있지만 뒤로는 멈추지 않는다)
+  }
+}
