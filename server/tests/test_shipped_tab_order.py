@@ -59,7 +59,8 @@ def test_AC_17_14_list_keeps_order_time_sort_and_exposes_each_shipped_at(client,
         for oid, at in times.items():
             order = db.get(Order, oid)
             order.created_at, order.shipped_at = created[oid], at
-    items = ok(client.get("/api/orders/producer?limit=50&status=SHIPPED", headers=producer))["items"]
+    url = "/api/orders/producer?limit=50&status=SHIPPED"
+    items = ok(client.get(url, headers=producer))["items"]
     ids = [r["orderId"] for r in items]
     # 서버 목록은 주문 시각 최신순 그대로(나중에 만든 second가 앞)
     assert ids.index(second) < ids.index(first)
