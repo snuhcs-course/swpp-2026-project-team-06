@@ -1136,6 +1136,7 @@ def producer_order_view(
         tracking_number=order.tracking_number,
         tracking_version=order.tracking_version,
         created_at=order.created_at,
+        shipped_at=order.shipped_at,
         total_amount=order.total_amount,
         deposit_due_at=order.deposit_due_at,
         deposit_reported_at=order.deposit_reported_at,

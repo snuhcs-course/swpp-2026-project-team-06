@@ -212,6 +212,8 @@ class ProducerOrder(CamelModel):
     carrier: str | None
     tracking_number: str | None
     created_at: datetime
+    # DEV-551 AC-17-14: 출하 탭을 출하 시각 최신순으로 보인다. 출하 전·출하 실행 취소 뒤는 null
+    shipped_at: datetime | None = None
     total_amount: int
     deposit_due_at: datetime | None
     deposit_reported_at: datetime | None
