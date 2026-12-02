@@ -264,9 +264,9 @@ export default function Checkout() {
 
   const leaving = view?.primary.action === "backToProduct";
   // 'N박스로 바꾸기'(DEV-542): 받는 곳·동의와 상관없이 수량만 바꾼다
-  const useQuantity = view?.primary.action === "useQuantity" ? view.primary.quantity : undefined;
+  const switchTo = view?.primary.action === "useQuantity" ? view.primary.quantity : undefined;
   const canPay =
-    recovering || leaving || useQuantity != null ||
+    recovering || leaving || switchTo != null ||
     (!!recipient && allAgreed && !!p && (view ? view.primary.enabled : true));
 
   // 이미 만든 예약의 상자·‘잡아 뒀어요’·버튼 위 한 줄(placedView: 입금 대기일 때만 상자, 옵션·수량이 같을 때만 캡션)
@@ -918,7 +918,7 @@ export default function Checkout() {
             loading={busy}
             onPress={() =>
               changedConditions ? setDismissedChange(null)
-                : useQuantity != null && !recovering ? changeQuantity(useQuantity)
+                : switchTo != null && !recovering ? changeQuantity(switchTo)
                 : void submit()}
           />
         )}
