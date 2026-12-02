@@ -523,7 +523,7 @@ function SaleRows({
         <T variant="sub">
           {joinSentences(
             p.deliveryWindow ? null : DELIVERY_PENDING_NOTE,
-            "농가 사정으로 바뀌면 새 기간으로 받거나 예약을 취소하고 입금액을 모두 돌려받을 수 있어요.",
+            "농가 사정으로 바뀌면 새 기간으로 받을 수 있어요. 예약을 취소하면 농가가 입금액을 모두 돌려드려요.",
             p.maxDelayUntil
               ? `${md(p.maxDelayUntil)}까지 보내지 못하면 예약이 자동 취소되고, 농가가 입금액을 모두 돌려드려요.`
               : null,
@@ -634,7 +634,7 @@ function SaleRows({
         <View style={{ gap: 8, marginTop: -8 }}>
           <T variant="sub">예약할 때 전액을 한 번에 입금해요.</T>
           <T variant="sub">
-            보내기 전에는 언제든 취소할 수 있고 입금액을 모두 돌려드려요. 수수료는 없어요.
+            출하 전에는 언제든 취소할 수 있고, 농가가 입금액을 모두 돌려드려요. 수수료는 없어요.
           </T>
           <T variant="sub">
             신선식품이라 보낸 뒤에는 단순 변심으로 취소·반품할 수 없어요.
@@ -707,7 +707,7 @@ function TrustRows({
       title: `최종 출하일 ${md(p.maxDelayUntil)}`,
       note: (
         <T variant="sub" muted>
-          이날까지 출하되지 않으면 입금액을 모두 돌려받아요
+          이날까지 출하되지 않으면 농가가 입금액을 모두 돌려드려요
         </T>
       ),
     });

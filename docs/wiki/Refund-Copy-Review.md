@@ -1,6 +1,6 @@
 # Refund wording review
 
-DEV-469 replaces prominent Korean “full refund” labels with calmer, action-oriented language across consumer and producer screens. The deadline field becomes “Final shipment date”; declining a changed delivery period uses “Cancel reservation” followed by “Cancel and get your payment back.”
+DEV-469 replaces prominent Korean “full refund” labels with calmer, action-oriented language across consumer and producer screens. The deadline field becomes “Final shipment date”; declining a changed delivery period uses “Cancel reservation” followed by “Cancel and request a refund.”
 
 Explanations continue to state that the entire paid amount is returned, without cancellation fees, by the farm to the original account within the existing three-business-day period. Amounts, refund eligibility, deadlines, actors, order states and API behavior do not change. Formal legal documents, consent versions and previously stored messages are unchanged.
 

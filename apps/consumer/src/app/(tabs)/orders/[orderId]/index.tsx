@@ -115,7 +115,7 @@ export default function OrderDetail() {
   const sentence = !o
     ? ""
     : changing && o.proposedDeliveryWindow
-      ? `농가 사정으로 받는 시기가 ${period(o.proposedDeliveryWindow.start, o.proposedDeliveryWindow.end)}로 바뀌었어요. 새 기간으로 받거나 예약을 취소하고 입금액을 모두 돌려받을 수 있어요.`
+      ? `농가 사정으로 받는 시기가 ${period(o.proposedDeliveryWindow.start, o.proposedDeliveryWindow.end)}로 바뀌었어요. 새 기간으로 받을 수 있어요. 예약을 취소하면 농가가 입금액을 모두 돌려드려요.`
       : o.status === "PREPARING"
         ? `입금이 확인됐어요. ${period(o.deliveryWindow.start, o.deliveryWindow.end)} 사이에 받아요.`
         : o.status === "SHIPPED"
@@ -378,10 +378,10 @@ export default function OrderDetail() {
         ) : (
           <>
             <T variant="body">
-              {won(o?.totalAmount)}을 수수료 없이 전부 돌려받아요.
+              예약을 취소하면 농가에 환불 요청이 전달돼요.
             </T>
             <T variant="sub" muted>
-              입금하신 계좌로 농가가 3영업일 안에 보내요.
+              농가가 3영업일 안에 입금하신 계좌로 {won(o?.totalAmount)} 전액을 보내요. 수수료는 없어요.
             </T>
           </>
         )}
@@ -397,7 +397,7 @@ export default function OrderDetail() {
             loading={busy}
             onPress={() => {
               setCancelSheet(false);
-              void act(() => orders.cancel(orderId), "예약을 취소했어요");
+              void act(() => orders.cancel(orderId), awaiting ? "예약을 취소했어요" : "농가에 환불 요청을 전달했어요.");
             }}
             style={{ flex: 2 }}
           />
@@ -407,10 +407,10 @@ export default function OrderDetail() {
         <T variant="heading">예약을 취소할까요?</T>
         {/* DEV-293(Figma 11:133 ①): 본문 한 줄 + 보조 한 줄, 왼쪽 ‘닫기’ */}
         <T variant="body">
-          {won(o?.totalAmount)}을 수수료 없이 전부 돌려받아요. 예약은 취소돼요.
+          예약을 취소하면 농가에 환불 요청이 전달돼요.
         </T>
         <T variant="sub" muted>
-          입금하신 계좌로 농가가 3영업일 안에 보내요.
+          농가가 3영업일 안에 입금하신 계좌로 {won(o?.totalAmount)} 전액을 보내요. 수수료는 없어요.
         </T>
         <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
           <Button
@@ -420,11 +420,11 @@ export default function OrderDetail() {
             style={{ flex: 1 }}
           />
           <Button
-            label="취소하고 돌려받기"
+            label="취소하고 환불 요청하기"
             loading={busy}
             onPress={() => {
               setRefundSheet(false);
-              void act(() => orders.respondDeliveryWindow(orderId, "refund"));
+              void act(() => orders.respondDeliveryWindow(orderId, "refund"), "농가에 환불 요청을 전달했어요.");
             }}
             style={{ flex: 2 }}
           />
@@ -488,7 +488,7 @@ function Bar({
       <BottomBar
         summary={
           bottomSummary(o, fmt) ??
-          "보내기 전에는 언제든 취소할 수 있고 입금액을 모두 돌려드려요."
+          "출하 전에는 언제든 취소할 수 있어요. 농가가 입금액을 모두 돌려드려요."
         }
       >
         <Button
