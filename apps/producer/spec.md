@@ -341,3 +341,6 @@ New source-enabled products enter `/product-setup`: sources/pasted text and Sale
 
 ## DEV-364 ★ 우리 팬·농부님의 쪽지 (2026-12-01)
 배송 현황 `OrderCard`에 ★ 우리 팬 · N번째 칩, 배송 대기 ★ 카드에 `FarmerNoteRow`·`FarmerNoteSheet`(1~200자, 저장 뒤 목록 다시 읽기). 출하 뒤에는 '쪽지 담김'만.
+
+## DEV-257 토스트 닫기는 자기 알림만 (2026-12-02)
+`session.toast()`는 알림마다 새 id(`src/lib/toastIdentity.ts` `withToastId`)를 붙이고, `Toast`의 타이머·버튼이 부르는 `onHide`는 그 id일 때만 닫는다(`dismissToast`). 예전 알림의 이미 줄 선 콜백이 새 알림을 지우지 않고, 같은 문구를 다시 띄우면 타이머가 처음부터 돈다. 공개 `session.hideToast()`는 명시적 닫기라 떠 있는 알림을 닫는다.
