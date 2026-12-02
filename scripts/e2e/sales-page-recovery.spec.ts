@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "./fixtures";
-import { apiLogin, apiUrl, loginProducer, producerUrl } from "./helpers";
+import { apiLogin, apiUrl, closeInfo, loginProducer, openInfo, producerUrl } from "./helpers";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
@@ -64,11 +64,11 @@ async function recoveryFixture(page: Page) {
     } })
     : route.fulfill({ json: { drafts: [] } }));
   await page.goto(`${producerUrl}/products/${productId}/detail`);
-  await expect(page).toHaveURL(new RegExp(`source-analysis\\?[^#]*batchId=${batchId}.*composer=1`));
-  const story = page.getByLabel("상품 소개 보충 내용", { exact: true });
-  await expect(story).toHaveValue(summary);
+  await expect(page).toHaveURL(new RegExp(`batchId=${batchId}`));
+  await expect(page).toHaveURL(/composer=1/);
+  expect(await readStory(page)).toBe(summary);
   return {
-    productId, batchId, headers, story,
+    productId, batchId, headers,
     latest(value: string) { summary = value; },
     fail(value: boolean) { failRefresh = value; },
     acceptSaves() { rejectSaves = false; },
@@ -96,27 +96,49 @@ with get_sessionmaker()() as db:
 `, productId, batchId], { cwd: path.resolve("server"), env: process.env, stdio: "pipe" });
 }
 
-async function failPageSave(page: Page, story: ReturnType<Page["getByLabel"]>, text: string) {
-  await story.fill(text);
+// DEV-543: the combined editor edits the page text in a section's '문단 직접 고치기' sheet
+const storyBox = (page: Page) => page.getByLabel("상품 소개 보충 내용", { exact: true });
+async function openStory(page: Page) {
+  await page.getByRole("button", { name: "고치기", exact: true }).first().click();
+  await page.getByRole("button", { name: "문단 직접 고치기", exact: true }).click();
+  await expect(storyBox(page)).toBeVisible();
+  return storyBox(page);
+}
+async function readStory(page: Page) {
+  const value = await (await openStory(page)).inputValue();
+  await page.getByRole("dialog").filter({ has: storyBox(page) }).getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(storyBox(page)).toHaveCount(0);
+  return value;
+}
+
+async function failPageSave(page: Page, text: string) {
+  const box = await openStory(page);
+  await box.fill(text);
+  // '저장하고 닫기' saves the page at once; when that fails the sheet stays open with the text
   const failed = page.waitForResponse((response) => response.url().endsWith("/editor") && response.status() === 409);
-  await page.getByRole("button", { name: "임시 저장", exact: true }).click();
+  await page.getByRole("button", { name: "저장하고 닫기", exact: true }).click();
   await failed;
-  await expect(story).toHaveValue(text);
+  await expect(box).toHaveValue(text);
+  await page.getByRole("dialog").filter({ has: box }).getByRole("button", { name: "닫기", exact: true }).click();
   await expect(page.getByRole("button", { name: "판매페이지 다시 불러오기", exact: true })).toBeVisible();
+  expect(await readStory(page)).toBe(text);
 }
 
 test("DEV-332: cancel preserves page text; confirmed refresh fetches before discarding and preserves product fields", async ({ page }) => {
   test.setTimeout(90000);
   const fixture = await recoveryFixture(page);
   try {
-    const name = page.getByLabel("상품명", { exact: true });
-    const origin = page.getByLabel("원산지", { exact: true });
-    await name.fill("복구 뒤에도 남을 상품명");
-    await origin.fill("제주 서귀포");
-    await page.getByText("상품정보", { exact: true }).click();
-    const storage = page.getByLabel("보관", { exact: true });
-    await storage.fill("서늘한 곳에 보관");
-    await failPageSave(page, fixture.story, "실패해도 남아야 하는 내가 쓴 소개");
+    // DEV-543: product fields are in the '✎ 정보 고치기' sheet of the combined editor
+    const info = async () => {
+      const sheet = await openInfo(page);
+      return { name: sheet.getByLabel("상품명", { exact: true }), origin: sheet.getByLabel("원산지", { exact: true }), storage: sheet.getByLabel("보관", { exact: true }) };
+    };
+    let fields = await info();
+    await fields.name.fill("복구 뒤에도 남을 상품명");
+    await fields.origin.fill("제주 서귀포");
+    await fields.storage.fill("서늘한 곳에 보관");
+    await closeInfo(page);
+    await failPageSave(page, "실패해도 남아야 하는 내가 쓴 소개");
     const reopen = page.getByRole("button", { name: "판매페이지 다시 불러오기", exact: true });
     await reopen.scrollIntoViewIfNeeded();
     await page.screenshot({ path: ".artifacts/uat-followup-review/recovery.png" });
@@ -132,20 +154,24 @@ test("DEV-332: cancel preserves page text; confirmed refresh fetches before disc
     for (const pattern of [/글|문구|텍스트|내용/, /사진/, /모듈|항목|내용 선택|구성/, /상품명/, /원산지/, /보관/, /옵션/])
       await expect(dialog.getByText(pattern).last()).toBeVisible();
     await page.getByRole("button", { name: "수정 계속하기", exact: true }).click();
-    await expect(fixture.story).toHaveValue("실패해도 남아야 하는 내가 쓴 소개");
+    expect(await readStory(page)).toBe("실패해도 남아야 하는 내가 쓴 소개");
     fixture.latest("다른 기기에서 저장한 최신 소개");
     fixture.hold();
     await reopen.click();
     const previousReads = fixture.reads();
     await confirm.click();
     await expect.poll(fixture.reads).toBeGreaterThan(previousReads);
-    await expect(fixture.story).toHaveValue("실패해도 남아야 하는 내가 쓴 소개");
+    // the confirmed refresh is still loading: nothing is discarded yet (the confirm sheet waits; a failed read keeps
+    // the text, see the next test)
+    await expect(page.getByText("판매페이지 수정을 버릴까요?", { exact: true })).toBeVisible();
     fixture.release();
-    await expect(fixture.story).toHaveValue("다른 기기에서 저장한 최신 소개");
     await expect(reopen).toHaveCount(0);
-    await expect(name).toHaveValue("복구 뒤에도 남을 상품명");
-    await expect(origin).toHaveValue("제주 서귀포");
-    await expect(storage).toHaveValue("서늘한 곳에 보관");
+    await expect.poll(() => readStory(page)).toBe("다른 기기에서 저장한 최신 소개");
+    fields = await info();
+    await expect(fields.name).toHaveValue("복구 뒤에도 남을 상품명");
+    await expect(fields.origin).toHaveValue("제주 서귀포");
+    await expect(fields.storage).toHaveValue("서늘한 곳에 보관");
+    await closeInfo(page);
     fixture.acceptSaves(); // the concurrent writer has finished; subsequent saves can succeed
     await page.getByRole("button", { name: "임시 저장", exact: true }).click();
     await expect(page.getByText(/비공개로 저장했어요/)).toBeVisible();
@@ -161,18 +187,18 @@ test("DEV-332: cancel preserves page text; confirmed refresh fetches before disc
 test("DEV-332: a failed refresh keeps local page edits and can be retried", async ({ page }) => {
   const fixture = await recoveryFixture(page);
   try {
-    await failPageSave(page, fixture.story, "재조회가 실패해도 지우면 안 되는 글");
+    await failPageSave(page, "재조회가 실패해도 지우면 안 되는 글");
     fixture.fail(true);
     await page.getByRole("button", { name: "판매페이지 다시 불러오기", exact: true }).click();
     const failed = page.waitForResponse((response) => response.url().endsWith("/review") && response.status() === 400);
     await page.getByRole("button", { name: "판매페이지 수정 버리고 불러오기", exact: true }).click();
     await failed;
-    await expect(fixture.story).toHaveValue("재조회가 실패해도 지우면 안 되는 글");
+    expect(await readStory(page)).toBe("재조회가 실패해도 지우면 안 되는 글");
     fixture.fail(false);
     fixture.latest("재시도에서 받은 최신 소개");
     await page.getByRole("button", { name: "판매페이지 다시 불러오기", exact: true }).click();
     await page.getByRole("button", { name: "판매페이지 수정 버리고 불러오기", exact: true }).click();
-    await expect(fixture.story).toHaveValue("재시도에서 받은 최신 소개");
+    await expect.poll(() => readStory(page)).toBe("재시도에서 받은 최신 소개");
   } finally {
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }

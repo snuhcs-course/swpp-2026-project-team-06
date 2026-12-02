@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "./fixtures";
-import { loginProducer, producerUrl } from "./helpers";
+import { loginProducer, openTermsSheet, producerUrl } from "./helpers";
 
 // DEV-339. Written from the UAT requirements and existing API fixtures,
 // without reading the editor implementation. Product reads are scoped fixtures.
@@ -28,10 +28,9 @@ async function termsFixture(page: Page, periods: { start: string; end: string; p
   });
   await page.goto(`${producerUrl}/products/p-redhyang/detail`);
   await expect(page).toHaveURL(/composer=1/);
-  await page.getByRole("button", { name: "판매 조건 고치기", exact: true }).click();
-  const editor = page.getByTestId("sales-terms-editor");
-  await expect(editor).toBeVisible();
-  return editor;
+  // DEV-543: the button is in the '✎ 정보 고치기' sheet of the combined editor
+  await openTermsSheet(page);
+  return page.getByTestId("sales-terms-editor");
 }
 
 // DEV-486: 기간 날짜는 카드 제목의 날짜 칸을 눌러 달력 시트로 고친다. 오류·'더 넣을 날짜 없음'은 시트 위 토스트.
