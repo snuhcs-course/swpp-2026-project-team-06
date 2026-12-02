@@ -158,3 +158,33 @@ def test_AC_13_8_how_sweet_without_registered_brix_is_handed_off():
     result = ai.answer_question("얼마나 달아요?", Evidence(product_id="p-1"))
 
     assert result.action == "HANDOFF"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "15박스 주문할 수 있어요?",
+        "20상자 한 번에 살 수 있나요?",
+        "10박스 넘게 사고 싶어요",
+        "열 박스 이상 주문 가능해요?",
+        "회사 단체 주문 되나요?",
+        "대량으로 사고 싶은데 가능할까요?",
+        "도매로도 파시나요?",
+    ],
+)
+def test_AC_13_14_bulk_orders_over_ten_boxes_are_handed_to_the_farmer(question):
+    """DEV-542: 한 주문은 10박스까지(R-23). 더 많이·대량 주문은 AI가 약속하지 않고
+    농가에 넘긴다(M-07)."""
+    result = ai.answer_question(question, PAID)
+
+    assert result.action == "HANDOFF", (question, result)
+    assert result.answer is None
+
+
+@pytest.mark.parametrize(
+    "question", ["2박스 주문하면 배송비 있어요?", "10kg 상자 배송비 얼마예요?"]
+)
+def test_AC_13_14_small_box_counts_still_get_rule_answers(question):
+    result = ai.answer_question(question, PAID)
+
+    assert result.action == "ANSWER", (question, result)

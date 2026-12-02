@@ -1,6 +1,6 @@
 import { BrandLogo, RoomMedia } from "@farmclub/ui";
 // 소비자 앱 화면에서 여러 번 쓰는 조각
-import { ApiError, type NewsItem, type ProductDetail } from "@farmclub/api";
+import { ApiError, ORDER_MAX_BOXES, orderableQuantity, type NewsItem, type ProductDetail } from "@farmclub/api";
 import {
   Button,
   EmptyState,
@@ -199,6 +199,7 @@ export function OptionSheet({
   onSubmit,
   submitLabel = "주문서로",
   instant,
+  onAskFarm,
 }: {
   visible: boolean;
   product: ProductDetail | null;
@@ -210,6 +211,8 @@ export function OptionSheet({
   submitLabel?: string;
   /** 주문서로 가며 닫을 때 애니메이션 없이 닫는다(DEV-225, `useSheetLeave`) */
   instant?: boolean;
+  /** 한 주문 상한(10박스)까지 고르고 더 필요할 때 '농가에 문의하기' → 농가 1:1 채팅(DEV-542) */
+  onAskFarm?: () => void;
 }) {
   if (!product) return null;
   const stage = product.stages.find(
@@ -217,7 +220,7 @@ export function OptionSheet({
   );
   const price = stage?.options[optionId]?.price ?? 0;
   const selected = stage?.options[optionId];
-  const max = Math.min(
+  const left = Math.min(
     Math.floor(
       product.remainingGrams /
         ((product.options.find((o) => o.optionId === optionId)?.weightKg ??
@@ -226,6 +229,10 @@ export function OptionSheet({
     ),
     selected ? selected.quantity - selected.reservedCount : 0,
   );
+  // 한 주문은 10박스까지(R-23, DEV-542). 남은 박스가 더 많아도 상한까지만 고른다
+  const max = orderableQuantity(left);
+  // 상한까지 골랐는데 더 남아 있으면 농가 문의 안내를 보인다
+  const capped = left > ORDER_MAX_BOXES && quantity >= ORDER_MAX_BOXES;
   return (
     <Sheet
       visible={visible}
@@ -318,7 +325,7 @@ export function OptionSheet({
             수량
           </T>
           <T variant="caption" muted>
-            한 번에 최대 {max}개
+            한 번에 최대 {max}박스
           </T>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -343,6 +350,19 @@ export function OptionSheet({
           />
         </View>
       </View>
+      {capped ? (
+        <View
+          accessibilityRole="summary"
+          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}
+        >
+          <T variant="sub" style={{ flex: 1 }}>
+            {ORDER_MAX_BOXES}박스 넘게 필요하면 농가에 문의해 주세요
+          </T>
+          {onAskFarm ? (
+            <Button label="농가에 문의하기" variant="text" compact onPress={onAskFarm} />
+          ) : null}
+        </View>
+      ) : null}
       <View
         style={{
           flexDirection: "row",

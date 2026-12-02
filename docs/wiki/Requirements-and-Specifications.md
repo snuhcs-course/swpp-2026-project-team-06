@@ -109,7 +109,7 @@ Sources (checked 9 October 2026): [Nongsafund on funding and advance purchases, 
 | Deadline | Apps judge "past the deposit deadline" and "today/yesterday" with the server clock (every API response carries an `X-Server-Time` header), not the device clock, so labels match the server's deadline even when the device clock is wrong or the server clock is fixed for a demo (DEV-229). Automatically expire only unreported overdue deposits; a buyer-reported deposit stays awaiting confirmation/exception handling rather than being canceled automatically | R-28 |
 | Pricing | Earlier periods are cheaper and periods do not overlap. Changed terms are reconfirmed before payment; paid orders keep their price | R-17-18 |
 | Capacity | Reserved plus shipped weight <= sales limit <= approved weight. Limits are set in kg; producer sales screens show each weight option's current box price and sold boxes, with total kg as secondary text (DEV-300) | R-06, R-26 |
-| Quantity | One option and one address per order, within the per-order and per-period box limits | R-23 |
+| Quantity | One option and one address per order, at most **10 boxes per order** (fixed for every product, DEV-542) and within the boxes left in the period and the total weight; more than 10 boxes → ask the farm in the 1:1 chat | R-23 |
 | Pause | The product stays visible, new orders and unpaid payments are blocked, existing paid orders can still ship. Resuming needs a current or future period with stock left; this is checked only when resuming, so a sold-out product can still raise its limit or change the per-order maximum (DEV-344) | R-27 |
 | Cancellation | Before confirmed payment: cancel unpaid instructions with no recorded refund and release held stock once; a reported transfer requires factual reconciliation. After confirmed payment: full refund before shipment, sent by the farm back to the account the buyer paid from, and eligible stock is restored once. Refunds after shipping do not restore capacity | R-07-08, R-26, R-28 |
 | Delivery change | The buyer accepts the new window or takes a full refund | R-21 |
@@ -497,6 +497,21 @@ The current contract is [source-integration](https://github.com/snuhcs-course/sw
 - **WHEN** I tap Reserve
 - **THEN** I see that reason even if the price also changed, without "Reserve at the new price": paused disables Reserve with a "Check again" link, a sold-out option offers "Change option", and an ended period or full stock offers "Back to product"
 
+**AC-08-11: One order holds at most 10 boxes (DEV-542)**
+- **GIVEN** an option has more than 10 boxes left
+- **WHEN** I raise the quantity in the option sheet
+- **THEN** "+" stops at 10, the caption reads "max 10 boxes per order", and a line "need more than 10 boxes? ask the farm" with an "Ask the farm" link opens the farm's 1:1 chat with the product attached (follow confirmation first if I don't follow the farm)
+- **AND** the server rejects 11+ boxes with 409 `QUANTITY_LIMIT` (`maxQuantity` 10), not `SOLD_OUT`; a checkout opened with more than 10 offers "Switch to 10 boxes" and "Ask the farm"
+
+**AC-08-12: Fewer boxes left than I asked for (DEV-542)**
+- **GIVEN** someone bought meanwhile and fewer boxes are left than I asked for, but at least one
+- **WHEN** I tap Reserve (order creation or deposit step)
+- **THEN** the server answers 409 `NOT_ENOUGH_LEFT` with `remainingQuantity` N; the checkout shows "only N boxes left now" with a bottom button "Switch to N boxes" that changes only the quantity and keeps address, note and consents
+- **AND** "sold out" (`SOLD_OUT`/`TOTAL_LIMIT_REACHED` and the back-to-product modal) appears only when 0 boxes are left
+- **AND** while the cap notice or the "only N boxes left" notice shows, the deposit amount section (product amount, shipping, total) is hidden, because it would price a quantity that cannot be bought; it returns once the quantity is valid (after "Switch to N boxes" or a manual change, PM 12/2)
+
+**Why a fixed cap (DEV-542, PM 12/2).** Stock is held from the deposit step (R-28, 24-hour deadline). Without a cap one buyer could hold every box left (the sheet offered 42), never pay, and block everyone else until the deadline; a beta tester could do this by accident. Farmers did not want to enter a per-product cap after UAT, so the platform uses one value for every product.
+
 **AC-08-10: Back from deposit instructions shows the reservation I already made (DEV-356)**
 - **GIVEN** I reserved on the checkout and reached the deposit instructions
 - **WHEN** I go back to the checkout
@@ -753,6 +768,12 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **WHEN** the producer taps "The answer is right"
 - **THEN** the request closes without a reply (who and when are recorded; AI mode, thread version and messages are unchanged), `checkState` becomes `CONFIRMED`, and the consumer sees "the farm confirmed the answer"
 - **AND** tapping again returns the same result; a later producer reply quoting that AI answer is an ordinary reply and it stays `CONFIRMED`; another farm or an answer without a request gets 404, an already corrected answer gets 409 `ALREADY_CORRECTED`
+
+**AC-13-14 (DEV-542): Bulk orders go to the farmer**
+- **GIVEN** the farm's AI is on and the room is AUTO
+- **WHEN** a consumer asks about more than 10 boxes or a bulk, group or wholesale order ("15박스 한 번에 주문할 수 있을까요?")
+- **THEN** the AI does not answer or promise anything; the question is handed to the farmer (rule step, M-07) and the consumer sees "forwarded to the farm"
+- **AND** small quantities within the cap ("2박스 주문하면 배송비 있어요?") still get the normal rule answer
 
 **AC-13-13 (DEV-296): Correct it**
 - **GIVEN** a check request is open
