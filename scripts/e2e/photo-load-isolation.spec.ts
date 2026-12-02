@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "./fixtures";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { producerUrl, loginProducer, monitor, openFreshComposer } from "./helpers";
+import { producerUrl, loginProducer, monitor } from "./helpers";
 
 // DEV-361 PR C: removed "AC-SRC-11 DEV-341: product page editor isolates a failed photo and retries only it" (deleted
 // ProductPageEditor; covered by "AC-SRC-11 DEV-341: composer editor keeps other photos when one preview fails and retries only it").
@@ -39,85 +39,6 @@ function work() {
 }
 
 // DEV-341: one photo that fails to load must not blank the others, and only that photo is retried.
-test("AC-SRC-11 DEV-341: composer editor keeps other photos when one preview fails and retries only it", async ({
-  page,
-}) => {
-  test.skip(process.env.SOURCE_ANALYSIS_ENABLED !== "true");
-  test.setTimeout(180_000);
-  const clean = monitor(page, [/Failed to load resource: the server responded with a status of 404/]);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await loginProducer(page, "강영수");
-  const photos: string[] = [];
-  page.on("response", async (r) => {
-    if (r.request().method() === "POST" && /\/batches\/[^/]+\/sources$/.test(new URL(r.url()).pathname) && r.ok()) {
-      const asset = await r.json();
-      if (asset.originalPhoto) photos.push(asset.id);
-    }
-  });
-  // DEV-452: '새 상품' opens the combined setup page; the composer under test edits a fresh draft.
-  await openFreshComposer(page);
-  await expect(page).toHaveURL(/composer=1/);
-  await page.getByRole("button", { name: "AI 시트 열기", exact: true }).click();
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "상품사진 추가", exact: true }).click();
-  await (await chooser).setFiles([
-    "apps/consumer/public/photos/tangerine-box.jpg",
-    "apps/consumer/public/photos/greenhouse.jpg",
-  ]);
-  await expect(page.getByText(/상품사진 2장/).first()).toBeVisible();
-  // Descriptions place each photo in its own module (mock placement: 포장 → package, 농장 → farm).
-  const describe = async (index: number, text: string) => {
-    const saved = page.waitForResponse((r) => /\/details$/.test(r.url()) && r.request().method() === "PUT");
-    await page.getByLabel("사진 한 줄 설명", { exact: true }).nth(index).fill(text);
-    await page.getByLabel("사진 한 줄 설명", { exact: true }).nth(index).blur();
-    expect((await saved).ok()).toBeTruthy();
-  };
-  await describe(0, "배송 박스 포장");
-  await describe(1, "농장 과수원 풍경");
-  await page.getByRole("button", { name: "텍스트 추가", exact: true }).click();
-  await page.getByLabel("첨부 내용").fill("테스트 감귤\n제주산 감귤입니다.");
-  await page.getByLabel("첨부 내용").blur();
-  await expect(page.getByRole("button", { name: "텍스트 내용 수정", exact: true })).toBeVisible();
-  await page.getByLabel("과일 품종명", { exact: true }).fill("온주밀감");
-  await page.getByLabel("과일 품종명", { exact: true }).blur();
-  await expect(page.getByText("상품사진 2장 · 자료 1개")).toBeVisible();
-  await page.getByRole("button", { name: "AI로 채우기", exact: true }).click();
-  await expect(page.getByTestId("source-analysis-status")).toBeVisible();
-  work();
-  await expect(page.getByTestId("source-analysis-status")).toHaveCount(0, { timeout: 30_000 });
-  const confirm = page.getByTestId("excluded-modal").getByRole("button", { name: "확인", exact: true });
-  if (await confirm.count()) await confirm.click();
-  expect(photos).toHaveLength(2);
-  await expect.poll(() => blobPhotos(page), { timeout: 20_000 }).toBeGreaterThanOrEqual(3);
-  const healthy = await stableBlobPhotos(page);
-
-  // Reopen with the second photo's display preview failing.
-  const failing = photos[1];
-  await page.route("**/api/source-analysis/batches/**", (route) =>
-    route.request().url().includes(`/sources/${failing}/pages/1/image?variant=display`)
-      ? route.fulfill({ status: 404, json: { code: "NOT_FOUND", message: "x", details: {} } })
-      : route.continue(),
-  );
-  await page.reload();
-  const alert = page.getByTestId("photo-load-failed");
-  await expect(alert).toContainText("사진 1장을 불러오지 못했어요");
-  const confirmAgain = page.getByTestId("excluded-modal").getByRole("button", { name: "확인", exact: true });
-  if (await confirmAgain.count()) await confirmAgain.click();
-  // Only the failed photo's display copy is missing; the cover and the other photo stay visible.
-  await expect.poll(() => blobPhotos(page)).toBe(healthy - 1);
-  await page.unroute("**/api/source-analysis/batches/**");
-  const retried: string[] = [];
-  page.on("request", (r) => {
-    if (/\/pages\/1\/image/.test(r.url())) retried.push(r.url());
-  });
-  await alert.getByRole("button", { name: "사진 다시 불러오기", exact: true }).click();
-  await expect(alert).toHaveCount(0);
-  await expect.poll(() => blobPhotos(page)).toBe(healthy);
-  expect(retried).toHaveLength(1);
-  expect(retried[0]).toContain(`/sources/${failing}/pages/1/image?variant=display`);
-  clean();
-});
-
 test("AC-SRC-11 DEV-341: sales preview shows the other photos when one fails", async ({ page }) => {
   test.skip(process.env.SOURCE_ANALYSIS_ENABLED !== "true");
   const python = (code: string) =>

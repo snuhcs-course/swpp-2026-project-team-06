@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "./fixtures";
-import { consumerUrl, loginProducer, producerUrl } from "./helpers";
+import { consumerUrl, loginProducer, openInfo, producerUrl } from "./helpers";
 
 // DEV-258: 원산지표시법 시행규칙 별표 3 2호가목1) — 통신판매 화면은 원산지를 상품명·가격 옆·위·아래에,
 // 상품명·가격과 같거나 큰 글자, 같은 색으로. 소비자 상품 상세는 상품명 바로 아래 줄에 둔다.
@@ -67,8 +67,8 @@ test("DEV-329 DEV-361 producer origin field keeps one short example line and the
   await loginProducer(page, "강영수");
   // 예전 상품 편집 주소는 상품 수정(composer)으로 간다. 원산지 칸은 상품정보 표 안에 있다
   await page.goto(`${producerUrl}/products/p-house/edit`);
-  await expect(page.getByTestId("product-basic-info")).toBeVisible();
-  await page.getByText("상품정보", { exact: true }).click();
+  // DEV-543: 합친 편집기. 원산지 칸은 '✎ 정보 고치기' 시트 안에 있다
+  await openInfo(page);
   await expect(page.getByText("예: 제주산, 서귀포시", { exact: true })).toBeVisible();
   // 긴 설명 두 줄(DEV-121·258)은 PM 11/15 결정으로 칸 아래에서 뺐다. 판매 요청 때 빈 원산지는 여전히 막는다
   await expect(page.getByText("구매자 화면에는 상품명 바로 아래 같은 크기로 보이고, 비어 있으면 판매 요청을 할 수 없어요.")).toHaveCount(0);
@@ -79,7 +79,7 @@ test("DEV-329 DEV-361 product edit accepts a decimal measured Brix", async ({ pa
   await page.setViewportSize({ width: 360, height: 780 });
   await loginProducer(page, "강영수");
   await page.goto(`${producerUrl}/products/p-house/edit`);
-  const brix = page.getByTestId("product-basic-info").getByLabel("측정 당도 (°Bx)", { exact: true });
+  const brix = (await openInfo(page)).getByLabel("측정 당도 (°Bx)", { exact: true });
   await expect(brix).toHaveAttribute("inputmode", "decimal");
   await brix.fill("");
   await brix.pressSequentially("12.5");

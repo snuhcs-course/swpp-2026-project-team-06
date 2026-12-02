@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-import { apiLogin, apiUrl, consumerUrl, loginConsumer, loginProducer, monitor, producerUrl } from "./helpers";
+import { apiLogin, apiUrl, consumerUrl, loginConsumer, loginProducer, monitor, producerUrl, openInfo } from "./helpers";
 
 test("AC-03/04/05: producer draft and sales controls are wired to the real server", async ({ page }) => {
   const assertClean = monitor(page);
@@ -18,7 +18,10 @@ test("AC-03/04/05: producer draft and sales controls are wired to the real serve
     await expect(page.getByLabel("카톡·밴드에 쓰던 문구")).toHaveValue(/DEV25/);
     await page.getByRole("button", { name: "직접 입력하기" }).click();
   }
-  await expect(page.getByLabel("상품명")).toBeVisible();
+  // DEV-543: with source analysis on, the draft opens in the combined editor (상품명 is in the info sheet)
+  const combined = page.getByRole("button", { name: "✎ 정보 고치기", exact: true });
+  await expect(page.getByLabel("상품명").or(combined).first()).toBeVisible();
+  if (await combined.isVisible()) await expect((await openInfo(page)).getByLabel("상품명", { exact: true })).toBeVisible();
 
   // DEV-487: 물량·판매 설정 화면 대신 카드의 '판매 관리' 시트에서 멈추고(확인 한 번 더) 다시 연다
   await page.goto(`${producerUrl}/products?filter=selling`);

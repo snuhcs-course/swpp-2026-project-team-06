@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { apiLogin, apiUrl, loginProducer, producerUrl, skipHelpGuide } from "./helpers";
+import { apiLogin, apiUrl, loginProducer, openInfo, producerUrl, skipHelpGuide } from "./helpers";
 
 // DEV-121: 원산지 표시제도 안내(원산지표시법 제6조 ⑥, 시행규칙 제4조의2 1호 = 초기 화면 상시 게시 + 확인 안내).
 // 안 읽은 농가는 현황 할 일 맨 위에서 안내를 열고, '확인했어요'를 누르면 서버에 읽은 시각이 남아 현황 맨 아래 상시 줄로 바뀐다.
@@ -88,8 +88,8 @@ test("DEV-121 DEV-361: product origin field shows the format hint and opens the 
   await loginProducer(page, "강영수");
   // DEV-361 PR C: 예전 상품 편집 주소는 상품 수정(composer)으로 간다. 원산지 칸은 상품정보 표 안에 있다
   await page.goto(`${producerUrl}/products/p-house/edit`);
-  await expect(page.getByTestId("product-basic-info")).toBeVisible();
-  await page.getByText("상품정보", { exact: true }).click();
+  // DEV-543: 합친 편집기. 원산지 칸은 '✎ 정보 고치기' 시트 안에 있다
+  await openInfo(page);
   // DEV-329(PM 11/15 '안내는 짧게'): 형식 설명은 '표시 방법 보기'에 두고 칸 아래는 예시 한 줄
   const hint = page.getByText("예: 제주산, 서귀포시", { exact: true });
   await expect(hint).toBeVisible();
