@@ -2119,14 +2119,15 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
         ) : null}
         {reviewChrome ? (
           <View testID="check-bar" style={{ padding: 16, gap: 10 }}>
-            <View style={{ padding: 14, borderRadius: 14, backgroundColor: toCheck ? "#FFF7EB" : "#EDF4E8" }}>
+            {/* DEV-543: a closed product has nothing to check or apply; its notice above says so */}
+            {readOnly ? null : <View style={{ padding: 14, borderRadius: 14, backgroundColor: toCheck ? "#FFF7EB" : "#EDF4E8" }}>
               <T variant="sub" weight={toCheck ? "semibold" : undefined}>{toCheck
                 ? `섹션마다 ‘확인·고치기’를 눌러 확인해 주세요 · 남은 확인 ${toCheck}개`
                 : preSale
                   ? "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 판매 시작을 요청해 주세요."
                   // DEV-543: a product buyers already see is applied, not requested for sale
                   : "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 고친 내용을 상품에 반영해 주세요."}</T>
-            </View>
+            </View>}
             {photoChecks ? (
               // DEV-452 (round 3): photos are not a section, so say where their checks are.
               <View testID="photo-check" style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#E9B980", gap: 8 }}>
