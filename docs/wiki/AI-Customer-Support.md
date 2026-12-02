@@ -100,7 +100,7 @@ The model's `ANSWER` is not trusted as is. It is stored only if all of these pas
 
 **Tested snapshot:** [`cd5b3bdb0e5b46235c99bcfda79eb0681dcca0c3`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/cd5b3bdb0e5b46235c99bcfda79eb0681dcca0c3), the December 2 main snapshot. The configured model is `claude-haiku-4-5`. The pinned prompt is `_ANSWER_SYSTEM` in `server/app/ai/service.py`, SHA-256 `7d2cd09548faeafb5f6fe36469e561737d72e867042f2bc1e57b8b8cbbae5b5a`.
 
-**Result:** 184 synthetic pytest cases passed, 0 failed (19.01 s). The sample counts parameterized test cases across five modules, including related messaging and order-context checks. Tests used an isolated local PostgreSQL database, synthetic seed accounts, and stubs for provider behavior. A separate focused run in the producer-settings test module passed 8 cases (11 deselected, 1.99 s), for 192 passing cases across both runs. No live model calls were made.
+**Original run:** 184 synthetic unit and API-integration pytest cases passed, 0 failed (19.01 s). The count includes parameterized assertions and related messaging and order-context tests. Tests used an isolated local PostgreSQL database, synthetic seed accounts, and stubs for provider behavior. A separate focused run in the producer-settings test module passed 8 cases (11 deselected, 1.99 s), for 192 passing cases across both runs. No live model calls were made.
 
 | Check | Observed in the synthetic suite |
 | --- | --- |
@@ -115,7 +115,9 @@ python -m pytest -q tests/test_ai_answer_variants.py tests/test_ai_service.py te
 python -m pytest -q tests/test_settings_inquiries.py -k 'AC_32 or preview or saved_disabled'
 ```
 
-The run measures those regression cases and validator decisions under the tested inputs. It contains no live-provider or participant evidence.
+**Review rerun (December 2):** the same selection ran in a fresh local worktree and test database at [`108a53ff0847775f843c59d1a975d1ed7283299a`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/108a53ff0847775f843c59d1a975d1ed7283299a). It returned **192 passed, 11 deselected, 0 failed in 27.53 s**. The JUnit report counted 40 answer-variant cases, 40 AI-service cases, 71 messaging cases, 24 order-context cases, 9 answer-check cases, and 8 settings cases. The original run and rerun use the same model configuration and prompt.
+
+The 192 cases measure unit and API-integration behavior. They include broader messaging tests and 20 questions from the frozen I3 set at the rule component level: 10 consistent-evidence questions answered and 10 conflicting-evidence questions handed off. The full 60-question end-to-end evaluation with its original trial plan remains separate. Both runs made zero live provider calls. These results provide no participant or real-user quality estimate.
 
 ## 8. Known limitations and next steps
 
