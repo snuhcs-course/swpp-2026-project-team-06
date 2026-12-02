@@ -827,6 +827,8 @@ export type ProducerOrder = Recipient & {
   carrier: Carrier | null;
   trackingNumber: string | null;
   createdAt: ISODate;
+  /** 출하 시각(DEV-551 AC-17-14, 출하 탭 정렬). 출하 전·출하 실행 취소 뒤 null. 옛 서버는 없음 */
+  shippedAt?: ISODate | null;
   totalAmount: number;
   depositDueAt: ISODate | null;
   depositReportedAt: ISODate | null;
