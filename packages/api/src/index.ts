@@ -27,6 +27,7 @@ export { appendFile, isNativeFile, pickedImage, PICK_QUALITY } from "./upload";
 export type { PickedImageAsset } from "./upload";
 export { SUPPORT_ID } from "./types";
 export * from "./orderConsents";
+export * from "./orderLimits";
 export * from "./passwordRules";
 
 import { request } from "./client";
