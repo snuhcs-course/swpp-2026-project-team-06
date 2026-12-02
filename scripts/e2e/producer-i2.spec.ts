@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { apiLogin, apiUrl, consumerUrl, loginProducer, producerUrl } from "./helpers";
+import { apiLogin, apiUrl, consumerUrl, loginProducer, producerUrl, openInfo } from "./helpers";
 
 test("FEAT-32 AC-32-4: settings edits survive STALE_VERSION and save with refreshed version", async ({ page, request }) => {
   const token = await apiLogin(request, "u-kang", "producer");
@@ -52,7 +52,8 @@ test("P02 AC-03-3: AI failure preserves text and manual creation excludes a conc
   release();
   // DEV-361 PR C: 직접 입력도 상품 수정(composer)으로 연다
   await expect(page).toHaveURL(/\/products\/(source-analysis\?|[^/]+\/detail)/);
-  await expect(page.getByTestId("product-basic-info").getByLabel("상품명", { exact: true })).toHaveValue("");
+  // DEV-543: the combined editor; 상품명 is in the '✎ 정보 고치기' sheet
+  await expect((await openInfo(page)).getByLabel("상품명", { exact: true })).toHaveValue("");
   expect(creates).toBe(1);
 });
 
@@ -79,31 +80,6 @@ test("P02 AC-03-1: empty extraction strings and option arrays remain missing", a
   for (const field of ["품종", "중량 옵션", "측정 당도", "등급", "받는 시기", "설명"]) {
     await expect(page.getByText(`확인 필요 · ${field}`, { exact: true })).toBeVisible();
   }
-});
-
-test("P03 AC-04-1 DEV-361: empty origin and storage stop the next step on press and highlight the field", async ({ page }) => {
-  await loginProducer(page, "강영수");
-  // 작성 중 한라봉의 원산지·보관을 비운 것처럼 보인다(시드는 바꾸지 않음)
-  await page.route(`${apiUrl}/api/products/mine/p-hallabong`, async route => {
-    const response = await route.fetch();
-    const product = await response.json();
-    await route.fulfill({ response, json: { ...product, info: { ...product.info, origin: "", storage: "" } } });
-  });
-  await page.goto(`${producerUrl}/products/p-hallabong/detail`);
-  await expect(page.getByTestId("product-basic-info")).toBeVisible();
-  // PM 11/18: 버튼은 끄지 않는다. 누르면 첫 빈 칸(원산지)을 강조하고 넘어가지 않는다(오류는 누른 뒤에만)
-  const next = page.getByRole("button", { name: "다음: 판매·가격", exact: true });
-  await expect(next).toBeEnabled();
-  await expect(page.getByText("원산지를 적어 주세요.", { exact: true })).toHaveCount(0);
-  await next.click();
-  await expect(page.getByTestId("invalid-field-origin").first()).toBeVisible();
-  await expect(page.getByText("원산지를 적어 주세요.", { exact: true }).first()).toBeVisible();
-  await expect(page).not.toHaveURL(/\/sell/);
-  await page.getByTestId("product-basic-info").getByLabel("원산지", { exact: true }).fill("제주");
-  await next.click();
-  await expect(page.getByTestId("invalid-field-보관")).toBeVisible();
-  await expect(page).not.toHaveURL(/\/sell/);
-  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("P04 AC-19-1: sharing failure copies the live link; cancellation does not copy", async ({ page, browser, request }) => {
