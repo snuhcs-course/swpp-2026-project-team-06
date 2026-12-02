@@ -83,11 +83,15 @@ test("AC-12-24/15-16/15-17: Mock chat list reply mode and my-replies follow the 
     const a = await send(seojun, "공개 소식에 답장", "n-2");
     const b = await send(seojun, "두 번째", "n-2");
     const m = await send(minji, "민지 답장", "n-2");
-    assert.deepEqual(ids(await api("GET", `${room}/broadcasts/n-2/my-replies`, seojun)), [a, b]);
+    // Mock 시계는 실제 시각이라 같은 ms에 보낸 둘의 순서는 (시각, id) 규칙에 맡기고 집합·정렬만 본다
+    const all = await api("GET", `${room}/broadcasts/n-2/my-replies`, seojun);
+    assert.deepEqual([...ids(all)].sort(), [a, b].sort());
+    const times = all.body.items.map((x) => x.createdAt);
+    assert.deepEqual(times, [...times].sort());
     assert.deepEqual(ids(await api("GET", `${room}/broadcasts/n-2/my-replies`, minji)), [m]);
     const first = await api("GET", `${room}/broadcasts/n-2/my-replies?limit=1`, seojun);
-    assert.deepEqual(ids(first), [a]);
-    assert.deepEqual(ids(await api("GET", `${room}/broadcasts/n-2/my-replies?limit=1&cursor=${first.body.nextCursor}`, seojun)), [b]);
+    const second = await api("GET", `${room}/broadcasts/n-2/my-replies?limit=1&cursor=${first.body.nextCursor}`, seojun);
+    assert.deepEqual([...ids(first), ...ids(second)], ids(all));
     const item = (await api("GET", `${room}/broadcasts/n-2/my-replies`, seojun)).body.items[0];
     assert.equal(item.senderRole, "CONSUMER");
     assert.equal("answersBroadcastId" in item, false);
@@ -100,7 +104,7 @@ test("AC-12-24/15-16/15-17: Mock chat list reply mode and my-replies follow the 
     // AC-15-1·8: 팔로우를 끊으면 팔로워 전용 소식은 404, 공개 소식의 본인 답장은 그대로
     assert.equal((await api("DELETE", "/api/farms/f-kang/follow", seojun)).status < 300, true);
     assert.equal((await api("GET", `${room}/broadcasts/n-1/my-replies`, seojun)).status, 404);
-    assert.deepEqual(ids(await api("GET", `${room}/broadcasts/n-2/my-replies`, seojun)), [a, b]);
+    assert.deepEqual(ids(await api("GET", `${room}/broadcasts/n-2/my-replies`, seojun)), ids(all));
 
     // 예전 답장: 소식이 하나도 없을 때 보낸 답장. 지운 소식은 404
     for (const id of ["n-1", "n-2"]) assert.equal((await api("DELETE", `/api/messaging/news/${id}`, producer)).status, 204);
