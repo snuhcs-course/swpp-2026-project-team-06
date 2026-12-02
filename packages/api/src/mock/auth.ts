@@ -69,6 +69,7 @@ export function userView(d: DB, u: UserRec): User {
     name: u.name,
     role: u.role,
     isTestAccount: !isMember(u),
+    opsTester: false,
     farmId: f?.farmId ?? null,
     farmStatus: f?.status ?? "NONE",
     suspendReason: f?.suspendReason ?? null,
