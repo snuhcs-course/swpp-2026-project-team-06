@@ -203,6 +203,25 @@ def read_fan_replies(
     return state
 
 
+@router.get(
+    "/rooms/{farm_id}/broadcasts/{broadcast_id}/my-replies",
+    response_model=Paged[NewsRoomMessage],
+)
+def my_broadcast_replies(
+    db: Db, user: Consumer, farm_id: str, broadcast_id: str, limit: Limit, cursor: str | None = None
+):
+    """소식 하나에 본인이 보낸 답장(게시물의 '내 댓글', DEV-538). 오래된 순, 본인 소비자만."""
+    return service.my_broadcast_replies(db, user, farm_id, broadcast_id, cursor, limit)
+
+
+@router.get("/rooms/{farm_id}/unlinked-replies", response_model=Paged[NewsRoomMessage])
+def unlinked_room_replies(
+    db: Db, user: Consumer, farm_id: str, limit: Limit, cursor: str | None = None
+):
+    """그 농가에 보낸 본인 답장 중 연결된 소식이 없는 것(앱의 '예전 답장', DEV-538)."""
+    return service.unlinked_room_replies(db, user, farm_id, cursor, limit)
+
+
 # ---------------- 소비자 1:1 ----------------
 
 

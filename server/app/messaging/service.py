@@ -819,6 +819,68 @@ def read_fan_replies(
     return UnreadState(unread_count=left)
 
 
+# ---------------- 소비자 본인 답장: 게시물별 '내 댓글'·예전 답장 (DEV-538) ----------------
+
+
+def _my_replies_page(
+    db: Session, consumer, farm, where, scope: str, cursor: str | None, limit: int
+) -> Paged[NewsRoomMessage]:
+    """그 농가에 보낸 본인 답장 중 where에 맞는 것. 오래된 순, 사용자·대상에 묶인 cursor."""
+    after = _scoped_cursor(scope, cursor)
+    query = select(RoomReply).where(
+        RoomReply.farm_id == farm.id, RoomReply.consumer_id == consumer.id, where
+    )
+    if after:
+        try:
+            at, rid = datetime.fromisoformat(after[0]), str(after[1])
+        except (TypeError, ValueError) as exc:
+            raise invalid({"cursor": "잘못된 cursor예요"}) from exc
+        query = query.where(
+            or_(RoomReply.created_at > at, and_(RoomReply.created_at == at, RoomReply.id > rid))
+        )
+    rows = list(db.scalars(query.order_by(RoomReply.created_at, RoomReply.id).limit(limit + 1)))
+    next_cursor = None
+    if len(rows) > limit:
+        rows = rows[:limit]
+        next_cursor = encode_cursor([scope, rows[-1].created_at.isoformat(), rows[-1].id])
+    # 소식방 말풍선과 같은 행(본인 이름·비공개 사진 id)
+    return Paged(items=_room_messages(db, consumer, farm, rows), next_cursor=next_cursor)
+
+
+def my_broadcast_replies(
+    db: Session, consumer, farm_id: str, broadcast_id: str, cursor: str | None, limit: int
+) -> Paged[NewsRoomMessage]:
+    """소식 하나에 본인이 연결해 보낸 답장(게시물의 '내 댓글', DEV-538).
+
+    소식방 권한 그대로(AC-15-1·8): 볼 수 없는 농가·다른 농가 소식·지운 소식·없는 소식,
+    팔로우하지 않은 소비자의 팔로워 전용 소식은 404. 다른 소비자의 답장은 없다(M-19).
+    """
+    farm, following = _room_access(db, consumer, farm_id)
+    b = db.scalar(
+        select(Broadcast).where(Broadcast.id == broadcast_id, Broadcast.farm_id == farm.id, _LIVE)
+    )
+    if b is None or (b.visibility != "PUBLIC" and not following):
+        raise not_found("볼 수 없는 소식이에요.")
+    scope = f"{consumer.id}|myreplies:{b.id}"
+    return _my_replies_page(
+        db, consumer, farm, RoomReply.broadcast_id == b.id, scope, cursor, limit
+    )
+
+
+def unlinked_room_replies(
+    db: Session, consumer, farm_id: str, cursor: str | None, limit: int
+) -> Paged[NewsRoomMessage]:
+    """그 농가에 보낸 본인 답장 중 연결된 소식이 없는 것(소식이 없을 때 보낸 답장, DEV-538).
+
+    앱의 '예전 답장'. 본인 답장이라 팔로우를 끊어도 보인다(AC-15-8).
+    """
+    farm, _ = _room_access(db, consumer, farm_id)
+    scope = f"{consumer.id}|unlinked:{farm.id}"
+    return _my_replies_page(
+        db, consumer, farm, RoomReply.broadcast_id.is_(None), scope, cursor, limit
+    )
+
+
 # ---------------- 1:1 대화 (contracts-1.2 4장) ----------------
 
 
@@ -1168,6 +1230,8 @@ def consumer_chats(db: Session, consumer, cursor: str | None, limit: int) -> Pag
     # 정지 농가처럼 테스트 농가(DEV-472)도 일반 소비자의 목록에서 빠진다
     found = farms.public_farms(db, [t.farm_id for t in threads], consumer)
     followed = set(farms.followed_farm_ids(db, consumer.id))
+    # 응답 주체(DEV-538)용 농가 AI 설정은 대화마다 묻지 않고 한 번에 읽는다
+    ai_enabled = _farm_ai_enabled(db, list(found))
     summaries = []
     for t in threads:
         farm = found.get(t.farm_id)
@@ -1190,6 +1254,7 @@ def consumer_chats(db: Session, consumer, cursor: str | None, limit: int) -> Pag
                 last_sender_type=last.sender_type if last else "PRODUCER",
                 last_at=last.created_at if last else None,
                 unread_count=_unread(db, t, producer=False),
+                farm_reply_mode=reply_mode(t, ai_enabled.get(t.farm_id, False)),
             )
         )
     # farmclub 문의 대화방(DEV-150). 고정하지 않고 최근 순으로 섞인다
@@ -1288,12 +1353,39 @@ def typical_reply_hours(db: Session, farm_id: str) -> int | None:
     return hours
 
 
+def reply_mode(thread: Thread, farm_ai_enabled: bool) -> str:
+    """소비자에게 보이는 응답 주체(AC-13-9). 방 AUTO + 농가 AI ON일 때만 AI.
+
+    대화 조회 `farmReply.mode`와 1:1 목록 `farmReplyMode`(DEV-538)가 같이 쓴다.
+    """
+    return "AI" if _effective_mode(thread) == "AUTO" and farm_ai_enabled else "FARM"
+
+
+def _farm_ai_enabled(db: Session, farm_ids: list[str]) -> dict[str, bool]:
+    """여러 농가의 AI ON/OFF를 쿼리 하나로(1:1 목록 N+1 방지, DEV-538).
+
+    행이 없는 농가는 farms.ai_settings와 같이 기본값(켜짐)이다. 기본값은 모델 칸 기본값에서 읽는다.
+    """
+    from app.farms.models import FarmAiSettings
+
+    if not farm_ids:
+        return {}
+    default = bool(FarmAiSettings.__table__.c.enabled.default.arg)
+    rows = dict(
+        db.execute(
+            select(FarmAiSettings.farm_id, FarmAiSettings.enabled).where(
+                FarmAiSettings.farm_id.in_(farm_ids)
+            )
+        ).all()
+    )
+    return {fid: rows.get(fid, default) for fid in farm_ids}
+
+
 def farm_reply(db: Session, thread: Thread) -> FarmReply:
     from app.farms import service as farms
 
-    auto = _effective_mode(thread) == "AUTO" and farms.ai_settings(db, thread.farm_id).enabled
     return FarmReply(
-        mode="AI" if auto else "FARM",
+        mode=reply_mode(thread, farms.ai_settings(db, thread.farm_id).enabled),
         typical_reply_hours=typical_reply_hours(db, thread.farm_id),
     )
 
