@@ -2,6 +2,7 @@
 // DEV-466: 머리 '실행 취소' → 최근 처리 목록에서 주문 고르기 → 확인 시트 '되돌리기'.
 import { expect, test, type APIRequestContext, type Page } from "./fixtures";
 import { apiLogin, apiUrl, consumerUrl, loginProducer, producerUrl } from "./helpers";
+import { byShippedNewest } from "../../apps/producer/src/lib/shippedOrder";
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 const mutation = (token: string) => ({ ...auth(token), "Idempotency-Key": crypto.randomUUID() });
@@ -201,4 +202,60 @@ test("DEV-466 AC-17-2: with a search active, select-all and shipping cover only 
   await sheet(page).getByRole("button", { name: "1건 출하 처리", exact: true }).click();
   await expect.poll(async () => (await first.read()).status).toBe("SHIPPED");
   expect((await second.read()).status).toBe("PREPARING");
+});
+
+type Row = { orderId: string; orderNo: string; status: string; createdAt: string; shippedAt?: string | null };
+async function producerRows(request: APIRequestContext, token: string) {
+  const rows: Row[] = [];
+  let cursor: string | null = null;
+  do {
+    const res = await request.get(`${apiUrl}/api/orders/producer`, {
+      headers: auth(token), params: { limit: 50, ...(cursor ? { cursor } : {}) },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    const body = await res.json();
+    rows.push(...body.items);
+    cursor = body.nextCursor ?? null;
+  } while (cursor);
+  return rows;
+}
+
+test("DEV-551 AC-17-14: the 출하 tab lists the latest shipment first, not by order time, and undo takes it off", async ({ page, request }) => {
+  const producer = await apiLogin(request, "u-kang", "producer");
+  const before = await producerRows(request, producer);
+  const at = (iso: string) => Date.parse(iso);
+  // 시드의 배송 대기 주문 중, 나중에 주문됐지만 이미 출하된 주문이 있는 가장 오래된 주문을 지금 출하한다
+  const target = before
+    .filter(o => o.status === "PREPARING")
+    .sort((a, b) => at(a.createdAt) - at(b.createdAt))
+    .find(o => before.some(s => s.status === "SHIPPED" && at(s.createdAt) > at(o.createdAt)));
+  expect(target, "seed has a preparing order older than a shipped one").toBeTruthy();
+  const res = await request.post(`${apiUrl}/api/orders/${target!.orderId}/ship`, { headers: mutation(producer), data: {} });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  const shipped = await res.json();
+  expect(shipped.shippedAt).toBeTruthy();
+  const later = before.find(s => s.status === "SHIPPED" && at(s.createdAt) > at(target!.createdAt)
+    && s.shippedAt && at(s.shippedAt) < at(shipped.shippedAt))!;
+  expect(later, "a shipped order that was ordered later but shipped earlier").toBeTruthy();
+
+  await loginProducer(page, "강영수");
+  await page.goto(`${producerUrl}/ship?status=SHIPPED`);
+  const cards = page.locator('[data-testid^="order-card-"]');
+  await expect(page.getByTestId(`order-card-${target!.orderNo}`)).toBeVisible();
+  const visible = (await cards.evaluateAll(els => els.map(el => el.getAttribute("data-testid")!)))
+    .map(id => id.replace(/^order-card-/, ""));
+  // 화면 순서 = 출하 시각 최신순(같으면 주문 ID 내림차순). 서버 목록 순서(주문 시각순)가 아니다
+  const after = (await producerRows(request, producer)).filter(o => o.status === "SHIPPED");
+  expect(visible).toEqual(byShippedNewest(after).map(o => o.orderNo));
+  expect(visible.indexOf(target!.orderNo)).toBeLessThan(visible.indexOf(later.orderNo));
+
+  // 출하 실행 취소: 배송 대기로 돌아가고 출하 시각이 남지 않는다(시드 상태 복구)
+  const restored = await request.post(`${apiUrl}/api/orders/${target!.orderId}/undo`, {
+    headers: mutation(producer), data: { actionId: shipped.undoAction.actionId },
+  });
+  expect(restored.ok(), await restored.text()).toBeTruthy();
+  expect(await restored.json()).toMatchObject({ status: "PREPARING", shippedAt: null });
+  await page.reload();
+  await expect(page.getByTestId(`order-card-${later.orderNo}`)).toBeVisible();
+  await expect(page.getByTestId(`order-card-${target!.orderNo}`)).toHaveCount(0);
 });

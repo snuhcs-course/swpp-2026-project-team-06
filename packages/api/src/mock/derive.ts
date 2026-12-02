@@ -305,6 +305,7 @@ export function producerOrder(d: DB, o: OrderRec): ProducerOrder {
     carrier: o.carrier ?? null,
     trackingNumber: o.trackingNumber,
     createdAt: o.createdAt,
+    shippedAt: o.shippedAt,
     totalAmount: o.unitPrice * o.quantity + o.shippingFee + o.remoteAreaFee,
     depositDueAt: o.depositDueAt,
     depositReportedAt: o.depositReportedAt,
