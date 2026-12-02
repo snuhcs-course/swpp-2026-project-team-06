@@ -23,7 +23,7 @@ for (const width of [360, 390, 430]) {
     const note = page.getByTestId("stage-price-note");
     await expect(note).toHaveCount(1);
     await expect(note).toContainText(
-      "일찍 예약할수록 싸요. 농가가 기간마다 가격을 정하고, 지금 예약하면 지금 가격으로 받아요.",
+      "일찍 예약할수록 저렴해요. 예약한 때의 가격 그대로 받아요.",
     );
     const mark = note.getByTestId("stair-mark");
     await expect(mark.locator("rect")).toHaveCount(3);

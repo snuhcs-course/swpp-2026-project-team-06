@@ -403,7 +403,7 @@ The current contract is [source-integration](https://github.com/snuhcs-course/sw
 **AC-06-9: Stage price explained on home (DEV-348)**
 - **GIVEN** home has at least one recommended product
 - **WHEN** I open home
-- **THEN** one note above the "In season" grid says "The earlier you reserve, the cheaper. Farms set a price for each period, and reserving now locks in today's price" (hidden when there are no products)
+- **THEN** one note above the "In season" grid says "The earlier you reserve, the cheaper. You pay the price from the day you reserved" (shortened in DEV-562; hidden when there are no products)
 - **AND** product cards show the current price ("29,000 won~" when there are several options and it is the cheapest) with the struck-through final-period price when valid (unchanged rule), then "This price D-n" and, on the next line, "n reserved"
 - **AND** consumer screens call a farm's follower count "N fans"; the Follow button keeps its name
 
