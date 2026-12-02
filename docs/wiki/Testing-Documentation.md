@@ -1,6 +1,6 @@
 # Testing Documentation
 
-**Team 6 — Farmclub | Iterations 2–4 testing record | Revised 19 November 2026**
+**Team 6 — Farmclub | Iterations 2–5 testing record | Revised 3 December 2026**
 
 ## Overview
 
@@ -14,6 +14,8 @@ This report uses `SWPP_Internal_Testing_1_Final.xlsx` as the sole authority for 
 **Iteration 3 chat follow-up (6 November):** the [consumer chat evaluation and defect-regression supplement](#iteration-3--consumer-chat-evaluation-and-defect-regression-minsun-6-november) records the original **2 PASS / 2 FAIL / 1 BLOCKED** five-row evaluation, the separate first-paid-order reproduction, the nine-task fix plan, every retained implementation test attempt, and the final 7-API/57-browser regression plus later CI correction. These dated functional results do not alter the 77-case workbook or the older coverage measurements. Human review, genuine native backgrounding and deployment limits remain explicit.
 
 The [I4 hardening and UAT record](#iteration-4--hardening-and-user-acceptance-testing) contains the current functional checks, usability follow-up and participant outcomes.
+
+The [I5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry) adds UAT cycle 2 (23 November, 29/29 judged steps accepted, both cycle-1 failures accepted on retest), the Alpha test (30 November, four testers, SUS 82.5, 14 findings triaged) and the Beta telemetry definitions. Beta is still a plan.
 
 ## Contents
 
@@ -30,6 +32,7 @@ The [I4 hardening and UAT record](#iteration-4--hardening-and-user-acceptance-te
 11. [Iteration 3 — Consumer chat evaluation and defect regression (Minsun)](#iteration-3--consumer-chat-evaluation-and-defect-regression-minsun-6-november)
 12. [Iteration 3 — Peer heuristic evaluation and closeout](#iteration-3--peer-heuristic-evaluation-and-closeout-6-november)
 13. [Iteration 4 — Hardening and user acceptance testing](#iteration-4--hardening-and-user-acceptance-testing)
+14. [Iteration 5 — UAT cycle 2, Alpha and telemetry](#iteration-5--uat-cycle-2-alpha-and-telemetry)
 
 ## 1. Test Responsibility and Schedule
 
@@ -419,6 +422,8 @@ To be completed in Iteration 5: controlled alpha with people outside the team bu
 ### Results
 
 To be completed in Iteration 5: alpha dates/count/severity/pre-beta fixes; beta version used, participants/period, quantitative/qualitative results, and bugs/fixes linked to issues/PRs. No alpha/beta execution is established here.
+
+**Update, 3 December:** Alpha results are in [Iteration 5 — Alpha test](#alpha-test-30-november). Beta (7–11 December) remains a plan in the [Beta Testing Plan](Beta-Testing-Plan); its results are added for the final package.
 
 ## 7. Guideline Compliance and Submission Readiness
 
@@ -2553,3 +2558,120 @@ We recorded the baseline before tuning and reran the same capability cases after
 **Follow-up actions.** Test one additional model call in place of character-level rules for ambiguous cases. Compare errors, latency and cost on the same cases and rerun the safety regressions.
 
 Turn observed draft failures such as forbidden content and unsupported numbers into capability cases, and add the fixes to the regression suite once they pass reliably. [DEV-355](https://linear.app/sswp6/issue/DEV-355)
+
+## Iteration 5 — UAT cycle 2, Alpha and telemetry
+
+This section adds the I5 results. The I4 record above is unchanged, including the two cycle-1 rejections. Beta (7–11 December) is still a plan: see the [Beta Testing Plan](Beta-Testing-Plan). Its results are added for the final package.
+
+### UAT cycle 2 (23 November)
+
+**Setup.** The session ran in class on 23 November, about 15:30–16:30 KST. One student tester from another team used an iPhone (web app). The TA used an Android phone. Both used synthetic UAT farms, accounts and orders, and facilitators ran the deposits and shipments. The workbook did not record the build. We reconstructed it from the deploy history: the production web apps ran `842b28ca` (deployed 05:33 KST on 23 November; the next deploy was at 18:59 KST, after class).
+
+**Scenarios and acceptance criteria.** There were 19 steps: 11 consumer steps (S1.1–S5.1) and 8 producer steps (P1.1–P2.2, including the R2.3 retest), across four requirement areas. Each step in the workbook has its user story, given condition, action and expected result. The two cycle-1 failures were retested as S2.3 and R2.3 with their original criteria.
+
+| Participant | Steps | Accepted | Rejected | No verdict | Acceptance of judged steps | Mean satisfaction |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| Student tester | 19 | 19 | 0 | 0 | 100% (19/19) | 3.79/5 (n=19) |
+| TA | 19 | 10 | 0 | 9 | 100% (10/10) | 5.0 (n=1) |
+| **Total** | 38 | 29 | 0 | 9 | **100% (29/29)** | — |
+
+The TA left nine steps without a verdict (S1.1, S1.2, S2.2, S2.3, S2.4, S3.1, S4.1, S4.2, S5.1). We count them as not judged, not as accepted. Over all 38 recorded steps, 29 were accepted (76%) and none were rejected.
+
+| Requirement area (student tester) | Accepted | Mean satisfaction |
+| --- | ---: | ---: |
+| Farm discovery and follow | 3/3 | 4.33 |
+| Reservation ordering | 5/5 | 3.60 |
+| AI chat and handoff | 4/4 | 4.50 |
+| Producer order management | 7/7 | 3.29 |
+
+**Retests of the cycle-1 failures,** shown beside the original verdicts:
+
+| Case | Cycle 1 (16 Nov) | Fix before cycle 2 | Cycle 2 (23 Nov) |
+| --- | --- | --- | --- |
+| 1.3 → S2.3, price changes during checkout | 1/2. One rejection: the order was still possible and the home price stayed stale until refresh | [#649](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/649): price refresh and reconfirmation | Student tester accepted (4/5). TA gave no verdict and asked for a more prominent "바뀐 금액으로 예약하기" button |
+| 2.3 → R2.3, deposit under a different name | 1/2. One rejection: the transfer was matched only by elimination | [#648](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/648): short depositor code and order-based message | Student tester accepted (3/5). TA accepted |
+
+**Key findings and changes.** No step failed, so the findings come from comments and low satisfaction scores. Status is as of 3 December.
+
+| Step | Comment | What changed |
+| --- | --- | --- |
+| S2.1 (3/5) | No feedback when + is pressed at the limit | [#963](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/963): an order is capped at 10 boxes; checkout shows a notice at the cap and how many boxes are left |
+| S2.2 (3/5) | Show the total including shipping | No change. Checkout already listed the product amount, shipping and total transfer amount. Whether the total was visible without scrolling on the tester's phone was not checked |
+| S2.3 (TA) | Make the price-change confirmation more prominent | [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802): a price, period or weight change opens a modal that must be confirmed before ordering |
+| Overall | Separate farm news from 1:1 chat | [#820](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/820) turned news into post cards; [#951](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/951) moved farm news out of the chat tab |
+| Overall | Reply to a message without copying it | Partly. Quoted replies already existed in the message menu. [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802) added a visible reply action under questions forwarded to the producer; consumers still use the menu |
+| Overall | Producers match order number, depositor and tracking number by hand | Open. The short depositor code helps with deposits. Automatic matching with bank or carrier records is out of scope for the course |
+| P1.2 (TA) | Allow undo after rejecting a deposit | [#819](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/819): undo of the last status change on producer order cards |
+| P1.5 (2/5, lowest) | Shipped orders are not sorted by shipping time | [#982](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/982): the 출하 tab lists orders by shipping time, newest first. The word "출하" is kept on purpose; consumers see "배송 중" |
+| P1.6 (3/5) | Format tracking numbers automatically | [#781](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/781): the waybill number is formatted while typing |
+| P2.1 (TA) | Show AI messages on the farm's side | [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778): AI answers appear on the farm's side in both apps. The meaning was confirmed with the TA after the session |
+
+**Changes since cycle 1.** Cycle 1 accepted 22 of 24 (91.7%) with two rejections; cycle 2 had none, and both earlier failures passed on retest. Satisfaction is lowest in producer order management, and every accepted step rated 3 or lower has a usability comment.
+
+**Limitations.** Two participants, and the TA judged 10 of 19 steps, so 100% is a small sample, not a measure of real users. All orders, deposits and shipments were synthetic and run by facilitators. No real farmer took part. If the TA finished a step after 19:00 KST, it ran on the next deploy, `05352c3c`.
+
+### Alpha test (30 November)
+
+**Setup.** The in-class Alpha ran in class on 30 November (PostHog window checked: 12:00–17:59 KST). Four assigned course testers worked on their own devices from their own seats, without coaching, and recorded results in tabs Tester 01–04 of the course Alpha sheet. They ran the consumer scenarios S1–S5 (find a farm, follow it, react to a post, ask in chat, reserve). The farmer scenarios F1–F2 were optional; one attempt failed at login and none was completed.
+
+**Build.** No `i5-alpha` tag was cut. PostHog shows only web traffic that day (desktop browsers and two iPhones in Safari), so the testers used the production web apps, not the OneStore apps. The deploy logs show the web apps at `4f841498` (deployed 21:25 KST on 29 November) and the server at `e8c7264e` (20:24 KST on 29 November). No deploy ran between then and the end of the session. The OneStore apps available that day were consumer build 12 and farmer build 9.
+
+**Results.** All four testers recorded S1–S5 as completed. SUS scores were 85, 80, 67.5 and 97.5, a mean of **82.5 (n=4)**. PostHog recorded `farm_viewed` 20 (4 people), `product_viewed` 17 (4), `consumer_message_sent` 8 (2), `post_reacted` 6 (2), `checkout_started` 6 (2), `checkout_submitted` 4 (2) and `farm_followed` 3 (2). Only two people show the full S1–S4 event sequence. These counts may include team members, and the tester sheet's account IDs cannot be matched to PostHog (two tabs give the same ID and one is blank). There were no `$exception`, `app_error_shown` or `app_not_responding` events. Seven `$rageclick` events were recorded, five of them on one product page.
+
+**Issues found and changes made.** The team triaged 14 findings on 1 December, with severity from the Beta plan §7.2. Status is as of 3 December.
+
+| # | Finding (testers) | Severity | Change and result |
+| --- | --- | --- | --- |
+| 1 | News room, 1:1 chat and product chat feel tangled (T2, T3, T4) | Major | Fixed: [#951](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/951) moved farm news out of the chat tab and starts product questions from chats |
+| 2 | "판매 품목" is hard to find (T3) | Major | Open, planned before Beta. Matches the five rage clicks on one product page |
+| 3 | Back from order details leaves the app (T4) | Major | In progress ([#989](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/989), draft). Traffic was web only, so this was the browser Back button with no history; the header back button already returned to the order list |
+| 4 | No AI reply arrived (T1) | Major until logs were checked | Not reproduced, cause unconfirmed. All 11 buyer questions on the Alpha farm that day have a saved AI answer (7) or forwarding notice (4), and all 11 requests returned 200 within 4.7 s. We could not identify T1's room or see their screen. Closed; reopened if it recurs |
+| 5 | Copying chat text copies the whole screen (T1) | Minor | Fixed: [#949](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/949) |
+| 6 | AI misreads the typo 달라요 for 달아요 (T2) | Minor | Not changed. "얼마나 달라요?" is also a natural comparison question, so the rule change was dropped from #949. Moved to the chat improvement work |
+| 7 | Show the ordered product at the top of order details (T1) | Minor | Open |
+| 8 | Button weight on the deposit guide screen (T1) | Minor | Open |
+| 9 | News room banner color (T1) | Minor | Fixed in [#951](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/951) |
+| 10 | Producer login failed (T3) | Not a bug | T3 had only a consumer account. On 3 December the farmer test account logged in on the production farmer app. Closed |
+| 11 | Reservation "cancelled right away" (T3) | Not reproduced | The confirmation sheet before cancelling is already in the app. T3's note was about a missing order-number field (the guide was misread). The wording is fixed in the Beta tester guide; checking the sheet on the tester's device is still open |
+| 12 | Guide says a maximum of 1 box, app shows 6 (T1) | Guide error | Fixed in the Beta tester guide draft (now the 10-box cap) |
+| 13 | Copy amount and account together; edit part of a saved address; push notice on deposit confirmation (T1, T4) | Minor | Deferred until after Beta |
+| 14 | Price and product alerts matter more than following a farm; price and quality are the selling points (T1, T2) | Insight | Input for the Beta interviews, no change |
+
+**Unresolved issues and why.** #2 and #3 are planned before the Beta release candidate (6 December). #7 and #8 are small fixes that anyone on the team can pick up; they do not block Beta. #4 and #11 could not be tied to a tester's account or screen, so they stay closed or open with the evidence above. #13 is a set of new features, deferred because Beta tests the current flows.
+
+**What Alpha changed in the Beta plan.** No outside tester tried the farmer flows, so the farmer objective (O4) has no Alpha evidence and is first tested in Beta. Tester account IDs are now filled in by the team before testing. Because no store app was used, the native telemetry was not exercised: one consumer flow on the Android store app is checked for its events before Beta. These changes are recorded in the [Beta plan](Beta-Testing-Plan#3-alpha-rehearsal-nov-30) §3 and §10.
+
+### Telemetry
+
+The definitions are copied from the [Beta Testing Plan §5](Beta-Testing-Plan#5-telemetry-and-instrumentation). Each metric serves one of the four Beta objectives. The objective-to-story mapping below is added here; the stories are the FEATs in [Requirements and Specifications](Requirements-and-Specifications).
+
+| Objective | User stories |
+| --- | --- |
+| O1. Do consumers become fans of a farm? | FEAT-06 discovery and following, FEAT-15 public news and reactions |
+| O2. Can a consumer go from interest to a reservation without help? | FEAT-07 product information, FEAT-08 checkout, FEAT-09 bank transfer, FEAT-10 order history |
+| O3. Does chat bring consumers closer to the farmer without overloading the farmer? | FEAT-12 news rooms and private chat, FEAT-13 answers and handoff, FEAT-32 AI settings |
+| O4. Can a farmer go from their own material to a live page, and from deposit to shipment, on their own? | FEAT-03 AI-assisted drafting, FEAT-04 product approval, FEAT-09 deposit confirmation, FEAT-17 order lookup and shipment |
+
+**Usage data collected.** PostHog events from the consumer and farmer apps (web and OneStore): screen and page views, and the custom events `farm_viewed`, `farm_followed`, `post_reacted`, `product_viewed`, `checkout_started`, `checkout_submitted`, `deposit_reported`, `consumer_message_sent`, `draft_requested`, `draft_created`, `sale_start_requested`, `deposit_decided`, `order_shipped`, `form_error_shown`, `app_error_shown` and `app_not_responding`, plus `$exception` error reports. Sentry receives Android ANR and native crash reports from the new store builds. The server database supplies chat, handoff and order timestamps, and Railway logs supply server response times. Events carry internal IDs and fixed values only, with no names, contact details, addresses, account numbers or message text. Team and test accounts are excluded from every metric.
+
+| ID | Metric | Calculation | Objective |
+| --- | --- | --- | --- |
+| M1 | Follow rate | testers with `farm_followed` ÷ testers with `farm_viewed` | O1 |
+| M2 | Time to follow | median of first `farm_followed` − first `farm_viewed` | O1 |
+| M3 | Return engagement | followers with `post_reacted` or a later-day `farm_viewed` ÷ followers | O1 |
+| M4 | Reservation conversion | testers with `deposit_reported` ÷ testers with `checkout_started` | O2 |
+| M5 | Time to reserve | median of `checkout_submitted` − first `product_viewed` | O2 |
+| M6 | Follow → reservation | followers who reserve at that farm ÷ followers | O1, O2 |
+| M7 | AI answer share | AI answers ÷ consumer questions, plus handoff share | O3 |
+| M8 | Farmer reply time | median of farmer reply − handoff | O3 |
+| M9 | Draft to sale request | farmers with `sale_start_requested` ÷ farmers with `draft_requested` | O4 |
+| M10 | Deposit to shipment | median of `deposit_decided` − `deposit_reported`, and `order_shipped` − `deposit_decided` | O2, O4 |
+| M11 | Errors | `form_error_shown` and `app_error_shown` per 100 sessions, by screen | O2, O4 |
+| M12 | Active testers | unique testers per day, by app | all |
+| M13 | ANR rate (course) | Sentry: users with an ANR ÷ users; fallback: sessions with `app_not_responding` ÷ sessions. Target < 1% | all |
+| M14 | Crash rate (course) | 1 − crash-free sessions (`$exception`). Target ≥ 99% crash-free | all |
+| M15 | Feature usage (course) | uses per feature per tester per day | all |
+| M16 | Response time (course) | p50/p95 server time per API route; p95 product page load. Targets < 1 s and < 3 s | all |
+| M17 | AI response time | question to AI reply or handoff notice, p50/p95. Target p95 ≤ 8 s | O3 |
+
+**Alpha check.** M1–M3, M5 and M6 have web data only (n=2–4). M4 has no transfer step by design. M9 and M10 have no data because no farmer task ran. M11 and M14 showed no errors on the web. M13 has no data because no store app was used. Groups with fewer than five testers are reported as counts, not percentages.
