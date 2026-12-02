@@ -595,7 +595,7 @@ Flow: Reserve on the checkout screen → the server takes the stock and sets the
 - **GIVEN** my order is awaiting a deposit and I have not said I paid yet
 - **WHEN** I open its order details
 - **THEN** the fixed bottom bar holds one filled main button, "I made the deposit", and the outlined copy under the account rows is gone
-- **AND** "Cancel reservation" is a plain text button at the very end of the page, under "You can cancel right away before you pay", and still asks for confirmation; other states keep their bottom bars
+- **AND** "Cancel reservation" is a plain text button in the red error color (so it does not look like "Ask the farm") at the very end of the page, under "You can cancel right away before you pay", and still asks for confirmation; other states keep their bottom bars
 
 ### FEAT-10: Order history
 

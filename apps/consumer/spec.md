@@ -275,4 +275,4 @@ The checkout uses a dedicated condition-change modal while preserving the existi
 - 1:1 방: AI 방만 `ConversationHeader` `badge` ‘24시간 상담’, 시스템 문구는 Mock 표시만. ‘누가 봐요’ 한 줄은 소식방에만(`FarmRoom` → `NewsRoom`).
 
 ## 입금 대기 버튼 위계 (DEV-521, 2026-12-03)
-- 주문 상세 입금 대기(알리기 전): `lib/depositActions.ts` `reportInBar`면 하단 바(`Bar`)가 주 버튼 ‘입금을 마쳤어요’ 하나(요약 없음, 받는 시기 변경 응답이 있으면 그 바가 먼저), `cancelInBody`면 본문 끝에 `bottomSummary` 한 줄 + 글자 버튼 ‘예약 취소하기’(기존 확인 시트). 계좌 카드 아래 테두리 버튼은 없앴다. 알린 뒤·예약 완료 뒤 바는 그대로. FEAT-09 AC-09-15, 테스트 `scripts/test-deposit-actions.mjs`, `scripts/e2e/deposit-button-hierarchy.spec.ts`.
+- 주문 상세 입금 대기(알리기 전): `lib/depositActions.ts` `reportInBar`면 하단 바(`Bar`)가 주 버튼 ‘입금을 마쳤어요’ 하나(요약 없음, 받는 시기 변경 응답이 있으면 그 바가 먼저), `cancelInBody`면 본문 끝에 `bottomSummary` 한 줄 + 글자 버튼 ‘예약 취소하기’(기존 확인 시트). 글자는 `tokens.color.error`(PM 12/03, ‘농가에 물어보기 ›’와 구분). 공용 `Button`에 글자색 옵션이 없어 화면에서 `Pressable` + `T`로 그린다(터치 48). 계좌 카드 아래 테두리 버튼은 없앴다. 알린 뒤·예약 완료 뒤 바는 그대로. FEAT-09 AC-09-15, 테스트 `scripts/test-deposit-actions.mjs`, `scripts/e2e/deposit-button-hierarchy.spec.ts`.
