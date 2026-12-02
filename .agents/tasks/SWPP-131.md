@@ -2,7 +2,7 @@
 
 - 이슈: [SWPP-131](https://linear.app/sswp6/issue/SWPP-131)
 - 브랜치: `zahra/swpp-131-pr-other-issue-keys`
-- 상태: 리뷰 전
+- 상태: 완료 (12/02 작성자 본인 리뷰 뒤 머지 큐)
 
 ### 목표
 PR 텍스트에 적은 다른 이슈가 머지 때 Linear에서 몰래 닫히는 일을 막는다.
@@ -21,11 +21,13 @@ PR 텍스트에 적은 다른 이슈가 머지 때 Linear에서 몰래 닫히는
 ### 작업
 - [x] AGENTS.md 한 줄, pr-context 한 줄
 - [x] check-collaboration OK, make test-ci 통과(22 + 28)
-- [ ] 사람 리뷰(고위험 경로)
+- [x] 사람 리뷰(고위험 경로)
 
 ### 완료 조건
-- [ ] 이슈 SWPP-131의 완료 조건
-- [ ] 리뷰 후 main 머지
+- [x] 이슈 SWPP-131의 완료 조건
+- [x] 리뷰 후 main 머지
 
 ### 기록
 - 12/02 같은 날 머지된 PR 6개가 언급한 다른 이슈를 점검: 잘못 닫힌 것은 1개(Todo 상태였음), Backlog 후속 이슈 1개는 열린 채, 나머지는 자기 PR로 닫혔거나 예전에 닫힌 것
+- 12/02 작성자 본인이 바뀐 줄을 읽고 승인(Human 0.5h)
+
