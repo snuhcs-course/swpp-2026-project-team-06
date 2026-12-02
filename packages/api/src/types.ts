@@ -25,7 +25,10 @@ export type ConflictReason =
   | "WITHDRAW_BLOCKED"
   | "STAGE_CHANGED"
   | "SOLD_OUT"
+  /** 한 주문 상한(10박스, DEV-542)을 넘음(details.maxQuantity) */
   | "QUANTITY_LIMIT"
+  /** 요청보다 남은 박스가 적음. 1박스 이상 남았을 때만(details.remainingQuantity, DEV-542). 0이면 SOLD_OUT·TOTAL_LIMIT_REACHED */
+  | "NOT_ENOUGH_LEFT"
   | "INVALID_TRANSITION"
   | "REVIEW_NOT_AVAILABLE"
   /** DEV-364: 쪽지는 ★ 우리 팬 주문에만 */
@@ -93,6 +96,10 @@ export type ErrorBody = {
     /** 지금 예약 기간이 없으면 null */
     current?: CurrentStageSnapshot | null;
     nextStageStartsAt?: string | null;
+    /** NOT_ENOUGH_LEFT·SOLD_OUT·TOTAL_LIMIT_REACHED: 지금 그 옵션으로 살 수 있는 박스 수(DEV-542) */
+    remainingQuantity?: number;
+    /** QUANTITY_LIMIT: 한 주문 상한 */
+    maxQuantity?: number;
     [k: string]: unknown;
   };
 };

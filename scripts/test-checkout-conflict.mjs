@@ -217,7 +217,10 @@ test("AC-08-9: no current stage, paused, sold out and total limit never show the
   assert.equal(total.inline, null);
   assert.equal(total.primary.action, "backToProduct");
   assert.equal(total.primary.enabled, true);
-  assert.equal(qty.title, "한 번에 최대 5개까지 예약할 수 있어요");
+  // DEV-542: 한 주문 상한은 상한까지 줄이기와 농가 문의로 안내한다
+  assert.equal(qty.title, "한 주문은 5박스까지예요");
+  assert.deepEqual(qty.primary, { label: "5박스로 바꾸기", action: "useQuantity", enabled: true, quantity: 5 });
+  assert.deepEqual(qty.inline, { label: "농가에 문의하기", action: "askFarm" });
   assert.equal(account.inline.action, "recheck");
 });
 
