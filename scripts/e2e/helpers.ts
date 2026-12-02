@@ -92,7 +92,8 @@ export async function newPage(context: BrowserContext) {
  * '✎ 정보 고치기' sheet, not on the page.
  */
 export async function openInfo(page: Page) {
-  await page.getByRole("button", { name: "✎ 정보 고치기", exact: true }).click();
+  // '✎ 정보 보기' on a closed product (read-only sheet)
+  await page.getByRole("button", { name: /^✎ 정보 (고치기|보기)$/ }).click();
   const facts = page.getByTestId("combined-facts");
   await expect(facts).toBeVisible();
   return facts;

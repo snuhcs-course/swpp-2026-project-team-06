@@ -259,7 +259,7 @@ test("DEV-361 FEAT-04 C-8: a pending-approval product applies without re-approva
   clean();
 });
 
-test("DEV-361 FEAT-04 C-11: a closed product opens read-only", async ({ page }) => {
+test("DEV-361 DEV-543 FEAT-04 C-11: a closed product opens read-only", async ({ page }) => {
   test.skip(!sourceEnabled, "Requires explicitly enabled local source API");
   await page.setViewportSize({ width: 390, height: 844 });
   legacyPage("p-josaeng");
@@ -268,6 +268,12 @@ test("DEV-361 FEAT-04 C-11: a closed product opens read-only", async ({ page }) 
   await page.goto(`${producerUrl}/products/p-josaeng/detail`);
   await expect(page).toHaveURL(/composer=1/);
   await expect(page.getByText("판매가 끝난 상품이라 고칠 수 없어요.", { exact: true }).first()).toBeVisible();
+  // DEV-543: no photo, section or add controls, and no apply/request banner
+  await expect(page.getByRole("button", { name: /^사진 (고치기|확인)/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(확인 \d+ · )?고치기$/ })).toHaveCount(0);
+  await expect(page.getByTestId("add-section-row")).toHaveCount(0);
+  await expect(page.getByText(/확인할 것을 모두 마쳤어요/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "✎ 정보 보기", exact: true })).toBeVisible();
   const basic = await openInfo(page);
   for (const label of ["상품명", "원산지", "품종명", "측정 당도 (°Bx)"])
     await expect(basic.getByLabel(label, { exact: true })).not.toBeEditable();
