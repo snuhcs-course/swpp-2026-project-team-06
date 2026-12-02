@@ -528,9 +528,17 @@ def validate(result, context):
     if not all(isinstance(x, str) for x in result["reviewed_files"] + result["missing_context"]):
         raise Incomplete("Invalid reviewed-file or missing-context values.")
     supplied = set(context["documents"]) | set(context["diff_paths"])
-    if not set(result["reviewed_files"]).issubset(supplied):
-        raise Incomplete("Model cited files outside supplied context.")
-    if status != "INCOMPLETE" and set(result["reviewed_files"]) != supplied:
+    # DEV-554: excluded_paths (e.g. docs/wiki) and reference_paths were listed to the model without content, so naming
+    # them in reviewed_files is not an outside citation. They never count as coverage, and findings below still
+    # have to quote sent spec segments or diff lines.
+    listed = set(context.get("excluded_paths", ())) | set(context.get("reference_paths", ()))
+    unknown = sorted(set(result["reviewed_files"]) - supplied - listed)
+    if unknown:
+        names = ("".join(c if c.isprintable() else "?" for c in p) for p in unknown[:5])  # model text: one line each
+        shown = ", ".join(p if len(p) <= 120 else p[:117] + "..." for p in names)
+        more = f" (+{len(unknown) - 5} more)" if len(unknown) > 5 else ""
+        raise Incomplete(f"Model cited files outside supplied context: {shown}{more}.")
+    if status != "INCOMPLETE" and set(result["reviewed_files"]) & supplied != supplied:
         raise Incomplete("Model did not account for all supplied context.")
     code_lines = diff_lines(context["diff"])
     seen, kept, dropped = set(), [], []
