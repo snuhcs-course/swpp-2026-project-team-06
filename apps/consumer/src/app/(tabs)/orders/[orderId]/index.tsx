@@ -32,6 +32,8 @@ import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { DepositCard } from "../../../../lib/DepositCard";
+import { PurchaseReview } from "../../../../lib/PurchaseReview";
+import { FarmerNote } from "../../../../lib/FarmerNote";
 import {
   STEPS,
   bottomSummary,
@@ -174,6 +176,11 @@ export default function OrderDetail() {
                 </T>
               </>
             ) : null}
+            {/* DEV-364 AC-FAN-3: 농부님의 쪽지(배송 중 예고, 배송 완료 뒤 열기) */}
+            <FarmerNote
+              order={o}
+              onReply={() => router.push(orderChatTarget(o.farmId, o.orderId, Boolean(o.paidAt)) as Href)}
+            />
             {changing ? (
               <T variant="sub" muted>
                 이전 {period(o.deliveryWindow.start, o.deliveryWindow.end)}
@@ -336,6 +343,7 @@ export default function OrderDetail() {
             />
             <Row k="배송 메모" v={o.deliveryNote ?? "없음"} last masked />
           </View>
+          {o.status === "COMPLETED" && !o.refundedAt ? <PurchaseReview orderId={o.orderId} /> : null}
           {askInBar(o) ? null : (
             <Button
               label="농가에 물어보기 ›"

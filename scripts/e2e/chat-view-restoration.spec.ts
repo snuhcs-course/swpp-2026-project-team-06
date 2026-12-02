@@ -200,6 +200,9 @@ async function logoutViaTabs(page: Page) {
   await openList(page);
   await page.getByText("내 정보", { exact: true }).last().click();
   await page.getByText("로그아웃", { exact: true }).click();
+  // 로그아웃 → 환영 화면(DEV-525) → 둘러보기로 탭이 있는 홈
+  await expect(page).toHaveURL(`${consumerUrl}/welcome`);
+  await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
   await expect(page).toHaveURL(`${consumerUrl}/`);
 }
 async function loginViaTabs(page: Page, name: string) {

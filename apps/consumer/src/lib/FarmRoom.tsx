@@ -1,8 +1,11 @@
+import { track, type FarmVia } from "@farmclub/analytics";
 import {
   farms,
   messaging,
   newIdempotencyKey,
+  privateImage,
   productPrices,
+  uploadAttachment,
 } from "@farmclub/api";
 import {
   Button,
@@ -20,12 +23,13 @@ import {
   fansText,
 } from "@farmclub/ui";
 import { Pressable } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession, useHideTabBar } from "./session";
 import { useToast } from "./toast";
 import { LoadError, copyText, isStatus } from "./views";
 import { goBackOr } from "./nav";
+import { useFollowWelcome } from "./FollowWelcome";
 
 /** Canonical farm URLs and the existing news URL share one room, not a redirect loop. */
 export default function FarmRoom() {
@@ -34,17 +38,17 @@ export default function FarmRoom() {
   const { user, ready, requireLogin, resume, clearResume } = useSession();
   const [active, setActive] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // 팔로우를 끊었지만 내 답장이 남은 방(NewsRoom이 알려 줌): 헤더 ‘팔로우’를 테두리로 낮춘다(DEV-230)
   const [lapsed, setLapsed] = useState(false);
   const toast = useToast(88);
+  const welcome = useFollowWelcome(farmId);
+  const busy = welcome.busy;
   const identity = `${farmId}:${user?.userId ?? "public"}`;
   const currentIdentity = useRef(identity);
   currentIdentity.current = identity;
   const alive = useRef(true);
   useEffect(() => {
-    setBusy(false);
     setError("");
     setLapsed(false);
   }, [identity]);
@@ -63,6 +67,16 @@ export default function FarmRoom() {
     else if (farm.data) setGoneId(null);
   }, [farm.error, farm.data, farmId]);
   const notFound = goneId === farmId;
+  // 같은 방이 /farms/와 /news/ 두 주소로 열린다. 어느 쪽으로 들어왔는지만 보낸다(DEV-492)
+  const via: FarmVia = usePathname().startsWith("/news") ? "news_room" : "farm_page";
+  // 농가를 처음 불러왔을 때 한 번(같은 농가를 다시 불러와도 다시 보내지 않는다, DEV-492)
+  const viewed = useRef<string | null>(null);
+  useEffect(() => {
+    const id = farm.data?.farmId;
+    if (!id || viewed.current === id) return;
+    viewed.current = id;
+    track("farm_viewed", { farmId: id, via });
+  }, [farm.data?.farmId, via]);
   useHideTabBar(!notFound);
   const products = useAsync(
     () => productPrices(farm.data?.products ?? []),
@@ -89,13 +103,14 @@ export default function FarmRoom() {
     const requestIdentity = identity;
     const valid = () =>
       alive.current && currentIdentity.current === requestIdentity;
-    setBusy(true);
     setError("");
     try {
-      const result = target
-        ? await farms.follow(farmId)
-        : await farms.unfollow(farmId);
-      if (!valid()) return;
+      if (!farm.data) return;
+      const result = await welcome.change(farm.data, target);
+      if (!result || !valid()) return;
+      if (target)
+        track("farm_followed", { farmId, via, followerCount: result.followerCount });
+      else track("farm_unfollowed", { farmId, via });
       farm.setData((p) =>
         p
           ? {
@@ -112,8 +127,6 @@ export default function FarmRoom() {
     } catch (e) {
       if (valid())
         setError(e instanceof Error ? e.message : "팔로우를 변경하지 못했어요");
-    } finally {
-      if (valid()) setBusy(false);
     }
   }
   useEffect(() => {
@@ -180,15 +193,42 @@ export default function FarmRoom() {
           load={load}
           makeKey={newIdempotencyKey}
           edit={(id, text, version, key) => messaging.editRoomMessage(farmId, id, text, version, key)}
-          send={(body, key) => messaging.sendRoom(farmId, body, key)}
-          react={(id, liked) =>
-            liked ? messaging.unreact(id) : messaging.react(id)
-          }
+          // 고른 소식·비공개 사진을 함께 보낸다(DEV-467). 사진은 1:1과 같은 비공개 저장
+          send={(body, key, _replyId, _version, extra) => {
+            const sent = messaging.sendRoom(farmId, body, key, undefined, undefined, extra);
+            // 보낸 뒤에만 센다. 실패는 원래 약속(sent)이 화면에 알린다(DEV-492)
+            void sent.then(
+              () =>
+                track("consumer_message_sent", {
+                  farmId,
+                  room: "news",
+                  contentKind: extra?.emoticonId ? "sticker" : extra?.attachmentIds?.length ? "photo" : "text",
+                  aboutOrder: false,
+                }),
+              () => {},
+            );
+            return sent;
+          }}
+          upload={(file) => uploadAttachment(file, { roomFarmId: farmId })}
+          loadPhoto={privateImage}
+          react={(id, liked) => {
+            if (liked) return messaging.unreact(id);
+            const reacted = messaging.react(id);
+            void reacted.then(() => track("post_reacted", { farmId }), () => {});
+            return reacted;
+          }}
           // 팔로워가 맨 아래에서 본 가장 최근 소식까지 읽음을 남긴다(DEV-297, 화면 변화 없음)
           markRead={markRead}
           onRefollow={join}
           onLapsedChange={setLapsed}
           copy={copyText}
+          // 주의·제재 안내 띠(DEV-475). 운영팀 방은 로그인해야 열려서 로그인 전이면 로그인 뒤 그 방으로
+          notice={{
+            onSupport: () =>
+              user
+                ? router.push("/chats/support")
+                : router.push({ pathname: "/login", params: { next: "/chats/support" } }),
+          }}
           onLogin={() =>
             router.push({ pathname: "/login", params: { next: here } })
           }
@@ -202,6 +242,7 @@ export default function FarmRoom() {
         />
       ) : null}
       {toast.node}
+      {welcome.node}
     </Screen>
   );
 }

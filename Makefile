@@ -83,22 +83,31 @@ test-source-final: ## Offline stage-2 evaluator and final-text scorer tests (DEV
 	@$(LOCAL_DB_ONLY)
 	$(SERVER) uv run pytest tests/test_final_eval.py tests/test_final_score.py
 
+.PHONY: test-source-preserving
+test-source-preserving: ## Source-first planning, owner decisions and editor regressions (DEV-452)
+	@$(LOCAL_DB_ONLY)
+	$(SERVER) uv run pytest tests/test_product_setup.py tests/test_page_review.py tests/test_story_design.py tests/test_source_sale.py tests/test_source_preserving.py tests/test_source_review_prompts.py tests/test_source_reflow.py tests/test_source_options.py tests/test_source_review_extraction.py tests/test_source_assembly.py tests/test_ocr_recovery.py tests/test_source_processing.py tests/test_source_gemini_ocr.py tests/test_presentation_plan.py tests/test_source_presentation.py tests/test_source_copy_publication.py tests/test_source_copy_service.py tests/test_source_editor.py tests/test_source_refine.py tests/test_photo_extract.py tests/test_source_analysis.py tests/test_source_qa_rules.py tests/test_source_uncovered_lines.py
+	node --test scripts/test-page-review.mjs scripts/test-source-guided-story.mjs scripts/test-source-story-presentation.mjs scripts/test-source-copy.mjs scripts/test-source-processing.mjs scripts/test-source-sale.mjs scripts/test-source-run-progress.mjs scripts/test-combined-page-editor.mjs scripts/test-check-sheet.mjs
+
 test-server: ## pytest + alembic check (CI server job; run make db first)
 	@$(LOCAL_DB_ONLY)
 	$(SERVER) uv run pytest
 	$(SERVER) uv run alembic upgrade head && uv run alembic check
 
 test-apps: ## Mock contract tests + typecheck (CI apps job)
+	# DEV-468: test-emoticons.mjs is discovered by test:mock; pytest discovers test_emoticons.py.
 	npm run test:mock
 	npm run typecheck
 
 test-admin: ## Admin page tests (CI admin-web job)
 	node --test scripts/admin-web/admin.test.mjs
 
-test-ci: ## CI scripts: deploy change detection (DEV-139) + CI path classification (DEV-234)
+test-ci: ## CI scripts: deploy change detection (DEV-139) + CI path classification (DEV-234) + collaboration map check (DEV-437)
 	bash scripts/ci/test-deploy-changed.sh
 	node --test scripts/ci/test-classify.mjs
 	node scripts/ci/classify.mjs --check
+	node --test scripts/ci/test-check-collaboration.mjs
+	node scripts/ci/check-collaboration.mjs
 
 test-integration: ## Real-stack API + Chromium (CI integration job, heavy)
 	npm run test:integration:full

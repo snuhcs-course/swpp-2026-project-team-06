@@ -1,4 +1,4 @@
-// DEV-222 (screens.md SCR-17 로그아웃 → SCR-01, FEAT-01 AC-01-12, 결정 25): 주문을 넣은 뒤 로그아웃하면 홈으로 가고,
+// DEV-222 (screens.md SCR-17 로그아웃, FEAT-01 AC-01-12, 결정 25): 주문을 넣은 뒤 로그아웃하면 환영 화면(DEV-525 AC-01-40)으로 가고,
 // 다시 로그인해도 지난 주문서가 열리지 않는다. 관문 예약 → 로그인 → 주문서 흐름은 그대로.
 // 실서버(FastAPI + 소비자 앱) 대상. 시드 p-house(FIXED_NOW 2026-10-07).
 import { expect, test } from "./fixtures";
@@ -45,7 +45,7 @@ async function placeOrder(page: Page) {
   await expect(page).toHaveURL(/\/orders\/[^/]+\/done/);
 }
 
-test("SCR-17: order → logout → home, and logging in again does not reopen the old checkout", async ({ page }) => {
+test("SCR-17 AC-01-40: order → logout → welcome, and logging in again does not reopen the old checkout", async ({ page }) => {
   const assertClean = monitor(page);
   await loginConsumer(page);
   await placeOrder(page);
@@ -54,9 +54,12 @@ test("SCR-17: order → logout → home, and logging in again does not reopen th
 
   await tab(page, "내 정보");
   await page.getByText("로그아웃", { exact: true }).click();
-  await expect(page).toHaveURL(`${consumerUrl}/`);
+  await expect(page).toHaveURL(`${consumerUrl}/welcome`);
   // 스택에 남은 화면이 늦게 로그인으로 바꾸지 않는다(예전엔 /login?next=/checkout/...)
   await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(`${consumerUrl}/welcome`);
+  // 둘러보기로 홈에 들어간다(DEV-525)
+  await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
   await expect(page).toHaveURL(`${consumerUrl}/`);
   await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
 
@@ -70,7 +73,7 @@ test("SCR-17: order → logout → home, and logging in again does not reopen th
   assertClean();
 });
 
-test("SCR-17: logout from the done screen's order list also lands on home", async ({ page }) => {
+test("SCR-17 AC-01-40: logout from the done screen's order list also lands on the welcome screen", async ({ page }) => {
   const assertClean = monitor(page);
   await loginConsumer(page);
   await placeOrder(page);
@@ -79,7 +82,7 @@ test("SCR-17: logout from the done screen's order list also lands on home", asyn
   await tab(page, "내 정보");
   await page.getByText("로그아웃", { exact: true }).click();
   await page.waitForTimeout(1500);
-  await expect(page).toHaveURL(`${consumerUrl}/`);
+  await expect(page).toHaveURL(`${consumerUrl}/welcome`);
   assertClean();
 });
 

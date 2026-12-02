@@ -12,7 +12,7 @@ import type {
 
 const CARRIERS: Carrier[] = ["CJ", "EPOST", "HANJIN", "LOTTE", "LOGEN", "ETC"];
 import { nextId, nowIso, TODAY, type OrderRec, type ProductRec } from "./db";
-import { currentStage, order, producerOrder, remaining } from "./derive";
+import { currentStage, order, producerOrder, remaining, topFanNumber } from "./derive";
 import type { Ctx } from "./router";
 import {
   conflict,
@@ -26,6 +26,7 @@ import {
 import { ADDRESS_LIMIT, publicName } from "./auth";
 import { ORDER_CONSENT_KEYS, allOrderConsents } from "../orderConsents";
 import { depositCodeName, pickDepositCode } from "../depositCode";
+import { DEPOSIT_CODE_HOLD_DAYS, availableOrderUndo, latestOrderAction, orderRestoreBlocker, producerOrderState, recordOrderAction } from "./orderUndo";
 
 const PHONE = /^01[016789]-?\d{3,4}-?\d{4}$/;
 /** 도서산간(예시): 제주·울릉·옹진 등 우편번호 앞자리 */
@@ -59,6 +60,15 @@ function farmOrder(ctx: Ctx): OrderRec {
   return o;
 }
 
+function noteTarget(ctx: Ctx): OrderRec {
+  const o = farmOrder(ctx);
+  if (o.status !== "PREPARING")
+    conflict("INVALID_TRANSITION", "쪽지는 출하 전(배송 대기) 주문에만 쓸 수 있어요.");
+  if (topFanNumber(ctx.db, ctx.db.products[o.productId].farmId, o.consumerId) === null)
+    conflict("NOT_TOP_FAN", "쪽지는 ★ 우리 팬 주문에만 쓸 수 있어요.");
+  return o;
+}
+
 const ACTIVE = new Set([
   "RESERVED",
   "PREPARING",
@@ -89,8 +99,6 @@ function refund(ctx: Ctx, o: OrderRec, reason: string) {
 
 /** 입금 기한(시간). 서버 DEPOSIT_DEADLINE_HOURS와 같다(R-28) */
 const DEPOSIT_DEADLINE_HOURS = 24;
-/** 돈 없이 취소된 주문의 입금자명을 다시 쓰지 않는 기간(입금 기한 끝부터, 서버 DEPOSIT_CODE_HOLD_DAYS, DEV-342) */
-const DEPOSIT_CODE_HOLD_DAYS = 3;
 const DEPOSIT_EXPIRED = "입금 기한 초과";
 
 /** 입금 대기 주문을 결제 없이 끝낸다. 잡아 둔 물량은 한 번만 돌려준다(R-28) */
@@ -292,12 +300,14 @@ register({
       conflict("INVALID_TRANSITION", "입금 대기 주문만 확인할 수 있어요.", {
         status: o.status,
       });
+    const before = producerOrderState(o);
     const p = ctx.db.products[o.productId];
     if (p && !hasActiveOrder(ctx, o.consumerId, p.productId))
       p.reservedCount += 1;
     o.status = "PREPARING";
     o.paidAt = nowIso();
     o.depositIssue = null;
+    recordOrderAction(o, "confirm_deposit", before);
     return producerOrder(ctx.db, o);
   },
 
@@ -312,6 +322,7 @@ register({
       conflict("INVALID_TRANSITION", "입금 대기 주문만 미승인할 수 있어요.", {
         status: o.status,
       });
+    const before = producerOrderState(o);
     if (ctx.body.cancel) {
       cancelAwaiting(ctx, o, `입금 미승인 · ${reason}`);
       o.depositIssue = null;
@@ -319,6 +330,7 @@ register({
       o.depositIssue = reason;
       o.depositReportedAt = null;
     }
+    recordOrderAction(o, ctx.body.cancel ? "cancel_deposit" : "reject_deposit", before);
     return producerOrder(ctx.db, o);
   },
 
@@ -332,7 +344,9 @@ register({
       conflict("INVALID_TRANSITION", "환불할 주문이 아니에요.");
     if (o.refundSettledAt)
       conflict("INVALID_TRANSITION", "이미 환불을 마친 주문이에요.");
+    const before = producerOrderState(o);
     o.refundIssue = reason;
+    recordOrderAction(o, "refund_issue", before);
     return producerOrder(ctx.db, o);
   },
 
@@ -341,8 +355,44 @@ register({
     const o = farmOrder(ctx);
     if (o.status !== "REFUNDED")
       conflict("INVALID_TRANSITION", "환불할 주문이 아니에요.");
+    const before = producerOrderState(o);
     o.refundSettledAt ??= nowIso();
     o.refundIssue = null;
+    recordOrderAction(o, "refund_settled", before);
+    return producerOrder(ctx.db, o);
+  },
+
+  "POST /api/orders/:orderId/undo": (ctx) => {
+    const o = farmOrder(ctx);
+    const actionId = ctx.body.actionId;
+    if (typeof actionId !== "string" || !actionId || actionId.length > 64)
+      invalid({ actionId: "되돌릴 처리를 확인해 주세요" });
+    idempotent(ctx, `order-undo:${o.orderId}`, () => {
+      const action = o.producerActionHistory?.find(a => a.actionId === actionId);
+      if (!action) notFound("되돌릴 처리를 찾을 수 없어요.");
+      if (action.status === "UNDONE") return { orderId: o.orderId, actionId };
+      if (latestOrderAction(o)?.actionId !== actionId)
+        conflict("UNDO_CONFLICT", "다른 처리가 이어져 실행 취소할 수 없어요. 최신 주문을 확인해 주세요.");
+      const previous = action.before;
+      const blocker = orderRestoreBlocker(ctx.db, o, previous);
+      if (blocker) conflict("UNDO_CONFLICT", blocker);
+      const p = ctx.db.products[o.productId];
+      const reclaim = o.releasedQuantity - previous.releasedQuantity;
+      if (reclaim > 0) {
+        const allocation = p.stages.find(s => s.stageId === o.stageId)?.options[o.optionId];
+        if (!allocation || allocation.quantity - allocation.reservedCount < reclaim ||
+            salesState(ctx.db, p).remainingGrams < reclaim * o.unitWeightGrams)
+          conflict("UNDO_CONFLICT", "남은 물량이 부족해 주문 취소를 되돌릴 수 없어요.");
+        allocation.reservedCount += reclaim;
+      }
+      const wasActive = ACTIVE.has(o.status), version = o.trackingVersion ?? 1;
+      Object.assign(o, JSON.parse(JSON.stringify(previous)));
+      if (action.kind === "ship") o.trackingVersion = version + 1;
+      if (wasActive && !ACTIVE.has(o.status) && !hasActiveOrder(ctx, o.consumerId, o.productId))
+        p.reservedCount = Math.max(0, p.reservedCount - 1);
+      action.status = "UNDONE";
+      return { orderId: o.orderId, actionId };
+    });
     return producerOrder(ctx.db, o);
   },
 
@@ -452,7 +502,7 @@ register({
           ctx.db.products[o.productId]?.farmId === u.farmId &&
           o.status !== "PENDING_PAYMENT" &&
           // 돈을 낸 적 없이 끝난 취소는 생산자 목록에서 뺀다(R-15)
-          !(o.status === "CANCELED" && !o.paidAt),
+          (!(o.status === "CANCELED" && !o.paidAt) || !!availableOrderUndo(ctx.db, o)),
       )
       .filter((o) => !ctx.query.status || o.status === ctx.query.status)
       .filter(
@@ -537,6 +587,20 @@ register({
     });
   },
 
+  // DEV-364 AC-FAN-3: ★ 우리 팬의 배송 대기 주문에만 쪽지를 쓴다(서버 farmer-note와 같은 규칙)
+  "PUT /api/orders/:orderId/farmer-note": (ctx) => {
+    const o = noteTarget(ctx);
+    const body = typeof ctx.body.body === "string" ? ctx.body.body.trim() : "";
+    if (!body || [...body].length > 200) invalid({ body: "쪽지는 1~200자로 써 주세요" });
+    o.farmerNote = body;
+    return producerOrder(ctx.db, o);
+  },
+  "DELETE /api/orders/:orderId/farmer-note": (ctx) => {
+    const o = noteTarget(ctx);
+    o.farmerNote = null;
+    return producerOrder(ctx.db, o);
+  },
+
   "POST /api/orders/:orderId/ship": (ctx) => {
     const o = farmOrder(ctx);
     if (o.status !== "PREPARING")
@@ -552,10 +616,12 @@ register({
     const c = ctx.body.carrier ? String(ctx.body.carrier) : null;
     if (c && !CARRIERS.includes(c as Carrier))
       invalid({ carrier: "택배사를 골라 주세요" });
+    const before = producerOrderState(o);
     o.status = "SHIPPED";
     o.shippedAt = nowIso();
     o.trackingNumber = t || null;
     o.carrier = (c as Carrier | null) ?? null;
+    recordOrderAction(o, "ship", before);
     return producerOrder(ctx.db, o);
   },
 
@@ -631,6 +697,7 @@ register({
         order: order(ctx.db, o),
       });
     o.status = "COMPLETED";
+    o.completedAt = nowIso();
     return order(ctx.db, o);
   },
 

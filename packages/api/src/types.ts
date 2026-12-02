@@ -1,3 +1,4 @@
+import type { EmoticonId } from "./emoticons";
 // API 타입. 원본: docs/spec/screens.md 7장, 데이터 모델·주문 상태: docs/spec/tech-design/README.md.
 // 디자인에서 더한 필드(reservedCount, brixRecordCount)는 docs/design/README.md "스펙과 다른 점" 2.
 
@@ -26,6 +27,10 @@ export type ConflictReason =
   | "SOLD_OUT"
   | "QUANTITY_LIMIT"
   | "INVALID_TRANSITION"
+  | "REVIEW_NOT_AVAILABLE"
+  /** DEV-364: 쪽지는 ★ 우리 팬 주문에만 */
+  | "NOT_TOP_FAN"
+  | "UNDO_CONFLICT"
   | "IDEMPOTENCY_MISMATCH"
   | "SALES_PAUSED"
   | "TOTAL_LIMIT_REACHED"
@@ -74,12 +79,14 @@ export type CurrentStageSnapshot = StageSnapshot & {
   endsAt: string;
 };
 
+/** 404에 붙는 이유(DEV-467): 소식방 답장의 고른 소식이 사라짐 · 쓸 수 없는 첨부 사진 */
+export type NotFoundReason = "REPLY_TARGET_GONE" | "ATTACHMENT_UNUSABLE";
 export type ErrorBody = {
   code: ErrorCode;
   message: string;
   details: {
     fields?: Record<string, string>;
-    reason?: ConflictReason | ForbiddenReason | UnauthenticatedReason;
+    reason?: ConflictReason | ForbiddenReason | UnauthenticatedReason | NotFoundReason;
     /** STAGE_CHANGED·SOLD_OUT: 고른 옵션 */
     optionId?: string | null;
     previous?: StageSnapshot;
@@ -264,6 +271,7 @@ export type ProductCard = SalesState & {
 };
 
 export type NewsItem = {
+  emoticonId?: EmoticonId | null;
   replyTo?: {senderType: string; body: string} | null;
   editedAt?: string | null;
   editVersion?: number;
@@ -280,6 +288,7 @@ export type NewsItem = {
 };
 
 export type NewsRoomMessage = {
+  emoticonId?: EmoticonId | null;
   replyTo?: {senderType: string; body: string} | null;
   editedAt?: string | null;
   editVersion?: number;
@@ -300,6 +309,8 @@ export type NewsRoomMessage = {
   /** 소유 생산자의 방송에만 숫자: 읽음 위치가 이 소식 이상인 팔로워 수, 이 소식에 연결된 답장 수(DEV-297). 그 밖에는 null */
   readCount?: number | null;
   replyCount?: number | null;
+  /** 소비자 답장의 비공개 사진 id(DEV-467). 답장 쓴 소비자와 그 농가 생산자만 받는다. privateImage로 연다 */
+  attachmentIds?: string[];
 };
 export type NewsRoomSummary = {
   canReply: boolean;
@@ -312,6 +323,7 @@ export type NewsRoomSummary = {
 export type NewsRoomPage = Paged<NewsRoomMessage> & { room: NewsRoomSummary };
 /** 팬 답장 시트 한 줄(DEV-297). 이름은 생산자 방과 같은 가린 이름 */
 export type FanReply = {
+  emoticonId?: EmoticonId | null;
   messageId: string;
   consumerId: string;
   senderName: string;
@@ -324,6 +336,8 @@ export type FanReply = {
   reservedCustomer: boolean;
   /** 이 답장을 인용한 소식(모두에게 답장)이 있음 */
   quoted: boolean;
+  /** 비공개 사진 id(DEV-467) */
+  attachmentIds?: string[];
 };
 export type FanReplyPage = Paged<FanReply> & {
   broadcast: { broadcastId: string; body: string; mediaCount: number; createdAt: ISODate };
@@ -365,7 +379,42 @@ export type MyFarm = FarmSummary & {
   shareUrl: string | null;
 };
 
-export type FollowState = { following: boolean; followerCount: number };
+export type FollowState = {
+  following: boolean;
+  followerCount: number;
+  firstFollow: boolean;
+  fanNumber: number | null;
+};
+
+/** DEV-465: server-derived engagement; no client completion or temperature setters. */
+export type FarmTemperature = {
+  temperatureTenths: number;
+  contributions: { F: number; P: number; L: number; H: number; R: number; M: number };
+  calculatedAt: ISODate;
+  policyVersion: 1;
+};
+export type AchievementId = "first_follow" | "first_reaction" | "first_message" | "first_purchase" | "first_review";
+export type Achievement = {
+  id: AchievementId;
+  title: string;
+  description: string;
+  completed: boolean;
+  progress: 0 | 1;
+  target: 1;
+  action: string;
+};
+export type Achievements = { tasks: Achievement[]; completedCount: number; total: 5 };
+export type VerifiedReview = { orderId: string; stars: number };
+export type ReviewState = { orderId: string; stars: number | null };
+export type FarmReportStatus = "PENDING" | "CONFIRMED" | "REJECTED" | "OVERTURNED";
+export type FarmReport = { reportId: string; status: FarmReportStatus };
+export type FarmReportRecord = FarmReport & {
+  farmId: string;
+  reason: string;
+  incidentKey: string | null;
+  createdAt: ISODate;
+  reviewedAt: ISODate | null;
+};
 
 /* ---------------- catalog ---------------- */
 
@@ -671,6 +720,24 @@ export type Order = Recipient & {
   depositIssue: string | null;
   refundIssue: string | null;
   actions: OrderAction[];
+  /** 농부님의 쪽지(DEV-364 AC-FAN-3): 출하 뒤 SEALED(내용 없음), 배송 완료·구매 확정 뒤 OPEN. 옛 서버는 없음 */
+  farmerNote?: FarmerNoteView | null;
+};
+
+export type FarmerNoteView = { state: "SEALED"; body?: null } | { state: "OPEN"; body: string };
+
+/** 팬 카드(DEV-364 AC-FAN-1): 이 농가에서의 내 손님 번호·★·배지·받은 쪽지 */
+export type FanBadgeId = "first_reservation" | "early_bird" | "first_review" | "regular";
+export type FanBadge = { id: FanBadgeId; title: string; description: string; earned: boolean };
+export type FanNote = { orderId: string; productName: string; body: string; deliveredAt: ISODate | null };
+export type FanCard = {
+  farmId: string;
+  /** 이 농가를 팔로우한 적이 없으면 null → 앱은 카드를 그리지 않는다 */
+  fanNumber: number | null;
+  following: boolean;
+  topFan: boolean;
+  badges: FanBadge[];
+  notes: FanNote[];
 };
 
 
@@ -726,7 +793,16 @@ export type Dashboard = {
   }[];
 };
 
+export type ProducerOrderUndo = {
+  actionId: string;
+  label: string;
+  previousStatus: OrderStatus;
+  createdAt: ISODate;
+};
+
 export type ProducerOrder = Recipient & {
+  /** 서버가 확인한 마지막 처리. 이전 서버 응답에는 없을 수 있다. */
+  undoAction?: ProducerOrderUndo | null;
   deliveryWindow: { start: ISODate; end: ISODate };
   trackingVersion: number;
   orderId: string;
@@ -750,6 +826,11 @@ export type ProducerOrder = Recipient & {
   refundSettledAt: ISODate | null;
   depositIssue: string | null;
   refundIssue: string | null;
+  /** ★ 우리 팬(DEV-364 AC-FAN-2): 지금 팔로우 중 + 손님 번호 ≤ 10. 아니면 false·null. 옛 서버는 없음 */
+  topFan?: boolean;
+  fanNumber?: number | null;
+  /** 이 주문에 쓴 농부님의 쪽지(AC-FAN-3) */
+  farmerNote?: string | null;
 };
 
 export type HarvestProduct = {
@@ -762,6 +843,7 @@ export type HarvestProduct = {
 /* ---------------- messaging ---------------- */
 
 export type NewsInput = {
+  emoticonId?: EmoticonId;
   body: string;
   photos: string[];
   videos?: string[];
@@ -788,6 +870,7 @@ export type SenderType = "CONSUMER" | "PRODUCER" | "AI" | "OPERATOR";
 export const SUPPORT_ID = "u-farmclub";
 
 export type ChatMessage = {
+  emoticonId?: EmoticonId | null;
   editedAt?: string | null;
   editVersion?: number;
   replyToMessageId?: string | null;
@@ -943,3 +1026,5 @@ export type DetailBlock =
 export type DetailContent = { blocks: DetailBlock[] };
 export type DetailDraftInput = { inputText: string; photos: string[] };
 export type DetailDraft = { content: DetailContent; mode: "mock" | "ai" };
+
+export type { EmoticonId } from "./emoticons";

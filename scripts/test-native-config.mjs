@@ -27,7 +27,7 @@ for (const [app, { id, scheme, host }] of Object.entries(APPS)) {
     assert.ok(expo.ios.associatedDomains.includes(`applinks:${host}`));
     assert.equal(expo.web.output, "single", "웹 출력은 그대로 SPA");
     const names = expo.plugins.map((p) => (Array.isArray(p) ? p[0] : p));
-    for (const p of ["expo-router", "expo-secure-store", "expo-web-browser", "expo-image-picker"])
+    for (const p of ["expo-router", "expo-secure-store", "expo-web-browser", "expo-image-picker", "@sentry/react-native"])
       assert.ok(names.includes(p), `plugin ${p}`);
     // eas init·eas update:configure가 쓴 값(2026-10-23, 계정 snu-omm). 서로 같아야 한다
     const projectId = expo.extra?.eas?.projectId;
@@ -35,6 +35,36 @@ for (const [app, { id, scheme, host }] of Object.entries(APPS)) {
     assert.equal(expo.updates?.url, `https://u.expo.dev/${projectId}`);
     assert.equal(expo.owner, "snu-omm");
     assert.equal(new Set(expo.ios.associatedDomains).size, expo.ios.associatedDomains.length, "associatedDomains 중복 없음");
+  });
+
+  // DEV-435: 스토어 심사 전 네이티브 설정. iPad 미지원(PM 11/22), 쓰지 않는 Android 권한은 막고 쓰는 기능의 권한은 남긴다.
+  test(`DEV-435 ${app} app.json: iPad 끔, 쓰지 않는 Android 권한만 막음`, () => {
+    const { expo } = json(`apps/${app}/app.json`);
+    assert.equal(expo.ios.supportsTablet, false, "iPad 미지원(TARGETED_DEVICE_FAMILY 1)");
+    assert.equal(expo.orientation, "portrait");
+    // 끌어온 곳: SYSTEM_ALERT_WINDOW·VIBRATE는 Expo prebuild 템플릿, USE_BIOMETRIC·USE_FINGERPRINT는 expo-secure-store의 androidx.biometric,
+    // BIND_GET_INSTALL_REFERRER_SERVICE는 expo-application의 com.android.installreferrer(getInstallReferrerAsync 전용, 아래 검사).
+    // 앱은 진동·다른 앱 위 그리기·생체 인증(requireAuthentication)·Play 설치 경로를 쓰지 않는다. debug 빌드(dev client)의 SYSTEM_ALERT_WINDOW는 debug 매니페스트가 따로 둔다.
+    assert.deepEqual(expo.android.blockedPermissions, [
+      "android.permission.SYSTEM_ALERT_WINDOW",
+      "android.permission.VIBRATE",
+      "android.permission.USE_BIOMETRIC",
+      "android.permission.USE_FINGERPRINT",
+      "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
+    ]);
+    // 쓰는 기능의 권한은 막지 않는다: 네트워크, expo-updates, 사진 선택(Android 12 이하 저장소, 아래 검사)
+    for (const keep of [
+      "android.permission.INTERNET",
+      "android.permission.ACCESS_NETWORK_STATE",
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+    ])
+      assert.ok(!expo.android.blockedPermissions.includes(keep), `${keep}는 막지 않음`);
+    assert.equal(expo.android.permissions, undefined, "권한을 따로 더하지 않음");
+    // 카메라·마이크는 expo-image-picker 플러그인이 막는다(기존 값)
+    const picker = expo.plugins.find((p) => Array.isArray(p) && p[0] === "expo-image-picker")[1];
+    assert.equal(picker.cameraPermission, false);
+    assert.equal(picker.microphonePermission, false);
   });
 
   test(`${app} eas.json: 프로필·채널·autoIncrement·서버 주소`, () => {
@@ -51,6 +81,12 @@ for (const [app, { id, scheme, host }] of Object.entries(APPS)) {
       assert.equal(b.env.EXPO_PUBLIC_CONSUMER_URL, "https://farmclub.kr");
       assert.equal(b.env.EXPO_PUBLIC_PRODUCER_URL, "https://farm.farmclub.kr");
       for (const v of Object.values(b.env)) assert.ok(!/phc_|EXPO_TOKEN|secret/i.test(v), "비밀값 없음");
+    }
+    // DEV-497: Sentry 소스맵·디버그 심볼 자동 업로드 끔(SENTRY_AUTH_TOKEN 없이 빌드가 성공하게). internal은 preview를 이어받는다
+    for (const profile of ["preview", "production"]) {
+      assert.equal(eas.build[profile].env.SENTRY_DISABLE_AUTO_UPLOAD, "true", `${profile}: SENTRY_DISABLE_AUTO_UPLOAD`);
+      for (const key of Object.keys(eas.build[profile].env))
+        assert.ok(!/^(EXPO_PUBLIC_)?SENTRY_(DSN|AUTH_TOKEN)$/.test(key), `${profile}: ${key}는 EAS 환경 변수로만 둔다`);
     }
     assert.ok(eas.submit.preview && eas.submit.production);
     // 내부 테스트(I2): Expo 무료 계정만으로 Android APK·iOS 시뮬레이터 빌드
@@ -142,6 +178,23 @@ const files = (dir) =>
   });
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/`[^`]*`/g, "``").replace(/"[^"\n]*"/g, '""');
 
+// DEV-435: 막은 권한·남긴 권한의 근거가 코드와 맞는지.
+// - 사진 선택(pickPhoto·pick·sourceFiles)은 launchImageLibraryAsync 전에 requestMediaLibraryPermissionsAsync를 부른다.
+//   expo-image-picker는 Android 12 이하에서 이 호출로 READ/WRITE_EXTERNAL_STORAGE를 요청하므로, 매니페스트에서 빼면 거절로 돌아와 사진을 못 고른다.
+// - install referrer 권한은 expo-application getInstallReferrerAsync만 쓴다. 이 호출이 생기면 blockedPermissions에서 빼야 한다.
+const NATIVE_SRC = ["apps/consumer/src", "apps/producer/src", "packages/api/src", "packages/ui/src", "packages/analytics/src"];
+test("DEV-435 저장소 권한은 사진 선택의 권한 요청 때문에 남기고, install referrer는 호출이 없어 막는다", () => {
+  const all = NATIVE_SRC.flatMap(files).map((f) => [f, stripComments(read(f))]);
+  const mediaPerm = all.filter(([, c]) => /requestMediaLibraryPermissionsAsync\s*\(/.test(c)).map(([f]) => f);
+  assert.ok(mediaPerm.length > 0, "사진 선택이 권한을 요청하지 않게 바뀌면 저장소 권한을 막을지 다시 본다");
+  for (const app of Object.keys(APPS)) {
+    const blocked = json(`apps/${app}/app.json`).expo.android.blockedPermissions;
+    for (const p of ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"])
+      assert.ok(!blocked.includes(p), `${app}: ${p}를 막으면 Android 12 이하에서 사진 선택이 거절된다(${mediaPerm.join(", ")})`);
+  }
+  assert.deepEqual(all.filter(([, c]) => /getInstallReferrerAsync/.test(c)).map(([f]) => f), [], "install referrer를 쓰면 권한을 막지 않는다");
+});
+
 test("공용 패키지에 웹 전용 전역 직접 호출이 없다(결정 문서 ‘웹 전용 코드 격리’)", () => {
   const hits = [];
   for (const pkg of ["packages/api/src", "packages/ui/src", "packages/analytics/src"])
@@ -161,6 +214,7 @@ test("네이티브 쌍이 있는 파일은 같은 이름을 내보낸다(양방�
     ["packages/api/src/storage.ts", "packages/api/src/storage.native.ts"],
     ["packages/api/src/objectUrl.ts", "packages/api/src/objectUrl.native.ts"],
     ["packages/analytics/src/client.ts", "packages/analytics/src/client.native.ts"],
+    ["packages/analytics/src/crash.ts", "packages/analytics/src/crash.native.ts"],
     ["packages/ui/src/pickPhoto.ts", "packages/ui/src/pickPhoto.native.ts"],
     ["apps/consumer/src/lib/kakaoAuth.ts", "apps/consumer/src/lib/kakaoAuth.native.ts"],
     ["apps/producer/src/lib/kakaoAuth.ts", "apps/producer/src/lib/kakaoAuth.native.ts"],
@@ -185,3 +239,22 @@ test("AC-01-34 폐기한 평가용 로그인 플래그가 EAS 빌드 프로필�
     assert.doesNotMatch(read(wf), /EXPO_PUBLIC_EVALUATOR_LOGIN/, wf);
   }
 });
+
+// DEV-497: Sentry(@sentry/react-native)는 네이티브 전용이다. 웹 번들에 들어가지 않게 *.native.ts에서만 불러오고,
+// 두 앱과 packages/analytics가 같은 버전을 쓰며(Expo SDK 권장 버전, npx expo install), DSN은 레포에 쓰지 않는다.
+test("DEV-497 Sentry는 네이티브 파일에서만 불러오고, 버전이 같고, DSN·토큰이 레포에 없다", () => {
+  const all = [...NATIVE_SRC.flatMap(files), "apps/consumer/src/app/_layout.tsx"].map((f) => [f, read(f)]);
+  const importers = all.filter(([, c]) => /(?:from\s+|require\(\s*|import\(\s*)["']@sentry\//.test(c)).map(([f]) => f);
+  assert.deepEqual(importers, ["packages/analytics/src/crash.native.ts"]);
+  const version = json("packages/analytics/package.json").dependencies["@sentry/react-native"];
+  assert.match(version, /^~\d+\.\d+\.\d+$/);
+  for (const app of Object.keys(APPS)) {
+    assert.equal(json(`apps/${app}/package.json`).dependencies["@sentry/react-native"], version, `${app} package.json`);
+    // 앱 루트가 화면을 그리기 전에 켠다(웹·DSN 없는 빌드에서는 아무것도 하지 않음)
+    assert.match(read(`apps/${app}/src/app/_layout.tsx`), new RegExp(`startCrashReporting\\("${app}"\\)`));
+    for (const f of [`apps/${app}/app.json`, `apps/${app}/eas.json`, `apps/${app}/app.config.js`])
+      assert.doesNotMatch(read(f), /ingest\.(?:[a-z]+\.)?sentry\.io|sntrys_|SENTRY_AUTH_TOKEN"\s*:/, `${f}에 DSN·토큰 없음`);
+  }
+  for (const [f, c] of all) assert.doesNotMatch(c, /https:\/\/[0-9a-f]+@[^"'\s]*sentry\.io/, `${f}에 DSN 없음`);
+});
+

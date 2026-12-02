@@ -11,7 +11,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 test("AC_01_1 DEV-136 consumer Mock login shows Kakao and seeded accounts, and a seeded account signs in", async ({ page }) => {
-  await page.goto(`${consumerUrl}/login`);
+  await page.goto(`${consumerUrl}/login?id=0`);
   await expect(page.getByRole("button", { name: "카카오로 시작하기" })).toBeVisible();
   await expect(page.getByText("Mock: 카카오로 시작하면 처음 가입하는 새 소비자로 들어가요")).toBeVisible();
   await expect(page.getByRole("radio").filter({ hasText: "김민지" })).toBeVisible();

@@ -1,5 +1,6 @@
 // SCR-12 주문 접수·입금 확인 중 (FEAT-09 개정 DEV-68, 06) — design: scr-12, s-12-detailfail
 // 입금 대기면 「입금 대기」(알린 뒤 「입금 확인 중」, DEV-207)와 계좌·입금자명·기한을, 확인된 뒤에 열면 현재 주문 상태를 보여 준다.
+import { track } from "@farmclub/analytics";
 import { farms, orders, serverNow } from "@farmclub/api";
 import {
   Button,
@@ -26,6 +27,7 @@ import { depositRefundSentence, statusTitle } from "../../../../lib/orderText";
 import { useHideTabBar } from "../../../../lib/session";
 import { useToast } from "../../../../lib/toast";
 import { Avatar, copyText } from "../../../../lib/views";
+import { useFollowWelcome } from "../../../../lib/FollowWelcome";
 
 export default function Done() {
   useHideTabBar();
@@ -40,8 +42,8 @@ export default function Done() {
     () => (o ? farms.get(o.farmId) : Promise.resolve(null)),
     [o?.farmId],
   );
-  const [busy, setBusy] = useState(false);
   const toast = useToast(40);
+  const welcome = useFollowWelcome(o?.farmId ?? orderId);
   // 팔로우 권유 카드는 처음부터 팔로우 중이면 숨긴다(D-01). 여기서 팔로우하면 카드는 남기고 ‘팔로잉’으로 바꾼다
   const [showFollow, setShowFollow] = useState<boolean | null>(null);
   const [following, setFollowing] = useState(false);
@@ -55,19 +57,18 @@ export default function Done() {
   async function setFollow(on: boolean) {
     const f = farm.data;
     if (!f) return;
-    setBusy(true);
     try {
-      const r = on
-        ? await farms.follow(f.farmId)
-        : await farms.unfollow(f.farmId);
+      const r = await welcome.change(f, on);
+      if (!r) return;
       setFollowing(r.following);
+      if (on)
+        track("farm_followed", { farmId: f.farmId, via: "order_done", followerCount: r.followerCount });
+      else track("farm_unfollowed", { farmId: f.farmId, via: "order_done" });
       // 확인 없이 끊고 되돌리기를 준다(FEAT-06 4, DEV-230 HE-X4)
       if (!on)
         toast.act("팔로우를 끊었어요", "되돌리기", () => void setFollow(true));
     } catch (e) {
       toast.fail(e, () => void setFollow(on));
-    } finally {
-      setBusy(false);
     }
   }
   const toggleFollow = () => setFollow(!following);
@@ -212,7 +213,7 @@ export default function Done() {
             </View>
             <FollowButton
               following={following}
-              loading={busy}
+              loading={welcome.busy}
               onPress={() => void toggleFollow()}
               // 세로 카드 안: 높이 52 유지, 팔로잉 면색이 카드 면색과 겹치지 않게 흰 바탕
               style={[
@@ -280,6 +281,7 @@ export default function Done() {
         </View>
       </Scroll>
       {toast.node}
+      {welcome.node}
     </Screen>
   );
 }

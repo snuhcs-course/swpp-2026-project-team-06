@@ -1,5 +1,40 @@
 # apps/consumer spec
 
+## DEV-531 환영은 소개, 로그인 요청은 시트
+- FEAT-01 AC-01-41(DEV-527을 대신함). `login.tsx`의 `/welcome` Redirect를 없앴다: `/login`은 다시 일반 로그인 화면. `welcome.tsx`의 진입 모드(next·from·닫기·이어 갈 일 줄·resume)를 없앴다 — 목적지는 늘 홈.
+- 관문 시트(`lib/session.tsx`)가 카카오 설정을 한 번 읽어(`useAsync(withTimeout(auth.kakaoConfig()))`) 켜졌으면 ‘카카오로 시작하기’(노랑)·‘아이디로 로그인’(outline, `/login?…&id=1`), 꺼졌거나 못 읽으면 ‘로그인’ 한 버튼(`/login?next&from`). 시트 카카오는 `startKakaoLogin(..., stay: !!resume)` — Mock은 로그인 뒤 화면을 옮기지 않고 보던 화면이 resume으로 잇는다(상품 상세 `resume.next === here`), 실서버는 `/auth/kakao` 복귀가 next·resume을 되살린다.
+- 홈 머리 ‘로그인’은 `/welcome`을 push(소개). 환영의 ‘먼저 둘러볼게요’는 `canGoBack ? back : push("/")` — 첫 화면에서는 홈을 쌓아 홈에서 뒤로 = 소개(PM 12/02, DEV-528의 replace를 바꿈). 홈 ‘전체’는 `requireLogin("tab", "/chats?view=news", …)`.
+- e2e: CI는 카카오가 꺼져 있어 시트에 ‘로그인’ 한 버튼 → 테스트 계정이 보이는 로그인 화면. DEV-527에서 더한 ‘아이디로 로그인’ 한 번 더 누르기를 뺐다.
+
+## DEV-529 환영 화면 움직임
+- `lib/welcomeMotion.tsx`: `useReduceMotion`(AccessibilityInfo), `Rise`(지연별 떠오르기, Animated.timing), `PhotoBackdrop`(사진 교차 + 고정 틀 안 사진만 확대). 웹은 네이티브 드라이버 없이. 값은 screens.md SCR-00 ‘움직임’. 카드 떠 있기는 PM이 빼라고 함.
+- 사진 `assets/welcome/harvest-hand.webp`·`orchard-crate.webp`는 `public/photos`(780px)에서 세로로 자른 사본. 300px 사진(`tangerine-box`·`tangerine-sky`)은 흐려서 쓰지 않음.
+
+## DEV-528 뒤로로 로그인 화면이 나오지 않게
+- PM 12/01: 뒤로로는 환영(로그인 버튼 화면)이 다시 나오지 않는다. 첫 화면 ‘먼저 둘러볼게요’는 `router.replace("/")`(DEV-527의 push를 되돌림). 진입 모드는 지금처럼 닫기(back).
+- 홈 머리: `ready && !user`일 때 검색 왼쪽에 ‘로그인’ 글 버튼(접근성 이름 ‘로그인 또는 가입’ — 관문 시트의 ‘로그인’ 버튼과 이름이 겹치지 않게). `/login?next=/` push → 환영 진입 모드 → 닫으면 홈.
+
+## DEV-527 환영 화면 = 로그인 입구 (DEV-531에서 대신함 — 아래는 기록)
+- FEAT-01 AC-01-41. 입구 판단은 `app/login.tsx`의 기본 내보내기 한 곳: `id`·`reason=signedout`가 없으면 `next`·`from`을 들고 `/welcome`으로 Redirect, 있으면 아이디·비밀번호 화면(LoginForm). 로그인을 부르는 13곳(세션 관문 시트, 탭, 내 정보, 주문서, 채팅방, 오류 화면, 카카오 복귀 오류, 계정 삭제 안내 등)은 그대로 `/login`을 연다.
+- `app/welcome.tsx` 진입 모드 = `next` 있음: 닫기·이어 갈 일 한 줄, 로그인 목적지 `next`, 관문 행동(resume)은 `from`이 있을 때만(로그인 화면과 같은 규칙). ‘아이디로 로그인’·카카오 꺼짐은 이 화면을 `/login?id=1`로 replace(로그인 뒤 뒤로가 환영에 걸리지 않게).
+- (DEV-528에서 바뀜) 첫 화면 모드의 ‘먼저 둘러볼게요’는 replace. 환영이 다시 포커스를 받을 때 토큰이 있으면 목적지로 replace(연 순간 판단은 DEV-525 그대로라 이 화면에서 시작한 카카오 로그인과 겹치지 않음).
+- e2e: `/login`을 바로 여는 스펙은 `/login?id=0`(접힌 아이디 칸, 예전과 같은 화면). 관문 ‘로그인’ 뒤에는 환영의 ‘아이디로 로그인’을 한 번 더 누른다.
+
+## DEV-525 환영 화면
+- FEAT-01 AC-01-39·40. `app/welcome.tsx`는 루트 Stack 화면(탭 밖)이라 하단 탭이 없다. 홈 `(tabs)/index.tsx`만 첫 렌더에서 `lib/welcome.ts`의 needsWelcome(토큰 없음 + 이번 방문 둘러보기 없음, 규칙은 의존성 없는 `lib/welcomeRule.ts`)을 한 번 읽어 `/welcome`으로 Redirect한다. 다른 주소(농가·상품 링크 등)는 건드리지 않는다. 바로 읽으므로 로딩 화면이 없다(DEV-481 결정 유지).
+- 둘러보기 기억은 방문 단위(PM 12/01: 로그아웃 상태로 새로 열면 매번 환영): 웹 sessionStorage `farmclub-consumer:welcome-browsed`(탭마다, 새로고침 유지) + 앱 실행 메모리. 기기 저장소(localStorage·SecureStore)에는 쓰지 않는다. 로그아웃이 지운다.
+- 로그아웃(`session.logout`, 탈퇴·비밀번호 변경·온보딩의 로그아웃 포함)은 dismissAll 뒤 `/welcome`으로 replace(아래 탭·화면이 남지 않게, DEV-222와 같은 방식). 쓰던 중 401·WRONG_APP은 지금처럼 `/login?reason=signedout`을 push하고, 그 로그인의 닫기는 dismissAll 뒤 `/welcome`. 앱을 열 때 이미 만료된 토큰(사용자 확인 전 토큰이 지워짐)은 onAuthChange에서 지금 주소가 홈이면 `/welcome`으로 replace.
+- 카카오 시작은 로그인 화면과 환영 화면이 `lib/kakaoStart.ts`의 startKakaoLogin을 같이 쓴다(Mock 바로 로그인, 웹 리다이렉트, 앱 인증 세션). 환영 화면은 카카오가 꺼졌거나 설정을 못 읽으면 `/login`으로 보낸다.
+- 사진·그림은 앱 자산 `assets/welcome/`(앱에서도 보이게 require). 사진은 `public/photos/farmer.jpg`(780×560)에서 농부 손이 가운데 오게 세로(약 2:3)로 자른 WebP 사본(가로 사진을 그대로 cover하면 손이 오른쪽 끝으로 밀린다). 웹 Image는 width를 주지 않으면 원본 폭으로 그려 넓은 화면 오른쪽이 비므로 `width: "100%"`. 그림은 `packages/ui/assets/source/headings/*.display.webp` 사본.
+- 제목 32/40은 토큰 표(최대 22) 밖의 히어로 크기다. 이 화면에서만 쓰고 토큰에는 넣지 않는다(PM 승인 보드 기준).
+- e2e: 기존 스펙은 홈에서 시작하므로 `playwright.config.ts`의 `use.storageState`가 모든 컨텍스트에 `test-skip-welcome`을 넣는다. 앱은 이 표시를 개발 빌드·Mock에서만 읽는다(release는 무시). `scripts/e2e/welcome.spec.ts`만 비운다.
+
+## DEV-481 탭 레이아웃 key
+`(tabs)/_layout`의 Tabs `key`는 세션의 `tabsKey`(`lib/tabsKey.ts`의 `TabsKey`)다. 인증 이벤트(onAuthChange) 때만 바뀐다: 토큰이 생기거나 바뀌면 늘 바꾸고, 토큰이 지워지면 그 토큰으로 사용자를 확인(auth.me 성공)한 적이 있을 때만 바꾼다. 같은 사용자의 auth.me 답(첫 확인·실패 뒤 다시 확인)으로는 안 바뀌고, 지금 탭에서 확인한 사용자와 다른 사용자가 확인되면(웹에서 다른 브라우저 탭이 계정을 바꿔 토큰이 알림 없이 바뀜) 바뀐다. 전 key `user?.userId ?? "guest"`(DEV-3)는 저장된 토큰으로 연 첫 실행에서 답이 오는 순간 탭을 다시 만들어 그 사이 누른 동작을 지웠다. 저장된 토큰이 있을 때 탭을 auth.me까지 그리지 않는 방법(생산자 앱 DEV-56)은 소비자 앱에 없던 로딩 화면이 생겨 쓰지 않았다. `scripts/test-tabs-key.mjs`, e2e `scripts/e2e/session-restore-taps.spec.ts`.
+
+## DEV-473 화면 오류 경계
+`lib/ScreenBoundary.tsx`. 화면 한 장 경계는 레이아웃 prop `unstable_screenErrorBoundary`(루트 Stack = 탭 밖 화면 `StackScreenBoundary`, `(tabs)/_layout`의 Tabs와 탭 폴더 Stack = `TabScreenBoundary`). Tabs prop이 레이아웃 없는 탭 화면과 앞으로 `(tabs)` 바로 아래에 더할 화면을 받으므로 화면 파일에 경계를 따로 내보내지 않는다(배치는 `scripts/test-screen-error.mjs`가 검사). 받는 것은 그리기·effect 중 예외뿐이고 이벤트 핸들러·비동기 콜백 예외는 못 받는다. expo-router가 죽은 화면만 장면 안에서 감싸 스택·탭 바가 남고 ‘다시 시도’는 그 화면만 다시 그린다. 탭 폴더 `_layout`의 `export ErrorBoundary`는 Stack째 갈려 하위 상태가 지워지므로 쓰지 않는다. 루트 `_layout`의 `export ErrorBoundary`(`RootBoundary`)는 세션·탭 레이아웃이 죽을 때의 마지막 그물이라 세션·내비게이터 없이 움직인다(웹은 `location.replace`). ‘홈으로’는 죽은 화면이 든 스택을 첫 화면으로 되돌리고, 웹은 그 주소 변화를 본 다음(최대 1초) `router.replace`(뒤로 가기로 돌아오지 않음). 죽은 화면이 운영팀 방이면 ‘운영팀에 알리기’를 숨긴다. 홈 `/`, 운영팀 `/chats/support`(비로그인은 관문 시트). `scripts/e2e/screen-error-boundary.spec.ts`.
+
 ## DEV-440 내 정보 계정 출처
 - FEAT-01 AC-01-38: SCR-17의 계정 출처는 `lib/meSummary.ts`의 accountLabel에서 username 우선, 없을 때 isTestAccount로 결정한다. ID 발급 뒤 시드 테스트 분류를 유지하는 AC-01-37과 맞춘다. 역할 접미사·프로필·비밀번호 메뉴 조건은 바꾸지 않는다.
 
@@ -10,11 +45,14 @@
 - FEAT-01 AC-01-34: release 실서버는 시드 계정을 요청·표시하지 않는다. 개발 빌드 또는 명시적 앱 Mock만 목록을 쓴다. 개발 실서버는 카카오 비활성·오류 시, 앱 Mock은 카카오와 함께 보인다.
 - 평가 query/storage/buildflag 로직을 제거한다. 저장된 표시를 읽거나 새로 저장하지 않는다. 카카오·아이디 인증과 기존 세션/복귀는 유지한다.
 
+## DEV-532 홈 농가 둘러보기
+홈 `(tabs)/index.tsx`의 ‘농가 둘러보기’는 `farms.home()`의 `farms`를 그대로 쓴다(서버 변경 없음, 추가 요청 없음). 칸은 FarmDot: 폭은 상품 2열 그리드처럼 화면 폭에서 계산해 4칸이 꽉 차고(사이 12) 사진은 칸 폭만 한 원, `Photo kind="person"`(사진 없으면 농가명 첫 글자), 팬 줄은 `fansText`(0명이면 없음, M-24). 칸은 `/farms/:id/info`를 push하고(소식방 직접 진입 규칙의 예외), ‘전체’는 `/farms`. `farms`가 비거나 홈 조회가 실패하면 섹션째 그리지 않는다(오류 안내는 위 소식 자리 하나). FEAT-06 AC-06-12.
+
 ## DEV-348 가격 계단·알아 둘 세 줄·팬 호칭
 홈 카드 가격·취소선은 main 그대로(`productPrices`의 `referencePrice`), 상품 상세도 `referencePrice`를 넘겨 옵션 줄에 ‘지금 예약가 ~~비교 가격~~’(11/17 PM 결정으로 취소선 유지). 카드 메타는 ‘이 가격 D-n’ 한 줄 + ‘n명 예약’ 한 줄, 개념 상자는 추천 상품이 있을 때만. 상품 상세 판매자 줄의 ‘팬 n명’은 상품 응답에 없어 `farms.get(farmId)`를 한 번 더 읽고, 실패하면 수만 뺀다. 소식방 머리도 ‘팬 N명’(버튼·공개 범위 이름 ‘팔로워 전용’은 그대로). FEAT-06 AC-06-9, FEAT-07 AC-07-9·10.
 
 ## DEV-314 우편번호 찾기
-배송지 입력(`lib/AddressForm.tsx`)은 `usePostcodeSearch`(웹 `lib/postcodeSearch.ts`, 앱 `lib/postcodeSearch.native.tsx`)로 ‘우편번호 찾기’를 연다. 웹은 카카오 우편번호 스크립트(키 없음)를 버튼을 처음 누를 때 한 번 불러와 화면 위 레이어에 embed한다(누르기 전에는 카카오에 요청하지 않음). 앱은 전체 화면 모달 안 `react-native-webview`(13.16.1, `npx expo install`, PM 승인 11/12)에 같은 스크립트를 넣은 HTML을 열고 postMessage로 결과를 받는다. 웹 번들은 웹뷰를 가져오지 않는다(플랫폼 파일 분리). 결과 → 칸 값, 앱 메시지 읽기, 도서산간 판정은 순수 함수 `lib/postcode.ts`(서버 규칙과 같음, `scripts/test-postcode.mjs`). 못 불러오면 안내 후 직접 입력.
+배송지 입력(`lib/AddressForm.tsx`)은 `usePostcodeSearch`(웹 `lib/postcodeSearch.tsx`, 앱 `lib/postcodeSearch.native.tsx`)로 ‘우편번호 찾기’를 연다. 웹은 카카오 우편번호 스크립트(키 없음)를 버튼을 처음 누를 때 한 번 불러와 화면 위 레이어에 embed한다(누르기 전에는 카카오에 요청하지 않음). 앱은 전체 화면 모달 안 `react-native-webview`(13.16.1, `npx expo install`, PM 승인 11/12)에 같은 스크립트를 넣은 HTML을 열고 postMessage로 결과를 받는다. 웹 번들은 웹뷰를 가져오지 않는다(플랫폼 파일 분리). 두 파일은 확장자가 같아야 한다: Metro는 확장자마다 `.android`→`.native`→무접미사 순으로 찾고 `ts`를 `tsx`보다 먼저 보므로, 웹이 `.ts`이고 앱이 `.native.tsx`이면 앱 번들에 웹 파일이 들어간다(DEV-474, `scripts/test-native-pairs.mjs`가 Metro 순서를 흉내 내 검사). 웹은 `.native`를 보지 않으므로(`preferNativePlatform: false`) 웹 번들은 `.tsx` 웹 파일을 그대로 잡는다. 결과 → 칸 값, 앱 메시지 읽기, 도서산간 판정은 순수 함수 `lib/postcode.ts`(서버 규칙과 같음, `scripts/test-postcode.mjs`). 못 불러오면 안내 후 직접 입력.
 
 ## DEV-252 권한 확인 뒤 읽기 위치 복구
 SessionProvider는 auth 이벤트마다 메모리 scope를 동기 폐기한다. 같은 토큰 문자열로 다시 로그인해도 새 generation이고, 같은 세션 auth.me 성공은 기존 scope를 유지한다. event/request serial은 이전 세션·늦은 사용자 응답을 버린다. 일시적인 auth.me 실패는 UI만 숨기며 안전한 geometry는 재시도까지 유지한다.
@@ -135,6 +173,8 @@ DEV-112: `/auth/kakao`는 생산자 앱(DEV-108)과 같은 모양(닫기 + 가�
 ## DEV-33 EAS 네이티브 빌드 (ADR 0013)
 
 - 식별자 `kr.farmclub.consumer`, 스킴 `farmclub-consumer`, 설치 이름(`expo.name`) `farmclub`(DEV-377, 스토어 제목과 같게), `runtimeVersion` 정책 `fingerprint`. `eas.json` 프로필 `development`·`preview`(채널 preview, 스토어 형식)·`production`. `updates.url`·`extra.eas.projectId`는 `eas init`·`eas update:configure`가 썼다(2026-10-23, Expo 조직 `snu-omm`, `owner` 필드). `internal` 프로필은 채널 `preview`를 그대로 쓴다.
+- DEV-497: 앱 오류·ANR 수집은 Sentry(`@sentry/react-native`, Expo 권장 `~7.11.0`). `app.json` 플러그인 `@sentry/react-native`(Android `build.gradle`에 `sentry.gradle`을 붙이고 `sentry.properties`를 씀), `eas.json` `preview`·`production` env `SENTRY_DISABLE_AUTO_UPLOAD=true`(소스맵 업로드 끔, `SENTRY_AUTH_TOKEN` 없이 빌드 성공). 초기화는 루트 `_layout.tsx`의 `startCrashReporting`(`packages/analytics` `crash.native.ts`), DSN은 EAS 환경 변수 `EXPO_PUBLIC_SENTRY_DSN`. 네이티브 모듈이라 fingerprint가 바뀐다
+- DEV-435: iPad 미지원(`ios.supportsTablet: false`). `android.blockedPermissions`로 `SYSTEM_ALERT_WINDOW`·`VIBRATE`·`USE_BIOMETRIC`·`USE_FINGERPRINT`·`BIND_GET_INSTALL_REFERRER_SERVICE`를 막는다(템플릿·androidx.biometric·expo-application의 installreferrer가 더하고 앱은 안 씀). 저장소 권한(Android 12 이하)은 남긴다: 사진 선택(`pickPhoto.native.ts`·`pick.native.ts`·`sourceFiles.native.ts`)이 `requestMediaLibraryPermissionsAsync`를 먼저 부르고, expo-image-picker가 Android 12 이하에서 이 권한을 요청해 매니페스트에 없으면 거절로 끝난다. iOS 아이콘은 모든 픽셀이 불투명이어야 한다(prebuild가 흰 바탕 위에 다시 그려 RGB로 냄). 검사는 `scripts/test-native-config.mjs`·`scripts/test-brand-meta.mjs` DEV-435.
 - 플랫폼 분기는 `*.native.ts` 쌍(Metro가 고른다)이 우선이고, 웹 파일은 런타임 import 없이 두어 Node 테스트가 읽는다. `lib/kakao.ts`(웹: sessionStorage, `window.location.origin`) / `lib/kakao.native.ts`(메모리, `EXPO_PUBLIC_CONSUMER_URL`, state `app-` 접두어), `lib/kakaoAuth.ts`(페이지 이동) / `lib/kakaoAuth.native.ts`(`expo-web-browser` 인증 세션).
 - 카카오 복귀(앱): 인가 요청의 복귀 주소는 웹과 같은 `https://farmclub.kr/auth/kakao`. 웹 복귀 화면 `/auth/kakao`는 `state`가 `app-`이면 `appReturnUrl`로 코드를 `farmclub-consumer://auth/kakao?code&state`에 넘기고 ‘앱으로 돌아가는 중’ + ‘앱 열기’ 버튼을 보인다. 앱의 `login.tsx`는 인증 세션 결과를 받아 같은 `/auth/kakao` 화면을 열고, 그 화면이 메모리 복귀 정보로 `state`를 대조한 뒤 `POST /api/auth/kakao`(`redirectUri`는 `kakaoCallbackUri()`)를 부른다. 서버 변경 없음.
 - 복사는 `expo-clipboard`, 바깥 주소는 `Linking`, 토큰은 `@farmclub/api`가 SecureStore에 둔다. `public/.well-known/`의 `apple-app-site-association`·`assetlinks.json`은 Team ID·지문 자리표시자(사람이 채움), `vercel.json`이 JSON으로 응답. 앱 링크로 여는 경로는 아직 없다(AASA 전부 제외). Android는 복귀 스킴을 expo-router 딥링크로 받으므로 `kakaoAuth.native.ts`가 결과를 돌려주지 않는다.
@@ -211,5 +251,19 @@ Conversation headers use goBackOr with roomBackTarget as the direct-entry fallba
 ## DEV-356 로그인·주문서·입금 안내 (2026-11-17)
 로그인(SCR-05)은 제목 왼쪽 · 조합형 `BrandLogo variant="full"` 오른쪽(생산자 SCR-19 배치), 폭은 `min(150, max(96, 창 폭 − 236))`라 390에서 150, 좁은 폭에서도 제목 두 줄. 제목은 `from=reserve`만 ‘로그인하고 예약을 이어 가요’. 관문 시트(`lib/session.tsx`)는 예약 관문에서만 `lib/GateSummary.tsx`(next의 `/products/:id`·data의 optionId·quantity로 상품을 읽음, 순수 계산 `lib/reserveSummary.ts`)와 예약용 본문을 그리고, 닫히는 동안 마지막 관문 문구를 유지한다. 주문서는 `control.placed`(이 주문서로 만든 입금 대기 주문)가 있으면 화면이 다시 보일 때(useFocusEffect) ‘이미 만든 예약’ Notice를 띄우고 첫 줄을 `orders.get` + `placedLine`(lib/orderText.ts)으로 채운다. 강조색은 하단 버튼 하나(‘변경’·총 입금액은 글자색). 입금 안내는 `DepositCard hideAmount hideHint`로 ‘입금액’ 줄과 카드 아래 안내 한 줄을 빼고(완료·주문 상세는 그대로) 큰 금액 옆에 복사, 입금자명 안내는 Notice + `depositorNameTitle(depositCode ?? orderNo)`(끝 숫자 읽기로 로/으로, DEV-342 짧은 입금 코드), 상자는 `privateArea`로 녹화에서 가림. FEAT-01 AC-01-21, FEAT-08 AC-08-10, FEAT-09 AC-09-11·12.
 
+
+## DEV-465 고객 참여 (AC-ENG-1~5)
+
+- 명세는 `docs/spec/customer-engagement.md`. `FollowWelcome`은 명시적 팔로우 진입 세 곳(FarmRoom·농가 정보·주문 완료)이 공유하며 서버 firstFollow/fanNumber 성공 응답만 환영 시트를 연다. 확인·닫기·뒤로는 한 번만 농가 정보로 이동한다. 동기 잠금과 검증된 auth generation·farm 문맥을 확인해 중복/이전 세션 응답을 폐기한다.
+- 농가 정보 맨 위 `FarmTemperature`는 서버 정수 tenths를 소수 한 자리로 표시한다. 실제 기여와 정책을 설명하며 실패 시 재시도를 제공한다. 기존 강조색/중립 surface 토큰을 재사용한다.
+- `/me/achievements`는 서버 판정만 표시하고 focus마다 새로 읽는다. 검증된 세션 generation으로 화면을 분리한다. CTA는 관련 실제 화면만 열고 완료를 쓰지 않는다.
+- 2026-11-25 승인 디자인: `FollowWelcome`은 기존 `EmoticonImage`의 고마워요 감귤 일러스트와 실제 번호 카드(숫자44px)를 조합하고, 기존 `Sheet`·단일 CTA·한 번 이동 규칙은 유지한다. `/me/achievements`는 기존 브랜드 아이콘을 요약에 두고5개 독립 스탬프와 재사용 `ActivityRow`로 실제 서버 상태를 표시한다. 미달성 행은 기존 목적지로 이동하며 제목·상태·설명·행동을 접근성 이름으로 제공한다. 첫 공감의 화면용 설명만 좁은 폭에 맞춰 줄인다. 색·글꼴·반경은 공용 토큰을 쓰고 작은 강조 글자는 accentPressed로 구분한다. 제품 기준은 AC-ENG-1/4이며 판정·반전·세션 경계는 바꾸지 않는다.
+- 완료·미환불 주문의 `PurchaseReview`는 기존 별점을 조회하고 정수1~5 선택을 저장한 성공 응답만 반영한다. 농가 신고는 별도 인증 관문 action(report) 및 실제 저장 폼을 쓰며 성공 접수와 운영 검토 전 온도 미반영을 안내한다.
 ## DEV-454 UAT cycle 2
 The checkout uses a dedicated condition-change modal while preserving the existing submission and deposit-recovery path. Dismissal does not acknowledge a reservation; the footer reopens the prompt.
+
+## DEV-476 정식 서비스 전환 문구 (2026-11-24)
+주문서·입금 안내 머리 아래 ‘테스트 서비스’ 띠는 지웠고(`TestBand`는 `packages/ui`에서 뺐다), 가입 동의 시트는 ‘버전 ○’만, 로그인 하단 안내는 ‘· 테스트 서비스’ 꼬리 없이 둔다. 약관 요지는 ‘입금은 농가 계좌로 직접 하고, farmclub은 거래를 중개해요.’로 끝난다. `app.config.js`는 app.json을 그대로 돌려주고, EAS 빌드 서버에서 `development`가 아닌 모든 프로필(이름·대소문자와 상관없이 제외 목록으로 본다)에서 사업자 정보 필수 값이 비면 던져서 빌드를 멈춘다. 생산자 앱과 글자까지 같은 파일이고, fingerprint가 바뀌지 않게 다른 파일을 require하지 않는다(`scripts/test-store-business-check.mjs`).
+
+## DEV-364 팬 카드·농부님의 쪽지 (2026-12-01)
+농가 정보의 `FanCard`(로그인 소비자만, key는 농가 온도와 겹치지 않게 `fan:` 접두어)와 배지 그림 `FanBadgeArt`(승인 A안 귤 스탬프, react-native-svg). 주문 상세의 `FarmerNote`는 SEALED 예고와 OPEN 쪽지 열기 시트, 답장은 기존 1:1 채팅 이동.

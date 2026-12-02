@@ -10,7 +10,7 @@ test("DEV-113 R-16: consumer home and login show the legal footer and open /priv
   const footer = page.getByTestId("legal-footer");
   await footer.scrollIntoViewIfNeeded();
   await expect(footer).toBeVisible();
-  // 로컬 Mock 빌드에는 사업자 정보 값이 없어 ‘테스트 서비스’만 보인다
+  // 로컬 Mock 빌드에는 사업자 정보 값이 없어 ‘테스트 서비스’만 보인다(스토어 빌드는 값이 비면 멈춘다, DEV-476)
   await expect(footer.getByText("farmclub · 테스트 서비스")).toBeVisible();
   await expect(footer.getByText(/통신판매중개자/)).toBeVisible();
 
@@ -23,7 +23,7 @@ test("DEV-113 R-16: consumer home and login show the legal footer and open /priv
   await page.goto(`${consumerUrl}/terms`);
   await expect(page.getByRole("heading", { name: "제3조 (회사의 지위 — 통신판매중개자)" })).toBeVisible();
 
-  await page.goto(`${consumerUrl}/login`);
+  await page.goto(`${consumerUrl}/login?id=0`);
   await expect(page.getByTestId("legal-footer")).toBeAttached();
   expect(errors).toEqual([]);
 });
@@ -64,7 +64,7 @@ for (const [app, url] of [
           ? route.fulfill({ json: { enabled: true, clientId: "e2e", redirectPath: "/auth/kakao" } })
           : route.continue(),
       );
-      await page.goto(`${url}/login`);
+      await page.goto(`${url}/login?id=0`);
       await expect(page.getByRole("button", { name: "카카오로 시작하기" })).toBeVisible();
       const footer = page.getByTestId("legal-footer");
       await expect(footer).toBeVisible();

@@ -13,6 +13,7 @@ from app.catalog.schemas import MAX_PRODUCT_PHOTOS
 from app.core.db import get_db
 from app.core.errors import conflict, invalid, not_found
 from app.core.images import sniff
+from app.farms import service as farms
 from app.source_analysis import service as s
 from app.source_analysis.caching import not_modified, tag_for
 from app.source_analysis.models import Draft, ProductWorkspace, PublicPhoto
@@ -65,6 +66,14 @@ def apply_draft(db, batch, draft, body, apply_cover=False):
         s.version(source.sanitization_version, expected["sanitizationVersion"])
     if not snap["previewModules"]:
         raise invalid({"modules": "확정된 상세 내용이 필요해요."})
+    from app.source_analysis.source_copy_service import validate_publication
+
+    validate_publication(
+        db,
+        batch,
+        draft.target_id,
+        [t["value"] for m in snap["previewModules"] for t in m["texts"]],
+    )
     # Copy sanitized photos into independent keys as display-size JPEG (DEV-328). No EXIF.
     copied, store = {}, Storage()
     from app.source_analysis.representative import selected
@@ -150,8 +159,16 @@ def apply_draft(db, batch, draft, body, apply_cover=False):
 
         if batch.id == workspace.batch_id:  # the workspace's own composer draft is the page now
             workspace.page_source, workspace.page_draft_id = page_source(product), draft.id
-        workspace.snapshot = published(product)
-        workspace.published_snapshot = deepcopy(workspace.snapshot)
+        fresh = published(product)
+        # DEV-452 round 2 (11/30): the setup answers belong to the product, not the page text;
+        # rebuilding the snapshot from the product must not drop them.
+        previous = (workspace.snapshot or {}).get("setupInputs") or (
+            workspace.published_snapshot or {}
+        ).get("setupInputs")
+        if previous:
+            fresh["setupInputs"] = deepcopy(previous)
+        workspace.snapshot = fresh
+        workspace.published_snapshot = deepcopy(fresh)
         workspace.base_product_version = product.version
         workspace.version += 1
     db.flush()
@@ -187,13 +204,19 @@ def public_photo(
     photo = db.get(PublicPhoto, photo_id)
     if photo is None:
         raise not_found()
-    detail = catalog.product_detail(db, photo.product_id)
+    # <img>는 인증 헤더를 보내지 않아 보는 사람을 모른다. 승인만 본다(DEV-472). 사진 ID는 목록에
+    # 나오지 않고, 테스트 농가 상품의 상세·목록은 일반 사용자에게 404·제외다
+    detail = catalog.product_detail(db, photo.product_id, viewer=farms.ANY_VIEWER)
     referenced = detail is not None and (
         f"/api/source-media/{photo_id}" == detail.photo
         or any(
             p["uri"] == f"/api/source-media/{photo_id}"
             for m in (detail.module_detail or {}).get("modules", [])
             for p in m["photos"]
+        )
+        or any(
+            m.get("uri") == f"/api/source-media/{photo_id}"
+            for m in (detail.module_detail or {}).get("design", {}).get("media", {}).values()
         )
         or any(
             b.get("uri") == f"/api/source-media/{photo_id}"

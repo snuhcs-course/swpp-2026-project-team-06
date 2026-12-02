@@ -39,7 +39,7 @@ for (const { app, base, account, role } of [
           const url = new URL(response.url());
           return response.request().method() === "GET" && url.pathname === seedAccountsPath && url.searchParams.get("app") === app;
         }),
-        page.goto(`${base}/login`),
+        page.goto(`${base}/login?id=0`),
       ]);
       expect(config.status()).toBe(mode === "error" ? 500 : 200);
       expect(accounts.ok()).toBe(true);
@@ -92,7 +92,7 @@ for (const { app, base, account, role } of [
         }, storage);
       }
 
-      await page.goto(`${base}/login${query ? "?evaluator=1" : ""}`);
+      await page.goto(`${base}/login?id=0${query ? "&evaluator=1" : ""}`);
       await expect(page.getByRole("button", { name: "카카오로 시작하기" })).toBeVisible();
       await expect(page.getByTestId("password-login-section")).toBeVisible();
       // 카카오가 켜지면 칸은 링크 뒤에 접혀 있고, 누르면 펼친다(DEV-378)
