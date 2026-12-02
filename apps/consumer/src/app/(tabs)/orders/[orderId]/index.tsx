@@ -51,7 +51,7 @@ import {
   isStatus,
   openExternal,
 } from "../../../../lib/views";
-import { goBackOr } from "../../../../lib/nav";
+import { goBackOr, useHardwareBack } from "../../../../lib/nav";
 import { orderChatTarget } from "../../../../lib/orderChat";
 import { useOrderDetail } from "../../../../lib/useOrderDetail";
 
@@ -59,6 +59,8 @@ const fmt = { md, deadline, time, won };
 
 export default function OrderDetail() {
   useHideTabBar();
+  // Android 뒤로 버튼도 헤더 뒤로와 같이: 앞 화면이 없으면 앱 종료 대신 주문 내역(DEV-513, AC-10-10)
+  useHardwareBack("/orders");
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const router = useRouter();
   const {

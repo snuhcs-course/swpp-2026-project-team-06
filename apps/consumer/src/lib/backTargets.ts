@@ -53,3 +53,16 @@ export function roomBackTarget(p: Params): string | null {
   if (from === "order" && fromOrder) return `/orders/${enc(fromOrder)}`;
   return null;
 }
+
+/** router 중 뒤로에 쓰는 부분. 순수 모듈이라 expo-router 타입을 가져오지 않는다. */
+type BackNav = { canGoBack(): boolean; back(): void; replace(href: string): void };
+
+/**
+ * Android 하드웨어 뒤로(DEV-513, AC-10-10): 헤더 뒤로(goBackOr)와 같다. 앱 안 이전 화면이 있으면 그리로,
+ * 없으면 앱을 닫는 대신 fallback을 바꿔 연다. 언제나 true를 돌려 기본 동작(앱 종료)을 막는다.
+ */
+export function handleHardwareBack(nav: BackNav, fallback: string): true {
+  if (nav.canGoBack()) nav.back();
+  else nav.replace(fallback);
+  return true;
+}

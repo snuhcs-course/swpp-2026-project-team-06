@@ -1,12 +1,14 @@
 import {
+  useFocusEffect,
   useGlobalSearchParams,
   usePathname,
   useRouter,
   type Href,
 } from "expo-router";
 import { useCallback } from "react";
+import { BackHandler, Platform } from "react-native";
 
-import { parentOf } from "./backTargets";
+import { handleHardwareBack, parentOf } from "./backTargets";
 
 type Router = ReturnType<typeof useRouter>;
 
@@ -22,5 +24,22 @@ export function useGoBack(fallback?: string) {
   return useCallback(
     () => goBackOr(router, fallback ?? parentOf(pathname, params)),
     [router, fallback, pathname, params],
+  );
+}
+
+/**
+ * Android 하드웨어 뒤로(DEV-513): 이 화면이 보이는 동안 헤더 뒤로와 같은 규칙. 앞 화면 기록이 없으면
+ * 앱을 닫는 대신 fallback을 연다. 열린 시트(Modal)는 onRequestClose가 먼저 받는다. 웹·iOS는 아무것도 하지 않는다.
+ */
+export function useHardwareBack(fallback: string) {
+  const router = useRouter();
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== "android") return;
+      const sub = BackHandler.addEventListener("hardwareBackPress", () =>
+        handleHardwareBack(router, fallback),
+      );
+      return () => sub.remove();
+    }, [router, fallback]),
   );
 }
