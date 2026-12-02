@@ -918,6 +918,12 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **WHEN** the producer tries to mark it delivered
 - **THEN** the request is refused and the order stays Shipped
 
+**AC-17-14: Shipped tab shows the latest shipment first (DEV-551)**
+- **GIVEN** a farm has several shipped orders
+- **WHEN** the producer opens the Shipped tab
+- **THEN** orders are listed by shipping time, newest first (ties by order ID, descending), so an order shipped a minute ago is at the top whatever its order date
+- **AND** undoing a shipment clears its shipping time, and the other tabs keep the order-time sort
+
 ### FEAT-19: Farm sharing
 
 **As a** producer, **I want** a link to my farm I can share, **so that** my regular customers can come straight to my page.
