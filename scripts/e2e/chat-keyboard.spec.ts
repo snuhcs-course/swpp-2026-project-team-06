@@ -1,4 +1,5 @@
 // DEV-351: acceptance-based keyboard and mobile composition regressions.
+// DEV-549: news room Enter-to-send and Cmd/Ctrl+Enter newlines.
 import { mkdirSync } from "node:fs";
 import type { Locator } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures";
@@ -193,20 +194,115 @@ for (const role of roles) {
   });
 }
 
-test("DEV-351: producer news composer keeps Enter as a newline without sending", async ({ page }) => {
-  await loginProducer(page, "강영수");
-  await page.goto(`${producerUrl}/chats?view=news`);
-  const input = page.getByRole("textbox", { name: "모두에게 보낼 소식", exact: true });
+// DEV-549: Cmd+Enter (Mac) and Ctrl+Enter (Windows) add a newline at the cursor in 1:1 chat too.
+for (const role of roles) {
+  test(`DEV-549 AC12-1 ${role}: Cmd+Enter and Ctrl+Enter add a newline at the cursor without sending`, async ({ page }) => {
+    const { input, sent, persisted } = await chat(page, role);
+    const first = `명령 줄바꿈 ${marker()}`;
+    await input.fill(first);
+    await input.press("Meta+Enter");
+    await input.pressSequentially("둘째 줄");
+    await input.press("Control+Enter");
+    await input.pressSequentially("셋째 줄");
+    await expect(input).toHaveValue(`${first}\n둘째 줄\n셋째 줄`);
+    // The newline goes where the cursor is, not at the end.
+    await input.evaluate((node, at) => (node as HTMLTextAreaElement).setSelectionRange(at, at), first.length);
+    await input.press("Control+Enter");
+    await input.pressSequentially("끼움");
+    const text = `${first}\n끼움\n둘째 줄\n셋째 줄`;
+    await expect(input).toHaveValue(text);
+    expect(sent).toEqual([]);
+    await input.press("Enter");
+    await expect(input).toHaveValue("");
+    await expect.poll(() => persisted(text)).toBe(1);
+    expect(sent).toEqual([text]);
+  });
+}
+
+// DEV-549: the news room sends with Enter on the web (PM 12/2), like 1:1 chat.
+// The consumer reply goes out at once; the producer's Enter opens the same confirm sheet as the send button.
+async function newsRoom(page: Page, role: typeof roles[number]) {
+  if (role === "consumer") {
+    await loginConsumer(page);
+    await page.goto(`${consumerUrl}/news/f-kang`);
+  } else {
+    await loginProducer(page, "강영수");
+    await page.goto(`${producerUrl}/chats?view=news`);
+  }
+  const input = page.getByRole("textbox", { name: role === "consumer" ? "농가에 답장" : "모두에게 보낼 소식", exact: true });
+  await expect(input).toBeEditable();
   const posts: string[] = [];
   page.on("request", request => {
-    if (request.method() === "POST" && /\/api\/messaging\/(?:rooms\/[^/]+\/messages|news)$/.test(new URL(request.url()).pathname))
-      posts.push(request.url());
+    if (request.method() === "POST" && /\/api\/messaging\/rooms\/[^/]+\/messages$/.test(new URL(request.url()).pathname))
+      posts.push(request.postDataJSON().text);
   });
-  const text = `소식 줄바꿈 ${marker()}`;
-  await input.fill(text);
-  await input.press("Enter");
-  await input.pressSequentially("둘째 줄");
-  await expect(input).toHaveValue(`${text}\n둘째 줄`);
-  await expect(page.getByRole("button", { name: "확인 · 보내기", exact: true })).toHaveCount(0);
-  expect(posts).toEqual([]);
-});
+  const token = await apiLogin(page.request, role === "consumer" ? "u-minji" : "u-kang", role);
+  const persisted = async (text: string) => {
+    const response = await page.request.get(`${apiUrl}/api/messaging/rooms/f-kang/messages?limit=50`, { headers: auth(token) });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return (await response.json()).items.filter((message: { body: string }) => message.body === text).length;
+  };
+  const confirm = page.getByRole("button", { name: "확인 · 보내기", exact: true });
+  return { input, posts, persisted, confirm };
+}
+
+for (const role of roles) {
+  test(`DEV-549 AC12-1 ${role} news room: Enter sends, Shift/Cmd/Ctrl+Enter add a newline`, async ({ page }) => {
+    const { input, posts, persisted, confirm } = await newsRoom(page, role);
+    // The approved placeholder stays without the Enter hint (DEV-518 board).
+    await expect(input).not.toHaveAttribute("placeholder", /Enter/);
+    await input.press("Enter");
+    expect(posts).toEqual([]);
+    await expect(confirm).toHaveCount(0);
+    const first = `소식 Enter 전송 ${marker()}`;
+    await input.fill(first);
+    await input.press("Shift+Enter");
+    await input.pressSequentially("둘째 줄");
+    await input.press("Meta+Enter");
+    await input.pressSequentially("셋째 줄");
+    await input.press("Control+Enter");
+    await input.pressSequentially("넷째 줄");
+    const text = `${first}\n둘째 줄\n셋째 줄\n넷째 줄`;
+    await expect(input).toHaveValue(text);
+    expect(posts).toEqual([]);
+    await expect(confirm).toHaveCount(0);
+    await input.press("Enter");
+    if (role === "producer") {
+      await expect(confirm).toBeVisible();
+      expect(posts).toEqual([]);
+      await confirm.click();
+    }
+    await expect(input).toHaveValue("");
+    await expect.poll(() => persisted(text)).toBe(1);
+    expect(posts).toEqual([text]);
+  });
+
+  test(`DEV-549 AC12-1 ${role} news room: Korean composition Enter never sends`, async ({ page }) => {
+    const { input, posts, persisted, confirm } = await newsRoom(page, role);
+    const text = `소식 한글 조합 ${marker()}`;
+    await input.fill(text);
+    await input.dispatchEvent("compositionstart", { data: "합" });
+    await input.dispatchEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, isComposing: true });
+    await input.dispatchEvent("keyup", { key: "Enter", code: "Enter", keyCode: 13, isComposing: true });
+    await input.dispatchEvent("compositionend", { data: "합" });
+    await input.dispatchEvent("keydown", { key: "Enter", code: "Enter", keyCode: 229, which: 229, isComposing: false });
+    await nativeLineBreak(input, "insertParagraph");
+    await input.dispatchEvent("keyup", { key: "Enter", code: "Enter", keyCode: 229, which: 229 });
+    await expect(input).toHaveValue(text);
+    await expect(confirm).toHaveCount(0);
+    expect(posts).toEqual([]);
+    expect(await persisted(text)).toBe(0);
+    await input.press("Enter");
+    if (role === "producer") {
+      // Enter after composition opens the confirm sheet; closing it sends nothing.
+      await expect(confirm).toBeVisible();
+      await page.getByRole("button", { name: "아니요", exact: true }).click();
+      await expect(confirm).toHaveCount(0);
+      expect(posts).toEqual([]);
+      return;
+    }
+    await expect(input).toHaveValue("");
+    await expect.poll(() => persisted(text)).toBe(1);
+    expect(posts).toEqual([text]);
+  });
+}
