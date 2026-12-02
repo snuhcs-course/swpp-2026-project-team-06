@@ -2,7 +2,7 @@
 
 Team 6 | Farmclub | Iteration 5 | 3 December 2026
 
-**I5 reading guide.** Implementation reference for I5: [`4e6b7633`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/4e6b7633) (main on 2 December 2026). [Section 8.1](#81-changes-since-i4-changed-feat-ids) lists each FEAT ID changed since the I4 reference, with its pull requests and acceptance criteria. Section 8 gives the release scope and the remaining boundaries. Behavior that has not been verified or has been deferred is marked as such there and in the linked feature pages.
+**I5 reading guide.** Implementation reference for I5: [`cd5b3bdb`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/cd5b3bdb) (main on 2 December 2026). [Section 8.1](#81-changes-since-i4-changed-feat-ids) lists each FEAT ID changed since the I4 reference, with its pull requests and acceptance criteria. Section 8 gives the release scope and the remaining boundaries. Behavior that has not been verified or has been deferred is marked as such there and in the linked feature pages.
 
 ### I4 local editor follow-up — 8 November 2026 (DEV-287)
 
@@ -45,7 +45,7 @@ Implementation reference for I4: [`77b2be33`](https://github.com/snuhcs-course/s
 | 4.3 | 2026-12-01 | Team 6 | DEV-525: consumer welcome screen (SCR-00 `/welcome`) on every logged-out fresh open and after any sign-out; browsing and shared links stay open without login |
 | 4.4 | 2026-12-01 | Team 6 | DEV-527: the welcome screen is the sign-in entry for every login prompt; Back after browsing returns to it |
 | 4.5 | 2026-12-01 | Team 6 | DEV-528: Back never shows the welcome/sign-in screen; logged-out home header gets a "로그인" button |
-| 5.0 | 2026-12-03 | Team 6 | DEV-399: I5 edition. Reference `4e6b7633`; FEAT-18 order notifications added to Section 5; Section 8 status updated for I5; new Section 8.1 lists the changed FEAT IDs since I4 with PRs and acceptance criteria |
+| 5.0 | 2026-12-03 | Team 6 | DEV-399: I5 edition. Reference `cd5b3bdb`; FEAT-18 order notifications added to Section 5; Section 8 status updated for I5; new Section 8.1 lists the changed FEAT IDs since I4 with PRs and acceptance criteria |
 
 ## 1. Project Abstract
 
@@ -1202,7 +1202,7 @@ Reading a room never follows the farm automatically.
 
 ## 8. Implementation Status and References
 
-**I5 status (reference `4e6b7633`).** The table below adds what changed in I5. The I4 table after it is kept unchanged as the I4 record.
+**I5 status (reference `cd5b3bdb`).** The table below adds what changed in I5. The I4 table after it is kept unchanged as the I4 record.
 
 | Area | Implemented in the I5 reference | Remaining boundary |
 | --- | --- | --- |
@@ -1249,7 +1249,7 @@ Sources: [PRD](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/m
 
 ### 8.1 Changes since I4 (changed FEAT IDs)
 
-Range: I4 reference `77b2be33` → I5 reference `4e6b7633`. The list was built from the merged PRs and the `docs/spec/functional` diff in that range. Each PR updated the Korean product spec (`docs/spec/`) in the same change; the linked wiki pages give the English details. Wording-only and documentation-only PRs are not listed.
+Range: I4 reference `77b2be33` → I5 reference `cd5b3bdb`. The list was built from the merged PRs and the `docs/spec/functional` diff in that range. Each PR updated the Korean product spec (`docs/spec/`) in the same change; the linked wiki pages give the English details. Wording-only and documentation-only PRs are not listed.
 
 | FEAT | What changed | Acceptance criteria / rules | PRs |
 | --- | --- | --- | --- |
@@ -1272,6 +1272,16 @@ Range: I4 reference `77b2be33` → I5 reference `4e6b7633`. The list was built f
 | FEAT-23 Operator admin | Per-product hide/show with reason; retire UAT farms and tester access | AC-23-13–15 | [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778) · [#841](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/841) |
 | FEAT-34 Support | Chat safety notice also in farmclub support rooms | AC-34-6 | [#836](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/836) |
 | Engagement extension (FEAT-06/12/15) | Farm temperature, verified ratings and reports, customer challenges, fan cards and farmer's note ([Customer Engagement](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Customer-Engagement)) | AC-ENG-1–6, AC-FAN-1–4 | [#814](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/814) · [#931](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/931) |
+
+The December 2 implementation reference also includes the following changes.
+
+| FEAT | What changed | Merged PR |
+| --- | --- | --- |
+| FEAT-01 | The welcome screen introduces Farmclub and gates sign-in behind the sign-in sheet. | [#947](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/947) |
+| FEAT-02, FEAT-06, FEAT-07 | Consumer home adds a farm browse row, farm profiles change layout, and product and farm photos use fitted layouts and the shared viewer. | [#938](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/938), [#941](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/941), [#950](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/950) |
+| FEAT-03 extension (AC-SRC) | Draft paragraph formatting uses OpenRouter Haiku. | [#958](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/958) |
+| FEAT-08 | One order allows up to 10 boxes, subject to lower remaining stock. Checkout shows the number of boxes left. | [#963](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/963) |
+| FEAT-12, FEAT-13, FEAT-15 | Farm news moves out of the chat tab, product inquiries start from chats, and eligible chats show the 24-hour support chip. Consumers can open their replies per post, and copy applies only to the selected message. | [#949](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/949), [#951](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/951), [#957](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/957) |
 
 
 ### DEV-179 producer workflow decisions (owner, 2026-11-02)
