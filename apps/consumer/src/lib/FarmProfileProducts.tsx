@@ -30,7 +30,7 @@ export function closedReason(p: ProductCard): string {
     case "PAUSED":
       return "판매 일시 중지";
     case "ENDED":
-      return "판매 종료";
+      return "판매 완료";
     case "NOT_OPEN":
       return `예약 시작 전${next}`;
     default:

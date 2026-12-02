@@ -239,6 +239,11 @@ DEV-112: `/auth/kakao`는 생산자 앱(DEV-108)과 같은 모양(닫기 + 가�
 - 농가 목록 줄은 `featured.availability`가 `TOTAL_SOLD_OUT`·`PERIOD_SOLD_OUT`일 때만(필드가 없으면 판매 중) 농가 사진에 덮개를 얹고, 가격·D-day 칩 대신 `unavailableLabel(availability)` 한 줄만 둔다(상품 다시 읽기 `FeaturedPrice`도 부르지 않음).
 
 
+## 홈 예약 시작 전·판매 완료 상품 (DEV-541, 2026-12-02)
+- 홈은 서버가 준 `recommended`를 그대로 그리되 `PAGE`(12)개씩 잘라 보이고, 남으면 ‘상품 더 보기 · n개’로 12개 더(화면 상태, 다시 읽어도 유지). 섹션 머리에 전체 개수.
+- 카드 사진 표시는 `photoStatus(availability, soldOut)`. `NOT_OPEN`·`ENDED` 카드는 가격 줄 대신 `WaitingLines`(‘○월 ○일 예약 시작’ / ‘○월 ○일 예약 마감’ + 예약 수). 그 밖은 기존 `PriceLines`.
+- 상품 상세는 `availability`가 `ENDED`·`NOT_OPEN`이면 하단 주요 버튼을 ‘팔로우’(비로그인은 `requireLogin("follow")`, 팔로우는 `useFollowWelcome`)·팔로우 중이면 ‘소식방 보기’로 바꾼다. 팔로우 여부는 이미 읽는 `farms.get`의 `isFollowing`(로그인이 바뀌면 다시 읽음).
+
 ## DEV-337 Consumer price freshness
 
 Home/product data use useFocusedAsync: useAsync loads initially and on resource changes; later focus events reload with its existing request-generation guard. Failed refreshes preserve content and expose retry; the product reservation CTA stays disabled during loading/error. Checkout retains its own reviewed snapshot and existing AC-08-8 conflict gate. Product entry carries the previously seen unit price for an informational notice when initial checkout loads a different price; it never replaces the server-authoritative amount.
