@@ -34,10 +34,27 @@ test("AC-06/07/15: anonymous discovery, public news, and login return", async ({
   await page.getByRole("button", { name: "주문서로" }).click();
   await expect(page.getByText("로그인하고 예약해요")).toBeVisible();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
-  // DEV-527: 로그인 입구는 환영 화면, 테스트 계정은 아이디 화면에
-  await page.getByRole("link", { name: "아이디로 로그인" }).click();
   await page.getByRole("button", { name: "김민지로 로그인" }).click();
   await expect(page).toHaveURL(/\/checkout\/p-house/);
+  assertClean();
+});
+
+// DEV-532: 홈 '농가 둘러보기' 가로 목록. 카드는 농가 정보로, '전체'는 농가 목록으로 간다.
+test("AC-06-12 DEV-532: home farm row opens farm info and the full farm list", async ({
+  page,
+}) => {
+  const assertClean = monitor(page);
+  await page.goto(consumerUrl);
+  await expect(page.getByRole("heading", { name: "농가 둘러보기" })).toBeVisible();
+  const row = page.getByLabel("농가 둘러보기 가로 목록");
+  await expect(row.getByRole("link", { name: "강씨네 귤밭, 팬 128명" })).toBeVisible();
+
+  await row.getByRole("link", { name: /^강씨네 귤밭/ }).click();
+  await expect(page).toHaveURL(/\/farms\/f-kang\/info$/);
+
+  await page.goto(consumerUrl);
+  await page.getByRole("link", { name: "농가 둘러보기 전체" }).click();
+  await expect(page).toHaveURL(/\/farms(\?|$)/);
   assertClean();
 });
 

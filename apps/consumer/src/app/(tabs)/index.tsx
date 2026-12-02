@@ -1,5 +1,5 @@
-// SCR-01 / AC-06-4: independent horizontal news and product feeds.
-import { farms, messaging, productPrices } from "@farmclub/api";
+// SCR-01 / AC-06-4: independent horizontal news, farm and product feeds (DEV-532).
+import { farms, messaging, productPrices, type FarmCard } from "@farmclub/api";
 import {
   BrandHeader,
   Button,
@@ -18,12 +18,13 @@ import {
   tokens,
   useAsync,
   closesText,
+  fansText,
   md,
   reservedText,
 } from "@farmclub/ui";
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSession } from "../../lib/session";
 import { useFocusedAsync } from "../../lib/useFocusedAsync";
 import { needsWelcome } from "../../lib/welcome";
@@ -37,7 +38,7 @@ export default function Home() {
 
 function HomeFeed() {
   const router = useRouter();
-  const { user, ready } = useSession();
+  const { user, ready, requireLogin } = useSession();
   const home = useFocusedAsync(() => farms.home(), []);
   const news = useAsync(async () => {
     if (!home.data) return [];
@@ -59,6 +60,10 @@ function HomeFeed() {
     (Math.min(windowWidth, tokens.maxWidth) - tokens.space.gutter * 2 - 12) / 2,
   );
   const gutter = tokens.space.gutter;
+  // 농가 둘러보기: 한 화면에 4칸이 꽉 차게, 사이 12(DEV-532)
+  const farmWidth = Math.floor(
+    (Math.min(windowWidth, tokens.maxWidth) - gutter * 2 - 12 * 3) / 4,
+  );
   return (
     <Screen>
       <BrandHeader
@@ -66,12 +71,12 @@ function HomeFeed() {
         logo="wordmark"
         right={
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            {/* DEV-528: 로그인하지 않았으면 가입·로그인 입구(환영 화면, 닫기 있음). 뒤로로는 환영이 나오지 않으므로 여기서 찾게 한다 */}
+            {/* DEV-528·531: 로그인하지 않았으면 가입·로그인 입구(환영 소개 화면). 뒤로로는 환영이 나오지 않으므로 여기서 찾게 한다 */}
             {ready && !user ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="로그인 또는 가입"
-                onPress={() => router.push({ pathname: "/login", params: { next: "/" } })}
+                onPress={() => router.push("/welcome")}
                 style={{ minHeight: 48, minWidth: 48, paddingHorizontal: 8, justifyContent: "center" }}
               >
                 <T variant="sub" weight="semibold" color={tokens.color.accent}>
@@ -91,7 +96,8 @@ function HomeFeed() {
         <SectionHead
           title="농가 소식"
           link="전체"
-          onLink={() => router.push("/chats?view=news")}
+          // DEV-531: 소식방 목록은 로그인이 필요하다. 탭처럼 관문 시트를 먼저(바로 넘어가면 로그인 화면이 갑자기 뜬다)
+          onLink={() => requireLogin("tab", "/news", () => router.push("/news"))}
         />
         {home.error || news.error ? (
           <View style={{ paddingHorizontal: gutter, gap: 8 }}>
@@ -128,6 +134,31 @@ function HomeFeed() {
             )}
           </FeedCarousel>
         )}
+        {/* DEV-532: 농가 둘러보기. 동그란 사진·농가명·팬 N명, 누르면 농가 정보. 보일 농가가 없으면 섹션째 숨김 */}
+        {home.data?.farms.length ? (
+          <>
+            <SectionHead
+              title="농가 둘러보기"
+              link="전체"
+              onLink={() => router.push("/farms")}
+            />
+            <ScrollView
+              horizontal
+              accessibilityLabel="농가 둘러보기 가로 목록"
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: gutter, gap: 12 }}
+            >
+              {home.data.farms.map((f) => (
+                <FarmDot
+                  key={f.farmId}
+                  farm={f}
+                  width={farmWidth}
+                  onPress={() => router.push(`/farms/${f.farmId}/info`)}
+                />
+              ))}
+            </ScrollView>
+          </>
+        ) : null}
         <SectionHead title="제철 상품" />
         {/* 단계 가격 개념 상자: 홈에 하나, 상품이 없으면 숨김(AC-06-9, DEV-348 UX ②) */}
         {home.data?.recommended.length ? <StagePriceNote /> : null}
@@ -166,6 +197,47 @@ function HomeFeed() {
         ) : null}
       </Scroll>
     </Screen>
+  );
+}
+
+/** 농가 둘러보기 한 칸(DEV-532 시안 B): 화면에 4칸이 꽉 차는 폭, 칸 폭만 한 동그란 사진(없으면 농가명 첫 글자), 농가명 12 semibold 한 줄, 팬 N명 12 보조(0명은 숨김, M-24) */
+function FarmDot({
+  farm,
+  width,
+  onPress,
+}: {
+  farm: FarmCard;
+  width: number;
+  onPress: () => void;
+}) {
+  const fans = fansText(farm.followerCount);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={[farm.name, fans].filter(Boolean).join(", ")}
+      onPress={onPress}
+      style={{ width, alignItems: "center", gap: 6 }}
+    >
+      <Photo
+        uri={farm.photo}
+        width={width}
+        height={width}
+        radius={width / 2}
+        kind="person"
+        name={farm.name}
+        alt={farm.name}
+      />
+      <View style={{ width, alignItems: "center" }}>
+        <T variant="caption" weight="semibold" numberOfLines={1} center>
+          {farm.name}
+        </T>
+        {fans ? (
+          <T variant="caption" muted numberOfLines={1} center>
+            {fans}
+          </T>
+        ) : null}
+      </View>
+    </Pressable>
   );
 }
 
@@ -262,6 +334,7 @@ function ProductCard({
       >
         <Photo
           uri={p.photo}
+          resizeMode="contain"
           width={width}
           height={width}
           alt={p.name}

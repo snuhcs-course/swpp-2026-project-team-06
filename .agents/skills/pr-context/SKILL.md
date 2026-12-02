@@ -51,6 +51,7 @@ python3 .agents/skills/pr-context/check_table.py <본문 파일>
 ## 규칙
 - 제목의 요약은 영어로 쓴다(예: `[DEV-12] Add order cancel API`). 본문은 한국어로 써도 된다.
 - 제목·브랜치·본문에 이슈 키가 있어야 Linear와 연결된다. `Closes #<GitHub 이슈 번호>`로 GitHub 이슈도 닫는다.
+- 다른 이슈 키는 제목·본문·커밋에 쓰지 않는다(Linear가 머지 때 그 이슈도 닫는다, AGENTS.md). 후속·관련 이슈는 키 없이 제목·링크로 적는다. `Figma: 후속 — <키>` 줄만 예외(CI figma-line)이고, 머지 뒤 그 이슈 상태를 확인한다.
 - base는 기본적으로 `main`이다. 다른 작업 브랜치 위에 쌓을 때는 아래 "PR 쌓기"를 따른다.
 - 범위 밖 변경이 diff에 있으면 본문에 숨기지 말고 "범위 밖 변경"으로 밝히거나 커밋을 분리한다.
 - draft 해제(`gh pr ready`)는 `pr-review` 스킬의 AI 1차 리뷰를 마친 뒤에 한다.

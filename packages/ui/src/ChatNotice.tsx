@@ -60,16 +60,18 @@ export function ChatNotice({
           showFocus(state as { focused?: boolean }) && focusRing,
         ]}
       >
+        {/* 정보 아이콘 + 보조색 글자: 위 판매 줄(강조색, 누르면 상품)과 다른 ‘안내’로 보이게(DEV-523) */}
+        <Icon name="info" size={16} color={tokens.color.textMuted} />
         <View style={{ flex: 1, minWidth: 0 }}>
           {compact ? (
-            <T variant="caption" numberOfLines={1}>
+            <T variant="caption" muted numberOfLines={1}>
               {CHAT_NOTICE_COMPACT}
             </T>
           ) : (
-            <T variant="sub">{CHAT_NOTICE_BAND}</T>
+            <T variant="caption" muted>{CHAT_NOTICE_BAND}</T>
           )}
         </View>
-        <Icon name="chevron" size={compact ? 16 : 20} color={tokens.color.textMuted} />
+        <Icon name="chevron" size={16} color={tokens.color.textMuted} />
       </Pressable>
       <Sheet visible={open} onClose={() => setOpen(false)}>
         <ChatNoticeSheetBody side={side} onSupport={onSupport} onClose={() => setOpen(false)} />

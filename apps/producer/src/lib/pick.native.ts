@@ -18,11 +18,18 @@ const mmss = (s: number) =>
 export async function pickMedia({
   multiple = true,
   video = false,
-}: { multiple?: boolean; video?: boolean; imageWidth?: number } = {}): Promise<
-  Picked[]
-> {
+  onPermissionDenied,
+}: {
+  multiple?: boolean;
+  video?: boolean;
+  imageWidth?: number;
+  onPermissionDenied?: () => void;
+} = {}): Promise<Picked[]> {
   const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) return [];
+  if (!perm.granted) {
+    onPermissionDenied?.();
+    return [];
+  }
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: video ? ["images", "videos"] : ["images"],
     allowsMultipleSelection: multiple,

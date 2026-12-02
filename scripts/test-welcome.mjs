@@ -77,31 +77,27 @@ test("AC_01_40 the welcome screen decides 'already logged in' once at open, so a
   assert.doesNotMatch(welcome, /if \(getToken\(\)\) return <Redirect/);
 });
 
-test("AC_01_41 a plain /login opens the welcome screen with next/from; the ID form (id) and forced re-login (reason=signedout) stay", () => {
+test("AC_01_41 DEV-531 /login is the plain login page again (no redirect to the welcome screen)", () => {
   const login = read("apps/consumer/src/app/login.tsx");
-  assert.match(login, /if \(id === undefined && reason !== "signedout"\)\s*return \(\s*<Redirect\s*href=\{\{\s*pathname: "\/welcome"/);
-  const welcome = read("apps/consumer/src/app/welcome.tsx");
-  // 아이디로 로그인은 id=1로 연다(다시 환영으로 돌아오지 않게)
-  assert.match(welcome, /params: \{ next: target, id: "1"/);
+  assert.doesNotMatch(login, /pathname: "\/welcome"/);
+  // 돌아갈 주소는 앱 안 경로만(`//다른-사이트`는 막는다, DEV-527 리뷰)
+  assert.match(login, /const target = next && next\.startsWith\("\/"\) && !next\.startsWith\("\/\/"\) \? next : "\/";/);
 });
 
-test("AC_01_41 browsing from the first-open welcome replaces it with home so Back never shows the sign-in screen (DEV-528); in entry mode it closes", () => {
+test("AC_01_41 DEV-531 the welcome screen is intro only: no close/next handling; browse goes back, or pushes home so Back returns here", () => {
   const welcome = read("apps/consumer/src/app/welcome.tsx");
+  assert.doesNotMatch(welcome, /useLocalSearchParams|label="닫기"/);
   const browse = welcome.slice(welcome.indexOf("function browse()"), welcome.indexOf("return (", welcome.indexOf("function browse()")));
-  assert.match(browse, /markBrowsed\(\);\s*if \(entry\) close\(\);\s*else router\.replace\("\/"\);/);
+  assert.match(browse, /markBrowsed\(\);\s*if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.push\("\/"\);/);
 });
 
-test("AC_01_41 login and welcome only return to in-app paths (a protocol-relative //host is refused)", () => {
-  for (const f of ["apps/consumer/src/app/login.tsx", "apps/consumer/src/app/welcome.tsx"]) {
-    const src = read(f);
-    assert.match(src, /const target = next && next\.startsWith\("\/"\) && !next\.startsWith\("\/\/"\) \? next : "\/";/, f);
-  }
-});
-
-test("AC_01_41 logged-out home header has a sign-in button that opens the welcome screen with a way back (DEV-528)", () => {
+test("AC_01_41 DEV-531 mid-task login lives in the gate sheet (Kakao when on, ID/login otherwise); home '전체' and header", () => {
+  const session = read("apps/consumer/src/lib/session.tsx");
+  assert.match(session, /startKakaoLogin\(\{ config, target: g\.next, resume: r, refresh, router, stay: !!r \}\)/);
+  assert.match(session, /label=\{kakaoOn \? "아이디로 로그인" : "로그인"\}/);
   const home = read("apps/consumer/src/app/(tabs)/index.tsx");
-  assert.match(home, /ready && !user \?/);
+  assert.match(home, /requireLogin\("tab", "\/news"/);
   assert.match(home, /accessibilityLabel="로그인 또는 가입"/);
-  assert.match(home, /router\.push\(\{ pathname: "\/login", params: \{ next: "\/" \} \}\)/);
+  assert.match(home, /router\.push\("\/welcome"\)/);
 });
 

@@ -175,7 +175,7 @@ export function paragraphSegments(text: string, marks: Mark[]): Seg[] {
 /** The section paragraph: the shown text of its modules, in page order. */
 export function sectionParagraph(data: SourceCopyData | null, only: string[]): string {
   if (!data) return "";
-  return data.plan.modules.filter((m) => only.includes(m.module)).flatMap((m) => m.texts.map((t) => t.value)).join(" ").trim();
+  return data.plan.modules.filter((m) => only.includes(m.module)).flatMap((m) => m.texts.map((t) => t.value)).join("\n\n").trim();
 }
 
 /** Cards of a section sheet: everything seen so far keeps its place, so an answered card stays as one line. */

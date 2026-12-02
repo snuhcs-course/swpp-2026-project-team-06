@@ -598,6 +598,15 @@ export function seed(): DB {
         status: "APPROVED",
         intro:
           "3대째 효돈 하우스 감귤. 밭 소식은 일주일에 두 번, 당도는 잴 때마다 올려요.",
+        // DEV-534: 농가 정보 '우리 밭 이야기'(농가 상세 페이지) 미리보기용
+        detailContent: {
+          blocks: [
+            { id: "kang-story-1", type: "image", uri: P("greenhouse.jpg"), alt: "강씨네 귤밭 하우스" },
+            { id: "kang-story-2", type: "text", title: "3대째 지켜 온 효돈 하우스", body: "할아버지가 심은 나무에서 아직도 귤을 땁니다. 하우스 안은 낮 25도, 밤 10도를 넘지 않게 맞춰 천천히 익혀요." },
+            { id: "kang-story-3", type: "image", uri: P("basket.jpg"), alt: "수확한 하우스 감귤" },
+            { id: "kang-story-4", type: "text", title: "당도는 잴 때마다 올려요", body: "수확 전 매주 같은 나무 열 그루의 당도를 재서 소식방에 올립니다." },
+          ],
+        },
         mainItems: "하우스 감귤, 레드향",
         phone: "010-2222-3333",
         bankName: "제주은행",

@@ -53,8 +53,9 @@ async function position(page: Page, id: string, relative = 27) {
 }
 async function openList(page: Page) {
   await page.getByRole("button", { name: "뒤로", exact: true }).first().click();
-  await expect(page).toHaveURL(/\/chats\?view=private$/);
-  await expect(page.getByRole("tab", { name: "1:1 채팅", exact: true })).toHaveAttribute("aria-selected", "true");
+  // 채팅 탭은 1:1 목록 하나(DEV-518)
+  await expect(page).toHaveURL(/\/chats(\?view=private)?$/);
+  await expect(page.getByTestId("chat-row-farmclub")).toBeVisible();
 }
 async function openFarm(page: Page, farm: "f-halla" | "f-kang") {
   await page.getByRole("button", { name: farm === "f-halla" ? /^한라네 과수원,/ : /^강씨네 귤밭,/ }).click();
@@ -208,13 +209,10 @@ async function logoutViaTabs(page: Page) {
 async function loginViaTabs(page: Page, name: string) {
   await page.getByText("내 정보", { exact: true }).last().click();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
-  // DEV-527: 로그인 입구는 환영 화면
-  await page.getByRole("link", { name: "아이디로 로그인" }).click();
   await page.getByRole("radio").filter({ hasText: name }).click();
   await page.getByRole("button", { name: /로그인$/ }).click();
   await expect(page).toHaveURL(/\/me$/);
   await page.getByText("채팅", { exact: true }).last().click();
-  await page.getByTestId("chat-choice-private").click();
   await openFarm(page, "f-halla");
 }
 

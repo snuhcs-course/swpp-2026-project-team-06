@@ -180,8 +180,10 @@ export default function FarmRoom() {
         </T>
       ) : null}
       {/* 판매 품목은 한 줄로 접힌 채 시작한다(DEV-295, Figma 7:78 · PM 승인) */}
+      {/* 소비자 판매 줄은 연한 강조 바탕(상품으로 가는 길)이라 아래 회색 주의 띠와 구분된다(DEV-523) */}
       <RoomShelf
         key={farmId}
+        accent
         products={products.data ?? farm.data?.products ?? []}
         onProduct={(id) => router.push(`/products/${id}`)}
       />

@@ -103,7 +103,7 @@ export default function ProductSetup() {
  {field("상품명 (선택)", name, setName, "자료에서 상품명을 찾을 수도 있어요")}
  {field("원산지 (선택)", origin, setOrigin, "예: 제주 서귀포")}
  <FieldFeedback field="materials"><View style={{ gap: 12 }}><T variant="heading">가지고 있는 자료 *</T><SourceAttachments batch={batch} busy={busy} refresh={async () => { await refresh(); clearField("materials"); }} onBusy={setUploading} onDirty={() => clearField("materials")} flushRef={flush} beforeUpload={async () => { }}/>{fields.materials ? <T variant="caption" color={tokens.color.error}>{fields.materials}</T> : null}</View></FieldFeedback>
- <View style={{ gap: 12 }}><T variant="heading">현재 판매할 조건 *</T><T variant="caption">자료에 적힌 옛 가격보다 여기 입력한 현재 조건을 기준으로 사용해요. 중량 옵션·가격·받는 시기·전액 환불 날짜·총 물량은 모두 필요해요.</T>
+ <View style={{ gap: 12 }}><T variant="heading">현재 판매할 조건 *</T><T variant="caption">자료에 적힌 옛 가격보다 여기 입력한 현재 조건을 기준으로 사용해요. 중량 옵션·가격·받는 시기·최종 출하일·총 물량은 모두 필요해요.</T>
  <SalesTermsEditor value={terms} onChange={(next) => { setTerms(next); for (const k of ["options", "delivery", "prices", "shipping"]) clearField(k); }} mode="new" editable={!off} busy={off} product={product}>
  <FieldFeedback field="kg"><View style={{ gap: 6 }}><NumField label="판매할 총 물량 *" value={kg} onChange={(v) => { setKg(v); clearField("kg"); }} unit="kg" disabled={off}/>{fields.kg ? <T variant="caption" color={tokens.color.error}>{fields.kg}</T> : null}</View></FieldFeedback>
  </SalesTermsEditor>

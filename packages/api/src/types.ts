@@ -25,7 +25,10 @@ export type ConflictReason =
   | "WITHDRAW_BLOCKED"
   | "STAGE_CHANGED"
   | "SOLD_OUT"
+  /** 한 주문 상한(10박스, DEV-542)을 넘음(details.maxQuantity) */
   | "QUANTITY_LIMIT"
+  /** 요청보다 남은 박스가 적음. 1박스 이상 남았을 때만(details.remainingQuantity, DEV-542). 0이면 SOLD_OUT·TOTAL_LIMIT_REACHED */
+  | "NOT_ENOUGH_LEFT"
   | "INVALID_TRANSITION"
   | "REVIEW_NOT_AVAILABLE"
   /** DEV-364: 쪽지는 ★ 우리 팬 주문에만 */
@@ -93,6 +96,10 @@ export type ErrorBody = {
     /** 지금 예약 기간이 없으면 null */
     current?: CurrentStageSnapshot | null;
     nextStageStartsAt?: string | null;
+    /** NOT_ENOUGH_LEFT·SOLD_OUT·TOTAL_LIMIT_REACHED: 지금 그 옵션으로 살 수 있는 박스 수(DEV-542) */
+    remainingQuantity?: number;
+    /** QUANTITY_LIMIT: 한 주문 상한 */
+    maxQuantity?: number;
     [k: string]: unknown;
   };
 };
@@ -820,6 +827,8 @@ export type ProducerOrder = Recipient & {
   carrier: Carrier | null;
   trackingNumber: string | null;
   createdAt: ISODate;
+  /** 출하 시각(DEV-551 AC-17-14, 출하 탭 정렬). 출하 전·출하 실행 취소 뒤 null. 옛 서버는 없음 */
+  shippedAt?: ISODate | null;
   totalAmount: number;
   depositDueAt: ISODate | null;
   depositReportedAt: ISODate | null;
@@ -859,6 +868,8 @@ export type ChatSummary = {
   lastSenderType: SenderType;
   lastAt: ISODate;
   unreadCount: number;
+  /** 그 방의 응답 주체(DEV-538). 대화 조회 farmReply.mode와 같은 규칙: 방 AUTO + 농가 AI ON일 때만 AI(AC-13-9). farmclub 문의 행은 FARM */
+  farmReplyMode: "AI" | "FARM";
   /** farmclub 문의 대화방(DEV-150). farmId는 SUPPORT_ID, 대화는 messaging.supportMessages로 연다 */
   isSupport?: boolean;
 };

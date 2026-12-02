@@ -27,7 +27,9 @@ test("AC-15-12 replying from an older post card files the private reply under th
   await card(page, N2).getByRole("button", { name: "농가에 답장", exact: true }).click();
   // 입력칸 위에 고른 소식이 보이고 비공개임을 알린다
   const chosen = page.getByTestId("room-reply-post");
-  await expect(chosen).toContainText("소식에 답장 · 농가만 봐요");
+  await expect(chosen).toContainText("소식에 답장");
+  // 누가 보는지는 입력칸 위 한 줄(DEV-518)
+  await expect(page.getByTestId("composer-audience")).toHaveText("농가 운영자만 봐요");
   await expect(chosen).toContainText(N2.slice(0, 10));
   const box = page.getByRole("textbox", { name: "농가에 답장", exact: true });
   await expect(box).toBeFocused();
@@ -70,7 +72,7 @@ test("AC-15-13 a consumer attaches a private photo to a reply and the farm sees 
   await expect(page.getByRole("button", { name: "첨부 사진 1 삭제", exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "농가에 답장", exact: true }).fill(reply);
   await page.getByRole("button", { name: "전송", exact: true }).click();
-  // 내 답장 말풍선에 사진이 붙고 ‘농가만 봐요’가 함께 보인다. 눌러 크게 본다
+  // 내 답장 말풍선에 사진이 붙는다. 눌러 크게 본다
   const mine = page.getByText(reply, { exact: true });
   await expect(mine).toBeVisible();
   await expect(page.getByRole("button", { name: "사진", exact: true })).toBeVisible();

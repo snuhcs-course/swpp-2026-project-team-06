@@ -34,7 +34,7 @@ export default function SupportChat() {
         subtitle="고객센터"
         avatar={<SupportAvatar size={40} />}
         onBack={() =>
-          goBackOr(router, "/chats?view=private")
+          goBackOr(router, "/chats")
         }
       />
       <View

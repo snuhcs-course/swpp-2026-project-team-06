@@ -246,7 +246,7 @@ function ModuleBody({
             )),
           )
         : module.photos.map((photo, i) => (
-            <SourcePhoto key={i} uri={mediaUrl(photo.uri)} alt={photo.alt} />
+            <SourcePhoto viewable key={i} uri={mediaUrl(photo.uri)} alt={photo.alt} />
           ))}
       {module.illustrationId && illustrations[module.illustrationId] ? (
         <Illustration id={module.illustrationId} inset={inset} />
@@ -292,7 +292,10 @@ export function ModuleStory({
   const showSummary = !introHidden || editing?.revealedModuleId === "summary";
   const introAccessory = !editing && sectionAccessory ? sectionAccessory("intro", ["hero", "summary"], "상품 소개") : null;
   const heroBody = hero && showHero ? <>
-    {editing ? editing.photos(hero, hero.photos.map((photo, i) => <SourcePhoto key={i} uri={mediaUrl(photo.uri)} alt={photo.alt} />)) : hero.photos.map((photo, i) => <SourcePhoto key={i} uri={mediaUrl(photo.uri)} alt={photo.alt} />)}
+    <View style={{ paddingHorizontal: tokens.space.gutter }}>
+      {editing ? editing.photos(hero, hero.photos.map((photo, i) => <SourcePhoto key={i} uri={mediaUrl(photo.uri)} alt={photo.alt} />))
+        : hero.photos.map((photo, i) => <SourcePhoto viewable key={i} uri={mediaUrl(photo.uri)} alt={photo.alt} />)}
+    </View>
     <View style={{ paddingHorizontal: tokens.space.gutter, paddingTop: 24, gap: 16 }}>
       {hero.texts.map((text, i) => {
         if (!editing && !text.value.trim()) return null;

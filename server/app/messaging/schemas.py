@@ -277,6 +277,9 @@ class ChatSummary(CamelModel):
     last_sender_type: SenderType
     last_at: datetime | None
     unread_count: int
+    # 그 방의 응답 주체(DEV-538). 대화 조회 farmReply.mode와 같은 규칙(AC-13-9):
+    # 방 AUTO + 농가 AI ON일 때만 AI. farmclub 문의 행은 AI가 답하지 않아 FARM
+    farm_reply_mode: Literal["AI", "FARM"] = "FARM"
     # farmclub 문의 대화방(DEV-150). farm_id는 u-farmclub(SUPPORT_USER_ID),
     # 대화는 /api/messaging/support로 연다
     is_support: bool = False

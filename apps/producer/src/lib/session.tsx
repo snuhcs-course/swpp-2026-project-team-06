@@ -25,6 +25,7 @@ import {
 } from "react";
 
 import { PUBLIC_PATHS, homeFor } from "./gate";
+import { dismissToast, withToastId, type Identified } from "./toastIdentity";
 
 configureApi({ namespace: "producer" });
 
@@ -50,12 +51,13 @@ type Session = {
   hideToast: () => void;
 };
 
-type ToastState = {
+/** 알림마다 새 id(DEV-257): Toast 타이머는 자기 알림만 닫는다 */
+type ToastState = Identified<{
   message: string;
   tone: "success" | "error";
   onRetry?: () => void;
   action?: { label: string; onPress: () => void };
-} | null;
+}> | null;
 
 /** 연결 문제(네트워크 끊김·서버 오류)인지. 검증·409 같은 오류는 화면 안에서 보여 준다 */
 export const isConnectionError = (e: unknown) =>
@@ -73,12 +75,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback<Session["toast"]>(
     (message, opts) =>
-      setToastState({
-        message,
-        tone: opts?.tone ?? "success",
-        onRetry: opts?.onRetry,
-        action: opts?.action,
-      }),
+      setToastState(
+        withToastId({
+          message,
+          tone: opts?.tone ?? "success",
+          onRetry: opts?.onRetry,
+          action: opts?.action,
+        }),
+      ),
     [],
   );
   const failToast = useCallback<Session["failToast"]>(
@@ -90,6 +94,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [toast],
   );
   const hideToast = useCallback(() => setToastState(null), []);
+  // Toast의 타이머·버튼이 부르는 닫기는 만들 때의 알림 id만 닫는다(DEV-257). 이미 줄 선 예전 콜백이
+  // 새 알림을 지우지 않는다. id마다 새 함수라 같은 문구를 다시 띄워도 타이머가 처음부터 돌고,
+  // 같은 알림 동안은 같은 함수라 관계없는 렌더가 타이머를 다시 시작하지 않는다.
+  const toastId = toastState?.id;
+  const hideThisToast = useMemo(
+    () => () => setToastState((current) => dismissToast(current, toastId)),
+    [toastId],
+  );
 
   const refresh = useCallback(async () => {
     const token = getToken();
@@ -160,7 +172,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         tone={toastState?.tone}
         onRetry={toastState?.onRetry}
         action={toastState?.action}
-        onHide={hideToast}
+        onHide={hideThisToast}
       />
     </Ctx.Provider>
   );

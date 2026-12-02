@@ -11,8 +11,9 @@ import {
   type User,
 } from "@farmclub/api";
 import { useAnalytics } from "@farmclub/analytics";
-import { Button, Sheet, T, useSheetLeave, type ChatViewScope } from "@farmclub/ui";
+import { Button, Sheet, T, tokens, useAsync, useSheetLeave, withTimeout, type ChatViewScope } from "@farmclub/ui";
 import { useFocusEffect, usePathname, useRouter } from "expo-router";
+import { Pressable } from "react-native";
 import {
   createContext,
   useCallback,
@@ -25,6 +26,7 @@ import {
 } from "react";
 import { chatViewState } from "./chatViewState";
 import { GateSummary } from "./GateSummary";
+import { startKakaoLogin } from "./kakaoStart";
 import { ChatSessionController } from "./chatSession";
 import { TabsKey } from "./tabsKey";
 import { clearBrowsed, needsWelcome } from "./welcome";
@@ -254,6 +256,47 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const clearResume = useCallback(() => setResume(null), []);
 
+  // DEV-531: 관문 시트 안에서 바로 로그인한다(환영 화면은 소개만). 카카오가 켜졌으면 ‘카카오로 시작하기’가 주 버튼,
+  // 아이디는 그 아래. 꺼졌거나 설정을 못 읽으면(개발·테스트) ‘로그인’ 한 버튼이 로그인 화면을 연다
+  const kakao = useAsync(() => withTimeout(auth.kakaoConfig()), []);
+  const kakaoOn = !!kakao.data?.enabled;
+  const gateKakao = () => {
+    const g = gate;
+    const config = kakao.data;
+    if (!g || !config?.enabled) return setGate(null);
+    const r = g.action === "tab" ? null : g;
+    gateLeave.leave(
+      () => setGate(null),
+      () => {
+        setResume(r);
+        // 관문에서 고른 행동은 보던 화면이 잇는다(stay). 탭이면 그 탭으로
+        startKakaoLogin({ config, target: g.next, resume: r, refresh, router, stay: !!r })
+          .then((started) => {
+            if (started === "unsupported")
+              router.push({ pathname: "/login", params: { next: g.next, from: g.action, id: "1" } });
+          })
+          .catch(() =>
+            router.push({ pathname: "/login", params: { next: g.next, from: g.action, id: "1" } }),
+          );
+      },
+    );
+  };
+  const gateIdLogin = () => {
+    const g = gate;
+    if (!g) return setGate(null);
+    gateLeave.leave(
+      () => setGate(null),
+      () => {
+        setResume(g.action === "tab" ? null : g);
+        router.push({
+          pathname: "/login",
+          // 카카오가 켜졌으면 아이디 칸을 펼친 채로(이 버튼이 ‘아이디로 로그인’이다)
+          params: { next: g.next, from: g.action, ...(kakaoOn ? { id: "1" } : {}) },
+        });
+      },
+    );
+  };
+
   const logout = useCallback(
     (before?: () => void) => {
       hadUser.current = false;
@@ -329,23 +372,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           />
         ) : null}
         <T variant="body">{gateBody(shownGate?.action ?? "tab")}</T>
+        {kakaoOn ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="카카오로 시작하기"
+            onPress={gateKakao}
+            style={({ pressed }) => ({
+              marginTop: 8,
+              minHeight: tokens.height.button,
+              borderRadius: 12,
+              backgroundColor: pressed ? "#F2D900" : "#FEE500",
+              alignItems: "center",
+              justifyContent: "center",
+            })}
+          >
+            <T variant="body" weight="semibold" color="#191919">
+              카카오로 시작하기
+            </T>
+          </Pressable>
+        ) : null}
         <Button
-          label="로그인"
-          onPress={() => {
-            const g = gate;
-            if (!g) return setGate(null);
-            gateLeave.leave(
-              () => setGate(null),
-              () => {
-                setResume(g.action === "tab" ? null : g);
-                router.push({
-                  pathname: "/login",
-                  params: { next: g.next, from: g.action },
-                });
-              },
-            );
-          }}
-          style={{ marginTop: 8 }}
+          label={kakaoOn ? "아이디로 로그인" : "로그인"}
+          variant={kakaoOn ? "outline" : undefined}
+          onPress={gateIdLogin}
+          style={kakaoOn ? undefined : { marginTop: 8 }}
         />
         <Button
           label="나중에"

@@ -1,24 +1,30 @@
 // 환영 화면(DEV-525, 시안 B 승인 12/01) — 로그인하지 않은 첫 방문자와 로그아웃 직후. 탭 밖 화면이라 하단 탭이 없다.
 // 디자인: docs/design/proposals/dev-525-welcome-screen.html. 농가·상품 링크는 이 화면을 거치지 않는다(홈 /에서만 보냄)
-// DEV-527: 로그인·가입 입구이기도 하다. `/login`이 `next`·`from`을 들고 여기로 보낸다(진입 모드: 닫기, 이어 갈 일 한 줄, 로그인하면 next로)
+// DEV-531: 소개만 한다(처음 열 때·로그아웃 뒤·홈 머리 ‘로그인’). 쓰는 중 로그인 요청은 관문 시트, 아이디는 로그인 화면
 import { auth, getToken } from "@farmclub/api";
-import { BrandLogo, IconButton, Screen, T, safe, tokens, useAsync, withTimeout } from "@farmclub/ui";
+import { BrandLogo, Screen, T, safe, tokens, useAsync, withTimeout } from "@farmclub/ui";
 import { LinearGradient } from "expo-linear-gradient";
-import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { startKakaoLogin } from "../lib/kakaoStart";
 import { useSession } from "../lib/session";
 import { markBrowsed } from "../lib/welcome";
+import { PhotoBackdrop, Rise, useReduceMotion } from "../lib/welcomeMotion";
 
 const ORANGE = tokens.color.accent;
 const CREAM = "#FFF4E8"; // 앱 아이콘 바탕(브랜드 README DEV-358). 주황 위 로고·카드 바탕
 const CARD_TEXT = "#5A2A0A";
 const WHITE_SOFT = "rgba(255,255,255,0.92)";
 
-const PHOTO = require("../../assets/welcome/farmer.webp");
+// DEV-529: 사람(농부) → 귤 → 과수원 순서로 천천히 바뀐다
+const PHOTOS = [
+  require("../../assets/welcome/farmer.webp"),
+  require("../../assets/welcome/harvest-hand.webp"),
+  require("../../assets/welcome/orchard-crate.webp"),
+];
 const CARDS = [
   { icon: require("../../assets/welcome/farm.webp"), label: "농부님의\n팬이 되고" },
   { icon: require("../../assets/welcome/updates.webp"), label: "수확 소식을\n함께 기다리고" },
@@ -27,21 +33,15 @@ const CARDS = [
 
 export default function Welcome() {
   const router = useRouter();
-  const { next, from } = useLocalSearchParams<{ next?: string; from?: string }>();
-  // 진입 모드: 로그인이 필요한 곳에서 왔다(`/login` → 여기). 첫 화면 모드는 next가 없다
-  const entry = !!next;
-  // 앱 안 경로만(`//다른-사이트`는 막는다)
-  const target = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
-  const { refresh, resume: pending, clearResume } = useSession();
-  // 이어서 할 행동은 관문 시트에서 온 진입(from)만 쓴다(로그인 화면과 같은 규칙, DEV-222 결정 25)
-  const resume = from ? pending : null;
-  useEffect(() => {
-    if (!from) clearResume();
-  }, [from, clearResume]);
+  // 로그인하면 홈으로. 하던 일을 잇는 로그인은 관문 시트가 맡는다(DEV-531)
+  const target = "/";
+  const { refresh } = useSession();
   const { height } = useWindowDimensions();
   const kakao = useAsync(() => withTimeout(auth.kakaoConfig()), []);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  // 움직임(DEV-529). ‘동작 줄이기’가 켜져 있으면 멈춘 채 다 보인다
+  const reduce = useReduceMotion();
 
   // 로그인한 채 열면 홈으로. 연 순간에 한 번만 본다: 이 화면에서 카카오로 로그인하면 토큰이 먼저 생기는데,
   // 그때 다시 그리며 홈으로 보내면 로그인 흐름의 이동(처음 가입이면 온보딩)과 겹친다
@@ -68,7 +68,7 @@ export default function Welcome() {
     setFailed(null);
     setBusy(true);
     try {
-      const started = await startKakaoLogin({ config, target, resume, refresh, router });
+      const started = await startKakaoLogin({ config, target, resume: null, refresh, router });
       if (started === "unsupported")
         setFailed("이 브라우저에서는 카카오 로그인을 쓸 수 없어요. 아이디로 로그인해 주세요.");
     } catch {
@@ -83,23 +83,16 @@ export default function Welcome() {
   function openIdLogin() {
     router.replace({
       pathname: "/login",
-      params: { next: target, id: "1", ...(from ? { from } : {}) },
+      params: { next: target, id: "1" },
     });
   }
 
-  // 진입 모드 닫기: 원래 화면으로, 행동은 실행하지 않는다
-  function close() {
-    clearResume();
-    if (router.canGoBack()) router.back();
-    else router.replace("/");
-  }
-
-  // 첫 화면 모드: 환영을 홈으로 바꿔 끼운다(replace). 뒤로로 로그인(환영) 화면이 다시 나오지 않게(DEV-528, PM 12/01).
-  // 진입 모드에서는 닫기와 같다
+  // ‘먼저 둘러볼게요’: 홈 머리 ‘로그인’으로 열었으면(아래에 홈이 있음) 돌아가고, 처음 열 때·로그아웃 뒤면
+  // 홈을 위에 쌓는다 — 홈에서 뒤로를 누르면 이 소개 화면으로 돌아오고, 여기서 뒤로는 나간다(PM 12/02, DEV-531)
   function browse() {
     markBrowsed();
-    if (entry) close();
-    else router.replace("/");
+    if (router.canGoBack()) router.back();
+    else router.push("/");
   }
 
   return (
@@ -110,14 +103,7 @@ export default function Welcome() {
         bounces={false}
         contentContainerStyle={{ flexGrow: 1, paddingBottom: safe("bottom", 24) }}
       >
-        <Image
-          source={PHOTO}
-          resizeMode="cover"
-          accessible={false}
-          aria-hidden
-          // 웹 Image는 width가 없으면 원본 폭(369)으로 그려 넓은 화면 오른쪽이 빈다. 폭을 꼭 준다
-          style={{ position: "absolute", top: 0, left: 0, width: "100%", height: photoHeight }}
-        />
+        <PhotoBackdrop photos={PHOTOS} height={photoHeight} reduce={reduce} />
         <LinearGradient
           pointerEvents="none"
           colors={["rgba(201,79,12,0)", "rgba(201,79,12,0.55)", ORANGE]}
@@ -134,7 +120,9 @@ export default function Welcome() {
             alignItems: "flex-start",
           }}
         >
-          <View
+          <Rise
+            delay={0}
+            reduce={reduce}
             style={{
               alignSelf: "flex-start",
               backgroundColor: CREAM,
@@ -145,39 +133,44 @@ export default function Welcome() {
             }}
           >
             <BrandLogo variant="full" width={92} />
-          </View>
-          {entry ? <IconButton icon="close" label="닫기" onPhoto onPress={close} /> : null}
+          </Rise>
         </View>
 
         {/* 사진이 보이는 빈 자리. 작은 화면에서는 줄어든다 */}
         <View style={{ flexGrow: 1, minHeight: 96 }} />
 
         <View style={{ paddingHorizontal: 24, gap: 10, paddingBottom: 20 }}>
-          <T
-            variant="title"
-            accessibilityRole="header"
-            color="#FFFFFF"
-            style={{
-              fontSize: 32,
-              lineHeight: 40,
-              letterSpacing: -0.8,
-              fontWeight: tokens.fontWeight.bold,
-              textShadowColor: "rgba(80,25,0,0.35)",
-              textShadowOffset: { width: 0, height: 2 },
-              textShadowRadius: 12,
-            }}
-          >
-            {"누가 키웠는지 아는\n제주 감귤"}
-          </T>
-          <T variant="body" color={WHITE_SOFT}>
-            {"좋아하는 농부의 팬이 되어,\n수확 전에 미리 예약하고 제철에 받아요"}
-          </T>
+          <Rise delay={140} reduce={reduce}>
+            <T
+              variant="title"
+              accessibilityRole="header"
+              color="#FFFFFF"
+              style={{
+                fontSize: 32,
+                lineHeight: 40,
+                letterSpacing: -0.8,
+                fontWeight: tokens.fontWeight.bold,
+                textShadowColor: "rgba(80,25,0,0.35)",
+                textShadowOffset: { width: 0, height: 2 },
+                textShadowRadius: 12,
+              }}
+            >
+              {"누가 키웠는지 아는\n제주 감귤"}
+            </T>
+          </Rise>
+          <Rise delay={280} reduce={reduce}>
+            <T variant="body" color={WHITE_SOFT}>
+              {"좋아하는 농부의 팬이 되어,\n수확 전에 미리 예약하고 제철에 받아요"}
+            </T>
+          </Rise>
         </View>
 
         <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 20, paddingBottom: 18 }}>
-          {CARDS.map((c) => (
-            <View
+          {CARDS.map((c, i) => (
+            <Rise
               key={c.label}
+              delay={420 + i * 110}
+              reduce={reduce}
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -198,16 +191,11 @@ export default function Welcome() {
               <T variant="sub" weight="bold" color={CARD_TEXT} center>
                 {c.label}
               </T>
-            </View>
+            </Rise>
           ))}
         </View>
 
-        <View style={{ paddingHorizontal: 20, gap: 10 }}>
-          {entry ? (
-            <T variant="body" weight="semibold" color="#FFFFFF" center>
-              {from === "reserve" ? "로그인하고 예약을 이어 가요" : "로그인하면 보던 화면으로 돌아와요"}
-            </T>
-          ) : null}
+        <Rise delay={780} reduce={reduce} style={{ paddingHorizontal: 20, gap: 10 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="카카오로 시작하기"
@@ -220,6 +208,7 @@ export default function Welcome() {
               alignItems: "center",
               justifyContent: "center",
               opacity: busy ? 0.6 : 1,
+              transform: [{ scale: pressed ? 0.97 : 1 }],
             })}
           >
             <T variant="body" weight="semibold" color="#191919">
@@ -238,6 +227,7 @@ export default function Welcome() {
               backgroundColor: pressed ? "rgba(255,255,255,0.12)" : "transparent",
               alignItems: "center",
               justifyContent: "center",
+              transform: [{ scale: pressed ? 0.97 : 1 }],
             })}
           >
             <T variant="body" weight="semibold" color="#FFFFFF">
@@ -263,7 +253,7 @@ export default function Welcome() {
               {" · 약관 동의는 처음 가입할 때 한 번만 받아요"}
             </T>
           </View>
-        </View>
+        </Rise>
       </ScrollView>
     </Screen>
   );

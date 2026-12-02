@@ -1,4 +1,6 @@
 // DEV-353: stock conflicts show a modal whose dismissal returns to this product.
+// DEV-542: only when no box is left. With boxes left (2 of the 3 asked) the checkout shows
+// '지금 2박스만 남았어요' + '2박스로 바꾸기' instead, without a modal (AC-08-12).
 import { mkdirSync } from "node:fs";
 import { expect, test, type APIRequestContext, type Page } from "./fixtures";
 import { apiLogin, apiUrl, consumerUrl, loginConsumer } from "./helpers";
@@ -89,7 +91,10 @@ const scenarios = [
 
 for (const reason of ["TOTAL_LIMIT_REACHED", "SOLD_OUT"] as const) {
   for (const scenario of scenarios) {
-    test(`DEV-353 ${reason}: ${scenario.remaining} remaining, ${scenario.direct ? "direct entry" : "stock changes while reviewing"}, ${scenario.dismiss} exits to the product without an order`, async ({ page, request }) => {
+    const title = scenario.remaining > 0
+      ? `DEV-542 AC-08-12 ${reason}: ${scenario.remaining} remaining, ${scenario.direct ? "direct entry" : "stock changes while reviewing"}, offers switching to the boxes left without an order`
+      : `DEV-353 ${reason}: ${scenario.remaining} remaining, ${scenario.direct ? "direct entry" : "stock changes while reviewing"}, ${scenario.dismiss} exits to the product without an order`;
+    test(title, async ({ page, request }) => {
       test.setTimeout(120_000);
       const fixture = await stockFixture(request);
       const consumerToken = await apiLogin(request, "u-minji", "consumer");
@@ -115,7 +120,20 @@ for (const reason of ["TOTAL_LIMIT_REACHED", "SOLD_OUT"] as const) {
           await checkout.getByRole("button", { name: /^[\d,]+원 예약하기$/ }).click();
           const response = await rejected;
           expect(response.status()).toBe(409);
-          expect((await response.json()).details.reason).toBe(reason);
+          const details = (await response.json()).details;
+          expect(details.reason).toBe(scenario.remaining > 0 ? "NOT_ENOUGH_LEFT" : reason);
+          expect(details.remainingQuantity).toBe(scenario.remaining);
+        }
+        if (scenario.remaining > 0) {
+          await expect(checkout.getByText(`지금 ${scenario.remaining}박스만 남았어요`, { exact: true })).toBeVisible();
+          await expect(checkout.getByRole("dialog").or(checkout.getByRole("alertdialog"))).toHaveCount(0);
+          await expect(checkout.getByText("품절", { exact: true })).toHaveCount(0);
+          await checkout.getByRole("button", { name: `${scenario.remaining}박스로 바꾸기`, exact: true }).click();
+          await expect(checkout.getByText(new RegExp(`× ${scenario.remaining}$`)).first()).toBeVisible();
+          await expect(checkout.getByText(`지금 ${scenario.remaining}박스만 남았어요`, { exact: true })).toHaveCount(0);
+          expect(await orderIds(request, consumerToken)).toEqual(before);
+          expect(creates).toBe(scenario.direct ? 0 : 1);
+          return;
         }
         const modal = checkout.getByRole("dialog").or(checkout.getByRole("alertdialog"));
         await expect(modal).toBeVisible();

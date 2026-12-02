@@ -1,10 +1,20 @@
 # apps/consumer spec
 
+## DEV-531 환영은 소개, 로그인 요청은 시트
+- FEAT-01 AC-01-41(DEV-527을 대신함). `login.tsx`의 `/welcome` Redirect를 없앴다: `/login`은 다시 일반 로그인 화면. `welcome.tsx`의 진입 모드(next·from·닫기·이어 갈 일 줄·resume)를 없앴다 — 목적지는 늘 홈.
+- 관문 시트(`lib/session.tsx`)가 카카오 설정을 한 번 읽어(`useAsync(withTimeout(auth.kakaoConfig()))`) 켜졌으면 ‘카카오로 시작하기’(노랑)·‘아이디로 로그인’(outline, `/login?…&id=1`), 꺼졌거나 못 읽으면 ‘로그인’ 한 버튼(`/login?next&from`). 시트 카카오는 `startKakaoLogin(..., stay: !!resume)` — Mock은 로그인 뒤 화면을 옮기지 않고 보던 화면이 resume으로 잇는다(상품 상세 `resume.next === here`), 실서버는 `/auth/kakao` 복귀가 next·resume을 되살린다.
+- 홈 머리 ‘로그인’은 `/welcome`을 push(소개). 환영의 ‘먼저 둘러볼게요’는 `canGoBack ? back : push("/")` — 첫 화면에서는 홈을 쌓아 홈에서 뒤로 = 소개(PM 12/02, DEV-528의 replace를 바꿈). 홈 ‘농가 소식’ 전체는 `requireLogin("tab", "/news", …)`(DEV-518).
+- e2e: CI는 카카오가 꺼져 있어 시트에 ‘로그인’ 한 버튼 → 테스트 계정이 보이는 로그인 화면. DEV-527에서 더한 ‘아이디로 로그인’ 한 번 더 누르기를 뺐다.
+
+## DEV-529 환영 화면 움직임
+- `lib/welcomeMotion.tsx`: `useReduceMotion`(AccessibilityInfo), `Rise`(지연별 떠오르기, Animated.timing), `PhotoBackdrop`(사진 교차 + 고정 틀 안 사진만 확대). 웹은 네이티브 드라이버 없이. 값은 screens.md SCR-00 ‘움직임’. 카드 떠 있기는 PM이 빼라고 함.
+- 사진 `assets/welcome/harvest-hand.webp`·`orchard-crate.webp`는 `public/photos`(780px)에서 세로로 자른 사본. 300px 사진(`tangerine-box`·`tangerine-sky`)은 흐려서 쓰지 않음.
+
 ## DEV-528 뒤로로 로그인 화면이 나오지 않게
 - PM 12/01: 뒤로로는 환영(로그인 버튼 화면)이 다시 나오지 않는다. 첫 화면 ‘먼저 둘러볼게요’는 `router.replace("/")`(DEV-527의 push를 되돌림). 진입 모드는 지금처럼 닫기(back).
 - 홈 머리: `ready && !user`일 때 검색 왼쪽에 ‘로그인’ 글 버튼(접근성 이름 ‘로그인 또는 가입’ — 관문 시트의 ‘로그인’ 버튼과 이름이 겹치지 않게). `/login?next=/` push → 환영 진입 모드 → 닫으면 홈.
 
-## DEV-527 환영 화면 = 로그인 입구
+## DEV-527 환영 화면 = 로그인 입구 (DEV-531에서 대신함 — 아래는 기록)
 - FEAT-01 AC-01-41. 입구 판단은 `app/login.tsx`의 기본 내보내기 한 곳: `id`·`reason=signedout`가 없으면 `next`·`from`을 들고 `/welcome`으로 Redirect, 있으면 아이디·비밀번호 화면(LoginForm). 로그인을 부르는 13곳(세션 관문 시트, 탭, 내 정보, 주문서, 채팅방, 오류 화면, 카카오 복귀 오류, 계정 삭제 안내 등)은 그대로 `/login`을 연다.
 - `app/welcome.tsx` 진입 모드 = `next` 있음: 닫기·이어 갈 일 한 줄, 로그인 목적지 `next`, 관문 행동(resume)은 `from`이 있을 때만(로그인 화면과 같은 규칙). ‘아이디로 로그인’·카카오 꺼짐은 이 화면을 `/login?id=1`로 replace(로그인 뒤 뒤로가 환영에 걸리지 않게).
 - (DEV-528에서 바뀜) 첫 화면 모드의 ‘먼저 둘러볼게요’는 replace. 환영이 다시 포커스를 받을 때 토큰이 있으면 목적지로 replace(연 순간 판단은 DEV-525 그대로라 이 화면에서 시작한 카카오 로그인과 겹치지 않음).
@@ -35,6 +45,9 @@
 - FEAT-01 AC-01-34: release 실서버는 시드 계정을 요청·표시하지 않는다. 개발 빌드 또는 명시적 앱 Mock만 목록을 쓴다. 개발 실서버는 카카오 비활성·오류 시, 앱 Mock은 카카오와 함께 보인다.
 - 평가 query/storage/buildflag 로직을 제거한다. 저장된 표시를 읽거나 새로 저장하지 않는다. 카카오·아이디 인증과 기존 세션/복귀는 유지한다.
 
+## DEV-532 홈 농가 둘러보기
+홈 `(tabs)/index.tsx`의 ‘농가 둘러보기’는 `farms.home()`의 `farms`를 그대로 쓴다(서버 변경 없음, 추가 요청 없음). 칸은 FarmDot: 폭은 상품 2열 그리드처럼 화면 폭에서 계산해 4칸이 꽉 차고(사이 12) 사진은 칸 폭만 한 원, `Photo kind="person"`(사진 없으면 농가명 첫 글자), 팬 줄은 `fansText`(0명이면 없음, M-24). 칸은 `/farms/:id/info`를 push하고(소식방 직접 진입 규칙의 예외), ‘전체’는 `/farms`. `farms`가 비거나 홈 조회가 실패하면 섹션째 그리지 않는다(오류 안내는 위 소식 자리 하나). FEAT-06 AC-06-12.
+
 ## DEV-348 가격 계단·알아 둘 세 줄·팬 호칭
 홈 카드 가격·취소선은 main 그대로(`productPrices`의 `referencePrice`), 상품 상세도 `referencePrice`를 넘겨 옵션 줄에 ‘지금 예약가 ~~비교 가격~~’(11/17 PM 결정으로 취소선 유지). 카드 메타는 ‘이 가격 D-n’ 한 줄 + ‘n명 예약’ 한 줄, 개념 상자는 추천 상품이 있을 때만. 상품 상세 판매자 줄의 ‘팬 n명’은 상품 응답에 없어 `farms.get(farmId)`를 한 번 더 읽고, 실패하면 수만 뺀다. 소식방 머리도 ‘팬 N명’(버튼·공개 범위 이름 ‘팔로워 전용’은 그대로). FEAT-06 AC-06-9, FEAT-07 AC-07-9·10.
 
@@ -61,7 +74,7 @@ chatViewState singleton은 메모리 geometry/ID만 가진다. consumer/user/ses
 
 ## 구조
 - `src/app/` — Expo Router 라우트. 파일 하나가 화면 하나다.
-- 하단 탭 4개(ia.md 4장): 발견(SCR-01) · 내 주문(SCR-13) · 채팅(SCR-15·18) · 내 정보(SCR-17). `src/app/(tabs)/_layout.tsx`. 주문 내역·상세·완료는 내 주문 탭 안.
+- 하단 탭 4개(ia.md 4장): 발견(SCR-01) · 내 주문(SCR-13) · 채팅(SCR-15) · 내 정보(SCR-17). `src/app/(tabs)/_layout.tsx`. 소식 목록 `/news`·소식방 `/news/:farmId`는 발견 탭을 강조한다(DEV-518). 주문 내역·상세·완료는 내 주문 탭 안.
 - 탭 밖 화면은 루트 Stack에 둔다: 로그인, 주문서, 결제. 상품 상세는 발견 탭 Stack 안에 둔다.
 - 현재 경로는 PR #39의 `docs/spec/navigation-1.3.md`를 따른다.
 
@@ -79,10 +92,11 @@ chatViewState singleton은 메모리 geometry/ID만 가진다. consumer/user/ses
 | SCR-12 | 주문 완료 | `/orders/:orderId/done` | `src/app/(tabs)/orders/[orderId]/done.tsx` | FEAT-09 |
 | SCR-13 | 주문 내역 | `/orders` | `src/app/(tabs)/orders/index.tsx` | FEAT-10 |
 | SCR-14 | 주문 상세 | `/orders/:orderId` | `src/app/(tabs)/orders/[orderId]/index.tsx` | FEAT-10, 11 |
-| SCR-15 | 채팅 목록 | `/chats` | `src/app/(tabs)/chats/index.tsx` | FEAT-12 |
+| SCR-15 | 채팅 목록 | `/chats` | `src/app/(tabs)/chats/index.tsx`, 상품 문의 시트 `src/lib/InquiryStartSheet.tsx` | FEAT-12 |
 | SCR-16 | 농가 채팅 | `/chats/:farmId` | `src/app/(tabs)/chats/[farmId].tsx` | FEAT-12, 13 |
 | SCR-17 | 내 정보 | `/me` | `src/app/(tabs)/me/index.tsx` | FEAT-01, 06, 08, 10 |
 | SCR-17 하위 | 배송지 관리 | `/me/addresses` | `src/app/(tabs)/me/addresses/index.tsx` | FEAT-08 |
+| SCR-18 | 소식 목록 | `/news` | `src/app/(tabs)/news/index.tsx` | FEAT-12, 15 |
 | SCR-18 | 소식방 | `/news/:farmId` | `src/app/(tabs)/news/[farmId].tsx` | FEAT-12, 15 |
 
 ## 계약
@@ -122,7 +136,7 @@ PR #38의 contracts-1.2.md와 디자인 README를 따른다. 판매 설정/날�
 
 ## DEV-3 화면 구조 1.3 (변경 이력)
 
-이전 탭/로컬 이식 기록은 변경 이력이다. PR #39의 navigation-1.3.md를 따른다. 소비자 발견/내 주문/채팅/내 정보, 생산자 현황/상품/채팅/환경설정. 주문은 `/orders`, 채팅 목록은 소식방/1:1 선택을 유지하며 활성 화면만 갱신한다. 앱 공통 메신저 행/헤더는 API를 직접 호출하지 않는다. 전체 cursor 수집은 취소·실패·반복 cursor를 처리한다. 새 API/DB 계약은 없다.
+이전 탭/로컬 이식 기록은 변경 이력이다. PR #39의 navigation-1.3.md를 따른다. 소비자 발견/내 주문/채팅/내 정보, 생산자 현황/상품/채팅/환경설정. 주문은 `/orders`, 채팅 목록은 1:1만이고(DEV-518, 옛 `?view=news`는 `/news`로) 활성 화면만 갱신한다. 앱 공통 메신저 행/헤더는 API를 직접 호출하지 않는다. 전체 cursor 수집은 취소·실패·반복 cursor를 처리한다. 새 API/DB 계약은 없다.
 
 
 ## DEV-3 공급 물량 승인 1.4 (현재 구현 기준)
@@ -254,3 +268,8 @@ The checkout uses a dedicated condition-change modal while preserving the existi
 
 ## DEV-364 팬 카드·농부님의 쪽지 (2026-12-01)
 농가 정보의 `FanCard`(로그인 소비자만, key는 농가 온도와 겹치지 않게 `fan:` 접두어)와 배지 그림 `FanBadgeArt`(승인 A안 귤 스탬프, react-native-svg). 주문 상세의 `FarmerNote`는 SEALED 예고와 OPEN 쪽지 열기 시트, 답장은 기존 1:1 채팅 이동.
+
+## DEV-518 소식을 채팅 탭에서 떼기 (2026-12-02)
+- `/news`(news/index.tsx)는 `messaging.rooms` 목록, 탭 바는 발견 강조. `/chats`는 1:1만이고 `view=news`는 `<Redirect href="/news">`(hook 뒤 early return).
+- 상품 문의 시트 `lib/InquiryStartSheet.tsx`: 팔로우 목록 첫 페이지에서 최대 20곳만 상세를 읽어 상품을 모은다(시트가 느려지지 않게. 그 너머는 DEV-540·서버 검색). 상세를 하나도 못 읽으면 오류와 다시 시도, 팔로우 0곳과 상품 0개 안내를 나눈다. 고르면 `/chats/[farmId]?start=1&productId=`.
+- 1:1 방: AI 방만 `ConversationHeader` `badge` ‘24시간 상담’, 시스템 문구는 Mock 표시만. ‘누가 봐요’ 한 줄은 소식방에만(`FarmRoom` → `NewsRoom`).

@@ -45,6 +45,8 @@ Implementation reference for I4: [`77b2be33`](https://github.com/snuhcs-course/s
 | 4.3 | 2026-12-01 | Team 6 | DEV-525: consumer welcome screen (SCR-00 `/welcome`) on every logged-out fresh open and after any sign-out; browsing and shared links stay open without login |
 | 4.4 | 2026-12-01 | Team 6 | DEV-527: the welcome screen is the sign-in entry for every login prompt; Back after browsing returns to it |
 | 4.5 | 2026-12-01 | Team 6 | DEV-528: Back never shows the welcome/sign-in screen; logged-out home header gets a "로그인" button |
+| 4.6 | 2026-12-01 | Team 6 | DEV-529: welcome screen motion — photo crossfade with a slow zoom and a staged entrance; still with "reduce motion" |
+| 4.7 | 2026-12-01 | Team 6 | DEV-531: welcome is the intro only; mid-task login happens inside the gate sheet (Kakao / ID); `/login` is the single plain login page; "전체" shows the sheet |
 | 5.0 | 2026-12-03 | Team 6 | DEV-399: I5 edition. Reference `108a53ff`; FEAT-18 order notifications added to Section 5; Section 8 status updated for I5; new Section 8.1 lists the changed FEAT IDs since I4 with PRs and acceptance criteria |
 
 ## 1. Project Abstract
@@ -111,7 +113,7 @@ Sources (checked 9 October 2026): [Nongsafund on funding and advance purchases, 
 | Deadline | Apps judge "past the deposit deadline" and "today/yesterday" with the server clock (every API response carries an `X-Server-Time` header), not the device clock, so labels match the server's deadline even when the device clock is wrong or the server clock is fixed for a demo (DEV-229). Automatically expire only unreported overdue deposits; a buyer-reported deposit stays awaiting confirmation/exception handling rather than being canceled automatically | R-28 |
 | Pricing | Earlier periods are cheaper and periods do not overlap. Changed terms are reconfirmed before payment; paid orders keep their price | R-17-18 |
 | Capacity | Reserved plus shipped weight <= sales limit <= approved weight. Limits are set in kg; producer sales screens show each weight option's current box price and sold boxes, with total kg as secondary text (DEV-300) | R-06, R-26 |
-| Quantity | One option and one address per order, within the per-order and per-period box limits | R-23 |
+| Quantity | One option and one address per order, at most **10 boxes per order** (fixed for every product, DEV-542) and within the boxes left in the period and the total weight; more than 10 boxes → ask the farm in the 1:1 chat | R-23 |
 | Pause | The product stays visible, new orders and unpaid payments are blocked, existing paid orders can still ship. Resuming needs a current or future period with stock left; this is checked only when resuming, so a sold-out product can still raise its limit or change the per-order maximum (DEV-344) | R-27 |
 | Cancellation | Before confirmed payment: cancel unpaid instructions with no recorded refund and release held stock once; a reported transfer requires factual reconciliation. After confirmed payment: full refund before shipment, sent by the farm back to the account the buyer paid from, and eligible stock is restored once. Refunds after shipping do not restore capacity | R-07-08, R-26, R-28 |
 | Delivery change | The buyer accepts the new window or takes a full refund | R-21 |
@@ -238,7 +240,9 @@ Consumer My info identifies accounts with a username as “아이디 계정” (
 
 **AC-01-39 / AC-01-40: Welcome screen (DEV-525, PM 12/01).** Whenever a logged-out visitor freshly opens the consumer app or site on Home, they first see a full-screen welcome page (SCR-00 `/welcome`, no bottom tabs): a harvest photo, "누가 키웠는지 아는 제주 감귤" (Jeju tangerines from a grower you know), a line about becoming a farmer's fan and reserving before harvest, three illustrated cards (become the farmer's fan, wait for harvest news together, reserve in-season tangerines), "카카오로 시작하기", "먼저 둘러볼게요" (browse first) and a small "아이디로 로그인" link. Browsing is remembered only for that visit (the browser tab, including reloads, or that run of the app); a new tab or a fresh app launch shows the welcome page again. Shared farm or product links, legal pages and the account-deletion page open directly. Logged-in users who open `/welcome` go to Home. Logging out or withdrawing clears the screens below and lands on the welcome page. If the server signs the user out mid-use (401 or WRONG_APP), the login screen ("로그인이 풀렸어요") still opens first, and closing it lands on the welcome page; a token that had already expired when the app opened also lands there.
 
-**AC-01-41: Welcome screen as the sign-in entry (DEV-527, PM 12/01).** Every place that needs a login (the 내 주문, 채팅 and 내 정보 tabs, the follow/reserve/chat/like gate sheets, checkout, chat rooms, error screens, the account-deletion page and any `/login?next=…` address) now opens the welcome screen with a close (X) and one line about what continues ("로그인하고 예약을 이어 가요" from a reservation, otherwise "로그인하면 보던 화면으로 돌아와요"). Logging in with Kakao or an ID returns to the screen and action the user came from (a reservation keeps its option and quantity); closing or "먼저 둘러볼게요" goes back. The ID/password form is reached through "아이디로 로그인", and the "로그인이 풀렸어요" re-login is unchanged; a `/login` with nowhere to return to opens the plain first-screen welcome. Back (browser or Android) never shows the welcome/sign-in screen again: after "먼저 둘러볼게요" on the first-open welcome screen, Back leaves the site or app (DEV-528, PM 12/01). Instead, the logged-out home header has a "로그인" button that opens the welcome screen with a close.
+**AC-01-41: Welcome is the intro, login prompts are a sheet (DEV-531, PM 12/01; replaces DEV-527).** The welcome screen only introduces the app: on a fresh logged-out open, after logout, and from the logged-out home header "로그인" (where "먼저 둘러볼게요" goes back home); it has no close button or "what continues" line. Anything that needs a login mid-task (the 내 주문, 채팅 and 내 정보 tabs, follow/reserve/chat/like/report, and "전체" on the home farm news) opens the gate sheet on top of the current screen, with "카카오로 시작하기" (when Kakao is on) and "아이디로 로그인", or a single "로그인" when Kakao is off. Logging in with Kakao from the sheet keeps the user on the screen and continues the action (a reservation keeps its option and quantity); the ID button opens the plain login page `/login`, which no longer redirects to the welcome screen. After "먼저 둘러볼게요" on the first-open welcome screen, Back from the feed returns to the welcome intro and Back again leaves (PM 12/02, changing DEV-528); Back never shows the login page.
+
+**Welcome screen motion (DEV-529, PM 12/01).** The background slowly zooms while three harvest photos (farmer, a hand picking a tangerine, the orchard with a harvest crate) crossfade every 5 seconds; on open, the logo, headline, subline, cards and buttons rise in one after another. The cards stay still. With the device or browser "reduce motion" setting on, nothing moves.
 
 ### FEAT-02: Farm profile and story
 
@@ -259,6 +263,8 @@ Consumer My info identifies accounts with a username as “아이디 계정” (
 - **WHEN** its page opens at 360px width
 - **THEN** the direct room, adjacent follow action and collapsible product shelf remain usable; short information opens from the profile
 - **AND** products appear before the story
+
+**Farm profile page (DEV-534, 2 December 2026).** The short farm profile opens from the room header. It starts with the farm photo, name and region, then a strip with the farm temperature, fan count and the number of products open for reservation. Follow, 1:1 chat and news room buttons sit on one row. A "farm introduction" section shows the intro; if the farmer wrote a full farm story, "our field story · more" opens it on its own page, laid out like a product story (before this change the farm story was not shown to buyers at all). Only reservable products appear in the horizontal product row. Products closed for this period, sold out, paused, ended or not yet open are listed at the bottom under "not open for reservation now" with the reason and the next period date. The fan card sits between them, and share and report are small links at the bottom.
 
 ### FEAT-03: AI-assisted drafting
 
@@ -495,6 +501,21 @@ The current contract is [source-integration](https://github.com/snuhcs-course/sw
 - **WHEN** I tap Reserve
 - **THEN** I see that reason even if the price also changed, without "Reserve at the new price": paused disables Reserve with a "Check again" link, a sold-out option offers "Change option", and an ended period or full stock offers "Back to product"
 
+**AC-08-11: One order holds at most 10 boxes (DEV-542)**
+- **GIVEN** an option has more than 10 boxes left
+- **WHEN** I raise the quantity in the option sheet
+- **THEN** "+" stops at 10, the caption reads "max 10 boxes per order", and a line "need more than 10 boxes? ask the farm" with an "Ask the farm" link opens the farm's 1:1 chat with the product attached (follow confirmation first if I don't follow the farm)
+- **AND** the server rejects 11+ boxes with 409 `QUANTITY_LIMIT` (`maxQuantity` 10), not `SOLD_OUT`; a checkout opened with more than 10 offers "Switch to 10 boxes" and "Ask the farm"
+
+**AC-08-12: Fewer boxes left than I asked for (DEV-542)**
+- **GIVEN** someone bought meanwhile and fewer boxes are left than I asked for, but at least one
+- **WHEN** I tap Reserve (order creation or deposit step)
+- **THEN** the server answers 409 `NOT_ENOUGH_LEFT` with `remainingQuantity` N; the checkout shows "only N boxes left now" with a bottom button "Switch to N boxes" that changes only the quantity and keeps address, note and consents
+- **AND** "sold out" (`SOLD_OUT`/`TOTAL_LIMIT_REACHED` and the back-to-product modal) appears only when 0 boxes are left
+- **AND** while the cap notice or the "only N boxes left" notice shows, the deposit amount section (product amount, shipping, total) is hidden, because it would price a quantity that cannot be bought; it returns once the quantity is valid (after "Switch to N boxes" or a manual change, PM 12/2)
+
+**Why a fixed cap (DEV-542, PM 12/2).** Stock is held from the deposit step (R-28, 24-hour deadline). Without a cap one buyer could hold every box left (the sheet offered 42), never pay, and block everyone else until the deadline; a beta tester could do this by accident. Farmers did not want to enter a per-product cap after UAT, so the platform uses one value for every product.
+
 **AC-08-10: Back from deposit instructions shows the reservation I already made (DEV-356)**
 - **GIVEN** I reserved on the checkout and reached the deposit instructions
 - **WHEN** I go back to the checkout
@@ -692,6 +713,15 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **AND** this order is not made a linked order of the chat, so following after it was opened, or unfollowing after, keeps it a normal chat that stays visible while the deposit is awaited; if the order is canceled without payment a non-follower no longer sees it; once the deposit is confirmed it stays visible. Buyers still cannot start an order chat themselves from an unpaid order
 - **AND** a chat I only opened from the order without any message (and with no order chat or inquiry the buyer opened) is not listed for a buyer who does not follow my farm; it appears once any message exists. A follower's list and my own chat list do not change (DEV-362)
 
+**News moved out of the chat tab (DEV-518 and DEV-523, 2 December 2026, pre-beta step).** Testers said four times since 4 November that news rooms, 1:1 chats and product chats were confusing. The PM chose to turn news into a board outside the chat tab. Before the 7 December beta the consumer app ships the label-and-move part with no server change: the news room list now lives at `/news` inside the Discover tab ("Farm news · All" on Home opens it, and old `/chats?view=news` links redirect there). The chat tab shows 1:1 chats only, and a new-inquiry icon in its header opens a sheet of products from followed farms that starts the same chat as the product page. Above the consumer composer in a news room one line says who will read the reply ("Only the farm operator sees this"), because the posts there are shared with every follower. 1:1 and support rooms have no such line, since they are plainly private. AI rooms show a small "24-hour support" chip next to the farm name instead of the old explanation line. News cards show heart and speech-bubble icons only. The sale row in a news room uses the soft accent colour so it no longer looks like the grey safety band below it (DEV-523). Turning replies into comments under posts is a follow-up.
+
+**Reply mode in the chat list (DEV-538).** Each farm row of the consumer's 1:1 chat list now carries `farmReplyMode` (`AI` or `FARM`), using the same rule as `farmReply.mode` in that chat: `AI` only when the room is AUTO and the farm's AI is on (AC-13-9). The farmclub support row is always `FARM`. The app will use it for the "24시간 상담" chip (DEV-540); screens do not change yet.
+
+**AC-12-24: Chat list shows who answers (DEV-538)**
+- **GIVEN** my chat list has an AUTO room of a farm with AI on, a HUMAN room, a room of a farm with AI off, and the support row
+- **WHEN** I load the list
+- **THEN** only the first row is `AI` and the others are `FARM`, each farm row matches that chat's `farmReply.mode`, and the farms' AI settings are read in one query however many chats there are
+
 **Chat safety notice (DEV-475, rule M-25).** ONE store notice 29889 requires chat apps to keep a warning about sanctions, personal information and payment information permanently visible, or the app is rejected. All six chat rooms (consumer farm chat, news room and support room; producer buyer chat, own news room and support room) show a fixed band under the header. Tapping it opens a "chat guide" sheet that cites Terms Article 13, explains that phone and account numbers are masked (M-16), adds a side-specific line, and offers "Tell the team" (opens the support room; absent in the support rooms themselves). Per-message report and block are recommended, not required, and are left to a separate issue. The producer "post news" composer (SCR-27) is a writing screen, not a chat room, so it has no band.
 
 **AC-12-19: The warning stays in every chat room**
@@ -742,6 +772,12 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **WHEN** the producer taps "The answer is right"
 - **THEN** the request closes without a reply (who and when are recorded; AI mode, thread version and messages are unchanged), `checkState` becomes `CONFIRMED`, and the consumer sees "the farm confirmed the answer"
 - **AND** tapping again returns the same result; a later producer reply quoting that AI answer is an ordinary reply and it stays `CONFIRMED`; another farm or an answer without a request gets 404, an already corrected answer gets 409 `ALREADY_CORRECTED`
+
+**AC-13-14 (DEV-542): Bulk orders go to the farmer**
+- **GIVEN** the farm's AI is on and the room is AUTO
+- **WHEN** a consumer asks about more than 10 boxes or a bulk, group or wholesale order ("15박스 한 번에 주문할 수 있을까요?")
+- **THEN** the AI does not answer or promise anything; the question is handed to the farmer (rule step, M-07) and the consumer sees "forwarded to the farm"
+- **AND** small quantities within the cap ("2박스 주문하면 배송비 있어요?") still get the normal rule answer
 
 **AC-13-13 (DEV-296): Correct it**
 - **GIVEN** a check request is open
@@ -820,6 +856,18 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **WHEN** a signed-out visitor or a regular consumer opens the farm's news or public room, or likes the post
 - **THEN** they get 404; test accounts still see it
 
+**My comments per post (DEV-538).** Replies are already linked to the post they answer (AC-15-10·12). Two read-only endpoints let a consumer see their own replies by post, with no change to who can see them (only the author and the farm) and no data migration: `GET /api/messaging/rooms/{farmId}/broadcasts/{broadcastId}/my-replies` returns my replies linked to that post, and `GET /api/messaging/rooms/{farmId}/unlinked-replies` returns my replies to that farm that are linked to no post (sent when the farm had no posts), shown later as "예전 답장". Both are oldest first and use the news-room message shape. Screens come in DEV-540.
+
+**AC-15-16: My comments on one post (DEV-538)**
+- **GIVEN** as a follower I replied twice to public post B and once to follower-only post A, and another consumer replied to B
+- **WHEN** I load my comments on B
+- **THEN** I get only my two replies to B, oldest first; another farm's, a deleted or a missing post returns 404; after I unfollow, A returns 404 (AC-15-1) but my replies to B stay visible (AC-15-8); producers get 403
+
+**AC-15-17: Old replies without a post (DEV-538)**
+- **GIVEN** I replied to a farm when it had no posts
+- **WHEN** I load that farm's old replies
+- **THEN** only my unlinked replies come back, oldest first, they are not under any post, they stay visible after unfollowing, and a farm I cannot see returns 404
+
 ### FEAT-17: Order lookup and shipment
 
 **As a** producer, **I want to** inspect reservations and ship preparing orders, **so that** buyers can follow their order accurately.
@@ -873,6 +921,12 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **GIVEN** an order has shipped
 - **WHEN** the producer tries to mark it delivered
 - **THEN** the request is refused and the order stays Shipped
+
+**AC-17-14: Shipped tab shows the latest shipment first (DEV-551)**
+- **GIVEN** a farm has several shipped orders
+- **WHEN** the producer opens the Shipped tab
+- **THEN** orders are listed by shipping time, newest first (ties by order ID, descending), so an order shipped a minute ago is at the top whatever its order date
+- **AND** undoing a shipment clears its shipping time, and the other tabs keep the order-time sort
 
 ### FEAT-18: Order notifications to producers
 
@@ -1092,7 +1146,7 @@ Key consumer screens:
 
 | Screen | What it does | Input and actions | Goes to | Failure / not allowed |
 | --- | --- | --- | --- | --- |
-| **SCR-01 Discover** | First screen under the logo header: "Farm news" (horizontal photo cards, "All" link), then "In season" with a one-time stage-price note and a two-column product grid (DEV-293); cards show the current price ("~" for several options) with the final-period price struck through when valid, then "This price D-n" and "n reserved" (DEV-348); sold-out products stay after the reservable ones with a "Sold out" overlay on the photo (DEV-327). No page title or subtitle | Search, open a news card or product | News/farm → direct room; product → SCR-04 | Each section has its own empty/error state; no profile-only row or seasonal hero |
+| **SCR-01 Discover** | First screen under the logo header: "Farm news" (horizontal photo cards, "All" link), then "Browse farms" (a horizontal row of round farm photos with the farm name and "N fans", "All" link to SCR-02, hidden when there are no farms; DEV-532), then "In season" with a one-time stage-price note and a two-column product grid (DEV-293); cards show the current price ("~" for several options) with the final-period price struck through when valid, then "This price D-n" and "n reserved" (DEV-348); sold-out products stay after the reservable ones with a "Sold out" overlay on the photo (DEV-327). No page title or subtitle | Search, open a news card, farm or product | News → direct room; Browse farms → farm info; product → SCR-04 | Each section has its own empty/error state; no seasonal hero |
 | **SCR-02 Farm list** | Approved farms, closing soonest first, with search. A farm with nothing reservable shows its sold-out product as the highlight with the sold-out name instead of price and D-day and a "Sold out" overlay on the photo, listed after farms with reservable products (DEV-327) | Type a search term; scroll for more | Farm card → SCR-03 | No results: "We couldn't find that farm" and a link back to all farms. Search fails with farms already listed: an error box under the search field with Retry, the remaining list labelled "Previous list"; Retry reloads that search from the start without duplicates |
 | **SCR-03 Farm page** | Direct farm news room with profile and adjacent Follow button | Fold/unfold the product shelf, send a same-room reply, open short farm info | Product → SCR-04; profile → short info | Header shows "N fans" (consumer wording since DEV-348; the Follow button keeps its name) and a small Following chip; the shelf starts as one collapsed line "N on sale · cheapest item price~" (DEV-295, was expanded for consumers); public/follower access unchanged; no reply-privacy hint. A farm that does not exist or was suspended shows "We can't find this farm" with Browse farms (→ SCR-02) and only a Back button in the header (DEV-224) |
 | **SCR-04 Product detail** | Photo (300 high, swipe when there are several; a default photo, the grayscale logo on a grey background, when there is none or it fails to load, DEV-322) with Back and Share on top, seller row (avatar, farm, region · N fans), title, the origin line right under the title at the title's size and color (both 22; Country of Origin Labeling Act enforcement rule, Annex 3; hidden if empty; product cards are out of scope for now, DEV-258), delivery row with shipping and "this price until Oct 12", option rows each with its own boxes left and a right-aligned price with one line above it, "Reserve-now price" plus the struck-through final-period price when valid (boxes are never summed across options because options share stock, DEV-293), a price stair and three things to know (DEV-348, AC-07-9/10), a one-line cancellation policy that expands, full-ratio story image/blocks, quality and disclosures | Reserve opens option sheet; Chat; Share; farm link | Checkout → SCR-10; farm → direct room | The tab bar is hidden and only the Chat/Reserve bar stays fixed (DEV-293); per-period prices appear only in the price stair (PM decision 2026-11-17, DEV-348; no savings or difference wording); comparison is the same option’s final-period price, struck through, only when higher and available (kept as an anchor after the 11/16 removal was reversed on 11/17) |
@@ -1383,3 +1437,5 @@ Deposit confirmation moves the order directly to the producer’s shipping queue
 Admin → Users → Producer detail includes an independent visibility badge and Hide / Show again action for each published or hidden product. An inline confirmation identifies the product, explains the effect, and requires a reason. Cancellation does not mutate data; failed requests preserve the input. The authenticated, audited endpoint requires an idempotency key and the current product version. Stale edits return 409.
 
 Hiding removes only that product from public discovery, detail, and general AI product context, and rejects new orders. Product and farm approval, sibling products, stock, prices, and all existing orders remain unchanged. Existing order lookup, payment instructions, fulfillment, refunds, and order inquiries continue. Restoring visibility never bypasses approval or sales eligibility. If a general AI reply is in progress when its product is hidden, the reply is discarded and the consumer question remains available for human response. Paid-order context is preserved. This flag is independent of test-account visibility (DEV-472).
+
+For FEAT-02 and FEAT-07, product thumbnails and galleries fit the full photo inside their frame. Story images stay within the text margins. Buyers can open product and farm detail photos at their original aspect ratio and close the viewer to resume reading at the same position (DEV-507, DEV-508).
