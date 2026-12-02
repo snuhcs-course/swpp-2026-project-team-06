@@ -96,14 +96,14 @@ export default function FarmInfo() {
             <View>
               <View testID="farm-hero" style={[styles.hero, !farm.data.photo && styles.heroEmpty]}>
                 {farm.data.photo ? (
-                  <Photo uri={farm.data.photo} width="100%" height={HERO} alt={`${farm.data.name} 사진`} kind="farm" style={StyleSheet.absoluteFill} />
+                  <Photo viewable resizeMode="contain" uri={farm.data.photo} width="100%" height={HERO} alt={`${farm.data.name} 사진`} kind="farm" style={StyleSheet.absoluteFill} />
                 ) : null}
                 {farm.data.photo ? <View pointerEvents="none" style={styles.shade} /> : null}
-                <View style={[styles.heroBar, { paddingTop: safe("top", 8) }]}>
+                <View pointerEvents="box-none" style={[styles.heroBar, { paddingTop: safe("top", 8) }]}>
                   <HeroButton icon="back" label="뒤로" onPress={back} light={!!farm.data.photo} />
                   <HeroButton icon="share" label="농가 링크 공유" onPress={() => void share()} light={!!farm.data.photo} />
                 </View>
-                <View style={styles.heroId}>
+                <View pointerEvents="none" style={styles.heroId}>
                   <T variant="title" weight="bold" accessibilityRole="header" color={farm.data.photo ? "#FFFFFF" : tokens.color.text}>{farm.data.name}</T>
                   <T variant="sub" color={farm.data.photo ? "#FFFFFF" : tokens.color.textMuted}>{farm.data.region}</T>
                 </View>

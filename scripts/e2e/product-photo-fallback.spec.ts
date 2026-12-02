@@ -94,3 +94,55 @@ test("DEV-322 producer farm photo keeps the small logo placeholder (not the prod
   await expect(page.getByLabel("대표 사진 사진 없음", { exact: true })).toBeVisible();
   await expect(page.getByTestId("product-photo-fallback")).toHaveCount(0);
 });
+
+test("DEV-508 FEAT-07: photos fit the gallery and body, and closing the viewer restores the reading position", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  const portrait = `${consumerUrl}/photos/dev-508-portrait.png`;
+  const landscape = `${consumerUrl}/photos/dev-508-landscape.png`;
+  for (const [url, name] of [[portrait, "portrait"], [landscape, "landscape"]]) {
+    await page.route(url, route => route.fulfill({ path: `docs/design/proposals/DEV-508/${name}.png`, contentType: "image/png" }));
+  }
+  await editProduct(page, p => {
+    p.photo = portrait;
+    p.photos = [portrait, landscape];
+    p.moduleDetail = null;
+    p.detailContent = { blocks: [
+      { id: "text", type: "text", title: "", body: "사진 너비 확인" },
+      { id: "image", type: "image", uri: landscape, alt: "가로 본문 사진" },
+    ] };
+  });
+  await page.goto(`${consumerUrl}/products/p-house`);
+  const open = page.getByRole("button", { name: "사진 크게 보기", exact: true });
+  await page.screenshot({ path: test.info().outputPath("product-gallery-portrait.png") });
+  await open.first().click();
+  const enlarged = page.getByRole("img", { name: "크게 본 사진", exact: true });
+  await expect(enlarged).toHaveAttribute("src", portrait);
+  await page.getByRole("button", { name: "닫기", exact: true }).click();
+  const gallery = page.getByLabel(`${NAME} 사진 2장`, { exact: true });
+  await gallery.evaluate(element => element.scrollTo({ left: element.clientWidth }));
+  await expect(page.getByText("2 / 2", { exact: true })).toBeVisible();
+  await open.nth(1).click();
+  await expect(enlarged).toHaveAttribute("src", landscape);
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("2 / 2", { exact: true })).toBeVisible();
+  const body = page.getByRole("img", { name: "가로 본문 사진", exact: true });
+  await body.scrollIntoViewIfNeeded();
+  const measure = () => body.evaluate(img => {
+    const r = img.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  });
+  await expect.poll(async () => {
+    const { width, height } = await measure();
+    return width / height;
+  }).toBeCloseTo(3, 1);
+  const before = await measure();
+  const text = await page.getByText("사진 너비 확인", { exact: true }).boundingBox();
+  expect(before.x).toBeCloseTo(text!.x, 0);
+  expect(before.width).toBeCloseTo(text!.width, 0);
+  await page.screenshot({ path: test.info().outputPath("product-story-width.png") });
+  await open.last().click();
+  await expect(enlarged).toHaveAttribute("src", landscape);
+  await page.keyboard.press("Escape");
+  await expect(enlarged).toHaveCount(0);
+  expect((await measure()).y).toBeCloseTo(before.y, 0);
+});

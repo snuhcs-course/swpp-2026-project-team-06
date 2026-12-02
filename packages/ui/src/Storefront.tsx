@@ -193,6 +193,7 @@ export function ProductShelf({
               >
                 <Photo
                   uri={p.photo}
+                  resizeMode="contain"
                   width={52}
                   height={52}
                   alt={p.name}
