@@ -1,7 +1,8 @@
 // SCR-10 주문서의 409 안내·버튼(FEAT-08 E1·AC-08-8·AC-08-9, DEV-216·DEV-218).
 // 문구는 서버 message를 그대로 쓰지 않고 응답 details.reason·details와 다시 읽은 상품 availability로 만든다.
 // '바뀐 금액으로 예약하기'는 STAGE_CHANGED이면서 지금 예약 기간이 있을 때만 나온다.
-// 날짜·금액 도우미는 화면에서 넘겨받아 이 파일은 순수 함수로 둔다(scripts/test-checkout-conflict.mjs).
+// 날짜·금액 도우미와 한 주문 상한(ORDER_MAX_BOXES, DEV-542)은 화면에서 넘겨받아 이 파일은 순수 함수로 둔다
+// (scripts/test-checkout-conflict.mjs가 node로 바로 읽으므로 @farmclub/api에서는 타입만 가져온다).
 import type {
   CurrentStageSnapshot,
   ErrorBody,
@@ -23,16 +24,16 @@ export type CheckoutConflict = {
   firstTotal?: number;
 };
 
-/** 안내 안의 글자 버튼(48 영역) */
-export type InlineAction = "recheck" | "changeOption" | "changeQuantity";
-/** 하단 버튼이 하는 일 */
-export type PrimaryAction = "submit" | "backToProduct";
+/** 안내 안의 글자 버튼(48 영역). askFarm은 농가 1:1 채팅(상품 문맥 유지, DEV-542) */
+export type InlineAction = "recheck" | "changeOption" | "changeQuantity" | "askFarm";
+/** 하단 버튼이 하는 일. useQuantity는 수량을 primary.quantity로 바꾸고 안내를 지운다(DEV-542) */
+export type PrimaryAction = "submit" | "backToProduct" | "useQuantity";
 
 export type ConflictView = {
   title: string;
   body: string;
   inline: { label: string; action: InlineAction } | null;
-  primary: { label: string; action: PrimaryAction; enabled: boolean };
+  primary: { label: string; action: PrimaryAction; enabled: boolean; quantity?: number };
   /** 하단 요약을 이 문구로 바꾼다(예약할 수 없을 때) */
   summary: string | null;
   /** 가격이 없으면(지금 예약 기간 없음) 금액 섹션을 숨긴다 */
@@ -48,6 +49,8 @@ type Ctx = {
   >;
   optionId: string;
   quantity: number;
+  /** 한 주문 상한(ORDER_MAX_BOXES). 409 details.maxQuantity가 없을 때만 쓴다 */
+  maxBoxes?: number;
 };
 
 const KEEP = "입력한 내용은 그대로 두었어요.";
@@ -68,7 +71,7 @@ const period = (
   s: { startsAt: string; endsAt: string } | null | undefined,
 ) => (s ? `${f.md(s.startsAt)}~${f.md(s.endsAt)} ` : "");
 
-/** 전체 중량과 현재 기간의 옵션 재고를 함께 적용한 최대 수량. */
+/** 전체 중량과 현재 기간의 옵션 재고를 함께 적용한 남은 박스 수(한 주문 상한 전). */
 export function availableQuantity(product: Ctx["product"], optionId: string): number {
   const weight = product.options.find(o => o.optionId === optionId)?.weightKg ?? 0;
   const row = product.stages.find(s => s.stageId === product.currentStageId)?.options[optionId];
@@ -198,6 +201,23 @@ export function conflictView(
         `예약을 다시 열면 이 주문서에서 그대로 예약할 수 있어요. ${KEEP}`,
         { inline: { label: "다시 확인하기", action: "recheck" } },
       );
+    case "NOT_ENOUGH_LEFT": {
+      // 요청보다 적게 남음(DEV-542): '품절' 대신 남은 수와 그 수로 바꾸는 버튼. 0이면 아래 품절 안내
+      const left = Math.max(0, typeof d.remainingQuantity === "number"
+        ? d.remainingQuantity
+        : availableQuantity(ctx.product, ctx.optionId));
+      if (left > 0)
+        return {
+          title: `지금 ${left}박스만 남았어요`,
+          body: `${left}박스로 바꾸면 바로 예약할 수 있어요. ${KEEP}`,
+          inline: null,
+          primary: { label: `${left}박스로 바꾸기`, action: "useQuantity", enabled: true, quantity: left },
+          summary: null,
+          hideAmount: false,
+          firstTotal: null,
+        };
+      return ended("선택한 옵션이 품절됐어요", "상품 화면에서 남은 수량과 다른 옵션을 확인해 주세요.");
+    }
     case "SOLD_OUT":
     case "TOTAL_LIMIT_REACHED": {
       const maximum = availableQuantity(ctx.product, ctx.optionId);
@@ -207,15 +227,24 @@ export function conflictView(
         "상품 화면에서 남은 수량과 다른 옵션을 확인해 주세요.",
       );
     }
-    case "QUANTITY_LIMIT":
-      return blocked(
-        `한 번에 최대 ${typeof d.maxQuantity === "number" ? d.maxQuantity : ""}개까지 예약할 수 있어요`,
-        KEEP,
-        {
+    case "QUANTITY_LIMIT": {
+      // 한 주문 상한(DEV-542). 상한까지 줄이거나, 더 필요하면 농가에 문의
+      const max = typeof d.maxQuantity === "number" ? d.maxQuantity : ctx.maxBoxes;
+      if (max == null)
+        return blocked("한 주문에 담을 수 있는 수량을 넘었어요", KEEP, {
           inline: { label: "수량 바꾸기", action: "changeQuantity" },
           summary: "수량을 바꾸면 예약할 수 있어요",
-        },
-      );
+        });
+      return {
+        title: `한 주문은 ${max}박스까지예요`,
+        body: `${max}박스 넘게 필요하면 농가에 문의해 주세요. ${KEEP}`,
+        inline: { label: "농가에 문의하기", action: "askFarm" },
+        primary: { label: `${max}박스로 바꾸기`, action: "useQuantity", enabled: true, quantity: max },
+        summary: null,
+        hideAmount: false,
+        firstTotal: null,
+      };
+    }
     case "NO_FARM_ACCOUNT":
       return blocked(
         "농가가 아직 입금 계좌를 등록하지 않았어요",
@@ -238,7 +267,26 @@ export function conflictView(
 /** 옵션·수량을 바꾸면 사라지는 안내(바꾸면 다시 예약할 수 있다) */
 export const clearsOnSelection = (c: CheckoutConflict | null) =>
   !!c &&
-  ["SOLD_OUT", "TOTAL_LIMIT_REACHED", "QUANTITY_LIMIT"].includes(c.reason);
+  ["SOLD_OUT", "TOTAL_LIMIT_REACHED", "QUANTITY_LIMIT", "NOT_ENOUGH_LEFT"].includes(c.reason);
+
+/**
+ * 409 없이 주문서의 수량만 보고 정하는 안내(DEV-542). 한 주문 상한을 넘으면 QUANTITY_LIMIT,
+ * 남은 박스보다 많으면 1박스라도 남았을 때 NOT_ENOUGH_LEFT(남은 수), 0박스면 SOLD_OUT. 괜찮으면 null
+ */
+export function selectionConflict(
+  product: Ctx["product"],
+  optionId: string,
+  quantity: number,
+  maxBoxes: number,
+): CheckoutConflict | null {
+  if (quantity > maxBoxes)
+    return { reason: "QUANTITY_LIMIT", details: { optionId, maxQuantity: maxBoxes } };
+  const left = availableQuantity(product, optionId);
+  if (quantity <= left) return null;
+  return left > 0
+    ? { reason: "NOT_ENOUGH_LEFT", details: { optionId, remainingQuantity: left } }
+    : { reason: "SOLD_OUT", details: { optionId } };
+}
 
 /**
  * 409 없이 상품만 보고 예약할 수 없는 이유(availability). 서버 soldOut은 판매 중지·전체 소진을 보지 않아

@@ -4,6 +4,7 @@ import { track } from "@farmclub/analytics";
 import {
   ApiError,
   ORDER_CONSENT_KEYS,
+  ORDER_MAX_BOXES,
   agreedCount,
   auth,
   type Order,
@@ -46,13 +47,14 @@ import {
   availabilityConflict,
   clearsOnSelection,
   conflictView,
-  availableQuantity,
   mismatchStep,
   recheckedConflict,
   reserveDisabledHint,
   seenValues,
+  selectionConflict as quantityConflict,
   type CheckoutConflict,
 } from "../../../lib/checkoutConflict";
+import { useFarmChat } from "../../../lib/farmChat";
 import { chatViewState } from "../../../lib/chatViewState";
 import { isRemoteArea } from "../../../lib/postcode";
 import { useSession } from "../../../lib/session";
@@ -171,6 +173,8 @@ export default function Checkout() {
   const recovering = recoveryScope === scope && !!control.recovery;
   const [saveAddress, setSaveAddress] = useState(false);
   const toast = useToast();
+  // 10박스 넘게 필요하면 농가 1:1 채팅(상품 문맥 유지, DEV-542). 팔로우 전이면 확인을 먼저 띄운다
+  const farmChat = useFarmChat(params.productId, sheetLeave, (e, retry) => toast.fail(e, retry));
   const addressHref = {
     pathname: "/checkout/[productId]/address" as const,
     params: { productId: params.productId },
@@ -236,9 +240,10 @@ export default function Checkout() {
   const allAgreed = agreed === consentTotal;
   // 예약할 수 있나는 서버 soldOut 대신 availability로 본다(soldOut은 판매 중지를 보지 않음, DEV-215 전).
   // 409 안내가 없거나 기한 만료 복귀 안내만 있을 때는 상품 availability가 앞선다
+  // 수량이 한 주문 상한(10박스)을 넘거나 남은 박스보다 많으면 409 전에 안내한다(DEV-542)
   const selectionConflict: CheckoutConflict | null = p && opt &&
-    p.availability === "AVAILABLE" && qty > availableQuantity(p, opt.optionId)
-    ? { reason: "SOLD_OUT", details: { optionId: opt.optionId } } : null;
+    p.availability === "AVAILABLE"
+    ? quantityConflict(p, opt.optionId, qty, ORDER_MAX_BOXES) : null;
   const shown =
     p && (!conflict || conflict.reason === "EXPIRED")
       ? (availabilityConflict(p) ?? selectionConflict ?? conflict)
@@ -246,7 +251,7 @@ export default function Checkout() {
   const view = p
     ? conflictView(
         shown,
-        { product: p, optionId: opt?.optionId ?? "", quantity: qty },
+        { product: p, optionId: opt?.optionId ?? "", quantity: qty, maxBoxes: ORDER_MAX_BOXES },
         { md, won },
       )
     : null;
@@ -258,8 +263,10 @@ export default function Checkout() {
   const latestConditionsReady = !product.loading && !product.error;
 
   const leaving = view?.primary.action === "backToProduct";
+  // 'N박스로 바꾸기'(DEV-542): 받는 곳·동의와 상관없이 수량만 바꾼다
+  const useQuantity = view?.primary.action === "useQuantity" ? view.primary.quantity : undefined;
   const canPay =
-    recovering || leaving ||
+    recovering || leaving || useQuantity != null ||
     (!!recipient && allAgreed && !!p && (view ? view.primary.enabled : true));
 
   // 이미 만든 예약의 상자·‘잡아 뒀어요’·버튼 위 한 줄(placedView: 입금 대기일 때만 상자, 옵션·수량이 같을 때만 캡션)
@@ -296,6 +303,12 @@ export default function Checkout() {
     };
     return ORDER_CONSENT_KEYS.map((key) => ({ key, ...text[key] }));
   }, [p]);
+
+  // 'N박스로 바꾸기'(DEV-542): 수량만 바꾸고 안내를 지운다. 받는 곳·메모·동의는 그대로
+  function changeQuantity(quantity: number) {
+    setQty(quantity);
+    if (clearsOnSelection(conflict)) setConflict(null);
+  }
 
   function backToProduct() {
     router.dismissTo(`/products/${params.productId}`);
@@ -508,7 +521,9 @@ export default function Checkout() {
                     onPress={() =>
                       view.inline?.action === "recheck"
                         ? void recheck()
-                        : setSheet("option")
+                        : view.inline?.action === "askFarm"
+                          ? p && void farmChat.open(p.farmId)
+                          : setSheet("option")
                     }
                   />
                 </View>
@@ -901,7 +916,10 @@ export default function Checkout() {
             disabled={!canPay}
             accessibilityHint={canPay ? undefined : disabledHint}
             loading={busy}
-            onPress={() => changedConditions ? setDismissedChange(null) : void submit()}
+            onPress={() =>
+              changedConditions ? setDismissedChange(null)
+                : useQuantity != null && !recovering ? changeQuantity(useQuantity)
+                : void submit()}
           />
         )}
       </BottomBar>
@@ -920,6 +938,9 @@ export default function Checkout() {
         onClose={() => setSheet(null)}
         onSubmit={() => setSheet(null)}
         submitLabel="바꾸기"
+        onAskFarm={() =>
+          p && sheetLeave.leave(() => setSheet(null), () => void farmChat.open(p.farmId))
+        }
       />
       <Modal visible={stockBlocked} transparent animationType="fade" onRequestClose={backToProduct}>
         <View style={{ flex: 1, backgroundColor: tokens.color.overlay, justifyContent: "center", alignItems: "center", padding: tokens.space.gutter }}>
@@ -930,6 +951,7 @@ export default function Checkout() {
           </View>
         </View>
       </Modal>
+      {farmChat.confirm}
       {view && changedConditions ? <CheckoutChangeModal
         visible={changePromptOpen && !busy}
         title={view?.title ?? "예약 조건이 바뀌었어요"}
