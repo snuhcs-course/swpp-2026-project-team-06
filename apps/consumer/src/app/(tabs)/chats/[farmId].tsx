@@ -4,7 +4,7 @@ import {
   getToken, isMock, ApiError, type ChatPage,
 } from "@farmclub/api";
 import {
-  AUDIENCE_FARM, Button, ChatThread, ConversationHeader, Screen, Sheet, T, useAsync,
+  Button, ChatThread, ConversationHeader, Screen, Sheet, T, useAsync,
   type ChatViewLease, type ChatViewSnapshot,
 } from "@farmclub/ui";
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
@@ -268,7 +268,6 @@ export default function Chat() {
           copy={copyText}
           // 주의·제재 안내 띠(DEV-475). 시트의 ‘운영팀에 알리기’는 farmclub 문의 대화방
           notice={{ onSupport: () => router.push("/chats/support" as Href) }}
-          audience={AUDIENCE_FARM}
         />
       ) : phase === "loading" ? <T muted>대화를 여는 중…</T> : null}
       <Sheet visible={Boolean(ready && orderSheet)} onClose={() => setOrderSheet(false)}>

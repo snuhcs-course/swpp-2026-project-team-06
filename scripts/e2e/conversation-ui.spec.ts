@@ -499,10 +499,10 @@ test("DEV-208 AC-13-9: direct-mode room shows who answers and a forwarded status
   // 시드 김민지–강씨네 방은 농가가 답한 대화라 HUMAN이다. 강씨네는 최근 답이 5건 미만이라 숫자 없는 문구가 나온다.
   await loginConsumer(page, "김민지");
   await page.goto(`${consumerUrl}/chats/f-kang`);
-  // DEV-518: 농가가 직접 답하는 방은 설명 문장도 ‘24시간 상담’ 칩도 없다. 입력칸 위에는 누가 보는지 한 줄
+  // DEV-518: 농가가 직접 답하는 방은 설명 문장도 ‘24시간 상담’ 칩도 없다. 1:1이라 ‘누가 봐요’ 한 줄도 없다
   await expect(page.getByTestId("chat-system-line")).toHaveCount(0);
   await expect(page.getByTestId("header-badge")).toHaveCount(0);
-  await expect(page.getByTestId("composer-audience")).toHaveText("농가 운영자만 봐요");
+  await expect(page.getByTestId("composer-audience")).toHaveCount(0);
   // 같은 DB에서 먼저 돈 spec(checkout-and-fulfillment의 o-07 문의, consumer-order-recovery의 DEV-318 문의)이
   // 이 방에 결제 주문을 둘 이상 연결해 두면, 방은 주문을 고르기 전까지 입력칸을 잠근다(주문이 하나면 자동 선택).
   // 그때는 사용자가 하듯 주문 하나를 골라 같은 질문을 보낸다. 주문이 하나일 때 자동 선택되는 것과 같은 경로이고,

@@ -2,7 +2,6 @@
 // 농가 1:1(/chats/:farmId)과 달리 농가가 없어 전용 경로를 쓴다. 사진 첨부는 받지 않는다.
 import { messaging, newIdempotencyKey, privateImage } from "@farmclub/api";
 import {
-  AUDIENCE_SUPPORT,
   ChatThread,
   ConversationHeader,
   Screen,
@@ -64,7 +63,6 @@ export default function SupportChat() {
         copy={copyText}
         // 주의·제재 안내 띠는 위 안내 아래 한 줄(DEV-475, onSupport null이면 ChatNotice가 한 줄로 그린다). 이미 운영팀 방이라 ‘운영팀에 알리기’는 없다
         notice={{ onSupport: null }}
-        audience={AUDIENCE_SUPPORT}
       />
     </Screen>
   );

@@ -67,9 +67,10 @@ test("DEV-518 inquiry sheet filter matches product or farm name ignoring spaces"
 });
 
 test("DEV-518 consumer composers say who sees the message before sending", () => {
-  assert.match(room, /audience=\{AUDIENCE_FARM\}/);
-  assert.match(support, /audience=\{AUDIENCE_SUPPORT\}/);
-  assert.match(thread, /\{audience \? <AudienceLine text=\{audience\} \/> : null\}/);
+  // 1:1·운영팀 방은 둘만의 대화라 ‘누가 봐요’ 한 줄을 두지 않는다(소식방에만)
+  assert.doesNotMatch(room, /AUDIENCE_|AudienceLine/);
+  assert.doesNotMatch(support, /AUDIENCE_|AudienceLine/);
+  assert.doesNotMatch(thread, /AudienceLine/);
   assert.match(newsRoom, /!producer \? <AudienceLine text=\{AUDIENCE_FARM\} \/> : null/);
   // 소비자 소식방 자리 글자는 ‘메시지 입력’(농가 이름 답장 문구 없앰)
   assert.match(newsRoom, /: "메시지 입력"/);

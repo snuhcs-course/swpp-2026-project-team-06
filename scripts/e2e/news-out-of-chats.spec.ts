@@ -36,7 +36,8 @@ test("DEV-518 the chat tab has only 1:1 rows and starts a product inquiry from t
   await page.getByTestId("inquiry-search").fill("");
   await page.getByTestId("inquiry-product").first().click();
   await expect(page).toHaveURL(/\/chats\/f-[a-z]+\?.*start=1.*productId=/);
-  await expect(page.getByTestId("composer-audience")).toHaveText("농가 운영자만 봐요");
+  // 1:1은 둘만의 대화라 ‘누가 봐요’ 한 줄이 없다(소식방에만)
+  await expect(page.getByTestId("composer-audience")).toHaveCount(0);
 });
 
 test("DEV-518 an AI room shows the ‘24시간 상담’ chip next to the farm name", async ({ page }) => {
