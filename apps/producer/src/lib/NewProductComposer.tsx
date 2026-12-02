@@ -2084,7 +2084,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
       <Scroll bottom={batch && !readOnly ? footerHeight + 24 : 140} onScroll={top.onScroll} scrollRef={scrollRef}>
         {/* 미리보기와 같은 구매자 화면(ProductPageBody)에서 빈 칸만 점선으로, 누르면 그 자리에서 고친다(DEV-184). */}
         {hasTop ? <CollapsingSpacer height={top.height} /> : null}
-        {soldOutAfter !== null && live && !pagePreview ? (
+        {/* DEV-543: the combined editor is pagePreview too; only the buyer preview hides this */}
+        {soldOutAfter !== null && live && !buyerPreview ? (
           <View style={{ paddingHorizontal: tokens.space.gutter, paddingVertical: 12 }}>
             <Notice
               title="상품에 반영했어요."
@@ -2283,7 +2284,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                 return [
                   row("name", "상품명", <FillInput label="상품명" value={form.name} placeholder="예: 서귀포 천혜향" maxLength={60} editable={!fieldsLocked && !readOnly} changed={changed("name")} onChange={(v) => setField("name", v)} />, form.name, (v) => setField("name", v), 60),
                   row("variety", "품종", basicField("variety", "품종명", "예: 천혜향", 100), variety, (v) => useBasic("variety", v)(), 100),
-                  row("origin", "원산지", <FillInput label="원산지" value={form.origin} placeholder="예: 제주 서귀포" maxLength={30} editable={!fieldsLocked && !readOnly} changed={changed("origin")} onChange={(v) => setField("origin", v)} />, form.origin, (v) => setField("origin", v)),
+                  row("origin", "원산지", <View style={{ gap: 6 }}><FillInput label="원산지" value={form.origin} placeholder="예: 제주 서귀포" maxLength={30} editable={!fieldsLocked && !readOnly} changed={changed("origin")} onChange={(v) => setField("origin", v)} />{/* DEV-543: the labelling hint and notice link of the older editor (DEV-121) */}<OriginFieldHint onOpen={() => setReviewSheet(null)} /></View>, form.origin, (v) => setField("origin", v)),
                   {
                     key: "composition",
                     label: "구성 (판매 설정)",
