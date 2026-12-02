@@ -1,0 +1,89 @@
+// DEV-521 (FEAT-09 AC-09-15, AC-09-10): 입금 대기 주문 상세에서 ‘입금을 마쳤어요’는 하단에 고정된 주 버튼(채운 색) 하나,
+// ‘예약 취소하기’는 본문 끝의 글자 버튼이다. 취소는 기존 확인 시트를 거친다. 주문은 API로 만든다. 휴대폰 폭 390×844.
+import { expect, test, type APIRequestContext } from "./fixtures";
+
+import { apiLogin, apiUrl, consumerUrl, loginConsumer, monitor } from "./helpers";
+
+test.use({ viewport: { width: 390, height: 844 } });
+
+async function awaitingOrder(request: APIRequestContext, token: string, tag: string) {
+  const headers = { Authorization: `Bearer ${token}` };
+  const created = await request.post(`${apiUrl}/api/orders`, {
+    headers: { ...headers, "Idempotency-Key": `dev521-${tag}` },
+    data: {
+      productId: "p-house",
+      optionId: "opt-5",
+      quantity: 1,
+      recipientName: "DEV521 구매자",
+      recipientPhone: "010-1234-5678",
+      postalCode: "63584",
+      address: "제주특별자치도 서귀포시 통합로 1",
+      addressDetail: "101호",
+      consents: { deliveryWindow: true, delayRefund: true, shortage: true, cancelPolicy: true, thirdParty: true },
+      consentVersion: "dev521",
+    },
+  });
+  expect(created.ok()).toBeTruthy();
+  const { orderId } = await created.json();
+  const deposit = await request.post(`${apiUrl}/api/orders/${orderId}/deposit`, {
+    headers: { ...headers, "Idempotency-Key": `dev521-deposit-${tag}` },
+    data: {},
+  });
+  expect(deposit.ok()).toBeTruthy();
+  return orderId as string;
+}
+
+test("DEV-521 AC-09-15: 'I made the deposit' is the one primary bar button and cancel is a text button at the end", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const run = Date.now();
+  const token = await apiLogin(request, "u-minji", "consumer");
+  const toReport = await awaitingOrder(request, token, `report-${run}`);
+  const toCancel = await awaitingOrder(request, token, `cancel-${run}`);
+
+  const assertClean = monitor(page);
+  await loginConsumer(page);
+
+  await page.goto(`${consumerUrl}/orders/${toCancel}`);
+  await expect(page.getByRole("heading", { name: "입금 대기" })).toBeVisible();
+  const report = page.getByRole("button", { name: "입금을 마쳤어요", exact: true });
+  const cancel = page.getByRole("button", { name: "예약 취소하기", exact: true });
+  await expect(report).toHaveCount(1);
+  await expect(cancel).toHaveCount(1);
+  // 주 버튼은 첫 화면 아래쪽에 고정되어 있고 채운 배경이다. 취소는 테두리·배경이 없는 글자 버튼
+  await expect(report).toBeInViewport();
+  const fill = await report.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(fill).toBe("rgb(201, 79, 12)");
+  const cancelStyle = await cancel.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { bg: s.backgroundColor, border: s.borderTopWidth };
+  });
+  expect(cancelStyle.bg).toBe("rgba(0, 0, 0, 0)");
+  expect(cancelStyle.border).toBe("0px");
+  // 취소 글자 버튼은 본문 끝(주문 정보 표 아래), 바로 위에 입금 전 취소 안내
+  await cancel.scrollIntoViewIfNeeded();
+  await expect(page.getByText("입금 전에는 바로 취소돼요.", { exact: true })).toBeVisible();
+  const [cancelBox, memoBox] = [
+    await cancel.boundingBox(),
+    await page.getByText("배송 메모", { exact: true }).boundingBox(),
+  ];
+  expect(cancelBox!.y).toBeGreaterThan(memoBox!.y);
+
+  // 취소는 기존 확인 시트를 거친다
+  await cancel.click();
+  await expect(page.getByText("아직 입금 전이라 바로 취소돼요.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "예약 취소하기" }).last().click();
+  await expect(page.getByText("예약을 취소했어요", { exact: true })).toBeVisible();
+
+  // 다른 주문: 하단 주 버튼으로 알리면 ‘입금 확인 중’, 알림 버튼·취소가 사라진다(AC-09-10)
+  await page.goto(`${consumerUrl}/orders/${toReport}`);
+  await expect(page.getByRole("heading", { name: "입금 대기" })).toBeVisible();
+  await page.getByRole("button", { name: "입금을 마쳤어요", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "입금 확인 중" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "입금을 마쳤어요", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^예약 취소/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "농가에 물어보기", exact: true })).toBeVisible();
+  assertClean();
+});
