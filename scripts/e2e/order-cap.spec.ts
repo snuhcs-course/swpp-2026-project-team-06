@@ -170,10 +170,29 @@ test("DEV-542 AC-08-11: checkout opened with 15 boxes offers 10 boxes and the fa
   await expect(page.getByText(/^10박스 넘게 필요하면 농가에 문의해 주세요\./)).toBeVisible();
   await expect(page.getByRole("button", { name: "농가에 문의하기", exact: true })).toBeVisible();
   await expect(page.getByText("품절", { exact: true })).toHaveCount(0);
+  // 15박스 금액은 숨기고, 10박스로 바꾸면 금액이 다시 보인다(PM 12/2)
+  await expect(page.getByText("입금 금액", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("총 입금액", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "10박스로 바꾸기", exact: true }).click();
   await expect(page.getByText(/× 10$/).first()).toBeVisible();
+  await expect(page.getByText("총 입금액", { exact: true })).toBeVisible();
   await expect(page.getByText("한 주문은 10박스까지예요", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^[\d,]+원 예약하기$/ })).toBeVisible();
+});
+
+test("DEV-542 AC-08-11: lowering the quantity by hand in the option sheet clears the cap notice and shows the total again", async ({ page }) => {
+  await loginConsumer(page);
+  await page.goto(`${consumerUrl}/checkout/p-house?optionId=opt-5&quantity=12`);
+  await expect(page.getByText("한 주문은 10박스까지예요", { exact: true })).toBeVisible();
+  await expect(page.getByText("총 입금액", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "옵션·수량 변경", exact: true }).click();
+  const minus = page.getByRole("button", { name: "빼기", exact: true });
+  await minus.click();
+  await minus.click();
+  await page.getByRole("button", { name: "바꾸기", exact: true }).click();
+  await expect(page.getByText(/× 10$/).first()).toBeVisible();
+  await expect(page.getByText("한 주문은 10박스까지예요", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("총 입금액", { exact: true })).toBeVisible();
 });
 
 test("DEV-542 AC-08-12: when someone buys meanwhile the checkout says how many are left and switches to that number", async ({ page, request }) => {
@@ -193,9 +212,11 @@ test("DEV-542 AC-08-12: when someone buys meanwhile the checkout says how many a
     await expect(page.getByText("지금 2박스만 남았어요", { exact: true })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("품절", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("총 입금액", { exact: true })).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath("after-checkout-left.png") });
     await page.getByRole("button", { name: "2박스로 바꾸기", exact: true }).click();
     await expect(page.getByText(/× 2$/).first()).toBeVisible();
+    await expect(page.getByText("총 입금액", { exact: true })).toBeVisible();
     await expect(page.getByText("지금 2박스만 남았어요", { exact: true })).toHaveCount(0);
     // 받는 곳·동의는 그대로라 바로 예약할 수 있다
     await expect(page.getByRole("button", { name: /^[\d,]+원 예약하기$/ })).toBeEnabled();

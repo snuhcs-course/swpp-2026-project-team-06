@@ -107,6 +107,8 @@ test("AC-08-12: checkout shows '지금 N박스만 남았어요' with 'N박스로
   assert.match(v.body, /^2박스로 바꾸면 바로 예약할 수 있어요\./);
   assert.deepEqual(v.primary, { label: "2박스로 바꾸기", action: "useQuantity", enabled: true, quantity: 2 });
   assert.equal(v.inline, null);
+  // PM 12/2: 살 수 없는 수량(3박스)의 금액은 숨긴다
+  assert.equal(v.hideAmount, true);
   assert.doesNotMatch(v.title + v.body, /품절/);
   assert.equal(clearsOnSelection({ reason: "NOT_ENOUGH_LEFT", details: {} }), true);
 
@@ -121,6 +123,7 @@ test("AC-08-11: checkout cap notice offers 10 boxes and the farm chat", () => {
   assert.match(v.body, /^10박스 넘게 필요하면 농가에 문의해 주세요\./);
   assert.deepEqual(v.inline, { label: "농가에 문의하기", action: "askFarm" });
   assert.equal(v.primary.label, "10박스로 바꾸기");
+  assert.equal(v.hideAmount, true);
   // details가 없으면 화면이 넘긴 상한을 쓴다
   assert.equal(conflictView({ reason: "QUANTITY_LIMIT", details: {} }, ctx(product(), 15), format).title,
     "한 주문은 10박스까지예요");

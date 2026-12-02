@@ -213,7 +213,8 @@ export function conflictView(
           inline: null,
           primary: { label: `${left}박스로 바꾸기`, action: "useQuantity", enabled: true, quantity: left },
           summary: null,
-          hideAmount: false,
+          // 살 수 없는 수량의 금액은 보이지 않는다. 수량을 바꾸면 다시 보인다(PM 12/2)
+          hideAmount: true,
           firstTotal: null,
         };
       return ended("선택한 옵션이 품절됐어요", "상품 화면에서 남은 수량과 다른 옵션을 확인해 주세요.");
@@ -234,6 +235,7 @@ export function conflictView(
         return blocked("한 주문에 담을 수 있는 수량을 넘었어요", KEEP, {
           inline: { label: "수량 바꾸기", action: "changeQuantity" },
           summary: "수량을 바꾸면 예약할 수 있어요",
+          hideAmount: true,
         });
       return {
         title: `한 주문은 ${max}박스까지예요`,
@@ -241,7 +243,8 @@ export function conflictView(
         inline: { label: "농가에 문의하기", action: "askFarm" },
         primary: { label: `${max}박스로 바꾸기`, action: "useQuantity", enabled: true, quantity: max },
         summary: null,
-        hideAmount: false,
+        // 상한을 넘는 수량의 금액은 보이지 않는다(PM 12/2)
+        hideAmount: true,
         firstTotal: null,
       };
     }
