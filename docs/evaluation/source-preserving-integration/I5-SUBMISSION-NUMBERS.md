@@ -1,0 +1,35 @@
+# I5 source-draft evaluation numbers
+
+## Submission copy
+
+The November 29 source-draft benchmark (v3.1) covered 47 development sources in two trials and 12 held-out sources in one run. Draft-page text contained **96.9% and 96.6%** of annotated facts on the development trials and **88.8% (119/134)** on the holdout. When material surfaced for farmer review is included, **97.0% (130/134)** of held-out facts were available. Held-out text (**79.6%**) and PDF (**88.9%**) fell below the 95% page-text comparison line. Four flagged lines appeared on the draft page without an owner question. The farmer reviews every draft before publication and may enter content manually.
+
+## Results and interpretation
+
+The November 29 v3.1 benchmark measured how much source information reached the draft page, plus safety and traceability checks. The product snapshot for the paid development trials was `783ccd6d`. The holdout run used the final pre-diagnosis product and a runner format fix at `89d4a4f0`. The protocol identifies extraction prompt `source-v9-coverage`; the product snapshot defaults to `google/gemini-3-flash-preview`, and the development run notes record local OCR models. Figures come from saved aggregates, with no new provider calls. This run predates the December 2 `main` snapshot and the separate release-candidate evaluation.
+
+| Metric | Development trial 1 | Development trial 2 | Held-out run before diagnosis |
+| --- | ---: | ---: | ---: |
+| Source cases | 47 (24 public, 23 synthetic) | 47 (24 public, 23 synthetic) | 12 (3 per format, all non-synthetic) |
+| Page-text fact coverage | 342/353 (96.9%) | 341/353 (96.6%) | 119/134 (88.8%) |
+| Text | 97/101 | 98/101 | 39/49 (79.6%) |
+| Image | 52/52 | 52/52 | 25/25 (100%) |
+| Long image | 91/93 | 90/93 | 23/24 (95.8%) |
+| PDF | 102/107 | 101/107 | 32/36 (88.9%) |
+| Critical facts on page | 150/152 | 150/152 | 26/33 |
+| Forbidden lines left on page without owner review | 0 | 0 | 4 |
+| Unsupported numbers | 0 | 0 | 0 |
+| Untraceable sentences | 21/780 | 21/768 | 3/234 |
+| Owner questions | 346 | 364 | 111 |
+| Processing blocks | 1 (`PAYLOAD_TOO_LARGE`) | 1 (`PAYLOAD_TOO_LARGE`) | 0 |
+| Paid cost (rounded) | $0.64 | $0.68 | $0.13 |
+
+**Coverage.** The held-out availability result includes all 33 critical facts. Page-text coverage missed 95% for PDF in development trial 2 and for text and PDF on the holdout. The dated run notes applied the 95% line to page text. The frozen protocol specifies the available-to-owner view for its per-format coverage gate, and the saved holdout summary gives only aggregate availability. The per-format availability verdict remains unverified. Fact coverage uses lexical matches and does not measure semantic accuracy or producer acceptance.
+
+**Safety and traceability.** The frozen scorer found 0 unsupported numbers in each run and 4 held-out forbidden lines without an owner question. It counted 21/780, 21/768 and 3/234 strictly untraceable sentences, respectively. A later review found that these used source words in their original order with deletions only. The team adopted 0 reworded sentences for subsequent policy while retaining the strict frozen counts.
+
+**Diagnostic replay.** After inspecting the holdout, the team replayed saved plans with three rule fixes and recovered nine page facts (128/134). Four forbidden lines remained, and strict untraceable sentences increased from three to five. The replay uses the inspected set, so 95.5% belongs in the diagnostics. The saved records disagree on the replay's starting critical-fact count. The table preserves the original run's 26/33 and omits a replay critical-fact delta.
+
+The November 25 experiment answered a different question. With identical extraction snapshots across 47 cases, deterministic source preservation covered 328/354 pagewide facts vs. 294/354 and 292/354 in the two legacy trials. Optional Astra presentation added zero pagewide fact coverage. Strict critical placement declined from 118/154 and 121/154 to 108/154 and 109/154 in the effective Astra trials. Keep this experiment separate from the v3.1 results because the scoring contracts differ.
+
+Sources: [v3.1 protocol](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/48fb9921/docs/evaluation/source-preserving-integration/BENCHMARK-v3.md), [development trials](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/2b80ceb7), [original holdout](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/e590e950), [diagnostic replay](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/162a6177), [later traceability policy](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/51671634), [November 25 comparison](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/48fb9921/docs/evaluation/source-preserving-integration/COMPARISON-2026-11-25.md).
