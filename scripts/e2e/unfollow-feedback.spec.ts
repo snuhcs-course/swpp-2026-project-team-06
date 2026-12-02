@@ -67,10 +67,9 @@ test("AC-06-8: unfollowed farm leaves the chat list; banner re-follow restores r
   await followingButton(page).click();
   await expect(page.getByTestId("room-lapsed-banner")).toBeVisible();
 
-  await page.goto(`${consumerUrl}/chats?view=news`);
+  await page.goto(`${consumerUrl}/news`);
   await expect(page.getByText("한라네 과수원").first()).toBeVisible();
-  // 소식방 목록 줄만 본다. 숨겨 둔 1:1 목록에는 문의가 있는 방이 팔로우와 무관하게 남는다(consumer_chats `_has_inquiries`),
-  // 앞 spec(AC-10-6 문의)이 같은 시드에서 돌면 getByText가 그 숨은 줄까지 세어 순서에 따라 실패했다
+  // 소식 목록(/news, DEV-518)만 본다. 1:1 목록에는 문의가 있는 방이 팔로우와 무관하게 남는다(consumer_chats `_has_inquiries`)
   await expect(page.getByRole("button", { name: /^강씨네 귤밭,/ })).toHaveCount(0);
 
   await openRoom(page);
@@ -78,7 +77,7 @@ test("AC-06-8: unfollowed farm leaves the chat list; banner re-follow restores r
   await page.getByTestId("room-lapsed-banner").getByRole("button", { name: "다시 팔로우" }).click();
   await expectRestored(page);
 
-  await page.goto(`${consumerUrl}/chats?view=news`);
+  await page.goto(`${consumerUrl}/news`);
   await expect(page.getByRole("button", { name: /^강씨네 귤밭,/ })).toBeVisible();
   assertClean();
 });

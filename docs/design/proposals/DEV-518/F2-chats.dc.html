@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>채팅 탭 · 1:1만</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFFFFF; font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, sans-serif; color: #111111; display: flex; flex-direction: column">
+  <header style="height: 56px; padding: 0 16px; display: flex; align-items: center; gap: 8px; flex-shrink: 0">
+    <h1 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 700; flex-grow: 1">채팅</h1>
+    <a href="F2-start.dc.html" aria-label="상품 문의 시작" style="width: 48px; height: 48px; margin-right: -12px; display: flex; align-items: center; justify-content: center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M12 8v5M9.5 10.5h5"></path></svg></a>
+  </header>
+
+  <div style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; padding-top: 8px">
+    <a href="F2-chat-ai.dc.html" style="padding: 10px 20px; display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box">
+      <img src="/_blob/a9dbeefd4c9dd5775a5cb3f17de2d968" alt="" style="width: 48px; height: 48px; border-radius: 999px; object-fit: cover; flex-shrink: 0">
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <div style="display: flex; align-items: center; gap: 6px">
+          <span style="font-size: 16px; font-weight: 700">강씨네 귤밭</span>
+          <span style="height: 20px; padding: 0 6px; border-radius: 6px; background: #F5F5F3; border: 1px solid #E8E8E6; font-size: 11px; font-weight: 700; display: flex; align-items: center; gap: 3px">
+            24시간 상담</span>
+          <span style="margin-left: auto; font-size: 12px; color: #6B6B6B">오후 3:15</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 14px; color: #6B6B6B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-grow: 1">10월 5일 실측 당도는 11.8Brix예요.</span>
+          <span style="min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #C94F0C; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+        </div>
+      </div>
+    </a>
+    <a href="F2-chat-human.dc.html" style="padding: 10px 20px; display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box">
+      <img src="/_blob/dd2e91470567efc45dea550715851b28" alt="" style="width: 48px; height: 48px; border-radius: 999px; object-fit: cover; flex-shrink: 0">
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <div style="display: flex; align-items: center; gap: 6px">
+          <span style="font-size: 16px; font-weight: 700">한라네 과수원</span>
+          <span style="margin-left: auto; font-size: 12px; color: #6B6B6B">10월 4일</span>
+        </div>
+        <span style="font-size: 14px; color: #6B6B6B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">나: 노지 감귤 10kg 언제 출하돼요?</span>
+      </div>
+    </a>
+    <div style="padding: 10px 20px; display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box">
+      <span style="width: 48px; height: 48px; border-radius: 999px; background: #111111; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0">fc</span>
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <div style="display: flex; align-items: center; gap: 6px">
+          <span style="font-size: 16px; font-weight: 700">farmclub</span>        </div>      </div>
+    </div>
+  </div>
+
+
+  <nav aria-label="탭" style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 64px; border-radius: 20px; background: #FFFFFF; border: 1px solid #E8E8E6; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; padding: 0 6px">
+    <div style="display: flex; justify-content: center; font-size: 12px; color: #6B6B6B">발견</div>
+    <div style="display: flex; justify-content: center; font-size: 12px; color: #6B6B6B">내 주문</div>
+    <div style="height: 52px; border-radius: 16px; background: #F5F5F3; display: flex; align-items: center; justify-content: center; gap: 4px"><span style="font-size: 12px; font-weight: 700">채팅</span><span style="min-width: 20px; height: 20px; border-radius: 999px; background: #C94F0C; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span></div>
+    <div style="display: flex; justify-content: center; font-size: 12px; color: #6B6B6B">내 정보</div>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

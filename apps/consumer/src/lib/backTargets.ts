@@ -13,7 +13,8 @@ const RULES: [RegExp, (m: RegExpMatchArray, p: Params) => string][] = [
   [/^\/farms\/([^/]+)\/info$/, (m) => `/farms/${m[1]}`],
   [/^\/farms\/[^/]+$/, () => "/"], // 소식방 직접 링크는 홈(storefront 1.5)
   [/^\/farms$/, () => "/"],
-  [/^\/news\/[^/]+$/, () => "/"], // 소식방 직접 진입은 홈(conversation-ui 1.6)
+  [/^\/news\/[^/]+$/, () => "/"], // 소식방 직접 진입은 홈(conversation-ui 1.6). 로그인 전에도 열려서 로그인이 필요한 소식 목록이 아니라 홈
+  [/^\/news$/, () => "/"], // 소식 목록은 홈 탭 안 화면(DEV-518)
   [/^\/products\/[^/]+$/, () => "/"], // 상품 화면은 농가를 알면 그 농가를 넘긴다
   [/^\/checkout\/([^/]+)\/pay$/, (m, p) => {
     const orderId = one(p.orderId);
@@ -24,7 +25,7 @@ const RULES: [RegExp, (m: RegExpMatchArray, p: Params) => string][] = [
   [/^\/orders\/([^/]+)\/inquiry$/, (m) => `/orders/${m[1]}`],
   [/^\/orders\/[^/]+\/done$/, () => "/orders"],
   [/^\/orders\/[^/]+$/, () => "/orders"],
-  [/^\/chats\/[^/]+$/, () => "/chats?view=private"], // 1:1·farmclub 방
+  [/^\/chats\/[^/]+$/, () => "/chats"], // 1:1·farmclub 방(채팅 탭은 1:1만, DEV-518)
   [/^\/me\/addresses\/edit$/, () => "/me/addresses"],
   [/^\/me\/[^/]+$/, () => "/me"],
   [/^\/(privacy|terms)$/, () => "/"],

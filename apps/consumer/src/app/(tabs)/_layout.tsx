@@ -133,12 +133,11 @@ export default function TabsLayout() {
             items={TABS.map((t) => {
               const idx = state.routes.findIndex((r) => r.name === t.name);
               const current = state.routes[state.index]?.name;
-              // 농가 목록·농가 페이지는 발견 탭 안
+              // 농가 목록·농가 페이지·농가 소식(소식 목록·소식방)은 발견 탭 안. 소식은 채팅 탭에서 떼었다(DEV-518)
               const active =
                 current === t.name ||
                 (t.name === "index" &&
-                  (current === "farms" || current === "products")) ||
-                (t.name === "chats" && current === "news");
+                  (current === "farms" || current === "products" || current === "news"));
               return {
                 key: t.name,
                 label: t.label,

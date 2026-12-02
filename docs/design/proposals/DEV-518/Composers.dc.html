@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>입력칸 이름표</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1240px; height: 844px; box-sizing: border-box; padding: 40px; background: #FFFFFF; font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, sans-serif; color: #111111; display: flex; flex-direction: column; gap: 28px">
+  <h2 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em">입력칸 위 한 줄: 누가 봐요</h2>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 14px; font-weight: 700">게시물 댓글 · 소식방 답장</div>
+      <div style="border: 1px solid #E8E8E6; border-radius: 16px; overflow: hidden">
+        <div style="padding: 12px 14px; border-bottom: 1px solid #E8E8E6; font-size: 15px; font-weight: 700">강씨네 귤밭</div>
+        <div style="height: 120px; background: #F5F5F3"></div>
+        <div style="padding: 10px 14px 0; font-size: 12px; line-height: 16px; display: flex; align-items: center; gap: 6px">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><b>농가 운영자만 봐요</b></div>
+        <div style="padding: 8px 14px 14px"><div style="height: 40px; border-radius: 999px; background: #F5F5F3; display: flex; align-items: center; padding: 0 14px; font-size: 15px; color: #6B6B6B">댓글 달기</div></div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 14px; font-weight: 700">농가 1:1</div>
+      <div style="border: 1px solid #E8E8E6; border-radius: 16px; overflow: hidden">
+        <div style="padding: 12px 14px; border-bottom: 1px solid #E8E8E6; display: flex; align-items: center; gap: 6px">
+          <span style="font-size: 15px; font-weight: 700">강씨네 귤밭</span>
+          <span style="height: 20px; padding: 0 6px; border-radius: 6px; background: #F5F5F3; border: 1px solid #E8E8E6; font-size: 11px; font-weight: 700; display: flex; align-items: center; gap: 3px">
+            24시간 상담</span>
+        </div>
+        <div style="height: 120px; background: #F5F5F3"></div>
+        <div style="padding: 10px 14px 0; font-size: 12px; line-height: 16px; display: flex; align-items: center; gap: 6px">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><b>농가 운영자만 봐요</b></div>
+        <div style="padding: 8px 14px 14px"><div style="height: 40px; border-radius: 999px; background: #F5F5F3; display: flex; align-items: center; padding: 0 14px; font-size: 15px; color: #6B6B6B">메시지 입력</div></div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 14px; font-weight: 700">운영팀 문의</div>
+      <div style="border: 1px solid #E8E8E6; border-radius: 16px; overflow: hidden">
+        <div style="padding: 12px 14px; border-bottom: 1px solid #E8E8E6; font-size: 15px; font-weight: 700">farmclub</div>
+        <div style="height: 120px; background: #F5F5F3"></div>
+        <div style="padding: 10px 14px 0; font-size: 12px; line-height: 16px; display: flex; align-items: center; gap: 6px">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><b>나와 운영팀만 봐요</b></div>
+        <div style="padding: 8px 14px 14px"><div style="height: 40px; border-radius: 999px; background: #F5F5F3; display: flex; align-items: center; padding: 0 14px; font-size: 15px; color: #6B6B6B">메시지 입력</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div style="padding: 16px 18px; border-radius: 16px; background: #F5F5F3; font-size: 14px; line-height: 22px">
+    '24시간 상담' 칩은 농가 AI ON + 방 AUTO일 때만, 이름 옆에 하나. 설명 문장은 없다. AI가 답하지 않는 방은 아무 표시도 없다. DEV-518 완료 조건 'AI 응답 가능 표시'를 이 칩으로 채운다.
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1240,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>베타 전 · 소식방 목록</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFFFFF; font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, sans-serif; color: #111111; display: flex; flex-direction: column">
+  <header style="height: 56px; padding: 0 8px; display: flex; align-items: center; gap: 4px; flex-shrink: 0">
+    <a href="F1-home.dc.html" aria-label="뒤로" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 700">농가 소식</h1>
+  </header>
+  <div style="border-bottom: 1px solid #E8E8E6; flex-shrink: 0"></div>
+
+  <div style="flex-grow: 1; overflow: hidden; padding-top: 8px">
+    <a href="A2-room.dc.html" style="padding: 10px 20px; display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box">
+      <img src="/_blob/a9dbeefd4c9dd5775a5cb3f17de2d968" alt="" style="width: 48px; height: 48px; border-radius: 999px; object-fit: cover; flex-shrink: 0">
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <div style="display: flex; align-items: center; gap: 6px"><span style="font-size: 16px; font-weight: 700">강씨네 귤밭</span><span style="margin-left: auto; font-size: 12px; color: #6B6B6B">10월 7일</span></div>
+        <span style="font-size: 14px; color: #6B6B6B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">첫 바구니 따봤어요. 아직 신맛이 조금 남아서…</span>
+      </div>
+    </a>
+    <div style="padding: 10px 20px; display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box">
+      <img src="/_blob/dd2e91470567efc45dea550715851b28" alt="" style="width: 48px; height: 48px; border-radius: 999px; object-fit: cover; flex-shrink: 0">
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <div style="display: flex; align-items: center; gap: 6px"><span style="font-size: 16px; font-weight: 700">한라네 과수원</span><span style="margin-left: auto; font-size: 12px; color: #6B6B6B">10월 4일</span></div>
+        <span style="font-size: 14px; color: #6B6B6B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">태풍 지나가고 밭 둘러봤는데 낙과가 거의…</span>
+      </div>
+    </div>
+    <div style="padding: 10px 20px; display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box">
+      <img src="/_blob/78d34d87899ebbfd66d3db298f1fe95e" alt="" style="width: 48px; height: 48px; border-radius: 999px; object-fit: cover; flex-shrink: 0">
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <div style="display: flex; align-items: center; gap: 6px"><span style="font-size: 16px; font-weight: 700">효돈 하우스농원</span><span style="margin-left: auto; font-size: 12px; color: #6B6B6B">10월 2일</span></div>
+        <span style="font-size: 14px; color: #6B6B6B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">하우스 통로 정리 끝. 이제 한 그루씩…</span>
+      </div>
+    </div>
+  </div>
+
+  <nav aria-label="탭" style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 64px; border-radius: 20px; background: #FFFFFF; border: 1px solid #E8E8E6; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; padding: 0 6px">
+    <div style="height: 52px; border-radius: 16px; background: #F5F5F3; display: flex; align-items: center; justify-content: center"><span style="font-size: 12px; font-weight: 700">발견</span></div>
+    <div style="display: flex; justify-content: center; font-size: 12px; color: #6B6B6B">내 주문</div>
+    <div style="display: flex; justify-content: center; font-size: 12px; color: #6B6B6B">채팅</div>
+    <div style="display: flex; justify-content: center; font-size: 12px; color: #6B6B6B">내 정보</div>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

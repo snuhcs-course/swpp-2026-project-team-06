@@ -3,7 +3,7 @@
 ## DEV-531 환영은 소개, 로그인 요청은 시트
 - FEAT-01 AC-01-41(DEV-527을 대신함). `login.tsx`의 `/welcome` Redirect를 없앴다: `/login`은 다시 일반 로그인 화면. `welcome.tsx`의 진입 모드(next·from·닫기·이어 갈 일 줄·resume)를 없앴다 — 목적지는 늘 홈.
 - 관문 시트(`lib/session.tsx`)가 카카오 설정을 한 번 읽어(`useAsync(withTimeout(auth.kakaoConfig()))`) 켜졌으면 ‘카카오로 시작하기’(노랑)·‘아이디로 로그인’(outline, `/login?…&id=1`), 꺼졌거나 못 읽으면 ‘로그인’ 한 버튼(`/login?next&from`). 시트 카카오는 `startKakaoLogin(..., stay: !!resume)` — Mock은 로그인 뒤 화면을 옮기지 않고 보던 화면이 resume으로 잇는다(상품 상세 `resume.next === here`), 실서버는 `/auth/kakao` 복귀가 next·resume을 되살린다.
-- 홈 머리 ‘로그인’은 `/welcome`을 push(소개). 환영의 ‘먼저 둘러볼게요’는 `canGoBack ? back : push("/")` — 첫 화면에서는 홈을 쌓아 홈에서 뒤로 = 소개(PM 12/02, DEV-528의 replace를 바꿈). 홈 ‘전체’는 `requireLogin("tab", "/chats?view=news", …)`.
+- 홈 머리 ‘로그인’은 `/welcome`을 push(소개). 환영의 ‘먼저 둘러볼게요’는 `canGoBack ? back : push("/")` — 첫 화면에서는 홈을 쌓아 홈에서 뒤로 = 소개(PM 12/02, DEV-528의 replace를 바꿈). 홈 ‘농가 소식’ 전체는 `requireLogin("tab", "/news", …)`(DEV-518).
 - e2e: CI는 카카오가 꺼져 있어 시트에 ‘로그인’ 한 버튼 → 테스트 계정이 보이는 로그인 화면. DEV-527에서 더한 ‘아이디로 로그인’ 한 번 더 누르기를 뺐다.
 
 ## DEV-529 환영 화면 움직임
@@ -74,7 +74,7 @@ chatViewState singleton은 메모리 geometry/ID만 가진다. consumer/user/ses
 
 ## 구조
 - `src/app/` — Expo Router 라우트. 파일 하나가 화면 하나다.
-- 하단 탭 4개(ia.md 4장): 발견(SCR-01) · 내 주문(SCR-13) · 채팅(SCR-15·18) · 내 정보(SCR-17). `src/app/(tabs)/_layout.tsx`. 주문 내역·상세·완료는 내 주문 탭 안.
+- 하단 탭 4개(ia.md 4장): 발견(SCR-01) · 내 주문(SCR-13) · 채팅(SCR-15) · 내 정보(SCR-17). `src/app/(tabs)/_layout.tsx`. 소식 목록 `/news`·소식방 `/news/:farmId`는 발견 탭을 강조한다(DEV-518). 주문 내역·상세·완료는 내 주문 탭 안.
 - 탭 밖 화면은 루트 Stack에 둔다: 로그인, 주문서, 결제. 상품 상세는 발견 탭 Stack 안에 둔다.
 - 현재 경로는 PR #39의 `docs/spec/navigation-1.3.md`를 따른다.
 
@@ -92,10 +92,11 @@ chatViewState singleton은 메모리 geometry/ID만 가진다. consumer/user/ses
 | SCR-12 | 주문 완료 | `/orders/:orderId/done` | `src/app/(tabs)/orders/[orderId]/done.tsx` | FEAT-09 |
 | SCR-13 | 주문 내역 | `/orders` | `src/app/(tabs)/orders/index.tsx` | FEAT-10 |
 | SCR-14 | 주문 상세 | `/orders/:orderId` | `src/app/(tabs)/orders/[orderId]/index.tsx` | FEAT-10, 11 |
-| SCR-15 | 채팅 목록 | `/chats` | `src/app/(tabs)/chats/index.tsx` | FEAT-12 |
+| SCR-15 | 채팅 목록 | `/chats` | `src/app/(tabs)/chats/index.tsx`, 상품 문의 시트 `src/lib/InquiryStartSheet.tsx` | FEAT-12 |
 | SCR-16 | 농가 채팅 | `/chats/:farmId` | `src/app/(tabs)/chats/[farmId].tsx` | FEAT-12, 13 |
 | SCR-17 | 내 정보 | `/me` | `src/app/(tabs)/me/index.tsx` | FEAT-01, 06, 08, 10 |
 | SCR-17 하위 | 배송지 관리 | `/me/addresses` | `src/app/(tabs)/me/addresses/index.tsx` | FEAT-08 |
+| SCR-18 | 소식 목록 | `/news` | `src/app/(tabs)/news/index.tsx` | FEAT-12, 15 |
 | SCR-18 | 소식방 | `/news/:farmId` | `src/app/(tabs)/news/[farmId].tsx` | FEAT-12, 15 |
 
 ## 계약
@@ -135,7 +136,7 @@ PR #38의 contracts-1.2.md와 디자인 README를 따른다. 판매 설정/날�
 
 ## DEV-3 화면 구조 1.3 (변경 이력)
 
-이전 탭/로컬 이식 기록은 변경 이력이다. PR #39의 navigation-1.3.md를 따른다. 소비자 발견/내 주문/채팅/내 정보, 생산자 현황/상품/채팅/환경설정. 주문은 `/orders`, 채팅 목록은 소식방/1:1 선택을 유지하며 활성 화면만 갱신한다. 앱 공통 메신저 행/헤더는 API를 직접 호출하지 않는다. 전체 cursor 수집은 취소·실패·반복 cursor를 처리한다. 새 API/DB 계약은 없다.
+이전 탭/로컬 이식 기록은 변경 이력이다. PR #39의 navigation-1.3.md를 따른다. 소비자 발견/내 주문/채팅/내 정보, 생산자 현황/상품/채팅/환경설정. 주문은 `/orders`, 채팅 목록은 1:1만이고(DEV-518, 옛 `?view=news`는 `/news`로) 활성 화면만 갱신한다. 앱 공통 메신저 행/헤더는 API를 직접 호출하지 않는다. 전체 cursor 수집은 취소·실패·반복 cursor를 처리한다. 새 API/DB 계약은 없다.
 
 
 ## DEV-3 공급 물량 승인 1.4 (현재 구현 기준)
@@ -267,3 +268,8 @@ The checkout uses a dedicated condition-change modal while preserving the existi
 
 ## DEV-364 팬 카드·농부님의 쪽지 (2026-12-01)
 농가 정보의 `FanCard`(로그인 소비자만, key는 농가 온도와 겹치지 않게 `fan:` 접두어)와 배지 그림 `FanBadgeArt`(승인 A안 귤 스탬프, react-native-svg). 주문 상세의 `FarmerNote`는 SEALED 예고와 OPEN 쪽지 열기 시트, 답장은 기존 1:1 채팅 이동.
+
+## DEV-518 소식을 채팅 탭에서 떼기 (2026-12-02)
+- `/news`(news/index.tsx)는 `messaging.rooms` 목록, 탭 바는 발견 강조. `/chats`는 1:1만이고 `view=news`는 `<Redirect href="/news">`(hook 뒤 early return).
+- 상품 문의 시트 `lib/InquiryStartSheet.tsx`: 팔로우 목록 첫 페이지에서 최대 20곳만 상세를 읽어 상품을 모은다(시트가 느려지지 않게. 그 너머는 DEV-540·서버 검색). 상세를 하나도 못 읽으면 오류와 다시 시도, 팔로우 0곳과 상품 0개 안내를 나눈다. 고르면 `/chats/[farmId]?start=1&productId=`.
+- 1:1 방: AI 방만 `ConversationHeader` `badge` ‘24시간 상담’, 시스템 문구는 Mock 표시만. ‘누가 봐요’ 한 줄은 소식방에만(`FarmRoom` → `NewsRoom`).
