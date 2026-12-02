@@ -346,13 +346,24 @@ export default function OrderDetail() {
               <T variant="sub" muted>
                 {bottomSummary(o, fmt)}
               </T>
-              <Button
-                label="예약 취소하기"
-                variant="text"
+              {/* ‘농가에 물어보기 ›’와 구분되게 오류 글자색(tokens.color.error, PM 12/03). Button에는 글자색 옵션이 없어 글자 버튼을 직접 그린다 */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="예약 취소하기"
+                accessibilityState={{ disabled: busy }}
                 disabled={busy}
                 onPress={() => setCancelSheet(true)}
-                style={{ alignSelf: "flex-start" }}
-              />
+                style={({ pressed }) => ({
+                  alignSelf: "flex-start",
+                  minHeight: tokens.touchTarget.min,
+                  justifyContent: "center",
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <T variant="body" weight="semibold" color={tokens.color.error}>
+                  예약 취소하기
+                </T>
+              </Pressable>
             </View>
           ) : null}
         </Scroll>
