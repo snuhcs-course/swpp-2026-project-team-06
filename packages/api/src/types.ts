@@ -265,6 +265,8 @@ export type ProductCard = SalesState & {
   deliveryWindow: { start: ISODate; end: ISODate };
   soldOut: boolean;
   nextStageStartsAt: ISODate | null;
+  /** 판매 완료(ENDED)면 마지막 예약 마감일, 아니면 null(DEV-541) */
+  salesEndedAt?: ISODate | null;
   /** n명 예약 (디자인 추가 필드) */
   reservedCount: number;
   expectedBrix: number | null;
@@ -547,6 +549,7 @@ export type MyProduct = Omit<
   | "nextPrice"
   | "stageEndsAt"
   | "nextStageStartsAt"
+  | "salesEndedAt"
   | "brixRecordCount"
   | "farmerNote"
   | "reservedCount"
