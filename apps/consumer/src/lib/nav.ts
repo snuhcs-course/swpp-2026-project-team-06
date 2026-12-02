@@ -37,7 +37,7 @@ export function useHardwareBack(fallback: string) {
     useCallback(() => {
       if (Platform.OS !== "android") return;
       const sub = BackHandler.addEventListener("hardwareBackPress", () =>
-        handleHardwareBack(router, fallback),
+        handleHardwareBack(router, fallback as Href),
       );
       return () => sub.remove();
     }, [router, fallback]),

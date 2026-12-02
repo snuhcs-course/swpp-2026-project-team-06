@@ -126,6 +126,6 @@ test("AC-10-10: order detail wires the Android Back to the same fallback as its 
   // 화면이 보이는 동안만(useFocusEffect), Android에서만 듣고, 떠나면 뗀다
   assert.match(nav, /useFocusEffect\(/);
   assert.match(nav, /Platform\.OS !== "android"/);
-  assert.match(nav, /"hardwareBackPress"[\s\S]*handleHardwareBack\(router, fallback\)/);
+  assert.match(nav, /"hardwareBackPress"[\s\S]*handleHardwareBack\(router, fallback( as Href)?\)/);
   assert.match(nav, /sub\.remove\(\)/);
 });
