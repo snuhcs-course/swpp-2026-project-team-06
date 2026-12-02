@@ -2334,10 +2334,11 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                           {shownCover
                             ? <Photo uri={shownCover} resizeMode="contain" width="100%" height={244} alt="대표사진" />
                             : <View style={{ height: 160, alignItems: "center", justifyContent: "center", backgroundColor: "#F5F1E8" }}><T muted>상품 사진이 없어요</T></View>}
-                          <View style={{ position: "absolute", right: 12, bottom: 12 }}>
+                          {/* DEV-543: a closed product is read-only (C-11): no photo edits */}
+                          {readOnly ? null : <View style={{ position: "absolute", right: 12, bottom: 12 }}>
                             <Button compact variant="secondary" label={shownCover ? (photoChecks ? `사진 확인 ${photoChecks} · 고치기` : `사진 고치기 · ${productPhotos(batch, target.id).length}장`) : "사진 추가"}
                               onPress={() => (shownCover ? setReviewSheet("photos") : void pickPhoto(false))} />
-                          </View>
+                          </View>}
                         </View>
                       ) : combinedSetup && pagePreview && !shownCover ? <View/> : (
                         <FieldFeedback field="representativePhoto">
@@ -2446,7 +2447,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                         <View style={{ gap: 8 }}>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                           <T variant="heading" style={{ flex: 1 }}>{form.name}</T>
-                          <Button compact variant="text" label="✎ 정보 고치기" onPress={() => setReviewSheet("info")} />
+                          <Button compact variant="text" label={readOnly ? "✎ 정보 보기" : "✎ 정보 고치기"} onPress={() => setReviewSheet("info")} />
                         </View>
                           {reviewSheet === "info" ? (
                             <Sheet visible onClose={() => { if (!busy) setReviewSheet(null); }} title="상품 정보">
@@ -2569,7 +2570,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                                 emptyHint
                                 preview={pagePreview || readOnly}
                                 combined={combinedSetup}
-                                sectionAccessory={reviewChrome ? sectionAccessory : undefined}
+                                sectionAccessory={reviewChrome && !readOnly ? sectionAccessory : undefined}
                                 editSection={reviewChrome ? editSection : null}
                                 onCloseSection={() => { setEditSection(null); void afterCheck(); }}
                                 onEnabledChange={setPageSections}
@@ -2600,8 +2601,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                                   await load();
                                 }}
                               />
-                              {reviewChrome && target ? (
-                                // Unfolded like the product editor's 내용 추가 (user review 11/28).
+                              {reviewChrome && target && !readOnly ? (
+                                // Unfolded like the product editor's 내용 추가 (user review 11/28). Not on a closed product (DEV-543, C-11).
                                 <View testID="add-section-row" style={{ marginHorizontal: tokens.space.gutter, marginBottom: 12, gap: 8 }}>
                                   <T variant="caption" muted>내용 추가</T>
                                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
