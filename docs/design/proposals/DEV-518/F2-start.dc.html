@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>상품 문의 시작 시트</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFFFFF; font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, sans-serif; color: #111111">
+  <div style="padding: 13px 16px; font-size: 22px; font-weight: 700">채팅</div>
+  <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.4)"></div>
+
+  <section aria-label="상품 문의 시작" style="position: absolute; left: 0; right: 0; bottom: 0; height: 700px; background: #FFFFFF; border-radius: 20px 20px 0 0; display: flex; flex-direction: column">
+    <div style="width: 40px; height: 4px; border-radius: 999px; background: #E8E8E6; align-self: center; margin-top: 8px"></div>
+    <div style="padding: 16px 16px 4px; display: flex; align-items: center; justify-content: space-between">
+      <h2 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 700">어떤 상품을 물어볼까요?</h2>
+      <a href="F2-chats.dc.html" aria-label="닫기" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; margin-right: -12px">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </a>
+    </div>
+    <label style="margin: 0 16px 8px; height: 48px; border-radius: 8px; background: #F5F5F3; display: flex; align-items: center; gap: 8px; padding: 0 14px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B6B6B" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg>
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">상품·농가 검색</span>
+      <input placeholder="상품·농가 검색" style="border: 0; background: transparent; font: inherit; font-size: 16px; flex-grow: 1; min-width: 0; outline: none">
+    </label>
+
+    <div style="padding: 12px 16px 6px; font-size: 14px; font-weight: 700; color: #6B6B6B">최근 본 상품</div>
+    <a href="F2-chat-ai.dc.html" style="padding: 8px 16px; display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box">
+      <img src="/_blob/b35b0a7373cbd4cec41a5cdc134466b5" alt="" style="width: 56px; height: 56px; border-radius: 8px; object-fit: cover">
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 16px; font-weight: 600">하우스 감귤 5kg</span>
+        <span style="font-size: 14px; color: #6B6B6B">강씨네 귤밭</span>
+      </div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B6B6B" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+    </a>
+
+    <div style="padding: 12px 16px 6px; font-size: 14px; font-weight: 700; color: #6B6B6B">팔로우한 농가</div>
+    <a href="F2-chat-human.dc.html" style="padding: 8px 16px; display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box">
+      <img src="/_blob/dd2e91470567efc45dea550715851b28" alt="" style="width: 56px; height: 56px; border-radius: 8px; object-fit: cover">
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 16px; font-weight: 600">노지 감귤 10kg</span>
+        <span style="font-size: 14px; color: #6B6B6B">한라네 과수원</span>
+      </div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B6B6B" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+    </a>
+    <div style="padding: 8px 16px; display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box">
+      <img src="/_blob/78d34d87899ebbfd66d3db298f1fe95e" alt="" style="width: 56px; height: 56px; border-radius: 8px; object-fit: cover">
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 16px; font-weight: 600">하우스 한라봉 3kg</span>
+        <span style="font-size: 14px; color: #6B6B6B">효돈 하우스농원</span>
+      </div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B6B6B" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
