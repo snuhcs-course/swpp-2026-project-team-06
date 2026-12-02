@@ -9,6 +9,8 @@ import {
   handleHardwareBack,
   parentOf as consumerParent,
   roomBackTarget,
+  tabOf,
+  withoutCurrentTab,
 } from "../apps/consumer/src/lib/backTargets.ts";
 import { parentOf as producerParent } from "../apps/producer/src/lib/backTargets.ts";
 
@@ -126,7 +128,7 @@ test("AC-10-10: order detail wires the Android Back to the same fallback as its 
   // 화면이 보이는 동안만(useFocusEffect), Android에서만 듣고, 떠나면 뗀다
   assert.match(nav, /useFocusEffect\(/);
   assert.match(nav, /Platform\.OS !== "android"/);
-  assert.match(nav, /"hardwareBackPress"[\s\S]*handleHardwareBack\(router, target as Href\)/);
+  assert.match(nav, /"hardwareBackPress"[\s\S]*handleHardwareBack\(router, target as Href, leaveTab\)/);
   assert.match(nav, /sub\.remove\(\)/);
 });
 
@@ -166,4 +168,72 @@ test("AC-10-10: order complete, inquiry and 1:1 chat wire the Android Back like 
   assert.doesNotMatch(pay, /useHardwareBack/);
   const nav = read("apps/consumer/src/lib/nav.ts");
   assert.match(nav, /const target = fallback \?\? parentOf\(pathname, params\)/);
+});
+
+// DEV-513 (PM 12/03, 에뮬레이터): 입금 안내 → 주문 완료 → 뒤로 → 상품(탭 기록 바닥) → 뒤로에서 앱이 닫혔다.
+// 상품·농가 소식방도 Android 뒤로가 헤더와 같은 곳으로 가고, 다른 탭으로 갈 때는 지금 탭을 탭 기록에서 먼저 뺀다.
+test("AC-10-10: product and farm pages with no history go where their header Back goes, never welcome/login", () => {
+  const rows = [
+    ["product (farm known)", "/farms/f-hyodon", "/farms/f-hyodon"],
+    ["product (not loaded)", "/", "/"],
+    ["farm news room", "/", "/"],
+  ];
+  for (const [name, fallback, want] of rows) {
+    const r = fakeRouter(false);
+    const order = [];
+    r.replace = (href) => { order.push("replace"); r.calls.push(["replace", href]); };
+    assert.equal(handleHardwareBack(r, fallback, () => order.push("leave")), true, name);
+    assert.deepEqual(r.calls, [["replace", want]], name);
+    assert.deepEqual(order, ["leave", "replace"], name); // 기록이 없을 때만, replace 전에 탭 기록을 고친다
+    assert.doesNotMatch(want, /welcome|login/, name);
+  }
+  const withHistory = fakeRouter(true);
+  let left = false;
+  handleHardwareBack(withHistory, "/", () => (left = true));
+  assert.deepEqual(withHistory.calls, [["back"]]);
+  assert.equal(left, false); // 기록이 있으면 탭 기록을 건드리지 않는다
+});
+
+test("AC-10-10: tabOf maps a fallback URL to its bottom-tab route", () => {
+  assert.equal(tabOf("/"), "index");
+  assert.equal(tabOf("/farms/f-hyodon"), "farms");
+  assert.equal(tabOf("/orders?filter=pending"), "orders");
+  assert.equal(tabOf("/orders/o-11"), "orders");
+  assert.equal(tabOf("/chats"), "chats");
+  assert.equal(tabOf("/products/p-house"), "products");
+  assert.equal(tabOf("/checkout/p-house"), null); // 탭 밖
+});
+
+test("AC-10-10: a cross-tab fallback leaves the current tab out of tab history, so Back cannot loop product <-> farm", () => {
+  // 에뮬레이터에서 본 상태: 주문 완료 → 뒤로 뒤 상품 탭만 기록에 남음
+  const tabs = {
+    key: "tab-1", type: "tab", index: 6,
+    routes: ["index", "orders", "news", "chats", "me", "farms", "products"].map((name) => ({ name, key: `${name}-k` })),
+    history: [{ type: "route", key: "products-k" }],
+  };
+  const next = withoutCurrentTab(tabs, "/farms/f-hyodon");
+  assert.deepEqual(next.history, []); // 그다음 replace(JUMP_TO)가 [farms]만 남긴다 → 농가의 뒤로는 상품으로 돌아가지 않는다
+  assert.equal(next.index, 6);
+  assert.deepEqual(next.routes, tabs.routes);
+  // 같은 탭 안 fallback(주문 상세 → /orders, 1:1 방 → /chats)이나 탭 밖이면 그대로
+  assert.equal(withoutCurrentTab({ ...tabs, index: 1 }, "/orders"), null);
+  assert.equal(withoutCurrentTab({ ...tabs, index: 3 }, "/chats"), null);
+  assert.equal(withoutCurrentTab(tabs, "/checkout/p-house"), null);
+  // 다른 탭 기록은 남긴다
+  const two = withoutCurrentTab(
+    { ...tabs, history: [{ type: "route", key: "index-k" }, { type: "route", key: "products-k" }] },
+    "/farms/f-hyodon",
+  );
+  assert.deepEqual(two.history, [{ type: "route", key: "index-k" }]);
+});
+
+test("AC-10-10: product and farm pages wire the Android Back like their header Back", () => {
+  const product = readFileSync("apps/consumer/src/app/(tabs)/products/[productId].tsx", "utf8");
+  assert.match(product, /useHardwareBack\(p \? `\/farms\/\$\{p\.farmId\}` : "\/"\)/);
+  assert.match(product, /goBackOr\(router, `\/farms\/\$\{p\.farmId\}`\)/);
+  const farm = readFileSync("apps/consumer/src/lib/FarmRoom.tsx", "utf8");
+  assert.match(farm, /useHardwareBack\("\/"\)/);
+  assert.match(farm, /goBackOr\(router, "\/"\)/);
+  const nav = readFileSync("apps/consumer/src/lib/nav.ts", "utf8");
+  assert.match(nav, /withoutCurrentTab\(state, target\)/);
 });
