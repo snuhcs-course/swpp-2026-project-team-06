@@ -196,7 +196,7 @@ for (const role of roles) {
 
 // DEV-549: Cmd+Enter (Mac) and Ctrl+Enter (Windows) add a newline at the cursor in 1:1 chat too.
 for (const role of roles) {
-  test(`DEV-549 AC12-1 ${role}: Cmd+Enter and Ctrl+Enter add a newline at the cursor without sending`, async ({ page }) => {
+  test(`DEV-549 AC-12-25 ${role}: Cmd+Enter and Ctrl+Enter add a newline at the cursor without sending`, async ({ page }) => {
     const { input, sent, persisted } = await chat(page, role);
     const first = `명령 줄바꿈 ${marker()}`;
     await input.fill(first);
@@ -247,7 +247,7 @@ async function newsRoom(page: Page, role: typeof roles[number]) {
 }
 
 for (const role of roles) {
-  test(`DEV-549 AC12-1 ${role} news room: Enter sends, Shift/Cmd/Ctrl+Enter add a newline`, async ({ page }) => {
+  test(`DEV-549 AC-12-25 ${role} news room: Enter sends, Shift/Cmd/Ctrl+Enter add a newline`, async ({ page }) => {
     const { input, posts, persisted, confirm } = await newsRoom(page, role);
     // The approved placeholder stays without the Enter hint (DEV-518 board).
     await expect(input).not.toHaveAttribute("placeholder", /Enter/);
@@ -277,7 +277,7 @@ for (const role of roles) {
     expect(posts).toEqual([text]);
   });
 
-  test(`DEV-549 AC12-1 ${role} news room: Korean composition Enter never sends`, async ({ page }) => {
+  test(`DEV-549 AC-12-25 ${role} news room: Korean composition Enter never sends`, async ({ page }) => {
     const { input, posts, persisted, confirm } = await newsRoom(page, role);
     const text = `소식 한글 조합 ${marker()}`;
     await input.fill(text);
@@ -313,7 +313,7 @@ test.describe("DEV-549 touch browser", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
   for (const role of roles) {
-    test(`DEV-549 AC12-1 ${role} touch: return key adds a newline in 1:1 chat, the send button sends`, async ({ page }) => {
+    test(`DEV-549 AC-12-25 ${role} touch: return key adds a newline in 1:1 chat, the send button sends`, async ({ page }) => {
       const { input, sent, persisted } = await chat(page, role);
       await expect(input).not.toHaveAttribute("placeholder", /Enter/);
       await expect(input).toHaveAttribute("enterkeyhint", "enter");
@@ -333,7 +333,7 @@ test.describe("DEV-549 touch browser", () => {
       expect(sent).toEqual([text]);
     });
 
-    test(`DEV-549 AC12-1 ${role} touch news room: return key adds a newline, the send button sends`, async ({ page }) => {
+    test(`DEV-549 AC-12-25 ${role} touch news room: return key adds a newline, the send button sends`, async ({ page }) => {
       const { input, posts, persisted, confirm } = await newsRoom(page, role);
       await expect(input).not.toHaveAttribute("placeholder", /Enter/);
       await expect(input).toHaveAttribute("enterkeyhint", "enter");
