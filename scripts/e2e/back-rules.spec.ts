@@ -151,6 +151,47 @@ test("AC-10-10: order detail with no history goes back to the order list", async
   await ctx.close();
 });
 
+// DEV-513 (FEAT-10 AC-10-10, PM 12/03 (a)): 결제 흐름 뒤 탭 기록에는 상품만 남는다. 주문 완료 → ‘주문 상세 보기’ → 헤더 뒤로 = 상품,
+// 상품 → 농가는 다른 탭으로 replace라 상품이 탭 기록에서 빠져야 한다. 안 빠지면 농가의 뒤로가 상품으로 돌아와 둘 사이를 돈다.
+test("AC-10-10: header Back after payment, and from a product at the bottom of tab history goes farm → home without looping", async ({ page }) => {
+  test.setTimeout(120_000);
+  const assertClean = monitor(page);
+  await loginConsumer(page);
+  await page.goto(`${consumerUrl}/products/p-house`);
+  await page.getByRole("button", { name: "예약하기" }).click();
+  const addresses = page.waitForResponse(
+    (r) => r.url().endsWith("/api/auth/me/addresses") && r.request().method() === "GET",
+  );
+  await page.getByRole("button", { name: "주문서로" }).click();
+  if ((await (await addresses).json()).length === 0) {
+    await page.getByRole("button", { name: "받는 사람과 주소 입력" }).click();
+    await page.getByLabel("받는 사람").fill("DEV513 구매자");
+    await page.getByLabel("연락처").fill("010-1234-5678");
+    await page.getByLabel("우편번호", { exact: true }).fill("63584");
+    await page.getByRole("textbox", { name: "주소", exact: true }).fill("제주특별자치도 서귀포시 통합로 25");
+    await page.getByLabel("상세 주소").fill("통합동 101호");
+    await page.getByRole("button", { name: "이 주소로 받기" }).click();
+  }
+  await page.getByRole("checkbox", { name: "모두 동의해요" }).click();
+  await page.getByRole("button", { name: /^[\d,]+원 예약하기$/ }).click();
+  await expect(page).toHaveURL(/\/pay/);
+  await page.getByRole("button", { name: "입금을 마쳤어요" }).click();
+  await expect(page).toHaveURL(/\/orders\/[^/]+\/done$/);
+  await page.getByRole("button", { name: "주문 상세 보기" }).click();
+  await expect(page).toHaveURL(/\/orders\/[^/]+$/);
+  // 웹은 주소로 연 상품이 앱 안 이전 화면으로 남지 않아 주문 내역으로 간다(Android 앱은 상품으로 간다, 에뮬레이터)
+  await back(page);
+  await expect.poll(() => path(page)).toMatch(/^\/orders(\?filter=[a-z_]+)?$/);
+  // 상품이 탭 기록 바닥인 상태(주소로 열기)에서 헤더 뒤로 두 번: 농가 → 홈. 상품으로 되돌아와 돌지 않는다
+  await page.goto(`${consumerUrl}/products/p-house`);
+  await back(page);
+  await expect.poll(() => path(page)).toMatch(/^\/farms\/[^/]+$/);
+  await back(page);
+  await expect.poll(() => path(page)).toBe("/");
+  await expect(page).not.toHaveURL(/\/(welcome|login)/);
+  assertClean();
+});
+
 test("DEV-224 d1: a link to a farm that does not exist shows the not-found screen", async ({ page }) => {
   const assertClean = monitor(page, [/404/, /Failed to load resource/]);
   await page.goto(`${consumerUrl}/farms/f-nope`);
