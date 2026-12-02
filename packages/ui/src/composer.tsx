@@ -76,7 +76,10 @@ export function Composer({
   inputRef?: Ref<TextInput>;
   /** 입력줄 위(답장 대상, 첨부 사진, 도구 칩 등) */
   above?: ReactNode;
-  /** 1:1 채팅에서 Enter 전송을 사용한다. 소식 작성은 줄바꿈을 유지한다. */
+  /**
+   * 웹에서 Enter로 보낸다(1:1 채팅 DEV-351, 소식방 DEV-549). Shift·Cmd·Ctrl+Enter는 줄바꿈, 한글 조합 중 Enter는 보내지 않는다.
+   * 앱(네이티브)에서 켜면 키보드 보내기 키가 보낸다.
+   */
   sendOnEnter?: boolean;
   /** 입력칸 안 오른쪽 버튼(예: 이모티콘 웃는 얼굴, DEV-478). 있으면 입력칸과 한 알약 안에 놓는다 */
   trailing?: ReactNode;
@@ -91,6 +94,27 @@ export function Composer({
     const state = sendState.current;
     if (state.editable && state.canSend && !state.busy && !composing.current) state.onSend();
   };
+  // Cmd/Ctrl+Enter: 브라우저는 textarea에 줄바꿈을 넣지 않으므로 커서 자리에 직접 넣는다(DEV-549).
+  // execCommand는 input 이벤트·되돌리기 기록·maxLength를 브라우저가 처리한다. 안 되면 값을 이어 붙이고 커서를 옮긴다.
+  const caret = useRef<number | null>(null);
+  const insertNewline = () => {
+    const el = auto.node.current as unknown as HTMLTextAreaElement | null;
+    if (!el || typeof el.selectionStart !== "number") return;
+    try {
+      if (el.ownerDocument?.execCommand?.("insertText", false, "\n")) return;
+    } catch { /* 아래 방식으로 넣는다 */ }
+    const start = el.selectionStart, end = el.selectionEnd ?? start;
+    const next = `${el.value.slice(0, start)}\n${el.value.slice(end)}`;
+    if (next.length > maxLength) return;
+    caret.current = start + 1;
+    onChangeText(next);
+  };
+  useLayoutEffect(() => {
+    if (caret.current == null) return;
+    const el = auto.node.current as unknown as HTMLTextAreaElement | null;
+    el?.setSelectionRange?.(caret.current, caret.current);
+    caret.current = null;
+  }, [value]);
   useLayoutEffect(() => {
     if (!sendOnEnter || Platform.OS !== "web") return;
     // RN Web filters composition props; subscribe on the actual textarea.
@@ -145,14 +169,15 @@ export function Composer({
       onSubmitEditing={sendOnEnter && Platform.OS !== "web" ? submit : undefined}
       {...(sendOnEnter && Platform.OS === "web" ? {
         enterKeyHint: "send",
-        onKeyPress: (e: { key: string; shiftKey: boolean; keyCode?: number; nativeEvent?: { isComposing?: boolean; keyCode?: number }; isComposing?: boolean; preventDefault: () => void }) => {
-          imeEnter.current = e.key === "Enter" && Boolean(composing.current || e.isComposing ||
+        onKeyPress: (e: { key: string; shiftKey: boolean; metaKey?: boolean; ctrlKey?: boolean; keyCode?: number; nativeEvent?: { isComposing?: boolean; keyCode?: number }; isComposing?: boolean; preventDefault: () => void }) => {
+          const ime = Boolean(composing.current || e.isComposing ||
             e.nativeEvent?.isComposing || e.keyCode === 229 || e.nativeEvent?.keyCode === 229);
+          imeEnter.current = e.key === "Enter" && ime;
           allowNewline.current = e.key === "Enter" && e.shiftKey;
-          if (e.key !== "Enter" || e.shiftKey || composing.current || e.isComposing ||
-              e.nativeEvent?.isComposing || e.keyCode === 229 || e.nativeEvent?.keyCode === 229) return;
+          if (e.key !== "Enter" || e.shiftKey || ime) return;
           e.preventDefault();
-          submit();
+          if (e.metaKey || e.ctrlKey) insertNewline();
+          else submit();
         },
       } as object : {})}
       // 웹 textarea는 기본 2줄 높이라 한 줄(40)로 시작하게 하고, 글이 길어지면 6줄까지 늘린다(DEV-342). 그 뒤는 스크롤
