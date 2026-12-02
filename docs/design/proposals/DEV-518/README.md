@@ -13,3 +13,14 @@
 | `Composers` | 입력칸 위 ‘누가 봐요’ 한 줄 | 이번 |
 | `Decisions` | PM 결정 7개(댓글 공개 범위 등)와 서버 범위 | 후속 |
 | `A1-news-list` · `A2-room` | 베타 전 이름표·이동: 소식 목록 `/news`, 소식방 | 이번 |
+
+## 바뀌기 전·후 캡처 (구현 PR #951, 390px, 실제 스택 시드 김민지)
+
+| 화면 | 전 (main) | 후 (이 브랜치) |
+| -- | -- | -- |
+| 채팅 탭 | `captures/before/1-chat-tab.png`(소식방 탭) · `2-chat-private.png` | `captures/after/1-chat-tab.png`(1:1만, 새 문의 아이콘) |
+| 소식 목록 | (채팅 탭 안) | `captures/after/2-news-list.png`(`/news`, 발견 탭) |
+| 상품 문의 시트 | 없음 | `captures/after/3-inquiry-sheet.png` |
+| 소식방 | `captures/before/4-news-room.png` | `captures/after/4-news-room.png`(판매 줄 강조, 정보 띠, 아이콘 반응, ‘농가 운영자만 봐요’) |
+| AI 1:1 방 | `captures/before/5-chat-ai-room.png` | `captures/after/5-chat-ai-room.png`(‘24시간 상담’ 칩) |
+| 농가 응대 1:1 방 | `captures/before/6-chat-farm-room.png` | `captures/after/6-chat-farm-room.png` |
