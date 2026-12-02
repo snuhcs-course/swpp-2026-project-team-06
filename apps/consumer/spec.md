@@ -273,3 +273,6 @@ The checkout uses a dedicated condition-change modal while preserving the existi
 - `/news`(news/index.tsx)는 `messaging.rooms` 목록, 탭 바는 발견 강조. `/chats`는 1:1만이고 `view=news`는 `<Redirect href="/news">`(hook 뒤 early return).
 - 상품 문의 시트 `lib/InquiryStartSheet.tsx`: 팔로우 목록 첫 페이지에서 최대 20곳만 상세를 읽어 상품을 모은다(시트가 느려지지 않게. 그 너머는 DEV-540·서버 검색). 상세를 하나도 못 읽으면 오류와 다시 시도, 팔로우 0곳과 상품 0개 안내를 나눈다. 고르면 `/chats/[farmId]?start=1&productId=`.
 - 1:1 방: AI 방만 `ConversationHeader` `badge` ‘24시간 상담’, 시스템 문구는 Mock 표시만. ‘누가 봐요’ 한 줄은 소식방에만(`FarmRoom` → `NewsRoom`).
+
+## 입금 대기 버튼 위계 (DEV-521, 2026-12-03)
+- 주문 상세 입금 대기(알리기 전): `lib/depositActions.ts` `reportInBar`면 하단 바(`Bar`)가 주 버튼 ‘입금을 마쳤어요’ 하나(요약 없음, 받는 시기 변경 응답이 있으면 그 바가 먼저), `cancelInBody`면 본문 끝에 `bottomSummary` 한 줄 + 글자 버튼 ‘예약 취소하기’(기존 확인 시트). 계좌 카드 아래 테두리 버튼은 없앴다. 알린 뒤·예약 완료 뒤 바는 그대로. FEAT-09 AC-09-15, 테스트 `scripts/test-deposit-actions.mjs`, `scripts/e2e/deposit-button-hierarchy.spec.ts`.
