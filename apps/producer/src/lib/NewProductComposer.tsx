@@ -1777,6 +1777,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
     }
     await saveAll();
     if (combinedSetup) {
+      // DEV-543: older products may have no origin or storage; say where to fill them instead of the server's field list
+      if (form && !form.origin.trim()) throw new Error("원산지가 없어요. 위 ‘✎ 정보 고치기’에서 채워 주세요.");
+      if (form && !form.storage.trim()) throw new Error("보관 방법이 없어요. 위 ‘✎ 정보 고치기’에서 채워 주세요.");
       if (!terms) throw new Error("자료·판매 설정을 먼저 확인해 주세요.");
       const problem = checkTerms(terms);
       if (problem) throw new Error(`${problem.message} 위 ‘자료·판매 설정 고치기’에서 채워 주세요.`);
@@ -2030,6 +2033,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
     await load();
     setCopyTick((t) => t + 1);
   };
+  /** DEV-543: closing a sheet only refreshes; if that read fails the page stays as it is (the next save or reload reads again). */
+  const refreshAfterClose = () => { afterCheck().catch(() => undefined); };
   /** ② 가격·구성: put the material's wording into the page, or take it out again (the sale settings stay as entered). */
   const toggleDocPassages = (list: SourceCopyPassage[], on: boolean, notes: [string, string]) => mutate(async () => {
     if (!batch || !target || !copyPlan || !list.length) return;
@@ -2573,7 +2578,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                                 combined={combinedSetup}
                                 sectionAccessory={reviewChrome && !readOnly ? sectionAccessory : undefined}
                                 editSection={reviewChrome ? editSection : null}
-                                onCloseSection={() => { setEditSection(null); void afterCheck(); }}
+                                onCloseSection={() => { setEditSection(null); refreshAfterClose(); }}
                                 onEnabledChange={setPageSections}
                                 sizeSuggestion={reviewChrome}
                                 sizeOff={sizeCardOff}
@@ -2796,7 +2801,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
         </Sheet>
       ) : null}
       {reviewChrome && batch && target && reviewSheet === "leftover" && review ? (
-        <Sheet visible onClose={() => { if (!busy) { setReviewSheet(null); void afterCheck(); } }} title="자료에서 안 쓴 내용">
+        <Sheet visible onClose={() => { if (!busy) { setReviewSheet(null); refreshAfterClose(); } }} title="자료에서 안 쓴 내용">
           <SourceCopyReview batchId={batch.id} targetId={target.id} section={null}
             enabled={!!review.sourceCopyEnabled} reviewVersion={review.reviewVersion}
             locked={busy}
