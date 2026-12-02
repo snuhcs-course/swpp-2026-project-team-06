@@ -121,7 +121,11 @@ As the grower, open **채팅 → 1:1 채팅** and the 이서준 conversation. On
 
 In the producer app, open **상품** and select **새 상품**. The combined setup screen **자료·판매 설정** asks for the product (**어떤 상품인가요? \***), source material (**가지고 있는 자료 \***) and the current sale terms (**현재 판매할 조건 \***). Under materials, select **텍스트 추가** and paste the text below. The mock provider recognises this text. Then fill the options, prices, delivery window and **판매할 총 물량 \***, and select **이 정보로 페이지 만들기**. Required items that are still empty are flagged with **필수 항목 N개를 채워 주세요.**
 
-The worker drafts a private page that keeps the source wording. A check bar counts the open questions (**남은 확인 N개**). Open a section with **확인 N · 고치기**, answer with **괜찮아요** or **빼기**, and select **다 했어요**. Select **임시 저장** to keep the draft private and come back later.
+The worker drafts a private page (**페이지 확인**) that keeps the source wording: the sample's origin and storage lines appear as written. A bar at the top counts the open checks (**남은 확인 N개**). With the sample text there are two:
+- The material names the product **테스트 감귤**, which differs from the variety you entered. Choose **‘테스트 감귤’로 바꾸기** or **지금 이름이 맞아요**.
+- There is no product photo yet. **판매 시작 요청** stays blocked until a representative photo is added with **상품 사진 추가**.
+
+Select **고치기** next to a section to open its **확인·고치기** sheet, edit the text with **문단 직접 고치기** if needed, and close it with **다 했어요**. When the source contains lines the farmer should confirm, the sheet lists them with **괜찮아요** and **빼기**; the short sample text has none. Select **임시 저장** to keep the draft private. The page confirms with **비공개로 저장했어요. 상품에는 아직 적용되지 않았어요.**
 
 ```text
 테스트 감귤
