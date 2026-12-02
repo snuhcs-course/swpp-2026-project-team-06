@@ -8,9 +8,9 @@ import { StoryImage } from "./DetailStory";
 const frame = Asset.fromModule(
   require("../assets/source/decor/photo-frame.display.webp"),
 );
-export function SourcePhoto({ uri, alt }: { uri: string; alt: string }) {
+export function SourcePhoto({ uri, alt, viewable = false }: { uri: string; alt: string; viewable?: boolean }) {
   const photo = uri ? (
-    <StoryImage uri={uri} alt={alt} />
+    <StoryImage viewable={viewable} uri={uri} alt={alt} />
   ) : (
     <View style={{ padding: 32 }}>
       <T muted center>

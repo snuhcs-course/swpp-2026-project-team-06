@@ -53,7 +53,7 @@ function SourceMedia({ id, media, mediaUrl, hideCaption, boundCaption, reviewNot
     {failed ? <View style={{ minHeight: 96, padding: 20, backgroundColor: theme.cream, justifyContent: "center" }}>
       <Text style={[body, { color: theme.ink }]}>사진을 불러올 수 없어요</Text>
       <Text style={[body, { color: theme.muted }]}>{media.alt}</Text>
-    </View> : media.kind === "comparison" ? <ViewablePhoto uri={uri}>{image}</ViewablePhoto> : image}
+    </View> : <ViewablePhoto uri={uri}>{image}</ViewablePhoto>}
     {tools}
     {editCaption ?? (boundCaption ? <Text testID={`source-caption-${id}`} nativeID={`sg-text-${boundCaption.moduleId}-${boundCaption.textIndex}`} style={[body, { color: theme.ink, paddingHorizontal: 16, paddingBottom: 12 }]}>{boundCaption.value}</Text> : null)}
     {boundCaption ? <ReviewNote textRef={`${boundCaption.moduleId}:${boundCaption.textIndex}`} notes={reviewNotes} actions={reviewActions} /> : null}
@@ -75,8 +75,8 @@ function SavedPhoto({ uri, alt }: { uri: string; alt: string }) {
   }, [uri]);
   if (failed) return <Text style={[body, { color: theme.muted, backgroundColor: theme.paper, padding: 12 }]}>사진을 불러올 수 없어요 · {alt}</Text>;
   if (!size) return <Text style={[body, { color: theme.muted, backgroundColor: theme.paper, padding: 12 }]}>사진 불러오는 중…</Text>;
-  return <Image source={{ uri }} accessibilityLabel={alt} resizeMode="contain" onError={() => setFailed(true)}
-    style={{ width: "100%", maxWidth: size.width, aspectRatio: size.width / size.height, alignSelf: "center" }} />;
+  return <ViewablePhoto uri={uri}><Image source={{ uri }} accessibilityLabel={alt} resizeMode="contain" onError={() => setFailed(true)}
+    style={{ width: "100%", maxWidth: size.width, aspectRatio: size.width / size.height, alignSelf: "center" }} /></ViewablePhoto>;
 }
 
 function SavedModule({ module, section, mediaUrl, presentation, supplement, captionRefs, renderAfterText, reviewNotes, editText, reviewActions }: { reviewActions?: ReviewActions; editText?: EditText; module: StoryModule; section: SourceStorySection; mediaUrl: (uri: string) => string; presentation: Map<string, TextPresentation>; supplement?: StoryModule; captionRefs: ReadonlySet<string>; renderAfterText?: (moduleId: string, textIndex: number) => ReactNode; reviewNotes?: ReviewNotes }) {
@@ -158,7 +158,7 @@ export function SourceGuidedStory({ content, design, mediaUrl = uri => uri, revi
       const count = section.moduleIds.includes("pieceCount") ? moduleMap.get("pieceCount") : undefined;
       const supplement = composition?.texts.length === 1 && sourceOptionParts(composition.texts[0].value) && count && !count.photos.length && count.texts.length > 0 && count.texts.every(t => sourceCountSupplement(t.value)) ? count : undefined;
       return <View key={section.id} testID={`source-guided-section-${section.id}`} style={{ backgroundColor }}>
-        {hero ? media : null}
+        {hero && media.length ? <View style={{ paddingHorizontal: 24 }}>{media}</View> : null}
         <View style={{ paddingHorizontal: 24, paddingTop: hero ? 32 : 42, paddingBottom: hero ? 40 : 42, gap: 26 }}>
           {!hero || section.title ? <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <Image source={icons[section.group]} accessible={false} style={{ width: 34, height: 34 }} resizeMode="contain" />
@@ -166,7 +166,7 @@ export function SourceGuidedStory({ content, design, mediaUrl = uri => uri, revi
             <View testID="source-heading-divider" accessible={false} style={{ flex: 1, minWidth: 24, height: 1, backgroundColor: accent ? theme.accentInk : "#B8B3AA", opacity: 0.8 }} />
           </View> : null}
           {!hero && !figure ? media : null}
-          {figure && media.length ? <View style={{ marginHorizontal: -16, paddingVertical: 14, backgroundColor: theme.paper }}>{media}</View> : null}
+          {figure && media.length ? <View style={{ paddingVertical: 14, backgroundColor: theme.paper }}>{media}</View> : null}
           {section.moduleIds.map(id => {
             const module = moduleMap.get(id);
             if (supplement && id === "pieceCount") return null;

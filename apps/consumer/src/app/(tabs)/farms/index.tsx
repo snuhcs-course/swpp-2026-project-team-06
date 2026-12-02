@@ -221,6 +221,7 @@ export default function FarmList() {
               >
                 <Photo
                   uri={f.photo}
+                  resizeMode="contain"
                   width={tokens.thumb.browse}
                   height={tokens.thumb.browse}
                   alt={f.name}

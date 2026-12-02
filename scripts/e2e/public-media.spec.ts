@@ -1,11 +1,5 @@
 import { expect, test } from "./fixtures";
-import { apiLogin, apiUrl, loginProducer, newPage, producerUrl } from "./helpers";
-
-// 1x1 PNG. 브라우저가 실제로 디코드할 수 있어야 canvas 축소를 거친다.
-const PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
-  "base64",
-);
+import { apiLogin, apiUrl, consumerUrl, loginConsumer, loginProducer, newPage, producerUrl } from "./helpers";
 
 test("AC-02-3 DEV-102: farm photo is uploaded as a file and saved as a URL, not base64", async ({
   context,
@@ -23,7 +17,7 @@ test("AC-02-3 DEV-102: farm photo is uploaded as a file and saved as a URL, not 
   );
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "사진 바꾸기" }).click();
-  await (await chooser).setFiles({ name: "farm.png", mimeType: "image/png", buffer: PNG });
+  await (await chooser).setFiles("apps/producer/public/photos/harvest-hand.jpg");
 
   expect((await uploaded).status()).toBe(201);
   expect((await saved).status()).toBe(200);
@@ -37,5 +31,21 @@ test("AC-02-3 DEV-102: farm photo is uploaded as a file and saved as a URL, not 
   const image = await request.get(farm.photo);
   expect(image.status()).toBe(200);
   expect(image.headers()["content-type"]).toBe("image/jpeg");
+  const { page: buyer, assertClean: assertBuyerClean } = await newPage(context);
+  await loginConsumer(buyer);
+  await buyer.goto(`${consumerUrl}/farms/${farm.farmId}/info`);
+  const hero = buyer.getByTestId("farm-hero");
+  await expect(hero.getByRole("img", { name: `${farm.name} 사진`, exact: true })).toBeVisible();
+  await expect.poll(() => hero.locator("img").evaluateAll((images, url) =>
+    images.some((element) => {
+      const image = element as HTMLImageElement;
+      return image.src === url && image.complete && image.naturalWidth > 0;
+    }), farm.photo)).toBe(true);
+  await buyer.screenshot({ path: test.info().outputPath("buyer-saved-farm-photo.png") });
+  await hero.getByRole("button", { name: "사진 크게 보기" }).click();
+  await expect(buyer.getByRole("img", { name: "크게 본 사진" })).toHaveAttribute("src", farm.photo);
+  await buyer.getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(hero).toBeVisible();
+  assertBuyerClean();
   assertClean();
 });

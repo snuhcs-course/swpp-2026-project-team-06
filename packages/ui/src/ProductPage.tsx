@@ -306,7 +306,7 @@ const INFO_LABEL_WIDTH = 72;
 /** Swipeable product photos as the buyer sees them (also the producer's preview, DEV-452). */
 export function ProductGallery({ photos, alt }: { photos: (string | null)[]; alt: string }) {
   const { width: windowWidth } = useWindowDimensions();
-  const width = Math.min(windowWidth, tokens.maxWidth);
+  const [width, setWidth] = useState(Math.min(windowWidth, tokens.maxWidth));
   const [index, setIndex] = useState(0);
   if (photos.length <= 1)
     return (
@@ -314,13 +314,17 @@ export function ProductGallery({ photos, alt }: { photos: (string | null)[]; alt
         uri={photos[0]}
         width="100%"
         height={PRODUCT_PHOTO_HEIGHT}
+        resizeMode="contain"
+        viewable
         radius={0}
         alt={alt}
         kind="product"
       />
     );
   return (
-    <View>
+    <View onLayout={({ nativeEvent }) => {
+      if (nativeEvent.layout.width > 0) setWidth(nativeEvent.layout.width);
+    }}>
       <ScrollView
         horizontal
         pagingEnabled
@@ -337,6 +341,8 @@ export function ProductGallery({ photos, alt }: { photos: (string | null)[]; alt
             uri={uri}
             width={width}
             height={PRODUCT_PHOTO_HEIGHT}
+            resizeMode="contain"
+            viewable
             radius={0}
             alt={`${alt} ${i + 1}`}
             kind="product"
@@ -344,6 +350,7 @@ export function ProductGallery({ photos, alt }: { photos: (string | null)[]; alt
         ))}
       </ScrollView>
       <View
+        pointerEvents="none"
         style={{
           position: "absolute",
           right: 12,

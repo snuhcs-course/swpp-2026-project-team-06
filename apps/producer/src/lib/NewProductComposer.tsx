@@ -2320,7 +2320,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                       photo: reviewChrome && batch && target ? (
                         <View testID="review-hero">
                           {shownCover
-                            ? <Photo uri={shownCover} width="100%" height={244} alt="대표사진" />
+                            ? <Photo uri={shownCover} resizeMode="contain" width="100%" height={244} alt="대표사진" />
                             : <View style={{ height: 160, alignItems: "center", justifyContent: "center", backgroundColor: "#F5F1E8" }}><T muted>상품 사진이 없어요</T></View>}
                           <View style={{ position: "absolute", right: 12, bottom: 12 }}>
                             <Button compact variant="secondary" label={shownCover ? (photoChecks ? `사진 확인 ${photoChecks} · 고치기` : `사진 고치기 · ${productPhotos(batch, target.id).length}장`) : "사진 추가"}
@@ -2338,7 +2338,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                               result: working ? undefined : review?.refinementResults?.[target.id],
                             }]}
                           /></View> : null}
-                          {pagePreview && !validationFields.representativePhoto ? (form.photos.length > 1 ? <PreviewGallery productId={product.productId} cover={shownCover} extra={form.photos.slice(1)} alt={form.name} /> : <Photo uri={shownCover} width="100%" height={244} alt="대표사진" />) : shownCover || coverPresent ? (
+                          {pagePreview && !validationFields.representativePhoto ? (form.photos.length > 1 ? <PreviewGallery productId={product.productId} cover={shownCover} extra={form.photos.slice(1)} alt={form.name} /> : <Photo uri={shownCover} resizeMode="contain" width="100%" height={244} alt="대표사진" />) : shownCover || coverPresent ? (
                             !shownCover ? (
                               <View
                                 testID="hero-photo"
@@ -2364,6 +2364,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                               >
                                 <Photo
                                   uri={shownCover}
+                                  resizeMode="contain"
                                   width="100%"
                                   height={244}
                                   radius={0}

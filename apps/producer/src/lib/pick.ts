@@ -88,9 +88,12 @@ export async function pickMedia({
   multiple = true,
   video = false,
   imageWidth,
-}: { multiple?: boolean; video?: boolean; imageWidth?: number } = {}): Promise<
-  Picked[]
-> {
+}: {
+  multiple?: boolean;
+  video?: boolean;
+  imageWidth?: number;
+  onPermissionDenied?: () => void;
+} = {}): Promise<Picked[]> {
   const files = await chooseFiles(
     video ? "image/*,video/*" : "image/*",
     multiple,
