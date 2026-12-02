@@ -1308,7 +1308,8 @@ export function RoomShelf({
   products: ShelfProduct[];
   summary?: string;
   defaultExpanded?: boolean;
-  /** 소비자 소식방: 상품으로 가는 줄을 연한 강조 바탕 + 진한 강조 글자로(아래 회색 주의 띠와 구분, DEV-523) */
+  /** 소비자 소식방: 상품으로 가는 줄을 연한 강조 바탕 + 진한 강조 글자로(아래 회색 주의 띠와 구분, DEV-523).
+   *  상품이 있으면 오른쪽 끝에 글자 알약 ‘상품 보기’/‘접기’(DEV-519) */
   accent?: boolean;
   onProduct: (id: string) => void;
 }) {
