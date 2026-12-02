@@ -23,7 +23,6 @@
     "scripts/e2e/order-status-copy.spec.ts": 5,
     "scripts/e2e/producer-and-privacy.spec.ts": 9,
     "scripts/e2e/producer-chat-header.spec.ts": 3,
-    "scripts/e2e/producer-format-flow.spec.ts": 75,
     "scripts/e2e/producer-help-guide.spec.ts": 18,
     "scripts/e2e/producer-i2.spec.ts": 15,
     "scripts/e2e/producer-kakao.spec.ts": 8,
