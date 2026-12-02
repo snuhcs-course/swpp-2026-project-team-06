@@ -5,7 +5,7 @@ import { MessageEditSheet } from "./MessageEditSheet";
 import { MessageMenu, type MenuPoint } from "./MessageMenu";
 import { mergeChatMessages } from "./chatOrder";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View, type TextStyle } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { Icon } from "./Icon";
 import { Button } from "./Button";
 import { BUBBLE_AVATAR, ChatBubble, DayPill, SystemLine } from "./ChatBubble";
@@ -99,7 +99,6 @@ type Props = {
   notice: ChatNoticeConfig;
   children?: ReactNode;
 };
-const webMessageSelection: TextStyle = { userSelect: "none" };
 
 export function ChatThread({
   viewState,
@@ -715,9 +714,9 @@ export function ChatThread({
             {days[i] ? <DayPill label={days[i]!} /> : null}
             {/* 길게 누르기(앱 500ms)·우클릭(웹)·ContextMenu 키로 메뉴. 답장 없는 방도 복사는 열린다(DEV-295) */}
             <Pressable accessible={false} disabled={busy} delayLongPress={500}
-              style={Platform.OS === "web" ? webMessageSelection : undefined}
               onLongPress={() => menuFor(m)}
               {...(Platform.OS === "web" ? {
+                style: { userSelect: "none" },
                 onContextMenu: (e: {preventDefault: () => void; clientX: number; clientY: number}) => {
                   if (!hasMenu(m)) return;
                   e.preventDefault(); if (busy) return;
