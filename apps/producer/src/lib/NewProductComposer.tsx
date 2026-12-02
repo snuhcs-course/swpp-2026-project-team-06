@@ -2263,7 +2263,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
               };
               const coverEditable = !readOnly && !busy && !activeRun;
               // DEV-452 ② 기본 정보: the producer's input is used; a different document value is shown under it.
-              const factRows = (): FactRow[] => {
+              // A closed product is read-only here too: no field edits and no '자료 문구 쓰기' shortcuts (DEV-543)
+              const factRows = (): FactRow[] => (readOnly ? allFactRows().map((r) => ({ ...r, onUseDoc: undefined, onAddDoc: undefined })) : allFactRows());
+              const allFactRows = (): FactRow[] => {
                 if (!target) return [];
                 const doc = (key: string) => docValue(review, target.id, key);
                 const useBasic = (key: BasicInfoKey, value: string) => () => basic.change(target.id, key, value);
@@ -2276,9 +2278,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                   return { key, label, input, doc: differs(value, d) ? d : null, onUseDoc: differs(value, d) && onUse && d.trim().length <= max ? () => onUse(d.trim()) : undefined };
                 };
                 return [
-                  row("name", "상품명", <FillInput label="상품명" value={form.name} placeholder="예: 서귀포 천혜향" maxLength={60} editable={!fieldsLocked} changed={changed("name")} onChange={(v) => setField("name", v)} />, form.name, (v) => setField("name", v), 60),
+                  row("name", "상품명", <FillInput label="상품명" value={form.name} placeholder="예: 서귀포 천혜향" maxLength={60} editable={!fieldsLocked && !readOnly} changed={changed("name")} onChange={(v) => setField("name", v)} />, form.name, (v) => setField("name", v), 60),
                   row("variety", "품종", basicField("variety", "품종명", "예: 천혜향", 100), variety, (v) => useBasic("variety", v)(), 100),
-                  row("origin", "원산지", <FillInput label="원산지" value={form.origin} placeholder="예: 제주 서귀포" maxLength={30} editable={!fieldsLocked} changed={changed("origin")} onChange={(v) => setField("origin", v)} />, form.origin, (v) => setField("origin", v)),
+                  row("origin", "원산지", <FillInput label="원산지" value={form.origin} placeholder="예: 제주 서귀포" maxLength={30} editable={!fieldsLocked && !readOnly} changed={changed("origin")} onChange={(v) => setField("origin", v)} />, form.origin, (v) => setField("origin", v)),
                   {
                     key: "composition",
                     label: "구성 (판매 설정)",
@@ -2288,7 +2290,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                     onAddDoc: docWeights.length && copyPlan ? () => void toggleDocPassages(docWeights, !weightsOn, [WEIGHT_KEEP_NOTE, WEIGHT_TRANSFER_NOTE]) : undefined,
                   },
                   row("size", "크기", basicField("size", "사이즈", "예: 중과, 지름 6~7cm", 200), size, (v) => useBasic("size", v)(), 200),
-                  row("storage", "보관", <FillInput label="보관" value={form.storage} placeholder="예: 서늘한 곳" maxLength={30} editable={!fieldsLocked} changed={changed("storage")} onChange={(v) => setField("storage", v)} />, form.storage, (v) => setField("storage", v)),
+                  row("storage", "보관", <FillInput label="보관" value={form.storage} placeholder="예: 서늘한 곳" maxLength={30} editable={!fieldsLocked && !readOnly} changed={changed("storage")} onChange={(v) => setField("storage", v)} />, form.storage, (v) => setField("storage", v)),
                   {
                     key: "price",
                     label: "가격 (판매 설정)",
@@ -2448,7 +2450,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                               <View style={{ gap: 12 }}>
                                 <BasicFacts busy={busy || working} rows={factRows()} />
                                 {salesBlock(shown)}
-                                <Button label="저장하고 닫기" loading={busy} disabled={busy} onPress={() => void mutate(async () => { await saveAll(); setReviewSheet(null); })} />
+                                {readOnly ? null : <Button label="저장하고 닫기" loading={busy} disabled={busy} onPress={() => void mutate(async () => { await saveAll(); setReviewSheet(null); })} />}
                               </View>
                             </Sheet>
                           ) : null}
