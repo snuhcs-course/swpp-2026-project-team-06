@@ -1777,9 +1777,13 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
     }
     await saveAll();
     if (combinedSetup) {
-      // DEV-543: older products may have no origin or storage; say where to fill them instead of the server's field list
-      if (form && !form.origin.trim()) throw new Error("원산지가 없어요. 위 ‘✎ 정보 고치기’에서 채워 주세요.");
-      if (form && !form.storage.trim()) throw new Error("보관 방법이 없어요. 위 ‘✎ 정보 고치기’에서 채워 주세요.");
+      // DEV-543: older products may miss required product info; say where to fill it instead of the server's field list.
+      // 품종 lives on the batch target in a batch composer (same read as the ordinary composer above).
+      if (form) {
+        const variety = batch && target ? ((await api.get(batch.id)).targets.find((t) => t.id === target.id)?.basicInfo?.variety ?? "") : form.variety;
+        const missing = DEFAULT_NAMES.includes(form.name.trim()) ? "상품명이" : !form.origin.trim() ? "원산지가" : !variety.trim() ? "품종명이" : !form.storage.trim() ? "보관 방법이" : null;
+        if (missing) throw new Error(`${missing} 없어요. 위 ‘✎ 정보 고치기’에서 채워 주세요.`);
+      }
       if (!terms) throw new Error("자료·판매 설정을 먼저 확인해 주세요.");
       const problem = checkTerms(terms);
       if (problem) throw new Error(`${problem.message} 위 ‘자료·판매 설정 고치기’에서 채워 주세요.`);
