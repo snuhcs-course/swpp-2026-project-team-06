@@ -3,7 +3,7 @@
 ## DEV-531 환영은 소개, 로그인 요청은 시트
 - FEAT-01 AC-01-41(DEV-527을 대신함). `login.tsx`의 `/welcome` Redirect를 없앴다: `/login`은 다시 일반 로그인 화면. `welcome.tsx`의 진입 모드(next·from·닫기·이어 갈 일 줄·resume)를 없앴다 — 목적지는 늘 홈.
 - 관문 시트(`lib/session.tsx`)가 카카오 설정을 한 번 읽어(`useAsync(withTimeout(auth.kakaoConfig()))`) 켜졌으면 ‘카카오로 시작하기’(노랑)·‘아이디로 로그인’(outline, `/login?…&id=1`), 꺼졌거나 못 읽으면 ‘로그인’ 한 버튼(`/login?next&from`). 시트 카카오는 `startKakaoLogin(..., stay: !!resume)` — Mock은 로그인 뒤 화면을 옮기지 않고 보던 화면이 resume으로 잇는다(상품 상세 `resume.next === here`), 실서버는 `/auth/kakao` 복귀가 next·resume을 되살린다.
-- 홈 머리 ‘로그인’은 `/welcome`을 push(소개). 환영의 ‘먼저 둘러볼게요’는 `canGoBack ? back : push("/")` — 첫 화면에서는 홈을 쌓아 홈에서 뒤로 = 소개(PM 12/02, DEV-528의 replace를 바꿈). 홈 ‘전체’는 `requireLogin("tab", "/chats?view=news", …)`.
+- 홈 머리 ‘로그인’은 `/welcome`을 push(소개). 환영의 ‘먼저 둘러볼게요’는 `canGoBack ? back : push("/")` — 첫 화면에서는 홈을 쌓아 홈에서 뒤로 = 소개(PM 12/02, DEV-528의 replace를 바꿈). 홈 ‘농가 소식’ ›(DEV-539 전 ‘전체’)는 `requireLogin("tab", "/chats?view=news", …)`.
 - e2e: CI는 카카오가 꺼져 있어 시트에 ‘로그인’ 한 버튼 → 테스트 계정이 보이는 로그인 화면. DEV-527에서 더한 ‘아이디로 로그인’ 한 번 더 누르기를 뺐다.
 
 ## DEV-529 환영 화면 움직임
@@ -46,7 +46,7 @@
 - 평가 query/storage/buildflag 로직을 제거한다. 저장된 표시를 읽거나 새로 저장하지 않는다. 카카오·아이디 인증과 기존 세션/복귀는 유지한다.
 
 ## DEV-532 홈 농가 둘러보기
-홈 `(tabs)/index.tsx`의 ‘농가 둘러보기’는 `farms.home()`의 `farms`를 그대로 쓴다(서버 변경 없음, 추가 요청 없음). 칸은 FarmDot: 폭은 상품 2열 그리드처럼 화면 폭에서 계산해 4칸이 꽉 차고(사이 12) 사진은 칸 폭만 한 원, `Photo kind="person"`(사진 없으면 농가명 첫 글자), 팬 줄은 `fansText`(0명이면 없음, M-24). 칸은 `/farms/:id/info`를 push하고(소식방 직접 진입 규칙의 예외), ‘전체’는 `/farms`. `farms`가 비거나 홈 조회가 실패하면 섹션째 그리지 않는다(오류 안내는 위 소식 자리 하나). FEAT-06 AC-06-12.
+홈 `(tabs)/index.tsx`의 ‘농가 둘러보기’는 `farms.home()`의 `farms`를 그대로 쓴다(서버 변경 없음, 추가 요청 없음). 칸은 FarmDot: 폭은 상품 2열 그리드처럼 화면 폭에서 계산해 4칸이 꽉 차고(사이 12) 사진은 칸 폭만 한 원, `Photo kind="person"`(사진 없으면 농가명 첫 글자), 팬 줄은 `fansText`(0명이면 없음, M-24). 칸은 `/farms/:id/info`를 push하고(소식방 직접 진입 규칙의 예외), 머리 ›는 `/farms`. `farms`가 비거나 홈 조회가 실패하면 섹션째 그리지 않는다(오류 안내는 위 소식 자리 하나). FEAT-06 AC-06-12. 섹션 머리는 홈 로컬 `SectionHead`(DEV-539): 제목 + `onMore`가 있으면 글자 없는 › 버튼(`Icon chevron` 24 `textMuted`, 48×48, 역할 button, 이름 ‘{제목} 전체 보기’). 생산자 홈·`lib/FarmProfileProducts.tsx`의 같은 이름 함수는 따로이고 바꾸지 않았다.
 
 ## DEV-348 가격 계단·알아 둘 세 줄·팬 호칭
 홈 카드 가격·취소선은 main 그대로(`productPrices`의 `referencePrice`), 상품 상세도 `referencePrice`를 넘겨 옵션 줄에 ‘지금 예약가 ~~비교 가격~~’(11/17 PM 결정으로 취소선 유지). 카드 메타는 ‘이 가격 D-n’ 한 줄 + ‘n명 예약’ 한 줄, 개념 상자는 추천 상품이 있을 때만. 상품 상세 판매자 줄의 ‘팬 n명’은 상품 응답에 없어 `farms.get(farmId)`를 한 번 더 읽고, 실패하면 수만 뺀다. 소식방 머리도 ‘팬 N명’(버튼·공개 범위 이름 ‘팔로워 전용’은 그대로). FEAT-06 AC-06-9, FEAT-07 AC-07-9·10.
