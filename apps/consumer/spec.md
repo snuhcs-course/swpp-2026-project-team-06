@@ -1,7 +1,7 @@
 # apps/consumer spec
 
-## DEV-513 Android 뒤로 버튼(주문 상세)
-- `lib/nav.ts` `useHardwareBack(fallback)`: 화면이 보이는 동안(`useFocusEffect`) Android `hardwareBackPress`를 받아 `backTargets.ts` `handleHardwareBack`(헤더의 `goBackOr`와 같은 판단, 늘 `true`)을 부른다. 웹·iOS는 아무것도 하지 않는다. 시트는 RN `Modal` `onRequestClose`가 먼저 받는다. 지금은 주문 상세만 건다(AC-10-10). 같은 길(replace·링크)로 바닥에 오는 주문 완료·주문 문의·입금 안내·1:1 방은 기기에서 재현되면 같은 한 줄을 붙인다(`tasks/DEV-513.md`).
+## DEV-513 Android 뒤로 버튼(주문 상세·주문 완료·주문 문의·1:1 방)
+- `lib/nav.ts` `useHardwareBack(fallback?)`: 화면이 보이는 동안(`useFocusEffect`) Android `hardwareBackPress`를 받아 `backTargets.ts` `handleHardwareBack`(헤더의 `goBackOr`와 같은 판단, 늘 `true`)을 부른다. fallback을 안 주면 `useGoBack`과 같은 `parentOf`. 웹·iOS는 아무것도 하지 않는다. 시트·메뉴(RN `Modal`)는 `onRequestClose`가, 키보드는 IME가 먼저 받는다. 건 화면: 주문 상세(`/orders`), 주문 완료·주문 문의(인자 없음 = parentOf), 1:1 방(`roomBackTarget(params) ?? "/chats"`). 입금 안내는 루트 스택에서 늘 탭 위라 걸지 않는다. 화면별 진입 길 점검은 `tasks/DEV-513.md`(AC-10-10).
 
 ## DEV-531 환영은 소개, 로그인 요청은 시트
 - FEAT-01 AC-01-41(DEV-527을 대신함). `login.tsx`의 `/welcome` Redirect를 없앴다: `/login`은 다시 일반 로그인 화면. `welcome.tsx`의 진입 모드(next·from·닫기·이어 갈 일 줄·resume)를 없앴다 — 목적지는 늘 홈.
