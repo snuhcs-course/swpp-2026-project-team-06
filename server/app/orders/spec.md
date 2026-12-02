@@ -38,6 +38,7 @@
 ## 구현 결정
 | 날짜 | 결정 | 이유 | 관련 AC |
 | --- | --- | --- | --- |
+| 2026-12-02 | 한 주문 상한 `ORDER_MAX_BOXES=10`(모든 상품 고정). 주문 생성에서 수량 형식 검사 바로 뒤, 판매 중지보다 먼저 409 `QUANTITY_LIMIT`(`maxQuantity`). 남은 박스 = min(남은 총중량 // 옵션 중량, 지금 기간 옵션 남은 박스)를 주문 생성·입금 안내 둘 다 같은 `_shortage`로 판정: 1 이상이면 409 `NOT_ENOUGH_LEFT`(`remainingQuantity`), 0이면 `TOTAL_LIMIT_REACHED`(중량으로 1박스도 못 삼) 또는 `SOLD_OUT`(둘 다 `remainingQuantity: 0`). 입금 안내는 상한을 다시 보지 않는다. 상품의 `max_quantity_per_order` 열은 쓰지 않는다(UAT 뒤 입력 칸 없음, 열 삭제는 마이그레이션이라 따로) | 입금 대기 선점(R-28)으로 한 사람이 물량을 다 잡는 일 방지, 1박스라도 남으면 품절로 보이지 않게(DEV-542 PM 12/2) | AC-08-11, AC-08-12 |
 | 2026-11-23 | ship_order는 농가·상태 검사 뒤 송장 번호를 trim하고, 번호가 있는데 carrier가 없으면 상태·출하일 변경 전에 invalid carrier 오류를 낸다. 빈 번호는 None으로 정규화하고 carrier 선택 입력을 유지한다. | UI 검증을 우회한 직접 API 호출도 같은 조건을 지킴(DEV-442) | AC-17-5, R-19 |
 | 2026-10-07 | 물량 차감은 트랜잭션 + `SELECT … FOR UPDATE`(StageAllocation 행 잠금) | 동시 결제 시 초과 판매 방지(R-06, ADR 0007) | AC-09-1 |
 | 2026-10-07 | 주문은 배송지를 참조하지 않고 주문 시점 주소를 `Order`에 복사 | 저장 배송지 수정·삭제가 지난 주문에 영향 없게(팀 결정) | AC-08-5 |
