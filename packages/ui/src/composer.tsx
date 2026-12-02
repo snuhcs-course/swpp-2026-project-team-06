@@ -38,6 +38,35 @@ function useWebAutoHeight(value: string) {
   return { node, height, measure };
 }
 
+/**
+ * 웹 Enter 전송은 마우스·실물 키보드가 있는 기기(데스크톱)에서만 한다(DEV-549, PM 12/2).
+ * 폰·태블릿 브라우저는 리턴 키가 줄바꿈, 보내기 버튼이 전송(Slack·Discord·카카오톡 웹과 같은 관례).
+ * matchMedia가 없는 브라우저는 데스크톱으로 본다(기존 동작 유지).
+ */
+const DESKTOP_POINTER = "(hover: hover) and (pointer: fine)";
+function desktopPointer(): boolean {
+  try {
+    const mq = (globalThis as { matchMedia?: (q: string) => { matches: boolean } }).matchMedia;
+    return typeof mq === "function" ? mq(DESKTOP_POINTER).matches : true;
+  } catch {
+    return true;
+  }
+}
+/** 안내 문구·키보드 return 표시용. 키를 누를 때는 desktopPointer()로 그때마다 다시 본다 */
+function useDesktopPointer(active: boolean): boolean {
+  const [desktop, setDesktop] = useState(() => active && desktopPointer());
+  useLayoutEffect(() => {
+    if (!active) return;
+    setDesktop(desktopPointer());
+    const mq = (globalThis as { matchMedia?: (q: string) => MediaQueryList }).matchMedia?.(DESKTOP_POINTER);
+    if (!mq?.addEventListener) return;
+    const change = () => setDesktop(desktopPointer());
+    mq.addEventListener("change", change);
+    return () => mq.removeEventListener("change", change);
+  }, [active]);
+  return desktop;
+}
+
 export function Composer({
   value,
   onChangeText,
@@ -78,8 +107,8 @@ export function Composer({
   /** 입력줄 위(답장 대상, 첨부 사진, 도구 칩 등) */
   above?: ReactNode;
   /**
-   * 웹에서 Enter로 보낸다(1:1 채팅 DEV-351, 소식방 DEV-549). Shift·Cmd·Ctrl+Enter는 줄바꿈, 한글 조합 중 Enter는 보내지 않는다.
-   * 앱(네이티브)에서 켜면 키보드 보내기 키가 보낸다.
+   * 데스크톱 웹에서 Enter로 보낸다(1:1 채팅 DEV-351, 소식방 DEV-549). Shift·Cmd·Ctrl+Enter는 줄바꿈, 한글 조합 중 Enter는 보내지 않는다.
+   * 폰·태블릿 브라우저(마우스 없는 기기)는 리턴 키가 줄바꿈이고 보내기 버튼으로 보낸다(DEV-549). 앱(네이티브)에서 켜면 키보드 보내기 키가 보낸다.
    */
   sendOnEnter?: boolean;
   /** 빈 입력칸 안내 뒤에 '· Enter로 전송'을 붙인다(기본: sendOnEnter와 같음). 소식방은 승인된 안내 문구를 그대로 둔다(DEV-549) */
@@ -90,6 +119,9 @@ export function Composer({
   onFocus?: () => void;
 }) {
   const auto = useWebAutoHeight(value);
+  const webEnter = sendOnEnter && Platform.OS === "web";
+  const desktop = useDesktopPointer(webEnter);
+  const enterSends = sendOnEnter && (Platform.OS !== "web" || desktop);
   const composing = useRef(false), allowNewline = useRef(false), imeEnter = useRef(false);
   const sendState = useRef({ editable, canSend, busy, onSend });
   sendState.current = { editable, canSend, busy, onSend };
@@ -133,6 +165,7 @@ export function Composer({
     };
     const beforeInput = (event: InputEvent) => {
       if (!["insertLineBreak", "insertParagraph"].includes(event.inputType) || event.isComposing || composing.current) return;
+      if (!desktopPointer()) return; // 폰·태블릿 브라우저: 리턴 키는 줄바꿈(DEV-549)
       // Safari can end composition before the 229 Enter and its line-break event.
       if (imeEnter.current) { imeEnter.current = false; event.preventDefault(); return; }
       if (allowNewline.current) { allowNewline.current = false; return; }
@@ -164,19 +197,21 @@ export function Composer({
     <TextInput
       ref={setRef}
       accessibilityLabel={accessibilityLabel}
-      placeholder={sendOnEnter && enterHint && !value ? `${placeholder} · Enter로 전송` : placeholder}
+      placeholder={enterSends && enterHint && !value ? `${placeholder} · Enter로 전송` : placeholder}
       placeholderTextColor={tokens.color.textMuted}
       value={value}
       onChangeText={onChangeText}
       editable={editable}
       onFocus={onFocus}
       multiline
-      returnKeyType={sendOnEnter ? "send" : "default"}
+      returnKeyType={enterSends ? "send" : "default"}
       submitBehavior={sendOnEnter && Platform.OS !== "web" ? "submit" : "newline"}
       onSubmitEditing={sendOnEnter && Platform.OS !== "web" ? submit : undefined}
-      {...(sendOnEnter && Platform.OS === "web" ? {
-        enterKeyHint: "send",
+      {...(webEnter ? {
+        enterKeyHint: desktop ? "send" : "enter",
         onKeyPress: (e: { key: string; shiftKey: boolean; metaKey?: boolean; ctrlKey?: boolean; keyCode?: number; nativeEvent?: { isComposing?: boolean; keyCode?: number }; isComposing?: boolean; preventDefault: () => void }) => {
+          // 마우스 없는 기기는 브라우저 기본(줄바꿈)에 맡긴다. 키를 누를 때마다 다시 본다(DEV-549)
+          if (e.key === "Enter" && !desktopPointer()) return;
           const ime = Boolean(composing.current || e.isComposing ||
             e.nativeEvent?.isComposing || e.keyCode === 229 || e.nativeEvent?.keyCode === 229);
           imeEnter.current = e.key === "Enter" && ime;
