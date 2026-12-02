@@ -1,6 +1,7 @@
 import {
   useFocusEffect,
   useGlobalSearchParams,
+  useNavigation,
   usePathname,
   useRouter,
   type Href,
@@ -8,7 +9,9 @@ import {
 import { useCallback } from "react";
 import { BackHandler, Platform } from "react-native";
 
-import { handleHardwareBack, parentOf } from "./backTargets";
+import { CommonActions } from "expo-router/react-navigation";
+
+import { handleHardwareBack, parentOf, withoutCurrentTab } from "./backTargets";
 
 type Router = ReturnType<typeof useRouter>;
 
@@ -34,16 +37,31 @@ export function useGoBack(fallback?: string) {
  */
 export function useHardwareBack(fallback?: string) {
   const router = useRouter();
+  const navigation = useNavigation();
   const pathname = usePathname();
   const params = useGlobalSearchParams();
   const target = fallback ?? parentOf(pathname, params);
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS !== "android") return;
+      // 다른 탭으로 갈 때는 지금 탭을 탭 기록에서 먼저 뺀다(목적지의 뒤로가 이 화면으로 되돌아와 둘 사이를 돌지 않게)
+      const leaveTab = () => {
+        let nav: TabNav | undefined = navigation as unknown as TabNav;
+        while (nav && nav.getState()?.type !== "tab") nav = nav.getParent();
+        const state = nav?.getState();
+        const next = state && withoutCurrentTab(state, target);
+        if (nav && state && next) nav.dispatch({ ...CommonActions.reset(next), target: state.key });
+      };
       const sub = BackHandler.addEventListener("hardwareBackPress", () =>
-        handleHardwareBack(router, target as Href),
+        handleHardwareBack(router, target as Href, leaveTab),
       );
       return () => sub.remove();
-    }, [router, target]),
+    }, [router, navigation, target]),
   );
 }
+
+type TabNav = {
+  getState(): ({ type?: string; key: string } & Parameters<typeof withoutCurrentTab>[0]) | undefined;
+  getParent(): TabNav | undefined;
+  dispatch(action: object): void;
+};
