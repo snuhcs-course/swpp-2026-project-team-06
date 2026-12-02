@@ -306,3 +306,50 @@ for (const role of roles) {
     expect(posts).toEqual([text]);
   });
 }
+
+// DEV-549 (PM 12/2): phone and tablet browsers (no mouse) keep the return key as a newline and send with the
+// send button, in 1:1 chat and the news room. A touch context reports (hover: none) and (pointer: coarse).
+test.describe("DEV-549 touch browser", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  for (const role of roles) {
+    test(`DEV-549 AC12-1 ${role} touch: return key adds a newline in 1:1 chat, the send button sends`, async ({ page }) => {
+      const { input, sent, persisted } = await chat(page, role);
+      await expect(input).not.toHaveAttribute("placeholder", /Enter/);
+      await expect(input).toHaveAttribute("enterkeyhint", "enter");
+      const first = `폰 줄바꿈 ${marker()}`;
+      await input.fill(first);
+      await input.press("Enter");
+      await input.pressSequentially("둘째 줄");
+      // A keyboard that sends only a beforeinput line break must not send on a touch device either.
+      // (A synthetic event inserts nothing, so the value stays the same.)
+      expect(await nativeLineBreak(input, "insertLineBreak")).toBe(true);
+      const text = `${first}\n둘째 줄`;
+      await expect(input).toHaveValue(text);
+      expect(sent).toEqual([]);
+      await page.getByRole("button", { name: "전송", exact: true }).click();
+      await expect(input).toHaveValue("");
+      await expect.poll(() => persisted(text)).toBe(1);
+      expect(sent).toEqual([text]);
+    });
+
+    test(`DEV-549 AC12-1 ${role} touch news room: return key adds a newline, the send button sends`, async ({ page }) => {
+      const { input, posts, persisted, confirm } = await newsRoom(page, role);
+      await expect(input).not.toHaveAttribute("placeholder", /Enter/);
+      await expect(input).toHaveAttribute("enterkeyhint", "enter");
+      const first = `폰 소식 줄바꿈 ${marker()}`;
+      await input.fill(first);
+      await input.press("Enter");
+      await input.pressSequentially("둘째 줄");
+      const text = `${first}\n둘째 줄`;
+      await expect(input).toHaveValue(text);
+      expect(posts).toEqual([]);
+      await expect(confirm).toHaveCount(0);
+      await page.getByRole("button", { name: "전송", exact: true }).click();
+      if (role === "producer") await confirm.click();
+      await expect(input).toHaveValue("");
+      await expect.poll(() => persisted(text)).toBe(1);
+      expect(posts).toEqual([text]);
+    });
+  }
+});
