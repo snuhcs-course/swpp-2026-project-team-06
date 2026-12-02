@@ -46,6 +46,7 @@ import { depositCheckMessage, depositorName, orderItem, orderWho } from "../lib/
 import { goBackOr } from "../lib/nav";
 import { setChatDraft } from "../lib/chatDraft";
 import { OrderCard, orderTime, type CardAction } from "../lib/OrderCard";
+import { byShippedNewest } from "../lib/shippedOrder";
 import { track, type FormErrorCode } from "@farmclub/analytics";
 import { FarmerNoteRow, FarmerNoteSheet } from "../lib/FarmerNoteSheet";
 
@@ -149,7 +150,8 @@ export default function Ship() {
         all,
         awaiting: all.filter((o) => o.status === "AWAITING_DEPOSIT"),
         preparing,
-        shipped: all.filter((o) => o.status === "SHIPPED"),
+        // DEV-551 AC-17-14: 모든 페이지를 받은 뒤 출하 탭만 출하 시각 최신순(다른 탭은 서버 순서)
+        shipped: byShippedNewest(all.filter((o) => o.status === "SHIPPED")),
         refunded: all.filter((o) => o.status === "REFUNDED"),
       });
       setPicked((old) =>
