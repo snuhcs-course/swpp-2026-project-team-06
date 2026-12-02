@@ -173,7 +173,7 @@ def admit(base, target, output):
             value = text.value
             # The wording check ignores whitespace. Preserve the paragraph and option-row
             # boundaries of the generated draft when the model joins them back together.
-            flattened = "\n" in source and (
+            flattened = any("\n" in t["value"] for t in selected) and (
                 [_surface(line) for line in value.splitlines()]
                 != [_surface(line) for line in source.splitlines()]
             )
