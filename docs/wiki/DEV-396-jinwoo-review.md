@@ -10,4 +10,4 @@ I learned why I needed to repeat the QA myself even after the agent’s tests pa
 
 [Appendix — chronological member evidence and original prompts](DEV-396-jinwoo-appendix.md)
 
-Draft preparation effort — Agent 약 0.5h / Tokens / Human 미확인
+Draft preparation effort — Agent 약 0.5h / Tokens / Human 1.5h
