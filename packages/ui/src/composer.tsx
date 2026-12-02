@@ -103,9 +103,13 @@ export function Composer({
   const insertNewline = () => {
     const el = auto.node.current as unknown as HTMLTextAreaElement | null;
     if (!el || typeof el.selectionStart !== "number") return;
+    // Safari(WebKit)는 이 삽입을 insertParagraph beforeinput으로 알린다. 그동안만 아래 beforeinput 전송을 건너뛴다
+    allowNewline.current = true;
     try {
       if (el.ownerDocument?.execCommand?.("insertText", false, "\n")) return;
-    } catch { /* 아래 방식으로 넣는다 */ }
+    } catch { /* 아래 방식으로 넣는다 */ } finally {
+      allowNewline.current = false;
+    }
     const start = el.selectionStart, end = el.selectionEnd ?? start;
     const next = `${el.value.slice(0, start)}\n${el.value.slice(end)}`;
     if (next.length > maxLength) return;
