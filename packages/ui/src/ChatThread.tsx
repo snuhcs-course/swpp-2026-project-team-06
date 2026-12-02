@@ -18,7 +18,7 @@ import { chatGroups, lastReadMine } from "./chatGroups";
 import { ProfileAvatar } from "./Messenger";
 import { AiCheckCard, AiCheckChip } from "./AiCheckCard";
 import { aiCheckFollowUp, aiCheckLabel, aiCheckState, correctionQuoteLabel, type AiCheckState } from "./aiCheck";
-import { Composer, copyToClipboard, FloatingPill } from "./composer";
+import { AudienceLine, Composer, copyToClipboard, FloatingPill } from "./composer";
 import { inBackground } from "./foreground";
 import { ChatNotice, type ChatNoticeConfig } from "./ChatNotice";
 import { useKeyboardShown } from "./keyboard";
@@ -97,6 +97,8 @@ type Props = {
   copy?: (text: string) => Promise<unknown>;
   /** 머리 아래 주의·제재 안내 띠(DEV-475, AC-12-19). 모든 방이 넘긴다. 운영팀 방은 onSupport: null */
   notice: ChatNoticeConfig;
+  /** 입력칸 바로 위 ‘누가 봐요’ 한 줄(DEV-518). 소비자 방만 넘긴다 */
+  audience?: string;
   children?: ReactNode;
 };
 export function ChatThread({
@@ -127,6 +129,7 @@ export function ChatThread({
   peerReadMessageId,
   copy,
   notice,
+  audience,
   children,
 }: Props) {
   const saved = useRef((() => {
@@ -897,6 +900,7 @@ export function ChatThread({
           trailing={emoticons ? tools.trailing : undefined}
           onFocus={emoticons ? tools.close : undefined}
           above={<>
+            {audience ? <AudienceLine text={audience} /> : null}
             {copied ? <T variant="caption" muted center accessibilityRole="text">메시지를 복사했어요</T> : null}
             {replyTo ? <View style={{ paddingLeft: 8, borderLeftWidth: 3, borderLeftColor: tokens.color.accent, flexDirection: "row", alignItems: "center" }}>
               <View style={{ flex: 1, minWidth: 0 }}><T variant="caption" muted>{producer && replyTo.senderType === "AI" && aiCheckState(messages.find(x => x.messageId === replyTo.messageId) ?? replyTo) === "REQUESTED" ? "AI 안내를 바로잡아요" : "선택한 메시지에 답장"}</T><T numberOfLines={2}>{replyTo.body || "사진"}</T></View>

@@ -46,8 +46,9 @@ async function position(page: Page, id: string, relative = -10) {
 }
 async function openList(page: Page) {
   await page.getByRole("button", { name: "뒤로", exact: true }).first().click();
-  await expect(page).toHaveURL(/\/chats\?view=private$/);
-  await expect(page.getByTestId("chat-choice-private")).toHaveAttribute("aria-selected", "true");
+  // 채팅 탭은 1:1 목록 하나(DEV-518)
+  await expect(page).toHaveURL(/\/chats$/);
+  await expect(page.getByTestId("chat-row-farmclub")).toBeVisible();
 }
 async function clickFarm(page: Page, farm: "f-halla" | "f-kang") {
   await page.getByRole("button", { name: farm === "f-halla" ? /^한라네 과수원,/ : /^강씨네 귤밭,/ }).click();

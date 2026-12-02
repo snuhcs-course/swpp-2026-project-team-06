@@ -38,6 +38,10 @@ export type IconName =
   | "lock"
   | "offline"
   | "alert"
+  /** 정보 i(채팅 주의 띠, DEV-523) */
+  | "info"
+  /** 새 문의(말풍선 안 +, 채팅 탭 머리, DEV-518) */
+  | "chatPlus"
   | "warning"
   | "external"
   | "forward"
@@ -244,6 +248,18 @@ export function Icon({
         <>
           <Circle cx={12} cy={12} r={9} {...p} />
           <Path d="M12 7v6M12 17h.01" {...p} />
+        </>
+      )}
+      {name === "chatPlus" && (
+        <>
+          <Path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4z" {...p} />
+          <Path d="M12 7.5v6M9 10.5h6" {...p} />
+        </>
+      )}
+      {name === "info" && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...p} />
+          <Path d="M12 11v5M12 8h.01" {...p} />
         </>
       )}
       {name === "warning" && (

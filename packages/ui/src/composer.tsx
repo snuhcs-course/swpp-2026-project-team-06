@@ -241,6 +241,21 @@ export function Composer({
 }
 
 /** 대화 위에 떠 있는 작은 알약 버튼(예: '새 메시지 보기 ↓'). 입력줄 위 가운데, 전체 폭으로 끼어들지 않는다 */
+/**
+ * 입력칸 바로 위 한 줄: 보내기 전에 누가 보는지(DEV-518, 보드 Composers). 자물쇠 + 굵은 12 한 줄, 설명 문장은 없다.
+ * 소비자 1:1·소식방은 ‘농가 운영자만 봐요’, 운영팀 방은 ‘나와 운영팀만 봐요’
+ */
+export const AUDIENCE_FARM = "농가 운영자만 봐요";
+export const AUDIENCE_SUPPORT = "나와 운영팀만 봐요";
+export function AudienceLine({ text }: { text: string }) {
+  return (
+    <View testID="composer-audience" style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <Icon name="lock" size={14} color={tokens.color.text} />
+      <T variant="caption" weight="bold">{text}</T>
+    </View>
+  );
+}
+
 export function FloatingPill({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <View

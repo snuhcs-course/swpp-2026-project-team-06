@@ -260,7 +260,7 @@ def achievements(db: Session, consumer_id: str) -> Achievements:
             "첫 소식 공감",
             "농가의 소식에 좋아요를 남겨요",
             reacted,
-            "/chats?view=news",
+            "/news",
         ),
         ("first_message", "첫 인사", "농가에 첫 인사를 건네요", messaged, "/chats"),
         ("first_purchase", "첫 상품 구매", "상품을 받고 구매를 확정해요", purchased, "/orders"),

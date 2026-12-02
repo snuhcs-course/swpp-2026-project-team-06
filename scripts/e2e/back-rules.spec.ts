@@ -83,7 +83,7 @@ const CONSUMER_DIRECT: [string, RegExp][] = [
   ["/checkout/p-house?optionId=opt-5&quantity=1", /^\/products\/p-house$/],
   ["/products/p-house", /^\/farms\/f-kang$/],
   ["/farms/f-kang/info", /^\/farms\/f-kang$/],
-  ["/chats/f-kang", /^\/chats\?view=private$/],
+  ["/chats/f-kang", /^\/chats$/], // 채팅 탭은 1:1만(DEV-518)
   ["/me/addresses/edit", /^\/me\/addresses$/],
 ];
 

@@ -93,6 +93,7 @@ export { NewsRoom, RoomMedia, RoomShelf } from "./NewsRoom";
 
 export { ChatThread } from "./ChatThread";
 export { ChatNotice, type ChatNoticeConfig } from "./ChatNotice";
+export { AudienceLine, AUDIENCE_FARM, AUDIENCE_SUPPORT } from "./composer";
 export { PrivatePhoto, PrivatePhotos, PhotoViewer, ViewablePhoto } from "./PrivatePhotos";
 
 export {

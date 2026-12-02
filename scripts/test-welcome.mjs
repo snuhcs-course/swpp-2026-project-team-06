@@ -96,7 +96,7 @@ test("AC_01_41 DEV-531 mid-task login lives in the gate sheet (Kakao when on, ID
   assert.match(session, /startKakaoLogin\(\{ config, target: g\.next, resume: r, refresh, router, stay: !!r \}\)/);
   assert.match(session, /label=\{kakaoOn \? "아이디로 로그인" : "로그인"\}/);
   const home = read("apps/consumer/src/app/(tabs)/index.tsx");
-  assert.match(home, /requireLogin\("tab", "\/chats\?view=news"/);
+  assert.match(home, /requireLogin\("tab", "\/news"/);
   assert.match(home, /accessibilityLabel="로그인 또는 가입"/);
   assert.match(home, /router\.push\("\/welcome"\)/);
 });

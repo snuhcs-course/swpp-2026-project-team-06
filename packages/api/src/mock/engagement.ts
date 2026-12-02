@@ -77,7 +77,7 @@ function achievements(ctx: Ctx): Achievements {
   const hasMessage = d.roomReplies.some(r => r.senderId === uid) || Object.entries(d.threads).some(([k, messages]) => k.split(":")[1] === uid && messages.some(m => m.senderType === "CONSUMER"));
   const values: [Achievement["id"], string, string, boolean, string][] = [
     ["first_follow", "첫 팔로우", "마음에 드는 농가를 팔로우해 보세요", d.follows.some(f => f.userId === uid && d.farms[f.farmId]?.status === "APPROVED"), "/farms"],
-    ["first_reaction", "첫 소식 공감", "농가의 소식에 좋아요를 남겨 보세요", d.reactions.some(r => r.userId === uid && d.news.some(n => n.broadcastId === r.broadcastId)), "/chats?view=news"],
+    ["first_reaction", "첫 소식 공감", "농가의 소식에 좋아요를 남겨 보세요", d.reactions.some(r => r.userId === uid && d.news.some(n => n.broadcastId === r.broadcastId)), "/news"],
     ["first_message", "첫 인사", "농가에 첫 인사를 보내 보세요", hasMessage, "/chats"],
     ["first_purchase", "첫 상품 구매", "상품을 받고 구매를 확정해 보세요", hasPurchase, "/orders"],
     ["first_review", "첫 구매 후기", "구매한 상품에 솔직한 별점을 남겨 보세요", hasReview, "/orders"],
