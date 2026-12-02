@@ -5,7 +5,11 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { parentOf as consumerParent, roomBackTarget } from "../apps/consumer/src/lib/backTargets.ts";
+import {
+  handleHardwareBack,
+  parentOf as consumerParent,
+  roomBackTarget,
+} from "../apps/consumer/src/lib/backTargets.ts";
 import { parentOf as producerParent } from "../apps/producer/src/lib/backTargets.ts";
 
 test("DEV-224 c1: consumer parent screen for every stacked screen", () => {
@@ -89,4 +93,39 @@ test("DEV-224 HE-X1: no bare router.back() without a fallback in either app", ()
   walk("apps/consumer/src");
   walk("apps/producer/src");
   assert.deepEqual(offenders, []);
+});
+
+// DEV-513 (FEAT-10 AC-10-10): 앞 화면 기록 없이 연 주문 상세에서 Android 뒤로 버튼이 앱을 닫았다.
+const fakeRouter = (canGoBack) => {
+  const calls = [];
+  return {
+    calls,
+    canGoBack: () => canGoBack,
+    back: () => calls.push(["back"]),
+    replace: (href) => calls.push(["replace", href]),
+  };
+};
+
+test("AC-10-10: Android Back with no history opens the order list instead of closing the app", () => {
+  const r = fakeRouter(false);
+  assert.equal(handleHardwareBack(r, consumerParent("/orders/o-11")), true); // true = 기본 동작(앱 종료) 막음
+  assert.deepEqual(r.calls, [["replace", "/orders"]]);
+});
+
+test("AC-10-10: Android Back with history goes back one screen, like the header Back", () => {
+  const r = fakeRouter(true);
+  assert.equal(handleHardwareBack(r, "/orders"), true);
+  assert.deepEqual(r.calls, [["back"]]);
+});
+
+test("AC-10-10: order detail wires the Android Back to the same fallback as its header Back", () => {
+  const screen = readFileSync("apps/consumer/src/app/(tabs)/orders/[orderId]/index.tsx", "utf8");
+  assert.match(screen, /useHardwareBack\("\/orders"\)/);
+  assert.match(screen, /goBackOr\(router, "\/orders"\)/);
+  const nav = readFileSync("apps/consumer/src/lib/nav.ts", "utf8");
+  // 화면이 보이는 동안만(useFocusEffect), Android에서만 듣고, 떠나면 뗀다
+  assert.match(nav, /useFocusEffect\(/);
+  assert.match(nav, /Platform\.OS !== "android"/);
+  assert.match(nav, /"hardwareBackPress"[\s\S]*handleHardwareBack\(router, fallback\)/);
+  assert.match(nav, /sub\.remove\(\)/);
 });
