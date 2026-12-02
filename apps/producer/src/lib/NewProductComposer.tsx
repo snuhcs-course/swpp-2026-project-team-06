@@ -1829,6 +1829,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   };
   const openTerms = () => {
     if (!terms) return;
+    // DEV-543: in the combined editor this button sits in the '상품 정보' sheet; close it first or the terms sheet opens behind it
+    setReviewSheet(null);
     setTermsEdit(terms);
     setTermsInvalid({});
     setTermsToast(null);
