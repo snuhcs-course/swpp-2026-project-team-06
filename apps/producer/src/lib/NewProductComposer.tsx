@@ -680,7 +680,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   const router = useRouter(),
     navigation = useNavigation(),
     { batchId, notice: openNotice, terms: termsParam, from, view: viewParam } = useLocalSearchParams<{ batchId?: string; notice?: string; terms?: string; from?: string; view?: string }>();
-  const combinedSetup = from === "setup";
+  // DEV-543 (PM 12/2): every batch composer is the combined editor, with or without setup answers
+  // (hand-typed and older products too). Only the product-only composer (mock, source analysis off) is not.
+  const combinedSetup = !fixedProductId;
   // DEV-452 (PM 11/27 redesign): the generated page is shown as buyers see it; fixing happens in sheets.
   const [nameNoticeOff, setNameNoticeOff] = useState("");
   const [sizeCardOff, setSizeCardOff] = useState(false);
