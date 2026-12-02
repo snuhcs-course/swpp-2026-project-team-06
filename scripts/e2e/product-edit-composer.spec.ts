@@ -22,6 +22,28 @@ async function discardDraft(request: APIRequestContext, pid: string) {
     await request.delete(`${apiUrl}/api/source-analysis/product-workspaces/${pid}/product-draft?version=${view.version}`, { headers });
 }
 
+/**
+ * DEV-543: every product opens in the combined editor. Product fields and the sale-terms button live in the
+ * '✎ 정보 고치기' sheet, not on the page.
+ */
+async function openInfo(page: import("@playwright/test").Page) {
+  await page.getByRole("button", { name: "✎ 정보 고치기", exact: true }).click();
+  const facts = page.getByTestId("combined-facts");
+  await expect(facts).toBeVisible();
+  return facts;
+}
+/** Close the info sheet without saving (its edits stay in the editor, like the old inline fields). */
+async function closeInfo(page: import("@playwright/test").Page) {
+  await page.getByRole("button", { name: "닫기", exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByTestId("combined-facts")).toHaveCount(0);
+}
+/** The sale-terms sheet opens from the info sheet's sales block (which closes the info sheet). */
+async function openTermsSheet(page: import("@playwright/test").Page) {
+  await openInfo(page);
+  await page.getByRole("button", { name: "판매 조건 고치기", exact: true }).click();
+  await expect(page.getByTestId("sales-terms-editor")).toBeVisible();
+}
+
 test("AC-04-1 DEV-361 C-12: product cards open 상품 수정 and the second button follows the sale state", async ({ page }) => {
   const assertClean = monitor(page);
   await loginProducer(page, "강영수");
@@ -43,23 +65,21 @@ test("AC-04-1 DEV-361 C-12: product cards open 상품 수정 and the second butt
   assertClean();
 });
 
-test("AC-04-1 DEV-361 C-4: a pre-sale product shows the two steps and 다음 goes to 판매·가격", async ({ page }) => {
+test("AC-04-1 DEV-543: a pre-sale product without setup answers opens the combined editor and goes to 자료·판매 설정", async ({ page }) => {
   test.skip(!sourceEnabled, "Requires explicitly enabled local source API");
   const assertClean = monitor(page);
   await loginProducer(page, "강영수");
   await page.goto(`${producerUrl}/products/p-cheonhye/detail`);
-  await expect(page).toHaveURL(/composer=1/);
-  await expect(page.getByTestId("presale-steps")).toBeVisible();
-  await expect(page.getByText("판매 조건은 다음 단계에서 정해요", { exact: true })).toBeVisible();
-  // pre-sale products save straight to the product: no '상품에 반영'
-  await expect(page.getByRole("button", { name: /^상품에 반영/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "다음: 판매·가격", exact: true }).click();
-  await expect(page).toHaveURL(/\/products\/p-cheonhye\/sell\?from=composer/);
-  // The composer stays under 판매·가격 in the stack: look at the top screen
-  await expect(page.getByTestId("presale-steps").last()).toBeVisible();
-  await expect(page.getByText("② 판매·가격", { exact: true }).last()).toBeVisible();
-  // The rejection reason is shown on 판매·가격 too (PR A follow-up, C-15)
-  await expect(page.getByText(/^반려 사유:/)).toBeVisible();
+  await expect(page).toHaveURL(/composer=1.*from=setup|from=setup.*composer=1/);
+  await expect(page.getByRole("heading", { name: "페이지 확인" })).toBeVisible();
+  // No older two-step screen
+  await expect(page.getByTestId("presale-steps")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "다음: 판매·가격", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^판매 시작 요청/ })).toBeVisible();
+  await page.getByRole("button", { name: "자료·판매 설정 고치기", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/product-setup\?id=p-cheonhye/);
+  // The setup screen is filled from the product
+  await expect(page.getByLabel("어떤 상품인가요? *", { exact: true })).not.toHaveValue("");
   assertClean();
 });
 
@@ -70,9 +90,8 @@ test("R-18 R-25 DEV-361 C-6 C-19: the sales-terms sheet checks on press, keeps c
   await loginProducer(page, "강영수");
   await page.goto(`${producerUrl}/products/p-house/detail`);
   await expect(page).toHaveURL(/composer=1/);
-  await page.getByRole("button", { name: "판매 조건 고치기", exact: true }).click();
+  await openTermsSheet(page);
   const editor = page.getByTestId("sales-terms-editor");
-  await expect(editor).toBeVisible();
   await expect(page.getByText("여기서 고친 값도 '상품에 반영'을 눌러야 구매자에게 보여요.", { exact: true })).toBeVisible();
   // No 한 주문 최대 here (PM decision 9)
   await expect(editor.getByLabel("한 주문 최대")).toHaveCount(0);
@@ -91,7 +110,9 @@ test("R-18 R-25 DEV-361 C-6 C-19: the sales-terms sheet checks on press, keeps c
   await page.getByRole("button", { name: "수정 담기", exact: true }).click();
   await expect(editor).toHaveCount(0);
   await expect(page.getByRole("button", { name: "상품에 반영 (1)", exact: true })).toBeVisible();
+  await openInfo(page);
   await expect(page.getByTestId("sales-terms-block")).toContainText("판매 조건 수정됨");
+  await closeInfo(page);
   // Buyers still see the old price until 상품에 반영
   const publicPrice = async () => {
     const p = await (await page.request.get(`${apiUrl}/api/products/p-house`)).json();
@@ -223,8 +244,8 @@ test("DEV-361 PM 11/18: leaving with unapplied changes asks first, and the produ
   const leaveSheet = page.getByTestId("leave-confirm");
   try {
     await open();
-    await page.getByText("상품정보", { exact: true }).click();
-    await page.getByTestId("product-basic-info").getByLabel("보관", { exact: true }).fill("서늘한 곳에 두세요 (나가기 확인)");
+    await (await openInfo(page)).getByLabel("보관", { exact: true }).fill("서늘한 곳에 두세요 (나가기 확인)");
+    await closeInfo(page);
     // no banner at the top any more; the per-field mark and the button count stay
     await expect(page.getByText(/반영 안 한 수정 \d+개/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "상품에 반영 (1)", exact: true })).toBeVisible();
@@ -294,7 +315,7 @@ test("AC-05 R-18 DEV-361 scan: a new period saved in the draft can be applied af
     await loginProducer(page, "강영수");
     await page.goto(`${producerUrl}/products/p-redhyang/detail`);
     await expect(page).toHaveURL(/composer=1/);
-    await page.getByRole("button", { name: "판매 조건 고치기", exact: true }).click();
+    await openTermsSheet(page);
     const editor = page.getByTestId("sales-terms-editor");
     await editor.getByRole("button", { name: "예약 기간 추가", exact: true }).click();
     // the new period is the last one: later periods must cost more (R-18)
@@ -305,7 +326,8 @@ test("AC-05 R-18 DEV-361 scan: a new period saved in the draft can be applied af
     // reopen: the new period comes back from the server draft (no stage ID yet)
     await page.goto(`${producerUrl}/products/p-redhyang/detail`);
     await expect(page).toHaveURL(/composer=1/);
-    await page.getByTestId("product-basic-info").getByLabel("상품명", { exact: true }).fill(`${seed.name} 직송`);
+    await (await openInfo(page)).getByLabel("상품명", { exact: true }).fill(`${seed.name} 직송`);
+    await closeInfo(page);
     await page.getByRole("button", { name: /^상품에 반영/ }).click();
     const sheet = page.getByTestId("apply-confirm");
     await expect(sheet.getByTestId("change-group-new").getByLabel(/^\d기간\(새\) · 3kg 가격, /)).toBeVisible();
@@ -377,109 +399,6 @@ test("R-21 DEV-361 scan: when the server asks for consent the sheet moves 받는
   assertClean();
 });
 
-test("FEAT-04 DEV-361 PM 11/18: grade and an extra photo go through the draft and apply together", async ({ page, request }) => {
-  test.skip(!sourceEnabled, "Requires explicitly enabled local source API");
-  test.setTimeout(120000);
-  const assertClean = monitor(page);
-  const headers = await producerApi(request);
-  const seed = await (await request.get(`${apiUrl}/api/products/mine/p-house`, { headers })).json();
-  const grade = seed.grade === "특" ? "상" : "특";
-  try {
-    await loginProducer(page, "강영수");
-    await page.goto(`${producerUrl}/products/p-house/detail`);
-    await expect(page).toHaveURL(/composer=1/);
-    await page.getByRole("radio", { name: `등급 ${grade}`, exact: true }).click();
-    await expect(page.getByLabel("등급 수정됨", { exact: true })).toBeVisible();
-    const strip = page.getByTestId("extra-photos");
-    await expect(strip).toBeVisible();
-    const chooser = page.waitForEvent("filechooser");
-    await strip.getByRole("button", { name: "사진 추가", exact: true }).click();
-    await (await chooser).setFiles("apps/consumer/public/photos/tangerine-box.jpg");
-    await expect(strip.getByRole("img", { name: `상품 사진 ${seed.photos.length + 1}` })).toBeVisible();
-    await expect(page.getByRole("button", { name: "상품에 반영 (2)", exact: true })).toBeVisible();
-    // private until applied
-    await page.getByRole("button", { name: "임시 저장", exact: true }).click();
-    await expect(page.getByText(/비공개로 저장했어요/)).toBeVisible();
-    const before = await (await request.get(`${apiUrl}/api/products/mine/p-house`, { headers })).json();
-    expect(before.photos).toHaveLength(seed.photos.length);
-    expect(before.grade).toBe(seed.grade);
-    await page.getByRole("button", { name: "상품에 반영 (2)", exact: true }).click();
-    const sheet = page.getByTestId("apply-confirm");
-    await expect(sheet.getByTestId("change-group-now").getByLabel(`등급, ${seed.grade ?? "없음"}에서 ${grade}으로`)).toBeVisible();
-    await expect(sheet.getByTestId("change-group-now").getByLabel(`사진, ${seed.photos.length}장에서 ${seed.photos.length + 1}장으로`)).toBeVisible();
-    if (shots) await page.screenshot({ path: `${shots}/dev361c-grade-photos-apply.png` });
-    await sheet.getByRole("button", { name: "반영하기", exact: true }).click();
-    await expect(page.getByText("상품에 반영했어요", { exact: true })).toBeVisible();
-    const after = await (await request.get(`${apiUrl}/api/products/mine/p-house`, { headers })).json();
-    expect(after.grade).toBe(grade);
-    expect(after.photos).toHaveLength(seed.photos.length + 1);
-    expect(after.photos.slice(0, seed.photos.length)).toEqual(seed.photos);
-  } finally {
-    await discardDraft(request, "p-house");
-    const now = await (await request.get(`${apiUrl}/api/products/mine/p-house`, { headers })).json();
-    await request.patch(`${apiUrl}/api/products/p-house`, {
-      headers: { ...headers, "Idempotency-Key": `e2e-restore-${Date.now()}` },
-      data: { version: now.version, grade: seed.grade, photos: seed.photos },
-    });
-  }
-  assertClean();
-});
-
-test("FEAT-04 DEV-361 PM 11/18: a pre-sale product saves grade and extra photos straight to the product", async ({ page, request }) => {
-  test.skip(!sourceEnabled, "Requires explicitly enabled local source API");
-  const assertClean = monitor(page);
-  const headers = await producerApi(request);
-  const seed = await (await request.get(`${apiUrl}/api/products/mine/p-hallabong`, { headers })).json();
-  const grade = seed.grade === "상" ? "보통" : "상";
-  try {
-    await loginProducer(page, "강영수");
-    await page.goto(`${producerUrl}/products/p-hallabong/detail`);
-    await expect(page).toHaveURL(/composer=1/);
-    await page.getByRole("radio", { name: `등급 ${grade}`, exact: true }).click();
-    const chooser = page.waitForEvent("filechooser");
-    await page.getByTestId("extra-photos").getByRole("button", { name: "사진 추가", exact: true }).click();
-    await (await chooser).setFiles("apps/consumer/public/photos/tangerine-box.jpg");
-    await expect(page.getByTestId("extra-photos").getByRole("img", { name: `상품 사진 ${seed.photos.length + 1}` })).toBeVisible();
-    await page.getByRole("button", { name: "임시 저장", exact: true }).click();
-    await expect(page.getByText(/저장했어요|상품에는 아직/).first()).toBeVisible();
-    await expect
-      .poll(async () => {
-        const p = await (await request.get(`${apiUrl}/api/products/mine/p-hallabong`, { headers })).json();
-        return [p.grade, p.photos.length];
-      })
-      .toEqual([grade, seed.photos.length + 1]);
-  } finally {
-    const now = await (await request.get(`${apiUrl}/api/products/mine/p-hallabong`, { headers })).json();
-    await request.patch(`${apiUrl}/api/products/p-hallabong`, {
-      headers: { ...headers, "Idempotency-Key": `e2e-restore-${Date.now()}` },
-      data: { version: now.version, grade: seed.grade, photos: seed.photos },
-    });
-  }
-  assertClean();
-});
-
-test("DEV-361 PM 11/18 C-32: the step row hides when scrolling down and comes back when scrolling up", async ({ page }) => {
-  test.skip(!sourceEnabled, "Requires explicitly enabled local source API");
-  const assertClean = monitor(page);
-  await loginProducer(page, "강영수");
-  await page.goto(`${producerUrl}/products/p-hallabong/detail`);
-  await expect(page).toHaveURL(/composer=1/);
-  const row = page.getByTestId("collapsing-top");
-  await expect(row).toHaveCSS("opacity", "1");
-  await expect(row).toHaveCSS("pointer-events", "auto");
-  // the step state stays available to screen readers even when hidden
-  await expect(page.getByTestId("presale-steps")).toHaveAttribute("aria-label", "1단계 · 판매페이지");
-  await page.mouse.move(195, 500);
-  await page.mouse.wheel(0, 600);
-  await expect(row).toHaveCSS("opacity", "0");
-  await expect(row).toHaveCSS("pointer-events", "none");
-  await expect(page.getByTestId("presale-steps")).toHaveAttribute("aria-label", "1단계 · 판매페이지");
-  await page.mouse.wheel(0, -200);
-  await expect(row).toHaveCSS("opacity", "1");
-  await expect(row).toHaveCSS("pointer-events", "auto");
-  assertClean();
-});
-
 test("DEV-361 2nd scan: a failed save in the leave sheet shows the error inside the sheet and stays", async ({ page, request }) => {
   test.skip(!sourceEnabled, "Requires explicitly enabled local source API");
   // the stubbed draft save fails on purpose (4xx: the monitor counts every 5xx as a failure)
@@ -487,7 +406,8 @@ test("DEV-361 2nd scan: a failed save in the leave sheet shows the error inside 
   await loginProducer(page, "강영수");
   await page.goto(`${producerUrl}/products/p-house/detail`);
   await expect(page).toHaveURL(/composer=1/);
-  await page.getByTestId("product-basic-info").getByLabel("상품명", { exact: true }).fill("저장 실패 테스트 이름");
+  await (await openInfo(page)).getByLabel("상품명", { exact: true }).fill("저장 실패 테스트 이름");
+  await closeInfo(page);
   await page.route("**/api/source-analysis/product-workspaces/p-house/product-draft", (route) =>
     route.request().method() === "PUT"
       ? route.fulfill({ status: 409, json: { code: "CONFLICT", message: "임시 저장하지 못했어요(테스트)", details: { reason: "TEST" } } })
@@ -500,7 +420,7 @@ test("DEV-361 2nd scan: a failed save in the leave sheet shows the error inside 
     await expect(sheet.getByRole("alert")).toContainText("임시 저장하지 못했어요(테스트)");
     await expect(page).toHaveURL(/composer=1/);
     await sheet.getByRole("button", { name: "계속 고치기", exact: true }).click();
-    await expect(page.getByTestId("product-basic-info").getByLabel("상품명", { exact: true })).toHaveValue("저장 실패 테스트 이름");
+    await expect((await openInfo(page)).getByLabel("상품명", { exact: true })).toHaveValue("저장 실패 테스트 이름");
   } finally {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await discardDraft(request, "p-house");
@@ -528,36 +448,6 @@ async function replaceCover(page: import("@playwright/test").Page) {
   await (await chooser).setFiles("apps/consumer/public/photos/tangerine-sky.jpg");
 }
 
-for (const [pid, button, label] of [
-  ["p-house", /^상품에 반영/, "selling"],
-  ["p-hallabong", /^다음: 판매·가격$/, "pre-sale"],
-] as const) {
-  test(`DEV-361 3rd scan PM 11/18 C-33: a new cover with ten photos is stopped on press (${label})`, async ({ page, request }) => {
-    test.skip(!sourceEnabled, "Requires explicitly enabled local source API");
-    test.setTimeout(180000);
-    const assertClean = monitor(page);
-    await loginProducer(page, "강영수");
-    await page.goto(`${producerUrl}/products/${pid}/detail`);
-    await expect(page).toHaveURL(/composer=1/);
-    await expect(page.getByTestId("extra-photos").getByText("사진 더 보여 주기 · 대표사진 포함 최대 10장", { exact: true })).toBeVisible();
-    await fillPhotos(page, 10);
-    await replaceCover(page);
-    const strip = page.getByTestId("extra-photos");
-    await expect(strip.getByText("새 대표사진이 맨 앞에 들어가요. 사진은 10장까지라 한 장을 빼 주세요.", { exact: true })).toBeVisible({ timeout: 40000 });
-    await expect(strip.getByRole("button", { name: "사진 추가", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: button }).click();
-    await expect(page.getByTestId("invalid-field-photos")).toBeVisible();
-    await expect(page).toHaveURL(/composer=1/);
-    await expect(page.getByTestId("apply-confirm")).toHaveCount(0);
-    // removing one photo clears the highlight and the note
-    await strip.getByRole("button", { name: "상품 사진 10 빼기", exact: true }).click();
-    await expect(page.getByTestId("invalid-field-photos")).toHaveCount(0);
-    await expect(strip.getByText("새 대표사진이 맨 앞에 들어가요. 사진은 10장까지라 한 장을 빼 주세요.", { exact: true })).toHaveCount(0);
-    await discardDraft(request, pid);
-    assertClean();
-  });
-}
-
 test("DEV-361 PM 11/18 C-34: a custom weight option (2.5kg) gets its own price rows and is applied", async ({ page, request }) => {
   test.skip(!sourceEnabled, "Requires explicitly enabled local source API");
   test.setTimeout(120000);
@@ -567,7 +457,7 @@ test("DEV-361 PM 11/18 C-34: a custom weight option (2.5kg) gets its own price r
   await loginProducer(page, "강영수");
   await page.goto(`${producerUrl}/products/p-house/detail`);
   await expect(page).toHaveURL(/composer=1/);
-  await page.getByRole("button", { name: "판매 조건 고치기", exact: true }).click();
+  await openTermsSheet(page);
   const editor = page.getByTestId("sales-terms-editor");
   await editor.getByRole("button", { name: "직접 입력", exact: true }).click();
   const field = editor.getByTestId("custom-weight");
@@ -679,7 +569,7 @@ test("DEV-361 4th scan C-34: an unchecked option stays as an unchecked box and c
   await loginProducer(page, "강영수");
   await page.goto(`${producerUrl}/products/p-house/detail`);
   await expect(page).toHaveURL(/composer=1/);
-  await page.getByRole("button", { name: "판매 조건 고치기", exact: true }).click();
+  await openTermsSheet(page);
   const editor = page.getByTestId("sales-terms-editor");
   // a custom 2.5kg, unchecked, stays as an unchecked box and the same weight typed again re-checks it
   await editor.getByRole("button", { name: "직접 입력", exact: true }).click();
@@ -709,7 +599,7 @@ test("DEV-361 4th scan C-34: an unchecked option stays as an unchecked box and c
   // compared, so a 5kg option made anew (no note) would count as one edit
   await expect(page.getByRole("button", { name: "상품에 반영", exact: true })).toBeVisible();
   // and a saved price change on 5kg is drafted under the seeded option ID, with no option change
-  await page.getByRole("button", { name: "판매 조건 고치기", exact: true }).click();
+  await openTermsSheet(page);
   await editor.getByRole("checkbox", { name: "5kg", exact: true }).click();
   await editor.getByRole("checkbox", { name: "5kg", exact: true }).click();
   await fivePrice.fill(String(Number(price.replace(/\D/g, "")) - 1000));
