@@ -73,7 +73,7 @@ export default function NewsList() {
               media={room.lastMessage === "사진·영상 소식" ? "사진·영상" : undefined}
               preview={room.lastMessage === "사진·영상 소식" ? "" : room.lastMessage ?? "아직 소식이 없어요"}
               at={room.lastAt}
-              onPress={() => router.push(`/news/${room.farmId}?from=news`)}
+              onPress={() => router.push(`/news/${room.farmId}`)}
             />
           ))}
           {rooms.data?.length === 0 ? (

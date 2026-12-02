@@ -190,7 +190,7 @@ export function ConversationHeader({
                 flexShrink: 0,
               }}
             >
-              <T variant="caption" weight="bold" style={{ fontSize: 11, lineHeight: 14 }}>
+              <T variant="caption" weight="bold">
                 {badge}
               </T>
             </View>

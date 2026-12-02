@@ -36,7 +36,7 @@ test("DEV-518 home ‘농가 소식’ 전체 opens the news list behind the log
 
 test("DEV-518 the news list reads the farm rooms and opens each room; the home tab stays highlighted", () => {
   assert.match(news, /messaging\.rooms/);
-  assert.match(news, /router\.push\(`\/news\/\$\{room\.farmId\}\?from=news`\)/);
+  assert.match(news, /router\.push\(`\/news\/\$\{room\.farmId\}`\)/);
   assert.match(news, /HeaderBar title="농가 소식"/);
   assert.match(tabs, /current === "farms" \|\| current === "products" \|\| current === "news"/);
   assert.doesNotMatch(tabs, /t\.name === "chats" && current === "news"/);
@@ -91,4 +91,15 @@ test("DEV-523 the consumer sale row is accent-tinted and the notice band is a mu
   assert.match(newsRoom, /color=\{accent \? tokens\.color\.accentPressed : undefined\}>\{head\}/);
   assert.match(notice, /<Icon name="info" size=\{16\} color=\{tokens\.color\.textMuted\} \/>/);
   assert.match(notice, /<T variant="caption" muted>\{CHAT_NOTICE_BAND\}<\/T>/);
+});
+
+test("DEV-518 the inquiry sheet reports a load failure instead of saying there are no followed farms", () => {
+  const sheet = readFileSync(new URL("../apps/consumer/src/lib/InquiryStartSheet.tsx", import.meta.url), "utf8");
+  // 팔로우 첫 페이지 최대 20곳만 읽는다
+  assert.match(sheet, /farms\.following\(\{ limit: FARM_LIMIT \}\)/);
+  // 상세를 하나도 못 읽으면 오류(다시 시도), 팔로우 0곳과 상품 0개 안내를 나눈다
+  assert.match(sheet, /details\.every\(\(d\) => d === null\)\) throw/);
+  assert.match(sheet, /farmCount === 0 \? "팔로우한 농가와 채팅할 수 있어요" : "팔로우한 농가에 아직 상품이 없어요"/);
+  // 닫으면 검색어를 비운다
+  assert.match(sheet, /if \(!visible\) setQuery\(""\)/);
 });
