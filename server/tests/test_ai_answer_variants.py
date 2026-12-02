@@ -137,16 +137,20 @@ def test_AC_13_1_plain_fee_answer_is_unchanged():
     assert result is not None and result.answer == "배송비는 3,500원이에요."
 
 
-def test_AC_13_3_how_sweet_is_answered_with_registered_brix_only():
+@pytest.mark.parametrize("question", ["얼마나 달아요?", "얼마나 달라요?"])
+def test_AC_13_3_how_sweet_is_answered_with_registered_brix_only(question):
     """PM 11/15: '얼마나 달아요?'는 등록 당도로 답하고 맛 판단을 붙이지 않는다."""
-    measured = ai._rule_answer("얼마나 달아요?", PAID)
-    expected = ai._rule_answer("얼마나 달아요?", Evidence(product_id="p-1", expected_brix=11.8))
+    measured = ai.answer_question(question, PAID)
+    expected = ai.answer_question(question, Evidence(product_id="p-1", expected_brix=11.8))
 
-    assert measured is not None and measured.answer == "등록된 실측 당도는 12.4Brix예요."
-    assert expected is not None and "예상" in expected.answer
+    assert measured.answer == "등록된 실측 당도는 12.4Brix예요."
+    assert expected.answer and "예상" in expected.answer
 
 
-@pytest.mark.parametrize("question", ["얼마나 달콤해요?", "다른 귤이랑 얼마나 달라요?"])
+@pytest.mark.parametrize(
+    "question",
+    ["얼마나 달콤해요?", "다른 귤이랑 얼마나 달라요?", "배송비가 얼마나 달라요?", "하나 더 달라요"],
+)
 def test_AC_13_8_other_how_much_phrasings_do_not_get_the_brix_answer(question):
     """spec-check #591: 맛 표현("달콤")·"달라요"(다르다)는 등록 당도로 답하지 않는다."""
     result = ai._rule_answer(question, PAID)
@@ -154,7 +158,8 @@ def test_AC_13_8_other_how_much_phrasings_do_not_get_the_brix_answer(question):
     assert result is None or "Brix" not in (result.answer or ""), (question, result)
 
 
-def test_AC_13_8_how_sweet_without_registered_brix_is_handed_off():
-    result = ai.answer_question("얼마나 달아요?", Evidence(product_id="p-1"))
+@pytest.mark.parametrize("question", ["얼마나 달아요?", "얼마나 달라요?"])
+def test_AC_13_8_how_sweet_without_registered_brix_is_handed_off(question):
+    result = ai.answer_question(question, Evidence(product_id="p-1"))
 
-    assert result.action == "HANDOFF"
+    assert result.action == "HANDOFF" and result.reason == "등록된 당도가 없어요"

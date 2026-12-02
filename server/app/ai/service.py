@@ -320,7 +320,8 @@ def _rule_answer(question: str, ev: Evidence) -> AiAnswer | None:
         # (DEV-265: 둘은 다른 사실이라 함께 모으면 거짓 충돌이 났다)
         ref = [f"order:{ev.order_id}"] if ev.order_delivery_window else product_ref
         found.append((f"{window[0]} ~ {window[1]}에 받을 예정이에요.", "확정 배송 기간", ref, True))
-    if _BRIX_QUESTION.search(q):
+    # DEV-515: 한 문장 전체가 이 오타일 때만 보정한다. 가격·품종 비교의 "얼마나 달라요?"는 제외한다.
+    if _BRIX_QUESTION.search(q) or re.fullmatch(r"얼마나\s*달라요[?？.!]*", q):
         if ev.measured_brix is None and ev.expected_brix is None and not _BRIX_WORD.search(q):
             # "얼마나 달아요?"인데 등록 당도가 없으면 모델이 맛을 평가하지 않도록 바로 전달한다
             return _handoff("등록된 당도가 없어요")

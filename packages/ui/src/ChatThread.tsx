@@ -4,8 +4,8 @@ import { useComposerTools } from "./ComposerTools";
 import { MessageEditSheet } from "./MessageEditSheet";
 import { MessageMenu, type MenuPoint } from "./MessageMenu";
 import { mergeChatMessages } from "./chatOrder";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View, type TextStyle } from "react-native";
 import { Icon } from "./Icon";
 import { Button } from "./Button";
 import { BUBBLE_AVATAR, ChatBubble, DayPill, SystemLine } from "./ChatBubble";
@@ -99,6 +99,8 @@ type Props = {
   notice: ChatNoticeConfig;
   children?: ReactNode;
 };
+const webMessageSelection: TextStyle = { userSelect: "none" };
+
 export function ChatThread({
   viewState,
   initialPage,
@@ -577,6 +579,9 @@ export function ChatThread({
   const readMine = lastReadMine(messages, peerReadMessageId, mineType);
   const peerAvatar = peer ? peer.avatar ?? <ProfileAvatar uri={peer.photo} name={peer.name} size={BUBBLE_AVATAR} /> : undefined;
   // 답장 없는 방(문의 대화방)도 글이 있으면 복사 메뉴는 연다(DEV-295)
+  const copyMessage = async (body: string) => {
+    if (await copyToClipboard(body, copy) && alive.current) setCopied(true);
+  };
   const hasMenu = (m: Message) => replies || !!m.body;
   const menuFor = (m: Message) => { if (!hasMenu(m)) return; setMenuPoint(null); setMenuMessage(m); };
   return (
@@ -710,6 +715,7 @@ export function ChatThread({
             {days[i] ? <DayPill label={days[i]!} /> : null}
             {/* 길게 누르기(앱 500ms)·우클릭(웹)·ContextMenu 키로 메뉴. 답장 없는 방도 복사는 열린다(DEV-295) */}
             <Pressable accessible={false} disabled={busy} delayLongPress={500}
+              style={Platform.OS === "web" ? webMessageSelection : undefined}
               onLongPress={() => menuFor(m)}
               {...(Platform.OS === "web" ? {
                 onContextMenu: (e: {preventDefault: () => void; clientX: number; clientY: number}) => {
@@ -718,7 +724,15 @@ export function ChatThread({
                   setMenuPoint({x: e.clientX, y: e.clientY}); setMenuMessage(m);
                 },
                 tabIndex: hasMenu(m) ? 0 : -1,
-                onKeyDown: (e: {key: string; shiftKey: boolean; preventDefault: () => void}) => {
+                onKeyDown: (e: KeyboardEvent) => {
+                  if (e.target === e.currentTarget && m.body && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+                    const key = e.key.toLowerCase();
+                    if (key === "a" || key === "c") {
+                      e.preventDefault();
+                      if (key === "c") void copyMessage(m.body);
+                      return;
+                    }
+                  }
                   if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); menuFor(m); }
                 },
               } as object : {})}>
@@ -853,8 +867,7 @@ export function ChatThread({
         actions={[
           ...(replies ? [{ label: "답장", onPress: () => { if (menuMessage) setReplyTo(menuMessage); } }] : []),
           ...(menuMessage?.body ? [{ label: "복사", onPress: () => {
-            const body = menuMessage.body;
-            void copyToClipboard(body, copy).then(ok => { if (ok && alive.current) setCopied(true); });
+            void copyMessage(menuMessage.body);
           } }] : []),
           ...(edit && !menuMessage?.emoticonId && menuMessage?.senderType === mineType ? [{label: "수정", onPress: () => setEditTarget(menuMessage)}] : [])]} />
       {editTarget && edit ? <MessageEditSheet key={editTarget.messageId} body={editTarget.body} limit={1000} makeKey={makeKey}
