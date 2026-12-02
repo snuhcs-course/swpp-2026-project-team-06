@@ -56,6 +56,8 @@ export type ProductPageData = {
   maxDelayUntil: string | null;
   soldOut: boolean;
   nextStageStartsAt: string | null;
+  /** 판매 완료면 마지막 예약 마감일(DEV-541). 생산자 미리보기에는 없다 */
+  salesEndedAt?: string | null;
   availability: string;
   options: { optionId: string; label: string; weightKg: number }[];
   stages: {
@@ -551,7 +553,10 @@ function SaleRows({
           <T variant="sub" muted>
             {p.nextStageStartsAt
               ? `다음 예약은 ${md(p.nextStageStartsAt)}에 열려요.`
-              : "지금은 새 예약을 받지 않아요."}
+              : p.availability === "ENDED" && p.salesEndedAt
+                ? // 판매 완료: 언제 마감했는지(DEV-541). 예약 수는 아래 ‘n명이 예약했어요’ 줄이 이미 말한다
+                  `${md(p.salesEndedAt)} 예약 마감`
+                : "지금은 새 예약을 받지 않아요."}
           </T>
         </>
       ) : (
