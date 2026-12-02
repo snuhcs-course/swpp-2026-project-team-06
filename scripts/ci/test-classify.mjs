@@ -82,7 +82,7 @@ test("producer app change skips consumer-only specs", () => {
 test("source analysis server change runs the source group", () => {
   const r = run("pr", ["server/app/source_analysis/service.py"]);
   assert.equal(r.jobs.server, true);
-  assert.ok(r.specs.includes("scripts/e2e/source-editor.spec.ts"));
+  assert.ok(r.specs.includes("scripts/e2e/source-analysis.spec.ts"));
   assert.ok(!r.specs.includes("scripts/e2e/checkout-logout.spec.ts"));
 });
 

@@ -20,7 +20,6 @@
     "scripts/e2e/legal-pages.spec.ts": 9,
     "scripts/e2e/mock-login.spec.ts": 2,
     "scripts/e2e/new-product-composer.spec.ts": 42,
-    "scripts/e2e/new-product-two-step.spec.ts": 40,
     "scripts/e2e/order-row-identity.spec.ts": 10,
     "scripts/e2e/order-status-copy.spec.ts": 5,
     "scripts/e2e/producer-and-privacy.spec.ts": 9,
@@ -37,7 +36,6 @@
     "scripts/e2e/source-analysis.spec.ts": 43,
     "scripts/e2e/source-detail-design.spec.ts": 14,
     "scripts/e2e/source-disabled.spec.ts": 2,
-    "scripts/e2e/source-editor.spec.ts": 32,
     "scripts/e2e/source-review-regressions.spec.ts": 217,
     "scripts/e2e/source-workspace-ui.spec.ts": 52
   },
