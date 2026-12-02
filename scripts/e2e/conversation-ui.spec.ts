@@ -383,8 +383,8 @@ test("AC-12-14/16: producer deletes own news, or deletes and rewrites it", async
     .getByRole("button", { name: "삭제하고 다시 쓰기", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // Verify each temporary notification separately; an existing global timer race
-  // can otherwise let the first toast's queued hide erase the second one.
+  // Verify each temporary notification separately. The overlapping case (an older toast's
+  // timer vs. a newer toast) is the next test (DEV-257).
   const rewritten = page.getByText("소식을 삭제했어요 · 고쳐서 다시 보내 주세요", { exact: true });
   await expect(rewritten).toBeVisible();
   await expect(rewritten).toBeHidden({ timeout: 7000 });
@@ -411,6 +411,82 @@ test("AC-12-14/16: producer deletes own news, or deletes and rewrites it", async
   await expect(page.getByText("소식을 삭제했어요", { exact: true })).toBeVisible();
   await expect(bubble(wrong)).toHaveCount(0);
   await expect(input).toHaveValue("");
+});
+
+// DEV-257: 다시 쓰기 토스트(A)가 끝나기 직전에 다른 소식을 삭제해도, A의 타이머가 새 '소식을 삭제했어요'(B)를
+// 지우지 않는다. page.clock을 멈춰 두고 시간을 직접 넘겨 겹침 시점을 매번 같게 만든다.
+test("AC-12-14/16: an older news toast's timer does not hide a newer delete toast", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const token = await apiLogin(request, "u-kang", "producer");
+  const auth = { Authorization: `Bearer ${token}` };
+  const post = async (text: string) => {
+    const r = await request.post(`${apiUrl}/api/messaging/rooms/f-kang/messages`, {
+      headers: { ...auth, "Idempotency-Key": `dev257-${Date.now()}-${Math.random()}` },
+      data: { text },
+    });
+    expect(r.status()).toBe(200);
+    return (await r.json()).broadcastId as string;
+  };
+  const first = `DEV257 첫 소식 ${Date.now()}`;
+  const second = `DEV257 둘째 소식 ${Date.now()}`;
+  const firstId = await post(first);
+  const secondId = await post(second);
+  const deletes: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "DELETE" && r.url().includes("/api/messaging/news/")) deletes.push(r.url());
+  });
+
+  await page.clock.install();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginProducer(page, "강영수");
+  await page.getByRole("tab", { name: /^채팅(?:, 안 읽음 \d+)?$/ }).click();
+  const openMenu = async (text: string) => {
+    await page.getByText(text, { exact: true }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "삭제·다시 쓰기", exact: true }).click();
+  };
+  await expect(page.getByText(first, { exact: true })).toBeVisible();
+  await expect(page.getByText(second, { exact: true })).toBeVisible();
+  const rewritten = page.getByText("소식을 삭제했어요 · 고쳐서 다시 보내 주세요", { exact: true });
+  const deleted = page.getByText("소식을 삭제했어요", { exact: true });
+
+  await openMenu(first);
+  // 여기서부터 앱의 setTimeout은 runFor로만 흐른다
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  await page.getByRole("button", { name: "삭제하고 다시 쓰기", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(rewritten).toBeVisible();
+  await page.clock.runFor(1900); // A(2초)가 100ms 남았다
+
+  await openMenu(second);
+  await page.getByRole("button", { name: "삭제", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(deleted).toBeVisible();
+  await expect(rewritten).toHaveCount(0);
+  await page.clock.runFor(200); // A의 마감이 지났다
+  await expect(deleted).toBeVisible();
+  await page.clock.runFor(1700); // B 시작 뒤 1.9초: B는 자기 2초를 다 쓴다
+  await expect(deleted).toBeVisible();
+  await page.clock.runFor(200);
+  await expect(deleted).toBeHidden();
+
+  // 서버 상태: 두 소식 모두 빠졌고, 삭제 요청은 소식마다 한 번
+  expect(deletes.filter((u) => u.endsWith(`/news/${firstId}`))).toHaveLength(1);
+  expect(deletes.filter((u) => u.endsWith(`/news/${secondId}`))).toHaveLength(1);
+  const minji = await apiLogin(request, "u-minji", "consumer");
+  const room = await (
+    await request.get(`${apiUrl}/api/messaging/rooms/f-kang/messages`, {
+      headers: { Authorization: `Bearer ${minji}` },
+    })
+  ).json();
+  const ids = room.items.map((m: { messageId: string }) => m.messageId);
+  expect(ids).not.toContain(firstId);
+  expect(ids).not.toContain(secondId);
+  await expect(
+    page.getByRole("textbox", { name: "모두에게 보낼 소식", exact: true }),
+  ).toHaveValue(first);
 });
 
 test("AC-12-14: an open consumer room drops news the farm deleted", async ({
