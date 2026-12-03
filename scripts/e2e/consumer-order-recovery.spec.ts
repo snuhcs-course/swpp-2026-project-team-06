@@ -93,8 +93,10 @@ test("DEV-522 FEAT-11: an unpaid order is canceled only after explicit sheet con
   await expect(sheet.getByText(terms, { exact: true })).toBeVisible();
   const cancellationNotice = sheet.getByText("취소하면 이 수량을 다른 사람이 예약할 수 있어요.");
   await expect(cancellationNotice).toBeVisible();
+  await expect(cancellationNotice).toHaveCSS("font-size", "14px");
+  await expect(cancellationNotice).toHaveCSS("line-height", "20px");
   await expect(cancellationNotice).toHaveJSProperty("innerText",
-    "취소하면 이 수량을 다른 사람이 예약할 수 있어요.\n\n취소한 예약은 되돌릴 수 없어요.",
+    "취소하면 이 수량을 다른 사람이 예약할 수 있어요.\n취소한 예약은 되돌릴 수 없어요.",
   );
   await expect(sheet.getByText("이미 입금했다면 ‘입금을 마쳤어요’를 눌러 주세요.", { exact: true })).toBeVisible();
   await sheet.getByRole("button", { name: "돌아가기", exact: true }).click();
