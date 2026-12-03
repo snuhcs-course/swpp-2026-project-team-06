@@ -96,6 +96,19 @@ test("DEV-113: index.html gets business info in <noscript>", () => {
   assert.match(inserted, /<noscript>.*<\/noscript><\/body>/s);
 });
 
+test("DEV-565 R-16: footer broker notice shows the Korean service name next to the business info; terms intro stays as is", () => {
+  const notice = "팜클럽(farmclub)은 통신판매중개자이며 통신판매의 당사자가 아닙니다.";
+  assert.ok(content.BROKER_NOTICE.startsWith(notice));
+  // 정적 HTML의 하단(noscript 포함): 사업자 정보 표 바로 다음 줄에 한글 서비스명이 있는 고지
+  const footer = pages.footerHtml();
+  assert.match(footer, /<\/dl><p class="muted">팜클럽\(farmclub\)은 통신판매중개자이며/);
+  assert.ok(pages.withNoscriptFooter("<body><div id=root></div></body>").includes(notice));
+  // 약관 머리글은 약관 본문이라 바꾸지 않는다(제4조 고지·부칙 절차, DEV-565 결정)
+  const terms = pages.pageHtml(content.termsOfService);
+  assert.ok(terms.includes("<p>farmclub은 통신판매중개자이며 통신판매의 당사자가 아닙니다."));
+  assert.equal(content.termsOfService.intro[0].startsWith("farmclub은 통신판매중개자이며"), true);
+});
+
 test("DEV-140·142: privacy policy lists the Kakao phone as required (no Kakao name), with purpose and prefill", () => {
   const html = pages.pageHtml(content.privacyPolicy);
   assert.match(html, /카카오 회원번호, 카카오계정 이메일, 전화번호\(필수\)/);

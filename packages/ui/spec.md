@@ -253,3 +253,6 @@ Local recovery editor uses the actual private workspace endpoints and inline edi
 - `composer.tsx` `AudienceLine`·`AUDIENCE_FARM`(‘농가 운영자만 봐요’, 자물쇠 14 + 굵은 caption, testID `composer-audience`): 소비자 소식방 입력칸 위에만. 1:1·운영팀 방은 두지 않는다.
 - `NewsRoom` 소비자 반응은 `ReactionIcon`(48 터치, 아이콘 24, 빈/찬 하트·말풍선). 생산자 반응 줄은 그대로. `RoomShelf` `accent`(DEV-523): accentSoft 바탕 + accentPressed 굵은 머리. `accent`이고 상품이 있으면 화살표 대신 글자 알약 ‘상품 보기’/‘접기’(DEV-519, PM 승인 12/03). 판매 중 0개·품목만 있을 때도 같은 알약, 상품 0개·생산자 줄은 화살표. 접근성 이름 ‘판매 품목’ + `aria-expanded`는 그대로.
 - `ChatNotice`: 정보 아이콘 16 + 보조색 caption(DEV-523). `Icon`: `info`, `chatPlus`.
+
+## DEV-565 하단 고지의 한글 서비스명 (2026-12-03)
+- 사이트 하단·정적 HTML의 통신판매중개자 고지 `BROKER_NOTICE`는 ‘팜클럽(farmclub)은 …’으로 쓴다(카카오 채널명 확인). 이용약관 머리글의 같은 고지는 약관 본문이라 `TERMS_BROKER_INTRO`로 떼어 두고, 바꿀 때는 약관 제4조 고지·부칙 절차를 따른다.
