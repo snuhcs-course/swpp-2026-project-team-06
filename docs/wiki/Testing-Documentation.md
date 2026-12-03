@@ -2668,7 +2668,7 @@ No trial went from pass to fail. The only paired change is CAP-009 run 3 ("냉�
 | Finding | Disposition |
 | --- | --- |
 | No AI reply arrived (T1, DEV-517) | Cancelled. On the server, all 11 buyer questions at the Alpha farm that day got an AI answer (7) or a forwarding notice (4). T1's room could not be identified |
-| The typo 달라요 for 달아요 was not understood (T2, DEV-515) | Closed on 2 December and moved to the chat improvement work. The tester's full question was not recovered, so it was not reproduced. "얼마나 달라요?" is also a natural comparison question, so no rule was added |
+| The typo 달라요 for 달아요 was not understood (T2, DEV-515) | Closed on 3 December as not reproducible (PM decision): the tester's full question and the earlier conversation were not kept, so the failing sentence could not be identified. On 2 December the related rule change was left out of #949 because "얼마나 달라요?" is also a natural comparison question. If it recurs in Beta, a new issue will be opened with the full sentence |
 
 **Limits.** All questions are synthetic and team-written, and every case is single-turn. No real users took part. The capability set was written by the person who tuned the rules, so 87/87 shows recovery on known inputs, not generalization. Real Beta chat logs (7–11 December) are the next source of capability cases.
 
