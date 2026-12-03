@@ -112,7 +112,7 @@ for (const width of [360, 390, 430]) {
     expect(Math.abs(label!.y + label!.height - (strike!.y + strike!.height))).toBeLessThan(3);
     // AC-07-9 가격 계단(시드 p-house 세 기간): 칸마다 날짜와 그 기간 가격, 차액 문구 없음
     const stair = page.getByTestId("price-stair");
-    await expect(stair.getByText("일찍 예약할수록 싸요 · 5kg 기준", { exact: true })).toBeVisible();
+    await expect(stair.getByText("일찍 예약할수록 저렴해요 · 5kg 기준", { exact: true })).toBeVisible();
     await expect(page.getByTestId("price-stair-step")).toHaveCount(2);
     await expect(stair.getByTestId("price-stair-label")).toHaveText([
       "지금 · 10월 12일까지29,000원",
