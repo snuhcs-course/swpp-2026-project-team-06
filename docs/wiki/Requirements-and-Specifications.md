@@ -625,7 +625,7 @@ Flow: Reserve on the checkout screen → the server takes the stock and sets the
 
 ### FEAT-11: Cancellation before shipping
 
-For a reservation awaiting its first deposit notice, Order details opens a confirmation sheet with the order number, product, option, quantity and total. It explains that cancellation releases the quantity for other shoppers and cannot be undone. Back or a tap outside keeps the reservation. Confirming cancels it. Shoppers who already transferred the money are directed to report the deposit.
+For a reservation awaiting its first deposit notice, Order details opens a confirmation sheet with the order number, product, option, quantity and total. It explains that cancellation makes the quantity available to other shoppers. After one blank line, it warns that cancellation cannot be undone. Back or a tap outside keeps the reservation. Confirming cancels it. Shoppers who already transferred the money are directed to report the deposit.
 
 **As a** consumer, **I want to** cancel before shipping, **so that** I get a full refund if my plans change.
 

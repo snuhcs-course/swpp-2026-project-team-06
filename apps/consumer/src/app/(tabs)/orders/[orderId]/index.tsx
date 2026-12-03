@@ -380,7 +380,7 @@ export default function OrderDetail() {
               <T weight="bold" style={{ marginTop: 4, marginBottom: 2 }}>{o.productName}</T>
               <T>{o.optionLabel} × {o.quantity} · {won(o.totalAmount)}</T>
             </View>
-            <T>취소하면 이 수량을 다른 사람이 예약할 수 있어요. 취소한 예약은 되돌릴 수 없어요.</T>
+            <T>{"취소하면 이 수량을 다른 사람이 예약할 수 있어요.\n\n취소한 예약은 되돌릴 수 없어요."}</T>
             <T variant="sub" muted>
               이미 입금했다면 ‘입금을 마쳤어요’를 눌러 주세요.
             </T>
