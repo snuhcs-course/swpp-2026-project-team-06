@@ -64,6 +64,44 @@ function deferred() {
   return { promise, resolve };
 }
 
+test("DEV-522 FEAT-11: an unpaid order is canceled only after explicit sheet confirmation", async ({ page, request }) => {
+  const clean = monitor(page);
+  const order = await depositOrder(request);
+  const orderPath = `/api/orders/${order.orderId}/cancel`;
+  const cancelRequests: string[] = [];
+  page.on("request", req => {
+    if (req.method() === "POST" && new URL(req.url()).pathname === orderPath) {
+      cancelRequests.push(req.url());
+    }
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openDetail(page, order.orderId);
+  const cancelButton = page.getByRole("button", { name: "예약 취소하기", exact: true });
+  const sheet = page.getByRole("dialog");
+  await cancelButton.click();
+  await expect(sheet.getByText("예약을 취소할까요?", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("아직 입금 전이라 바로 취소돼요.", { exact: true })).toBeVisible();
+  expect((await readOrder(request, order.orderId, order.headers)).status).toBe("AWAITING_DEPOSIT");
+  await sheet.getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  expect((await readOrder(request, order.orderId, order.headers)).status).toBe("AWAITING_DEPOSIT");
+  expect(cancelRequests).toHaveLength(0);
+
+  await cancelButton.click();
+  const confirmed = page.waitForResponse(response =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === orderPath,
+  );
+  await sheet.getByRole("button", { name: "예약 취소하기", exact: true }).click();
+  expect((await confirmed).ok()).toBe(true);
+  await expect(page.getByRole("heading", { name: "취소됨", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "취소됨", exact: true })).toBeVisible();
+  expect((await readOrder(request, order.orderId, order.headers)).status).toBe("CANCELED");
+  expect(cancelRequests).toHaveLength(1);
+  clean();
+});
+
 test("DEV-318 AC-09-9/10: re-reporting a rejected deposit shows the farm's turn in detail and list", async ({ page, request }) => {
   const clean = monitor(page);
   const order = await depositOrder(request);
