@@ -251,16 +251,48 @@ def _summary(f: Farm) -> dict:
     )
 
 
-# AC-07-3(DEV-327, PM 11/15): 홈 추천·농가 대표에는 예약 가능 상품과 품절 상품만 둔다.
+# AC-07-3(DEV-327, PM 11/15): 농가 대표에는 예약 가능 상품과 품절 상품만 둔다.
 # 판매 중지·예약 시작 전·예약 종료는 빠진다(상세·농가 판매 품목에는 남는다, R-27).
 LISTED_AVAILABILITY = ("AVAILABLE", "TOTAL_SOLD_OUT", "PERIOD_SOLD_OUT")
 
+# AC-07-3(DEV-541, 대표 12/02): 홈 '제철 상품'은 판매 중 → 예약 시작 전 → 품절 → 판매 완료
+# 순서로 모두 둔다. 판매 일시 중지는 계속 뺀다(DEV-215).
+HOME_GROUPS = {
+    "AVAILABLE": 0,
+    "NOT_OPEN": 1,
+    "TOTAL_SOLD_OUT": 2,
+    "PERIOD_SOLD_OUT": 2,
+    "ENDED": 3,
+}
+
 
 def listed_cards(cards: list[ProductCard]) -> list[ProductCard]:
-    """홈 추천·농가 대표 후보. 예약 가능 상품이 마감 임박순으로 먼저, 품절 상품은 그 뒤."""
+    """농가 대표 후보. 예약 가능 상품이 마감 임박순으로 먼저, 품절 상품은 그 뒤."""
     from app.catalog import service as catalog
 
     return [c for c in catalog.by_deadline(cards) if c.availability in LISTED_AVAILABILITY]
+
+
+def _home_sort_key(card: ProductCard) -> tuple:
+    group = HOME_GROUPS[card.availability]
+    if group == 0:
+        # 판매 중: 지금 기간이 가장 일찍 끝나는 것이 위(FEAT-06).
+        return (group, card.d_day if card.d_day is not None else 10**6)
+    if group == 1:
+        # 예약 시작 전: 예약이 가장 일찍 열리는 것이 위. 날짜가 없으면 아래.
+        starts = card.next_stage_starts_at
+        return (group, starts is None, starts.toordinal() if starts else 0)
+    if group == 2:
+        # 품절: DEV-327 때와 같은 순서(지금 기간이 일찍 끝나는 것이 위).
+        return (group, card.d_day if card.d_day is not None else 10**6)
+    # 판매 완료: 예약이 늦게 끝난(최근에 마감한) 것이 위. 날짜가 없으면 아래.
+    ended = card.sales_ended_at
+    return (group, ended is None, -ended.toordinal() if ended else 0)
+
+
+def home_cards(cards: list[ProductCard]) -> list[ProductCard]:
+    """홈 '제철 상품'(SCR-01). 개수 한도 없이 판매 일시 중지만 빼고 네 묶음 순서로 준다."""
+    return sorted((c for c in cards if c.availability in HOME_GROUPS), key=_home_sort_key)
 
 
 def _featured_sort_key(card: FarmCard) -> tuple[bool, bool, int]:
@@ -339,13 +371,13 @@ def following_farms(db: Session, consumer_id: str) -> list[FarmSummary]:
 
 
 def home(db: Session, viewer: Viewer) -> Home:
-    """홈·발견(SCR-01): 시즌 히어로, 추천 상품(마감 임박순 상위 N), 농가 둘러보기."""
+    """홈·발견(SCR-01): 시즌 히어로, 제철 상품(한도 없음, DEV-541), 농가 둘러보기(상위 N)."""
     from app.catalog import service as catalog
 
     settings = get_settings()
     limit = settings.home_recommend_limit
     published = catalog.published_cards(db, viewer=viewer)
-    cards = listed_cards(published)
+    cards = home_cards(published)
     hero_id = settings.home_hero_product_id
     # 히어로는 예약 가능한 상품만(품절이면 비운다, DEV-327).
     hero_product = (
@@ -360,7 +392,7 @@ def home(db: Session, viewer: Viewer) -> Home:
         hero["caption"] = ""
     return Home(
         hero=Hero(**hero, product_id=hero_product),
-        recommended=cards[:limit],
+        recommended=cards,
         farms=farm_cards(db, viewer)[:limit],
     )
 

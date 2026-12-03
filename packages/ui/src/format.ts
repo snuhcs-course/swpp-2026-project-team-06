@@ -113,7 +113,7 @@ export const priceUntilText = (endsAt: string | null | undefined) =>
 /** 예약할 수 없는 이유 이름(ia.md 4장 레이블). 소비자 카드·상세·생산자 목록이 같은 표를 쓴다. */
 export const AVAILABILITY_LABEL: Record<string, string> = {
   PAUSED: "판매 일시 중지",
-  ENDED: "예약 종료",
+  ENDED: "판매 완료",
   NOT_OPEN: "예약 시작 전",
   TOTAL_SOLD_OUT: "전체 물량 품절",
   PERIOD_SOLD_OUT: "이번 기간 품절",

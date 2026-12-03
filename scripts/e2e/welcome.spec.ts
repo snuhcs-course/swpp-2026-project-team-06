@@ -7,7 +7,7 @@ import { consumerUrl, loginConsumer, monitor } from "./helpers";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const headline = (page: Page) => page.getByRole("heading", { name: /누가 키웠는지 아는/ });
+const headline = (page: Page) => page.getByRole("heading", { name: /좋아하는 농가의/ });
 const tabBar = (page: Page) => page.getByText("내 주문", { exact: true });
 
 async function expectWelcome(page: Page) {
@@ -27,13 +27,14 @@ test("AC-01-39: first open shows the welcome screen with its content and no tabs
   const assertClean = monitor(page);
   await page.goto(consumerUrl);
   await expectWelcome(page);
-  await expect(page.getByText("좋아하는 농부의 팬이 되어,", { exact: false })).toBeVisible();
-  for (const card of ["농부님의", "수확 소식을", "제철 귤을"])
-    await expect(page.getByText(card, { exact: false })).toBeVisible();
+  await expect(page.getByText("수확까지 소식을 받아 보고,", { exact: false })).toBeVisible();
+  // DEV-560: 카드마다 따로 읽히는 말(줄바꿈은 공백으로 맞춤)
+  for (const card of ["좋아하는 농가의 팬 되기", "수확까지 소식 받아보기", "수확 전에 먼저 예약"])
+    await expect(page.getByText(card, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "카카오로 시작하기" })).toBeVisible();
   await expect(page.getByRole("button", { name: "먼저 둘러볼게요" })).toBeVisible();
   await expect(page.getByRole("link", { name: "아이디로 로그인" })).toBeVisible();
-  await expect(page.getByText("약관 동의는 처음 가입할 때 한 번만 받아요", { exact: false })).toBeVisible();
+  await expect(page.getByText("가입할 때 약관 동의를 한 번만 받아요", { exact: false })).toBeVisible();
   await expect(page.getByRole("img", { name: "Farmclub" })).toBeVisible();
   assertClean();
 });
