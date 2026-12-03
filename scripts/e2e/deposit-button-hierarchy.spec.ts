@@ -77,11 +77,27 @@ test("DEV-521 AC-09-15: 'I made the deposit' is the one primary bar button and c
   ];
   expect(cancelBox!.y).toBeGreaterThan(memoBox!.y);
 
-  // 취소는 기존 확인 시트를 거친다
+  // 시트의 정책 설명은 별도 회귀에서 검증한다. 여기서는 보조 링크가
+  // 확인 없이 취소하지 않고, 명시적인 확인만 한 번 서버에 전달하는지 본다.
+  const cancelPath = `/api/orders/${toCancel}/cancel`;
+  const cancelPosts: string[] = [];
+  page.on("request", req => {
+    if (req.method() === "POST" && new URL(req.url()).pathname === cancelPath) {
+      cancelPosts.push(req.url());
+    }
+  });
   await cancel.click();
-  await expect(page.getByText("아직 입금 전이라 바로 취소돼요.", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "예약 취소하기" }).last().click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("예약을 취소할까요?", { exact: true })).toBeVisible();
+  expect(cancelPosts).toHaveLength(0);
+  const confirmed = page.waitForResponse(res =>
+    res.request().method() === "POST" && new URL(res.url()).pathname === cancelPath,
+  );
+  await sheet.getByRole("button", { name: "예약 취소하기", exact: true }).click();
+  expect((await confirmed).ok()).toBeTruthy();
   await expect(page.getByText("예약을 취소했어요", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "취소됨", exact: true })).toBeVisible();
+  expect(cancelPosts).toHaveLength(1);
 
   // 다른 주문: 하단 주 버튼으로 알리면 ‘입금 확인 중’, 알림 버튼·취소가 사라진다(AC-09-10)
   await page.goto(`${consumerUrl}/orders/${toReport}`);
