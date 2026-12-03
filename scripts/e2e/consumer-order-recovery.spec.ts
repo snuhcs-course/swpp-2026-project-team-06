@@ -7,6 +7,10 @@ import { apiLogin, apiUrl, consumerUrl, loginConsumer, monitor } from "./helpers
 type Order = {
   orderId: string;
   orderNo: string;
+  productName: string;
+  optionLabel: string;
+  quantity: number;
+  totalAmount: number;
   status: string;
   depositReportedAt: string | null;
   depositIssue: string | null;
@@ -81,9 +85,18 @@ test("DEV-522 FEAT-11: an unpaid order is canceled only after explicit sheet con
   const sheet = page.getByRole("dialog");
   await cancelButton.click();
   await expect(sheet.getByText("예약을 취소할까요?", { exact: true })).toBeVisible();
-  await expect(sheet.getByText("아직 입금 전이라 바로 취소돼요.", { exact: true })).toBeVisible();
-  expect((await readOrder(request, order.orderId, order.headers)).status).toBe("AWAITING_DEPOSIT");
-  await sheet.getByRole("button", { name: "닫기", exact: true }).click();
+  const detail = await readOrder(request, order.orderId, order.headers);
+  expect(detail.status).toBe("AWAITING_DEPOSIT");
+  await expect(sheet.getByText(`주문번호 ${detail.orderNo}`, { exact: true })).toBeVisible();
+  await expect(sheet.getByText(detail.productName, { exact: true })).toBeVisible();
+  const terms = `${detail.optionLabel} × ${detail.quantity} · ${detail.totalAmount.toLocaleString("ko-KR")}원`;
+  await expect(sheet.getByText(terms, { exact: true })).toBeVisible();
+  await expect(sheet.getByText("취소하면 이 수량을 다른 사람이 예약할 수 있어요. 취소한 예약은 되돌릴 수 없어요.", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("이미 입금했다면 ‘입금을 마쳤어요’를 눌러 주세요.", { exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "돌아가기", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await cancelButton.click();
+  await sheet.getByLabel("닫기", { exact: true }).click({ position: { x: 10, y: 10 } });
   await expect(sheet).toHaveCount(0);
   expect((await readOrder(request, order.orderId, order.headers)).status).toBe("AWAITING_DEPOSIT");
   expect(cancelRequests).toHaveLength(0);
