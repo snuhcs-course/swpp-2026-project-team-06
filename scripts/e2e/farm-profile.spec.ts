@@ -34,7 +34,7 @@ test("DEV-534: profile shows who, numbers, intro, reservable products, closed pr
   await expect(page.getByTestId("farm-hero")).toContainText(farm.name);
   await expect(page.getByTestId("farm-hero")).toContainText(farm.region);
   await expect(page.getByLabel(`팬 ${farm.followerCount.toLocaleString("ko-KR")}명`)).toBeVisible();
-  await expect(page.getByLabel(`예약 중 ${open.length}개`)).toBeVisible();
+  await expect(page.getByLabel(`예약 가능 ${open.length}개`)).toBeVisible();
   await expect(page.getByTestId("farm-temperature")).toContainText("°C");
   await expect(page.getByTestId("farm-intro")).toContainText(farm.intro);
   // 이야기가 없는 농가에는 '더 보기' 줄이 없다
@@ -72,4 +72,24 @@ test("DEV-534: logged-out visitors see the profile without a fan card and the re
   await expect(page.getByTestId("fan-card")).toHaveCount(0);
   await page.getByRole("button", { name: "농가 신고", exact: true }).click();
   await expect(page.getByText("로그인하고 신고해요")).toBeVisible();
+});
+
+test("DEV-561: '예약 가능' label, follow sheet wording, and only the report link at the bottom", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginConsumer(page);
+  // 김민지는 f-namwon(승인된 농가)을 팔로우하지 않는다(시드) → 1:1 채팅은 팔로우 확인 시트를 먼저 띄운다
+  await page.goto(`${consumerUrl}/farms/f-namwon/info`);
+  await expect(page.getByTestId("farm-hero")).toBeVisible();
+  await expect(page.getByLabel(/^예약 가능 \d+개$/)).toBeVisible();
+  await expect(page.getByLabel(/^예약 중 /)).toHaveCount(0);
+  // 아래 작은 링크는 신고만. 소식방·공유는 위 버튼(소식방 버튼, 머리 공유 아이콘)으로
+  await expect(page.getByRole("button", { name: "소식방으로" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "농가 링크 공유" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "농가 신고", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "1:1 채팅", exact: true }).click();
+  await expect(page.getByText("팔로우하면 소식을 받고 1:1 채팅도 할 수 있어요.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "팔로우하고 채팅하기" })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("farm-follow-sheet.png") });
+  await page.getByRole("button", { name: "닫기" }).click();
+  await expect(page.getByRole("button", { name: "팔로우하고 채팅하기" })).toHaveCount(0);
 });
