@@ -175,7 +175,8 @@ export default function DepositGuide() {
                 </T>
                 <Notice
                   title="farmclub은 통신판매중개자예요"
-                  body={`거래 당사자가 아니에요.\n\n상품·배송·환불의 책임은 판매자인 ${o.sellerInfo?.farmName ?? o.farmName}에 있어요.`}
+                  bodyVariant="caption"
+                  body={`거래 당사자가 아니에요.\n상품·배송·환불의 책임은 판매자인 ${o.sellerInfo?.farmName ?? o.farmName}에 있어요.`}
                   style={{ marginTop: 12 }}
                 />
                 {/* 구매안전서비스 고지(전자상거래법 13조② 10호): 권유 없이 사실만 한 줄 */}

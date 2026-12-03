@@ -110,15 +110,15 @@ test("DEV-521 AC-09-15: 'I made the deposit' is the one primary bar button and c
   assertClean();
 });
 
-test("DEV-521 AC-09-11: payment guide seller disclosure leaves one empty line before the named seller's responsibility", async ({ page, request }) => {
+test("DEV-521 AC-09-11: payment guide seller disclosure uses caption text with the named seller on the next line", async ({ page, request }) => {
   const token = await apiLogin(request, "u-minji", "consumer");
   const orderId = await awaitingOrder(request, token, `seller-notice-${Date.now()}`);
   const orderUrl = `${apiUrl}/api/orders/${orderId}`;
   const pay = `${consumerUrl}/checkout/p-house/pay?orderId=${orderId}`;
   await loginConsumer(page);
-  const body = page.getByRole("alert")
-    .filter({ hasText: "farmclub은 통신판매중개자예요" })
-    .getByText(/^거래 당사자가 아니에요\./);
+  const notice = page.getByRole("alert").filter({ hasText: "farmclub은 통신판매중개자예요" });
+  const title = notice.getByText("farmclub은 통신판매중개자예요", { exact: true });
+  const body = notice.getByText(/^거래 당사자가 아니에요\./);
 
   for (const sellerInfo of [{ farmName: "테스트 판매 농가" }, null]) {
     await page.route(orderUrl, async route => {
@@ -135,9 +135,16 @@ test("DEV-521 AC-09-11: payment guide seller disclosure leaves one empty line be
     });
     await page.goto(pay);
     const seller = sellerInfo?.farmName ?? "테스트 주문 농가";
+    await expect(title).toHaveCSS("font-size", "16px");
+    await expect(title).toHaveCSS("line-height", "24px");
+    await expect(body).toHaveCSS("font-size", "12px");
+    await expect(body).toHaveCSS("line-height", "16px");
+    const depositInstructions = page.getByText("농가가 이 이름으로 입금을 찾아요. 이름이 다르면 확인이 늦어질 수 있어요.", { exact: true });
+    await expect(depositInstructions).toHaveCSS("font-size", "14px");
+    await expect(depositInstructions).toHaveCSS("line-height", "20px");
     // innerText preserves rendered newlines here. Text matchers would normalize the gap to one space.
     await expect.poll(() => body.innerText()).toBe(
-      `거래 당사자가 아니에요.\n\n상품·배송·환불의 책임은 판매자인 ${seller}에 있어요.`,
+      `거래 당사자가 아니에요.\n상품·배송·환불의 책임은 판매자인 ${seller}에 있어요.`,
     );
     await page.unroute(orderUrl);
   }
