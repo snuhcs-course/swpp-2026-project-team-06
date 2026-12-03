@@ -110,6 +110,39 @@ test("DEV-521 AC-09-15: 'I made the deposit' is the one primary bar button and c
   assertClean();
 });
 
+test("DEV-521 AC-09-11: payment guide seller disclosure leaves one empty line before the named seller's responsibility", async ({ page, request }) => {
+  const token = await apiLogin(request, "u-minji", "consumer");
+  const orderId = await awaitingOrder(request, token, `seller-notice-${Date.now()}`);
+  const orderUrl = `${apiUrl}/api/orders/${orderId}`;
+  const pay = `${consumerUrl}/checkout/p-house/pay?orderId=${orderId}`;
+  await loginConsumer(page);
+  const body = page.getByRole("alert")
+    .filter({ hasText: "farmclub은 통신판매중개자예요" })
+    .getByText(/^거래 당사자가 아니에요\./);
+
+  for (const sellerInfo of [{ farmName: "테스트 판매 농가" }, null]) {
+    await page.route(orderUrl, async route => {
+      const response = await route.fetch();
+      const order = await response.json();
+      await route.fulfill({
+        response,
+        json: {
+          ...order,
+          farmName: "테스트 주문 농가",
+          sellerInfo: sellerInfo && { ...order.sellerInfo, ...sellerInfo },
+        },
+      });
+    });
+    await page.goto(pay);
+    const seller = sellerInfo?.farmName ?? "테스트 주문 농가";
+    // innerText preserves rendered newlines here. Text matchers would normalize the gap to one space.
+    await expect.poll(() => body.innerText()).toBe(
+      `거래 당사자가 아니에요.\n\n상품·배송·환불의 책임은 판매자인 ${seller}에 있어요.`,
+    );
+    await page.unroute(orderUrl);
+  }
+});
+
 test("AC-09-16: the two unpaid screens copy the same bank, account and total as plain text", async ({ page, context, request }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: consumerUrl });
   const token = await apiLogin(request, "u-minji", "consumer");
