@@ -4,7 +4,7 @@ import type { Order } from "@farmclub/api";
 import { Button, T, deadline, tokens, won } from "@farmclub/ui";
 import type { ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
-import { reportInBar } from "./depositActions";
+import { canReportDeposit } from "./depositActions";
 import { copyText } from "./views";
 
 export function DepositCard({
@@ -50,7 +50,7 @@ export function DepositCard({
       ) : (
         <Row k="입금 기한" v={`${deadline(o.depositDueAt)}까지`} last />
       )}
-      {onTransferCopyFeedback && reportInBar(o) && a?.bankName && a.accountNumber ? (
+      {onTransferCopyFeedback && canReportDeposit(o) && a?.bankName && a.accountNumber ? (
         <Button
           label="계좌·금액 함께 복사"
           variant="secondary"

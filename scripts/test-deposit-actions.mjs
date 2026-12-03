@@ -3,11 +3,20 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { cancelInBody, reportInBar } from "../apps/consumer/src/lib/depositActions.ts";
+import { canReportDeposit, cancelInBody, reportInBar } from "../apps/consumer/src/lib/depositActions.ts";
 
 const before = { status: "AWAITING_DEPOSIT", depositReportedAt: null, actions: ["cancel", "reportDeposit"] };
 const reported = { ...before, depositReportedAt: "2026-11-03T13:31:00Z", actions: ["cancel"] };
 const reserved = { status: "RESERVED", depositReportedAt: null, actions: ["cancel"] };
+
+test("AC-09-16: transfer copying uses deposit eligibility independently from the fixed bar", () => {
+  const both = { ...before, actions: [...before.actions, "respondDeliveryWindow"] };
+  assert.equal(canReportDeposit(both), true);
+  assert.equal(reportInBar(both), false);
+  assert.equal(canReportDeposit(reported), false);
+  assert.equal(canReportDeposit(reserved), false);
+  assert.equal(canReportDeposit({ ...before, actions: ["cancel"] }), false);
+});
 
 test("AC-09-15: before reporting, the bar holds 'I made the deposit' and cancel moves to the end of the body", () => {
   assert.equal(reportInBar(before), true);
