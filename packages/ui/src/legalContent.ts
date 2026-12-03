@@ -102,7 +102,13 @@ export function businessCheckUrl(info: BusinessInfo = business): string | null {
     : null;
 }
 
+/** 사이트 하단 사업자 정보 바로 아래의 통신판매중개자 고지(앱 `LegalFooter`, 정적 HTML·noscript).
+ * 한글 서비스명(카카오 채널명 ‘팜클럽’)을 사업자 정보 옆에 보이려고 ‘팜클럽(farmclub)’으로 쓴다(DEV-565) */
 export const BROKER_NOTICE =
+  "팜클럽(farmclub)은 통신판매중개자이며 통신판매의 당사자가 아닙니다. 상품 정보와 거래(배송·환불)에 대한 책임은 각 판매자(농가)에게 있습니다.";
+
+/** 이용약관 머리글의 같은 고지. 약관 본문이라 바꾸면 제4조(시행 7일 전 고지)·부칙·시행일을 따라야 해 하단 고지와 따로 둔다(DEV-565) */
+const TERMS_BROKER_INTRO =
   "farmclub은 통신판매중개자이며 통신판매의 당사자가 아닙니다. 상품 정보와 거래(배송·환불)에 대한 책임은 각 판매자(농가)에게 있습니다.";
 
 export type LegalPath = "/privacy" | "/terms";
@@ -473,7 +479,7 @@ export const termsOfService: LegalDoc = {
   path: "/terms",
   title: "이용약관",
   effective: TERMS_EFFECTIVE,
-  intro: [BROKER_NOTICE],
+  intro: [TERMS_BROKER_INTRO],
   sections: [
     {
       title: "제1조 (목적)",

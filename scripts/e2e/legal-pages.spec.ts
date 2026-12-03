@@ -12,7 +12,8 @@ test("DEV-113 R-16: consumer home and login show the legal footer and open /priv
   await expect(footer).toBeVisible();
   // 로컬 Mock 빌드에는 사업자 정보 값이 없어 ‘테스트 서비스’만 보인다(스토어 빌드는 값이 비면 멈춘다, DEV-476)
   await expect(footer.getByText("farmclub · 테스트 서비스")).toBeVisible();
-  await expect(footer.getByText(/통신판매중개자/)).toBeVisible();
+  // 한글 서비스명(카카오 채널명)이 사업자 정보 영역에 보인다(DEV-565)
+  await expect(footer.getByText(/^팜클럽\(farmclub\)은 통신판매중개자이며/)).toBeVisible();
 
   await footer.getByRole("link", { name: "개인정보 처리방침" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
