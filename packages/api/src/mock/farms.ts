@@ -1,7 +1,7 @@
 import { validateDetail } from "./detailContent";
 // /api/home, /api/farms Mock (FEAT-02, 06, 19)
 import type { FollowState, Home, MyFarm } from "../types";
-import { farmCard, farmSummary, listedCards, productCard } from "./derive";
+import { farmCard, farmSummary, homeCards, productCard } from "./derive";
 import type { Ctx } from "./router";
 import { fail, notFound, paginate, register } from "./router";
 import { setFollow } from "./followState";
@@ -43,8 +43,8 @@ function follow(ctx: Ctx, on: boolean): FollowState {
 
 register({
   "GET /api/home": (ctx): Home => {
-    // AC-07-3(DEV-327): 예약 가능 먼저, 품절은 그 뒤. 중지·시작 전·종료는 뺀다. 히어로는 예약 가능할 때만.
-    const listed = listedCards(
+    // AC-07-3(DEV-541): 판매 중 → 예약 시작 전 → 품절 → 판매 완료, 한도 없음. 중지는 뺀다. 히어로는 예약 가능할 때만.
+    const listed = homeCards(
       Object.values(ctx.db.products)
         .filter(
           (p) =>
@@ -66,7 +66,7 @@ register({
           ? heroId
           : null,
       },
-      recommended: listed.slice(0, 6),
+      recommended: listed,
       farms: sortedFarmCards(ctx).slice(0, 6),
     };
   },

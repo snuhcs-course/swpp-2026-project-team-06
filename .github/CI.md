@@ -89,5 +89,6 @@ CI의 첫 job `changes`가 이벤트와 바뀐 파일로 길을 고르고(`scrip
 | server job | 5.2분 p50 | 5.8분 p50 / 6.4분 p90(pytest 1495개, 바뀐 것 없음 — 이제 integration과 함께 임계 경로) |
 | 머지 → 배포 시작 | main CI 7~14분(전체 재실행) | 큐를 켜면 main CI `validated` ~0.5분. 큐 전 main push는 예전처럼 전체(~7분) |
 
+- 12/02 측정(DEV-556): pytest가 약 3,000개로 늘어 server job이 CI에서 12–15분이 됐다. 15분 제한에 걸려 통과한 실행도 취소돼 제한을 25분으로 올렸다(머지 큐 Status check timeout 30분보다 짧게). 위 표의 server job 값은 DEV-234 당시 측정이다.
 - 남은 차이: 이슈의 integration 5분 목표는 샤드 3개로 아직 못 맞췄다(가장 긴 샤드 5.7~6.8분). 같은 spec이 샤드마다 서버를 새로 띄우면 단일 실행보다 30% 안팎 느리다(Metro 개발 서버가 샤드마다 처음부터 번들, 러너 편차 922초 ↔ 679초). 후속 후보: (1) integration이 `expo start` 대신 `expo export` 정적 빌드를 띄우기, (2) 샤드 4개(러너 동시 사용 PR당 8개), (3) pytest 병렬(server job이 이제 5.8분으로 integration과 같은 길이).
 - flaky가 배포를 막는 구조: main push CI가 실패하면 `deploy-*.yml`이 건너뛴다(`workflow_run` 성공 조건). 11/05 main 41962666285(c28d325)는 169개 중 1개 — `producer-and-privacy.spec.ts:35`가 외부 리소스 `net::ERR_TIMED_OUT` 콘솔 오류 하나로 `monitor()`에 걸려 실패했고, 그동안 그 커밋은 배포되지 않았다(PR CI에서는 통과). 이 PR에서 (1) CI 재시도 1회, (2) `monitor()`가 localhost 밖 리소스 실패를 경고 주석으로만 남김, (3) 머지 큐를 켜면 main push가 `validated`로 integration을 다시 돌지 않아 같은 flaky가 배포를 막을 기회 자체가 줄어든다.

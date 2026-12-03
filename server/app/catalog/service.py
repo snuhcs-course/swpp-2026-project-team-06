@@ -205,6 +205,12 @@ def card(db: Session, item: Loaded, farm_name: str, reserved_people: int) -> Pro
     # 다음 기간 날짜는 기다리면 열리는 경우(아직 시작 전·이번 기간 매진)에만 알려 준다.
     sold_out = state.availability != "AVAILABLE"
     waits_for_next = state.availability in ("NOT_OPEN", "PERIOD_SOLD_OUT")
+    # DEV-541: 판매 완료 카드의 '○월 ○일 예약 마감'. 기간이 없는 CLOSED는 날짜가 없다.
+    ended_at = (
+        max(s.ends_at for s in item.stages)
+        if state.availability == "ENDED" and item.stages
+        else None
+    )
     return ProductCard(
         **state.model_dump(),
         product_id=p.id,
@@ -219,6 +225,7 @@ def card(db: Session, item: Loaded, farm_name: str, reserved_people: int) -> Pro
         delivery_window=_delivery_window(p),
         sold_out=sold_out,
         next_stage_starts_at=nxt.starts_at if waits_for_next and nxt else None,
+        sales_ended_at=ended_at,
         reserved_count=reserved_people,
         expected_brix=p.expected_brix,
     )

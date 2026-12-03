@@ -3,7 +3,8 @@ import { T, originNotice, tokens } from "@farmclub/ui";
 import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 
-export function OriginFieldHint() {
+/** `onOpen` runs before leaving, e.g. to close the sheet the hint sits in (DEV-543 info sheet). */
+export function OriginFieldHint({ onOpen }: { onOpen?: () => void } = {}) {
   const router = useRouter();
   return (
     <View style={{ gap: 2 }}>
@@ -13,7 +14,10 @@ export function OriginFieldHint() {
       <Pressable
         accessibilityRole="link"
         accessibilityLabel="원산지 표시 방법 보기"
-        onPress={() => router.push("/origin-notice")}
+        onPress={() => {
+          onOpen?.();
+          router.push("/origin-notice");
+        }}
         style={{ minHeight: 32, justifyContent: "center", alignSelf: "flex-start" }}
       >
         <T variant="caption" weight="semibold" color={tokens.color.accent}>

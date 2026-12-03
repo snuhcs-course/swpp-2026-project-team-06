@@ -24,13 +24,13 @@ export function PriceStair({ p }: { p: StairProduct }) {
   if (!stair) return null;
   const { steps, nowAbove, nowLabel, basis } = stair;
   const spoken = [
-    `일찍 예약할수록 싸요, ${basis} 기준`,
+    `일찍 예약할수록 저렴해요, ${basis} 기준`,
     ...steps.map((s) => (s.now ? `지금 ${s.date} ${s.price}` : `${s.date} ${s.price}`)),
   ].join(", ");
   return (
     <View testID="price-stair" accessible accessibilityLabel={spoken}>
       <T variant="sub" weight="semibold">
-        일찍 예약할수록 싸요
+        일찍 예약할수록 저렴해요
         <T variant="sub" muted weight="regular">
           {` · ${basis} 기준`}
         </T>
