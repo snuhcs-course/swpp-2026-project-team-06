@@ -85,7 +85,7 @@ def test_AC_07_3_paused_product_leaves_home_and_farm_featured(client):
         (lambda: _set_product("p-hyodon", sales_paused=True), "PAUSED"),
     ],
 )
-def test_AC_07_3_paused_not_open_and_ended_still_leave_home_and_featured(
+def test_AC_07_3_paused_not_open_and_ended_still_leave_farm_featured(
     client, change, availability
 ):
     change()
@@ -93,11 +93,69 @@ def test_AC_07_3_paused_not_open_and_ended_still_leave_home_and_featured(
     assert client.get("/api/products/p-hyodon").json()["availability"] == availability
     body = client.get("/api/home").json()
 
-    # DEV-327은 품절만 남긴다. 중지·예약 시작 전·예약 종료는 지금처럼 빠진다.
-    assert "p-hyodon" not in [c["productId"] for c in body["recommended"]]
+    # 농가 대표는 DEV-327 그대로 품절까지만 남긴다. 중지·예약 시작 전·예약 종료는 빠진다.
     assert _farm(body, "f-hyodon")["featured"] is None
     farms = client.get("/api/farms").json()["items"]
     assert next(f for f in farms if f["farmId"] == "f-hyodon")["featured"] is None
+
+
+def test_AC_07_3_home_keeps_not_open_and_ended_but_drops_paused(client):
+    # DEV-541: 효돈은 예약 시작 전(12/1 열림), 노지는 판매 완료(9/30 마감), 하우스는 판매 일시 중지.
+    _set_stages("p-hyodon", date(2026, 12, 1), date(2026, 12, 31))
+    _set_stages("p-noji", date(2026, 9, 1), date(2026, 9, 30))
+    _set_product("p-house", sales_paused=True)
+
+    recommended = client.get("/api/home").json()["recommended"]
+
+    assert [(c["productId"], c["availability"]) for c in recommended] == [
+        ("p-hyodon", "NOT_OPEN"),
+        ("p-redhyang", "PERIOD_SOLD_OUT"),
+        ("p-noji", "ENDED"),
+    ]
+    hyodon, _, noji = recommended
+    assert hyodon["nextStageStartsAt"] == "2026-12-01"
+    assert hyodon["salesEndedAt"] is None
+    assert noji["salesEndedAt"] == "2026-09-30"
+    assert noji["nextStageStartsAt"] is None
+    assert noji["soldOut"] is True
+
+
+def test_AC_07_3_home_orders_available_not_open_sold_out_then_ended(client):
+    # 판매 중(하우스) → 예약 시작 전(노지 11/20, 효돈 12/1: 일찍 열리는 순) → 품절(레드향)
+    # → 판매 완료(늦게 끝난 것이 위).
+    _set_stages("p-hyodon", date(2026, 12, 1), date(2026, 12, 31))
+    _set_stages("p-noji", date(2026, 11, 20), date(2026, 12, 31))
+
+    recommended = client.get("/api/home").json()["recommended"]
+
+    assert [c["productId"] for c in recommended] == ["p-house", "p-noji", "p-hyodon", "p-redhyang"]
+    assert [c["availability"] for c in recommended] == [
+        "AVAILABLE",
+        "NOT_OPEN",
+        "NOT_OPEN",
+        "PERIOD_SOLD_OUT",
+    ]
+
+
+def test_AC_07_3_home_ended_sorted_latest_end_first(client):
+    _set_stages("p-hyodon", date(2026, 8, 1), date(2026, 8, 31))
+    _set_stages("p-noji", date(2026, 9, 1), date(2026, 9, 30))
+
+    recommended = client.get("/api/home").json()["recommended"]
+
+    ended = [c["productId"] for c in recommended if c["availability"] == "ENDED"]
+    assert ended == ["p-noji", "p-hyodon"]
+    assert [c["availability"] for c in recommended][-2:] == ["ENDED", "ENDED"]
+
+
+def test_AC_07_3_home_still_excludes_closed_and_hidden_products(client):
+    _set_product("p-hyodon", is_hidden=True)
+
+    ids = [c["productId"] for c in client.get("/api/home").json()["recommended"]]
+
+    # 숨김 상품과 시드의 CLOSED 상품(p-josaeng)은 판매 완료로도 나오지 않는다.
+    assert "p-hyodon" not in ids
+    assert "p-josaeng" not in ids
 
 
 def test_AC_07_3_sold_out_stays_on_home_after_available(client):
@@ -127,15 +185,21 @@ def test_AC_07_3_hero_skips_sold_out_product(client):
     assert body["hero"]["productId"] is None
 
 
-def test_AC_07_3_recommended_limit_keeps_available_first(client, monkeypatch):
+def test_AC_07_3_home_recommended_has_no_count_limit(client, monkeypatch):
     from app.core.config import get_settings
 
     monkeypatch.setattr(get_settings(), "home_recommend_limit", 3)
 
-    recommended = client.get("/api/home").json()["recommended"]
+    body = client.get("/api/home").json()
 
-    # 상위 N은 거른 뒤 자른다. 예약 가능 상품이 N개면 품절 상품은 밀려난다.
-    assert [c["productId"] for c in recommended] == ["p-house", "p-hyodon", "p-noji"]
+    # DEV-541: 제철 상품은 자르지 않는다. 한도는 농가 둘러보기에만 남는다.
+    assert [c["productId"] for c in body["recommended"]] == [
+        "p-house",
+        "p-hyodon",
+        "p-noji",
+        "p-redhyang",
+    ]
+    assert len(body["farms"]) == 3
 
 
 def test_AC_07_3_farm_featured_falls_back_to_sold_out_with_availability(client):

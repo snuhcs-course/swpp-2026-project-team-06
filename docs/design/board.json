@@ -216,7 +216,9 @@
     "proposal-boards/dev-437-redesign-v2-page.html": {"x":10280,"y":16400,"w":1280,"h":10200,"title":"DEV-437 협업 지도: 한국어판 /collaboration/ko/ 1280"},
 
     "proposal-boards/dev-437-nav-and-switch.html": {"x":11680,"y":16400,"w":1400,"h":22420,"title":"DEV-437 협업 지도: 단계 이동·EN | 한국어(넓은 화면은 아래 가운데 먹색 조작부)"},
-    "proposal-boards/dev-525-welcome-screen.html": {"x":13700,"y":16400,"w":1440,"h":4504,"title":"DEV-525 소비자 환영 화면(/welcome): 지금 | 시안 A(추천)·B·C (제안)"}
+    "proposal-boards/dev-525-welcome-screen.html": {"x":13700,"y":16400,"w":1440,"h":4504,"title":"DEV-525 소비자 환영 화면(/welcome): 지금 | 시안 A(추천)·B·C (제안)"},
+    "proposal-boards/soldout-on-home.html": {"x":15260,"y":16400,"w":1440,"h":6760,"title":"홈 판매 완료 상품: 지금 | 안 A(추천)·B·C · 상세 · 경계 · 결정 (제안, 이슈 키 전)"},
+    "proposal-boards/soldout-on-home-b.html": {"x":16820,"y":16400,"w":1440,"h":8490,"title":"홈 판매 완료 B안: 표시 (가)·(나)·(다) · 네 상태 · 많을 때 · 범위 · 결정 (12/02 대표 (가) 확정·품절도 (가), DEV-541)"}
   },
   "order": [
     "scr-01.html",
@@ -326,7 +328,9 @@
     "proposal-boards/dev-437-redesign-v2-page-en.html",
     "proposal-boards/dev-437-redesign-v2-page.html",
     "proposal-boards/dev-437-nav-and-switch.html",
-    "proposal-boards/dev-525-welcome-screen.html"
+    "proposal-boards/dev-525-welcome-screen.html",
+    "proposal-boards/soldout-on-home.html",
+    "proposal-boards/soldout-on-home-b.html"
   ],
   "notes": {
     "nb": {"kind":"sticky","x":0,"y":-210,"w":1330,"text":"글꼴 Pretendard 가변(한글 서브셋) · 숫자 tabular · 크기 34/22/17/16/15(16은 입력, 15는 보조·메타·채팅) · 굵기 400/600/700\n색: 글자 #111111 · 보조 #6B6B6B · 바탕 #FFFFFF · 면 #F5F5F3 · 선 #E8E8E6 · 강조 #C94F0C(흰 글자 4.56:1, 17px 600 이상, 화면당 한 곳)\n누르는 영역 48 · 간격 4 단위 · 썸네일 104/64/40 · 모서리 8 / 16 / 원형 · 카드는 누르는 것만 · 칩은 D-day·품절만 · 탭 발견·소식·채팅·내 정보"},
@@ -353,6 +357,8 @@
 
     "t437": {"kind":"title","x":5840,"y":16290,"maxW":4320,"text":"DEV-437 협업 지도 다시 짜기 v2 (11/27 승인·적용)"},
 
-    "t525": {"kind":"title","x":13700,"y":16290,"maxW":1440,"text":"DEV-525 소비자 환영 화면 (12/01 시안 B 승인)"}
+    "t525": {"kind":"title","x":13700,"y":16290,"maxW":1440,"text":"DEV-525 소비자 환영 화면 (12/01 시안 B 승인)"},
+
+    "tsold": {"kind":"title","x":15260,"y":16290,"maxW":3000,"text":"홈 판매 완료 상품 (12/02 대표: B안·‘판매 완료’·한도 없음·예약 시작 전 포함, 표시 (가) 확정·품절도 같은 방식, DEV-541)"}
   }
 }

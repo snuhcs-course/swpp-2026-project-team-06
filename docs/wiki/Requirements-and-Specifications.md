@@ -401,9 +401,9 @@ The current contract is [source-integration](https://github.com/snuhcs-course/sw
 - **AND** following again brings back everything as before, including the list row
 
 **AC-06-9: Stage price explained on home (DEV-348)**
-- **GIVEN** home has at least one recommended product
+- **GIVEN** home has at least one product I can reserve right now
 - **WHEN** I open home
-- **THEN** one note above the "In season" grid says "The earlier you reserve, the cheaper. You pay the price from the day you reserved" (shortened in DEV-562; hidden when there are no products)
+- **THEN** one note above the "In season" grid says "The earlier you reserve, the cheaper. You pay the price from the day you reserved" (shortened in DEV-562; hidden when nothing can be reserved, DEV-541)
 - **AND** product cards show the current price ("29,000 won~" when there are several options and it is the cheapest) with the struck-through final-period price when valid (unchanged rule), then "This price D-n" and, on the next line, "n reserved"
 - **AND** consumer screens call a farm's follower count "N fans"; the Follow button keeps its name
 
@@ -439,8 +439,13 @@ The current contract is [source-integration](https://github.com/snuhcs-course/sw
 - **GIVEN** a product is paused, out of total capacity, between periods, sold out for this period or ended
 - **WHEN** I open the home, the farm list or the product page
 - **THEN** it stays on its product page and farm page with Reserve turned off, and shows a next start date only when waiting for the next period will open it
-- **AND** a sold-out product (out of total capacity or sold out for this period) also stays in home recommendations and as a farm's highlight, after the products that can be reserved, with its sold-out name in the price slot and a "Sold out" overlay on its photo (home cards and farm list rows only); a farm's highlight is sold out only when it has nothing reservable, and the home hero never links a sold-out product (DEV-327, PM 11/15)
-- **AND** a paused, not-yet-open or ended product is still left out of home recommendations and farm highlights
+- **AND** a sold-out product (out of total capacity or sold out for this period) also stays in home recommendations and as a farm's highlight, after the products that can be reserved, with its sold-out name in the price slot; a farm's highlight is sold out only when it has nothing reservable, and the home hero never links a sold-out product (DEV-327, PM 11/15)
+- **AND** the home "In season" list has no size limit and keeps every public product except paused ones, in this order: on sale, not open yet, sold out, then sales closed (an ended product, shown as "Sales closed"). The app shows 12 at a time with a "More products" button and the total count next to the title (DEV-541, 2 December 2026)
+- **AND** on home cards and farm list rows, sold-out and sales-closed photos get a dark grey layer (#111111 at 60%) with a bold white label in the middle; white on that layer is at least 4.94:1 even over a pure white photo. A not-open product keeps its photo as is with a white "Not open yet" pill in the top left
+- **AND** those cards show no price: a not-open card says when reservations open, and a sales-closed card says when reservations closed, with the number of people who reserved underneath (hidden at zero)
+- **AND** on the product page of a sales-closed or not-open product the main button is Follow instead of Reserve, or "Go to news room" if I already follow the farm. Nothing promises a notification
+- **AND** a sales-closed product page drops the guidance that only matters to someone about to reserve: the delivery window line, the pay-the-farm and final ship date rows, and the cancellation summary line. It keeps the farm row, name and origin, the closed date, the reserved count, the story and the product information. A not-open product page is unchanged
+- **AND** paused, not-yet-open and sales-closed products are still left out of farm highlights, and paused products are left out of home too
 
 **AC-07-7: Empty values**
 - **GIVEN** a value is missing (no sweetness reading, no confirmed delivery window, no separate shipping fee amount, zero reservations, no deadline)
