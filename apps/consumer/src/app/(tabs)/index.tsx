@@ -428,9 +428,9 @@ function StagePriceNote() {
       <StairMark width={28} />
       <T variant="sub" style={{ flex: 1, minWidth: 0 }}>
         <T variant="sub" weight="bold">
-          일찍 예약할수록 싸요.
+          일찍 예약할수록 저렴해요.
         </T>{" "}
-        농가가 기간마다 가격을 정하고, 지금 예약하면 지금 가격으로 받아요.
+        예약한 때의 가격 그대로 받아요.
       </T>
     </View>
   );
