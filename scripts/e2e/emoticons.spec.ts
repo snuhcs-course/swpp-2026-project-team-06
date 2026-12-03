@@ -11,6 +11,22 @@ const producerChatRoute = "/api/messaging/producer/chats/u-minji/messages";
 const image = (page: Page, caption: string) => page.getByRole("img", { name: `${caption} 이모티콘`, exact: true });
 const card = (page: Page, text: string) => page.getByTestId("news-card").filter({ hasText: text });
 
+async function openConsumerChat(page: Page) {
+  await loginConsumer(page, "김민지");
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === "GET" && new URL(r.url()).pathname === chatRoute),
+    page.goto(`${consumerUrl}/chats/f-kang`),
+  ]);
+  expect(response.ok()).toBeTruthy();
+  const { orders } = await response.json() as { orders: { orderId: string }[] };
+  if (orders.length > 1) {
+    await page.getByRole("button", { name: "주문 선택", exact: true }).click();
+    await page.getByRole("button", { name: new RegExp(`^주문 ${orders[0].orderId} ·`) }).click();
+  }
+  await expect(page.getByRole("textbox", { name: "메시지", exact: true })).toBeEditable();
+  await expect(page.getByRole("button", { name: "이모티콘", exact: true })).toBeEnabled();
+}
+
 async function choose(page: Page, caption: string, producerNews = false) {
   // DEV-478: ‘+’는 사진 고르기, 이모티콘은 입력칸 안 웃는 얼굴로 바로 연다
   await expect(page.getByRole("button", { name: producerNews ? "사진·영상" : "사진", exact: true })).toBeVisible();
@@ -46,8 +62,7 @@ async function roomItems(request: APIRequestContext, token: string) {
 test("AC-12-21 AC-12-22 consumer sends an emoticon alone, retains text/photo draft, and retries with the same key", async ({ page }) => {
   test.setTimeout(120_000);
   const draft = `나중에 보낼 문의 ${stamp()}`;
-  await loginConsumer(page, "김민지");
-  await page.goto(`${consumerUrl}/chats/f-kang`);
+  await openConsumerChat(page);
   const box = page.getByRole("textbox", { name: "메시지", exact: true });
   await box.fill(draft);
   await page.getByRole("button", { name: "사진", exact: true }).click();
@@ -220,8 +235,7 @@ test("AC-15-14 AC-12-22 producer news waits for follower confirmation and render
 });
 
 test("AC-12-22 DEV-478 the large preview sends on tap and the round close cancels without sending", async ({ page }) => {
-  await loginConsumer(page, "김민지");
-  await page.goto(`${consumerUrl}/chats/f-kang`);
+  await openConsumerChat(page);
   const posts: Record<string, unknown>[] = [];
   page.on("request", (r) => {
     if (r.method() === "POST" && new URL(r.url()).pathname === chatRoute) posts.push(r.postDataJSON());

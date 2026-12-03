@@ -42,6 +42,8 @@ class UserView(CamelModel):
     name: str
     role: str
     is_test_account: bool
+    # 관리자 「테스트로 표시」(DEV-107). 앱이 PostHog 사람 속성 isTester로만 쓴다(DEV-504)
+    ops_tester: bool = False
     farm_id: str | None
     farm_status: FarmStatus
     suspend_reason: str | None = None

@@ -485,7 +485,9 @@ test("AC-08-2: the option stock limits a purchase above the legacy three-box cap
   option.quantity = option.reservedCount + 4;
   const tooMany = await api("POST", "/api/orders", c, input("p-house", "opt-5", 5));
   assert.equal(tooMany.status, 409);
-  assert.equal(tooMany.body.details.reason, "SOLD_OUT");
+  // DEV-542: 1박스라도 남으면 품절이 아니라 남은 수(4)를 알린다
+  assert.equal(tooMany.body.details.reason, "NOT_ENOUGH_LEFT");
+  assert.equal(tooMany.body.details.remainingQuantity, 4);
   const order = await ok("POST", "/api/orders", c, input("p-house", "opt-5", 4));
   await ok("POST", `/api/orders/${order.orderId}/deposit`, c, {});
   const path = `/api/orders/${order.orderId}/confirm-deposit`;

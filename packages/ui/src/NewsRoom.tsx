@@ -31,7 +31,7 @@ import { inBackground } from "./foreground";
 import { chatDay, seoulDay, time, won } from "./format";
 import { chatGroups } from "./chatGroups";
 import { ProfileAvatar } from "./Messenger";
-import { Composer, copyToClipboard, FloatingPill } from "./composer";
+import { AUDIENCE_FARM, AudienceLine, Composer, copyToClipboard, FloatingPill } from "./composer";
 import { AttachedPhotoRow, PrivatePhoto, ViewablePhoto, usePhotoAttach } from "./PrivatePhotos";
 import type { PickedPhoto } from "./pickPhoto";
 import { Price, type ShelfProduct } from "./Storefront";
@@ -738,15 +738,7 @@ export function NewsRoom({
                 : <ProfileAvatar name={m.senderName} size={BUBBLE_AVATAR} />}
               sender={mine ? undefined : m.senderName}
               time={time(m.createdAt)}
-              side={
-                // 내 답장 옆 🔒 ‘농가만 봐요’(비공개 응답, DEV-295). 방송은 위 소식 카드가 그린다(DEV-467)
-                mine && !producer ? (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-                    <Icon name="lock" size={12} color={tokens.color.textMuted} />
-                    <T variant="caption" muted>농가만 봐요</T>
-                  </View>
-                ) : undefined
-              }
+              // 내 답장 옆 ‘농가만 봐요’는 없앴다. 누가 보는지는 입력칸 위 한 줄이 보내기 전에 알린다(DEV-518)
             >
               {m.emoticonId ? <EmoticonMessage id={m.emoticonId} /> : null}
               {[...m.photos, ...m.videos].map((uri) =>
@@ -803,24 +795,27 @@ export function NewsRoom({
                 ? recipientCount != null
                   ? `팔로워 ${recipientCount}명에게 보내기`
                   : "모든 팔로워에게 보내기"
-                : farmName
-                  ? `${farmName}에 답장`
-                  : "농가에 답장하기"
+                : "메시지 입력"
             }
             editable={ready && !busy}
             maxLength={producer ? 2000 : 1000}
             onSend={submit}
+            // 웹은 Enter로 보내고 Shift·Cmd·Ctrl+Enter로 줄바꿈(DEV-549). 생산자는 보내기 버튼처럼 확인 시트를 연다. 앱 리턴 키는 줄바꿈 그대로
+            sendOnEnter={Platform.OS === "web"}
+            enterHint={false}
             canSend={ready && !uploading && (!!selectedEmoticon || !!body.trim() || (!producer && photoIds.length > 0))}
             busy={busy}
             tool={tools.tool}
             trailing={tools.trailing}
             onFocus={tools.close}
             above={<>
+              {/* 보내기 전에 누가 보는지 한 줄(DEV-518). 소비자 답장은 농가만 본다(AC-15-1) */}
+              {!producer ? <AudienceLine text={AUDIENCE_FARM} /> : null}
               {replyPost ? (
                 // 고른 소식(DEV-467). 답장은 그 소식에 붙고 농가만 본다
                 <View testID="room-reply-post" style={{flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 8, borderLeftWidth: 3, borderLeftColor: tokens.color.accent}}>
                   <View style={{flex: 1, minWidth: 0}}>
-                    <T variant="caption" muted>소식에 답장 · 농가만 봐요</T>
+                    <T variant="caption" muted>소식에 답장</T>
                     <T variant="sub" numberOfLines={1}>{replyPost.body || "사진·영상 소식"}</T>
                   </View>
                   <Pressable accessibilityRole="button" accessibilityLabel="소식 선택 취소" disabled={busy} onPress={() => setReplyPost(null)} style={{width: 48, height: 48, alignItems: "center", justifyContent: "center"}}><Icon name="close" size={18} /></Pressable>
@@ -1073,7 +1068,7 @@ const CARD_SHADOW = (Platform.OS === "web"
 /**
  * 소식 카드(DEV-467, 시안 ‘다듬은 A’). 작성자 줄(40 사진 · 이름 16/24 굵게 · 시각 12/16) → 인용(모두에게 답장) →
  * 카드 폭 사진(1장 4:3, 2장 정사각형 두 칸, i/N) → 영상 → 본문 16/24 → 위 선이 있는 반응 줄.
- * 소비자 반응 줄은 ‘좋아요 | 농가에 답장’ 같은 폭 두 칸(숫자 없음, AC-15-3). 답장은 지금처럼 농가만 보는 비공개 답장이다.
+ * 소비자 반응 줄은 하트·말풍선 아이콘 두 개(숫자 없음, AC-15-3, DEV-518). 답장은 지금처럼 농가만 보는 비공개 답장이다.
  * 생산자 반응 줄은 ‘읽음 N · 좋아요 N’ 왼쪽, ‘답장 N ›’ 오른쪽(팬 답장 시트, AC-15-9·11). 숫자는 농가만 본다.
  */
 function NewsCard({
@@ -1168,45 +1163,45 @@ function NewsCard({
           <T variant="body">{m.body}</T>
         </View>
       ) : null}
-      <View
-        style={{
-          marginTop: 16,
-          minHeight: tokens.touchTarget.min,
-          borderTopWidth: 1,
-          borderTopColor: tokens.color.border,
-          flexDirection: "row",
-          alignItems: "stretch",
-          ...(producer ? { justifyContent: "space-between", paddingLeft: 16, paddingRight: 8 } : null),
-        }}
-      >
-        {producer ? <ProducerReactions message={m} onReplies={onReplies} /> : (
-          <>
-            <ReactionHalf
-              label={m.myReaction ? "좋아요 취소" : "좋아요"}
-              pressed={m.myReaction}
-              onPress={onLike}
-              icon={<Icon name={m.myReaction ? "heartFill" : "heart"} size={20} color={m.myReaction ? tokens.color.accent : tokens.color.textMuted} />}
-              text="좋아요"
-              color={m.myReaction ? tokens.color.accent : tokens.color.text}
-            />
-            <View style={{ width: 1, backgroundColor: tokens.color.border }} />
-            <ReactionHalf
-              label="농가에 답장"
-              onPress={onReply}
-              icon={<Icon name="chat" size={20} color={tokens.color.textMuted} />}
-              text="농가에 답장"
-              color={onReply ? tokens.color.text : tokens.color.textMuted}
-            />
-          </>
-        )}
-      </View>
+      {producer ? (
+        <View
+          style={{
+            marginTop: 16,
+            minHeight: tokens.touchTarget.min,
+            borderTopWidth: 1,
+            borderTopColor: tokens.color.border,
+            flexDirection: "row",
+            alignItems: "stretch",
+            justifyContent: "space-between",
+            paddingLeft: 16,
+            paddingRight: 8,
+          }}
+        >
+          <ProducerReactions message={m} onReplies={onReplies} />
+        </View>
+      ) : (
+        // 소비자 반응 줄: 빈/찬 하트와 말풍선 아이콘만(DEV-518 보드, 인스타·카카오 관례). 글자는 화면 읽기 이름으로만
+        <View style={{ marginTop: 4, paddingHorizontal: 4, paddingBottom: 4, flexDirection: "row", alignItems: "center" }}>
+          <ReactionIcon
+            label={m.myReaction ? "좋아요 취소" : "좋아요"}
+            pressed={m.myReaction}
+            onPress={onLike}
+            icon={<Icon name={m.myReaction ? "heartFill" : "heart"} size={24} color={m.myReaction ? tokens.color.accent : tokens.color.text} />}
+          />
+          <ReactionIcon
+            label="농가에 답장"
+            onPress={onReply}
+            icon={<Icon name="chat" size={24} color={onReply ? tokens.color.text : tokens.color.textMuted} />}
+          />
+        </View>
+      )}
     </View>
   );
 }
 
-/** 소비자 반응 줄의 한 칸(같은 폭, 높이 48) */
-function ReactionHalf({ label, pressed, onPress, icon, text, color }: {
-  label: string; pressed?: boolean; onPress?: () => void; icon: ReactNode; text: string; color: string;
+/** 소비자 반응 아이콘 한 칸(터치 48) */
+function ReactionIcon({ label, pressed, onPress, icon }: {
+  label: string; pressed?: boolean; onPress?: () => void; icon: ReactNode;
 }) {
   return (
     <Pressable
@@ -1216,10 +1211,9 @@ function ReactionHalf({ label, pressed, onPress, icon, text, color }: {
       {...(pressed !== undefined ? { "aria-pressed": pressed } : {})}
       disabled={!onPress}
       onPress={onPress}
-      style={{ flex: 1, minWidth: 0, minHeight: tokens.touchTarget.min, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 8 }}
+      style={({ pressed: down }) => ({ width: tokens.touchTarget.min, height: tokens.touchTarget.min, alignItems: "center", justifyContent: "center", opacity: down ? 0.6 : 1 })}
     >
       {icon}
-      <T variant="sub" weight="semibold" color={color} numberOfLines={1}>{text}</T>
     </Pressable>
   );
 }
@@ -1308,11 +1302,14 @@ export function RoomShelf({
   products,
   summary,
   defaultExpanded = false,
+  accent = false,
   onProduct,
 }: {
   products: ShelfProduct[];
   summary?: string;
   defaultExpanded?: boolean;
+  /** 소비자 소식방: 상품으로 가는 줄을 연한 강조 바탕 + 진한 강조 글자로(아래 회색 주의 띠와 구분, DEV-523) */
+  accent?: boolean;
   onProduct: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -1328,7 +1325,7 @@ export function RoomShelf({
   return (
     <View
       style={{
-        backgroundColor: tokens.color.surface,
+        backgroundColor: accent ? tokens.color.accentSoft : tokens.color.surface,
         flexShrink: 0,
         borderBottomWidth: 1,
         borderBottomColor: tokens.color.border,
@@ -1351,11 +1348,11 @@ export function RoomShelf({
           <Photo uri={thumb} width={32} height={32} radius={6} alt="" kind="product" />
         ) : null}
         <T variant="sub" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
-          <T variant="sub" weight="bold">{head}</T>
-          {rest ? <T variant="sub" muted>{` · ${rest}`}</T> : null}
+          <T variant="sub" weight="bold" color={accent ? tokens.color.accentPressed : undefined}>{head}</T>
+          {rest ? <T variant="sub" muted={!accent}>{` · ${rest}`}</T> : null}
         </T>
         <View style={{ transform: [{ rotate: expanded ? "180deg" : "0deg" }] }}>
-          <Icon name="chevronDown" size={20} />
+          <Icon name="chevronDown" size={20} color={accent ? tokens.color.accentPressed : undefined} />
         </View>
       </Pressable>
       {expanded ? (

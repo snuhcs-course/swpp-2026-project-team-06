@@ -43,6 +43,22 @@ PRODUCER_VISIBLE = VISIBLE & ~((Order.status == "CANCELED") & Order.paid_at.is_(
 DEPOSIT_EXPIRED = "입금 기한 초과"
 # 돈 없이 취소된 주문의 입금자명을 다시 쓰지 않는 기간(입금 기한 끝부터, DEV-342)
 DEPOSIT_CODE_HOLD_DAYS = 3
+# 한 주문에 담을 수 있는 한 옵션의 최대 박스 수(R-23, DEV-542 PM 12/2). 모든 상품 고정,
+# 농가 설정 없음. 입금 안내부터 물량을 잡으므로(R-28) 한 사람이 남은 물량을 다 잡고
+# 입금하지 않으면 기한까지 다른 사람이 못 산다
+ORDER_MAX_BOXES = 10
+
+
+def _shortage(product_id: str, option_id: str, left: int, grams_left: int, unit_weight: int):
+    """요청보다 남은 박스가 적을 때의 409(DEV-542). 1박스라도 남으면 NOT_ENOUGH_LEFT로
+    남은 수를 알리고, 0박스면 예전 사유(중량으로 1박스도 못 사면 TOTAL_LIMIT_REACHED,
+    기간 옵션 소진이면 SOLD_OUT)."""
+    details = {"productId": product_id, "optionId": option_id, "remainingQuantity": left}
+    if left > 0:
+        return conflict("NOT_ENOUGH_LEFT", f"지금 {left}박스만 남았어요.", **details)
+    if grams_left < unit_weight:
+        return conflict("TOTAL_LIMIT_REACHED", "상품의 전체 예약 물량이 소진됐어요.", **details)
+    return conflict("SOLD_OUT", "이 단계 물량이 다 팔렸어요.", **details)
 
 
 def holds_stock(order: Order) -> bool:
@@ -299,6 +315,15 @@ def create_order(db: Session, consumer, body: OrderInput) -> OrderView:
         raise invalid(fields)
     if body.quantity < 1:
         raise invalid({"quantity": "1 이상의 정수로 입력해 주세요"})
+    # 상한은 상품 상태와 무관한 요청 검사라 판매 중지보다 먼저 본다(DEV-542)
+    if body.quantity > ORDER_MAX_BOXES:
+        raise conflict(
+            "QUANTITY_LIMIT",
+            f"한 주문은 {ORDER_MAX_BOXES}박스까지예요. 더 필요하면 농가에 문의해 주세요.",
+            productId=p.id,
+            optionId=option.id,
+            maxQuantity=ORDER_MAX_BOXES,
+        )
     stage = catalog.current_stage(item)
     expected = {
         "stageId": body.expected_stage_id,
@@ -312,13 +337,11 @@ def create_order(db: Session, consumer, body: OrderInput) -> OrderView:
     if stage is None:
         raise _stage_changed(item, option, None, expected, "예약 기간이 바뀌었어요.")
     unit_weight = catalog.weight_grams(option.weight_kg)
-    requested_grams = body.quantity * unit_weight
-    if catalog.sales_state(db, item).remaining_grams < requested_grams:
-        raise conflict("TOTAL_LIMIT_REACHED", "상품의 전체 예약 물량이 소진됐어요.", productId=p.id)
-    if item.remaining(stage, option.id) < body.quantity:
-        raise conflict(
-            "SOLD_OUT", "이 단계 물량이 다 팔렸어요.", productId=p.id, optionId=option.id
-        )
+    grams_left = catalog.sales_state(db, item).remaining_grams
+    # 남은 박스 = 남은 총중량으로 살 수 있는 박스와 지금 기간 옵션 남은 박스 중 작은 값(AC-08-6)
+    left = min(grams_left // unit_weight, item.remaining(stage, option.id))
+    if left < body.quantity:
+        raise _shortage(p.id, option.id, left, grams_left, unit_weight)
 
     unit_price = item.prices[(stage.id, option.id)]
     # 주문서가 본 값과 비교(AC-08-8, R-17). 보낸 값만 비교하고, 안 보내면 예전처럼 지금 값으로
@@ -743,15 +766,18 @@ def request_deposit(db: Session, consumer_id: str, order_id: str) -> OrderView:
     ):
         raise _stage_changed(item, option, current, snapshot, "가격이나 옵션이 바뀌었어요.")
     allocation = catalog.lock_allocation(db, order.stage_id, order.option_id)
-    if allocation.quantity - allocation.reserved_count < order.quantity:
-        raise conflict("SOLD_OUT", "이 단계 물량이 다 팔렸어요.", productId=order.product_id)
-    state = catalog.sales_state(db, item)
-    requested_grams = order.quantity * order.unit_weight_grams
-    if state.remaining_grams < requested_grams:
-        raise conflict(
-            "TOTAL_LIMIT_REACHED",
-            "추가 예약 가능한 공급 물량이 부족해요.",
-            productId=order.product_id,
+    grams_left = catalog.sales_state(db, item).remaining_grams
+    # 그사이 다른 사람이 잡았으면 남은 박스를 알려 그 수로 다시 예약하게 한다(DEV-542)
+    left = max(
+        0,
+        min(
+            allocation.quantity - allocation.reserved_count,
+            grams_left // order.unit_weight_grams,
+        ),
+    )
+    if left < order.quantity:
+        raise _shortage(
+            order.product_id, order.option_id, left, grams_left, order.unit_weight_grams
         )
     allocation.reserved_count += order.quantity
     order.deposit_code = _deposit_code(db, order, farm.id)
@@ -1110,6 +1136,7 @@ def producer_order_view(
         tracking_number=order.tracking_number,
         tracking_version=order.tracking_version,
         created_at=order.created_at,
+        shipped_at=order.shipped_at,
         total_amount=order.total_amount,
         deposit_due_at=order.deposit_due_at,
         deposit_reported_at=order.deposit_reported_at,

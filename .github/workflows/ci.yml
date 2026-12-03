@@ -132,7 +132,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # pytest 전체가 CI에서 12–15분이라 15분이면 통과해도 취소된다. 머지 큐 Status check timeout(30분)보다 짧게(DEV-556)
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16

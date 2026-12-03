@@ -12,7 +12,6 @@ import {
   ProductPageBody,
   Screen,
   Scroll,
-  Sheet,
   useSheetLeave,
   Skeleton,
   T,
@@ -25,6 +24,7 @@ import { Platform, Share, View } from "react-native";
 
 import { useHideTabBar, useSession } from "../../../lib/session";
 import { useToast } from "../../../lib/toast";
+import { useFarmChat } from "../../../lib/farmChat";
 import { LoadError, OptionSheet, copyText, isStatus } from "../../../lib/views";
 import { goBackOr } from "../../../lib/nav";
 import { useFocusedAsync } from "../../../lib/useFocusedAsync";
@@ -130,9 +130,11 @@ export default function ProductPage() {
   const [optionId, setOptionId] = useState<string>("");
   const [qty, setQty] = useState(1);
   const toast = useToast();
-  const [chatConfirm, setChatConfirm] = useState(false);
   // 시트에서 주문서·채팅으로 갈 때 시트를 바로 닫고 이동한다(DEV-225)
   const sheetLeave = useSheetLeave();
+  // 채팅하기: 팔로우한 농가면 바로 채팅, 아니면 ‘팔로우하고 대화를 시작해요’ 확인(SCR-03과 같다)
+  const farmChat = useFarmChat(productId, sheetLeave, (e, retry) => toast.fail(e, retry));
+  const chatNow = farmChat.open;
   const here = `/products/${productId}`;
 
   useEffect(() => {
@@ -156,21 +158,6 @@ export default function ProductPage() {
         seenUnitPrice: String(p?.stages.find(s => s.stageId === p.currentStageId)?.options[o]?.price ?? ""),
       },
     });
-  }
-
-  // 채팅하기: 팔로우한 농가면 바로 채팅, 아니면 ‘팔로우하고 대화를 시작해요’ 확인(SCR-03과 같다)
-  async function chatNow(farmId: string) {
-    try {
-      const f = await farms.get(farmId);
-      if (f.isFollowing)
-        router.push({
-          pathname: "/chats/[farmId]",
-          params: { farmId, start: "1", productId },
-        });
-      else setChatConfirm(true);
-    } catch (e) {
-      toast.fail(e, () => void chatNow(farmId));
-    }
   }
 
   // 판매 완료·예약 시작 전의 하단 ‘팔로우’(DEV-541). 이미 팔로우 중이면 값만 맞춘다
@@ -322,6 +309,13 @@ export default function ProductPage() {
         }}
         onClose={() => setSheetOpen(false)}
         instant={sheetLeave.instant}
+        // 10박스 넘게 필요하면 농가 1:1 채팅(상품 문맥 유지, DEV-542)
+        onAskFarm={() =>
+          sheetLeave.leave(
+            () => setSheetOpen(false),
+            () => requireLogin("chat", here, () => void chatNow(p.farmId)),
+          )
+        }
         onSubmit={() =>
           sheetLeave.leave(
             () => setSheetOpen(false),
@@ -336,36 +330,7 @@ export default function ProductPage() {
           )
         }
       />
-      <Sheet
-        visible={chatConfirm}
-        onClose={() => setChatConfirm(false)}
-        instant={sheetLeave.instant}
-      >
-        <T variant="heading">팔로우하고 대화를 시작해요</T>
-        <T variant="body">채팅은 팔로우한 농가와만 할 수 있어요.</T>
-        <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-          <Button
-            label="닫기"
-            variant="secondary"
-            onPress={() => setChatConfirm(false)}
-            style={{ flex: 1 }}
-          />
-          <Button
-            label="시작하기"
-            onPress={() =>
-              sheetLeave.leave(
-                () => setChatConfirm(false),
-                () =>
-                  router.push({
-                    pathname: "/chats/[farmId]",
-                    params: { farmId: p.farmId, start: "1", productId },
-                  }),
-              )
-            }
-            style={{ flex: 2 }}
-          />
-        </View>
-      </Sheet>
+      {farmChat.confirm}
       {welcome.node}
       {toast.node}
     </Screen>

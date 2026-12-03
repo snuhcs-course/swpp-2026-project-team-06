@@ -10,7 +10,7 @@ Source: docs/spec/customer-engagement.md, AC-ENG-1~6; extends FEAT-06/12/15.
 - Achievements have no persistence table or write route: EXISTS over current authoritative evidence per authenticated consumer. JSON progress is always0/1, with five fixed task ids.
 
 - ADMIN GET /engagement/reports uses the existing default 20 / maximum 50 page limit and validated offset cursor, returning reasons only to admins. No consumer identifier appears in this queue response. Moderation changes appear on the next temperature read.
-- Achievement action routes use current IA: /farms, /chats?view=news, /chats, /orders.
+- Achievement action routes use current IA: /farms, /news, /chats, /orders (소식 목록 /news는 DEV-518).
 
 ## DEV-364 fan card (AC-FAN-1)
 - GET /engagement/farms/{farm_id}/fan-card derives four farm badges from saved orders and reviews on every read; no badge table or write route. Early bird = an order in the product's lowest-seq Stage.

@@ -38,14 +38,17 @@ test("DEV-467 more photos stay inside the card: pairs of squares, a lone last ph
   assert.deepEqual(newsPhotoRows(4, 358).map((r) => r.length), [2, 2]);
 });
 
-test("AC-15-3 consumer reaction row has like and private reply halves, never counts", () => {
-  const consumer = src.slice(src.indexOf("function NewsCard("), src.indexOf("function ReactionHalf("));
-  assert.match(consumer, /text="좋아요"/);
-  assert.match(consumer, /text="농가에 답장"/);
-  // 소비자 칸(ReactionHalf)에는 숫자(reactionCount·readCount·replyCount)를 넘기지 않는다. 숫자는 ProducerReactions만
-  const halves = consumer.slice(consumer.indexOf("<ReactionHalf"));
-  assert.doesNotMatch(halves, /reactionCount|readCount|replyCount|broadcastStats/);
-  assert.match(consumer, /producer \? <ProducerReactions/);
+test("AC-15-3 DEV-518 consumer reaction row is a heart and a speech bubble icon, never counts", () => {
+  const consumer = src.slice(src.indexOf("function NewsCard("), src.indexOf("function ReactionIcon("));
+  // 빈/찬 하트(좋아요·좋아요 취소)와 말풍선(농가에 답장). 글자는 화면 읽기 이름으로만 남는다
+  assert.match(consumer, /label=\{m\.myReaction \? "좋아요 취소" : "좋아요"\}/);
+  assert.match(consumer, /name=\{m\.myReaction \? "heartFill" : "heart"\}/);
+  assert.match(consumer, /label="농가에 답장"/);
+  assert.doesNotMatch(consumer, /text="좋아요"|text="농가에 답장"/);
+  // 소비자 아이콘 줄에는 숫자(reactionCount·readCount·replyCount)를 넘기지 않는다. 숫자는 ProducerReactions만
+  const icons = consumer.slice(consumer.indexOf("<ReactionIcon"));
+  assert.doesNotMatch(icons, /reactionCount|readCount|replyCount|broadcastStats/);
+  assert.match(consumer, /<ProducerReactions message=\{m\}/);
 });
 
 test("AC-15-9 AC-15-11 producer reaction row keeps the read/like label and the fan reply sheet button", () => {
@@ -55,8 +58,12 @@ test("AC-15-9 AC-15-11 producer reaction row keeps the read/like label and the f
   assert.match(producer, /`좋아요 \$\{stats\.likes\}`/);
 });
 
-test("DEV-467 consumer replies stay private bubbles, not comments under the card", () => {
-  assert.match(src, /mine && !producer \? \(\s*<View[^]*?농가만 봐요/);
+test("DEV-467 DEV-518 consumer replies stay private bubbles; who sees them is one line above the composer", () => {
+  // 말풍선 옆 ‘농가만 봐요’ 대신 보내기 전에 입력칸 위 한 줄(AC-15-1 비공개 답장은 그대로)
+  assert.doesNotMatch(src, /<T variant="caption" muted>농가만 봐요<\/T>/);
+  assert.match(src, /!producer \? <AudienceLine text=\{AUDIENCE_FARM\} \/> : null/);
+  const composer = readFileSync(new URL("../packages/ui/src/composer.tsx", import.meta.url), "utf8");
+  assert.match(composer, /AUDIENCE_FARM = "농가 운영자만 봐요"/);
 });
 
 test("AC-15-12 the card's reply action picks that post and the send passes its broadcastId", () => {
@@ -65,7 +72,7 @@ test("AC-15-12 the card's reply action picks that post and the send passes its b
   assert.match(src, /broadcastId: replyPost\?\.broadcastId \?\? undefined, attachmentIds: ids/);
   // 생산자 방송은 고른 소식·사진을 보내지 않는다
   assert.match(src, /!producer \? \{ broadcastId/);
-  assert.match(src, /소식에 답장 · 농가만 봐요/);
+  assert.match(src, /<T variant="caption" muted>소식에 답장<\/T>/);
 });
 
 test("AC-15-13 consumer photo replies reuse the private photo picker and render with tap-to-zoom", () => {

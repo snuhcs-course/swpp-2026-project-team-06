@@ -341,3 +341,9 @@ New source-enabled products enter `/product-setup`: sources/pasted text and Sale
 
 ## DEV-364 ★ 우리 팬·농부님의 쪽지 (2026-12-01)
 배송 현황 `OrderCard`에 ★ 우리 팬 · N번째 칩, 배송 대기 ★ 카드에 `FarmerNoteRow`·`FarmerNoteSheet`(1~200자, 저장 뒤 목록 다시 읽기). 출하 뒤에는 '쪽지 담김'만.
+
+## DEV-257 토스트 닫기는 자기 알림만 (2026-12-02)
+`session.toast()`는 알림마다 새 id(`src/lib/toastIdentity.ts` `withToastId`)를 붙이고, `Toast`의 타이머·버튼이 부르는 `onHide`는 그 id일 때만 닫는다(`dismissToast`). 예전 알림의 이미 줄 선 콜백이 새 알림을 지우지 않고, 같은 문구를 다시 띄우면 타이머가 처음부터 돈다. 공개 `session.hideToast()`는 명시적 닫기라 떠 있는 알림을 닫는다.
+
+## DEV-543 상품 수정은 합친 편집기 하나 (2026-12-02)
+`products/[id]/detail.tsx`는 자료 분석이 켜진 서버에서 모든 상품을 `from=setup`으로 합친 편집기에 보낸다(설정 답 없는 직접 입력·예전 상품도). '상품만 열기'는 없다. 서버가 composer로 열지 못하면 오류와 '다시 열기'만 보인다. `NewProductComposer`의 `combinedSetup`은 batch composer 전부(`!fixedProductId`)이고, 상품만 여는 composer는 Mock·자료 분석이 꺼진 서버(로컬·CI)에서만 쓴다. 합친 편집기는 예전 'AI 시트'를 저절로 열지 않고 자료는 설정 화면에서 넣는다. 판매 종료 상품은 사진·섹션·내용 추가 버튼을 숨기고 '✎ 정보 보기'(읽기 전용 시트)만 둔다(C-11). 판매 중·승인 대기 상품의 다 마친 안내는 '상품에 반영', 판매 전은 '판매 시작 요청'.

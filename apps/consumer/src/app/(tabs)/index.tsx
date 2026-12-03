@@ -103,7 +103,7 @@ function HomeFeed() {
           title="농가 소식"
           link="전체"
           // DEV-531: 소식방 목록은 로그인이 필요하다. 탭처럼 관문 시트를 먼저(바로 넘어가면 로그인 화면이 갑자기 뜬다)
-          onLink={() => requireLogin("tab", "/chats?view=news", () => router.push("/chats?view=news"))}
+          onLink={() => requireLogin("tab", "/news", () => router.push("/news"))}
         />
         {home.error || news.error ? (
           <View style={{ paddingHorizontal: gutter, gap: 8 }}>
