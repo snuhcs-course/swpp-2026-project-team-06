@@ -188,7 +188,8 @@ export default function ProductPage() {
 
   // 로그인 뒤 돌아오면 누른 행동을 잇는다(결정 25, D-17): 예약은 고른 옵션·수량 그대로 주문서, 채팅은 채팅 시작
   useEffect(() => {
-    if (!user || !resume || resume.next !== here || !p) return;
+    // ‘팔로우’는 위 효과가 세션 확인 뒤에 잇는다. 여기서 먼저 지우면 확인 전에 사라진다(DEV-541)
+    if (!user || !resume || resume.next !== here || !p || resume.action === "follow") return;
     clearResume();
     if (resume.action === "reserve") {
       const o = resume.data?.optionId ?? defaultOptionId(p);
