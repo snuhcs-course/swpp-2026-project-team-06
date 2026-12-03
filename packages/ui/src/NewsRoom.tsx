@@ -1308,7 +1308,8 @@ export function RoomShelf({
   products: ShelfProduct[];
   summary?: string;
   defaultExpanded?: boolean;
-  /** 소비자 소식방: 상품으로 가는 줄을 연한 강조 바탕 + 진한 강조 글자로(아래 회색 주의 띠와 구분, DEV-523) */
+  /** 소비자 소식방: 상품으로 가는 줄을 연한 강조 바탕 + 진한 강조 글자로(아래 회색 주의 띠와 구분, DEV-523).
+   *  상품이 있으면 오른쪽 끝에 글자 알약 ‘상품 보기’/‘접기’(DEV-519) */
   accent?: boolean;
   onProduct: (id: string) => void;
 }) {
@@ -1351,9 +1352,35 @@ export function RoomShelf({
           <T variant="sub" weight="bold" color={accent ? tokens.color.accentPressed : undefined}>{head}</T>
           {rest ? <T variant="sub" muted={!accent}>{` · ${rest}`}</T> : null}
         </T>
-        <View style={{ transform: [{ rotate: expanded ? "180deg" : "0deg" }] }}>
-          <Icon name="chevronDown" size={20} color={accent ? tokens.color.accentPressed : undefined} />
-        </View>
+        {accent && products.length ? (
+          // 소비자 줄은 누르는 곳임이 보이게 화살표 대신 글자 알약 ‘상품 보기’/‘접기’(DEV-519 시안 A).
+          // 화면 읽기 이름은 ‘판매 품목’ + aria-expanded 그대로
+          <View
+            testID="room-shelf-action"
+            style={{
+              height: 32,
+              paddingLeft: 12,
+              paddingRight: 8,
+              borderRadius: tokens.radius.full,
+              backgroundColor: tokens.color.background,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 2,
+              flexShrink: 0,
+            }}
+          >
+            <T variant="caption" weight="semibold" color={tokens.color.accentPressed}>
+              {expanded ? "접기" : "상품 보기"}
+            </T>
+            <View style={{ transform: [{ rotate: expanded ? "180deg" : "0deg" }] }}>
+              <Icon name="chevronDown" size={16} color={tokens.color.accentPressed} />
+            </View>
+          </View>
+        ) : (
+          <View style={{ transform: [{ rotate: expanded ? "180deg" : "0deg" }] }}>
+            <Icon name="chevronDown" size={20} color={accent ? tokens.color.accentPressed : undefined} />
+          </View>
+        )}
       </Pressable>
       {expanded ? (
         <ScrollView

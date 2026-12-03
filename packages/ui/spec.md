@@ -251,5 +251,5 @@ Local recovery editor uses the actual private workspace endpoints and inline edi
 ## DEV-518 이름표·아이콘 (2026-12-02)
 - `ConversationHeader` `badge`: 이름 옆 칩(testID `header-badge`, 높이 20, surface 바탕·테두리, 접근성 이름에 붙임). 소비자 AI 1:1 방의 ‘24시간 상담’.
 - `composer.tsx` `AudienceLine`·`AUDIENCE_FARM`(‘농가 운영자만 봐요’, 자물쇠 14 + 굵은 caption, testID `composer-audience`): 소비자 소식방 입력칸 위에만. 1:1·운영팀 방은 두지 않는다.
-- `NewsRoom` 소비자 반응은 `ReactionIcon`(48 터치, 아이콘 24, 빈/찬 하트·말풍선). 생산자 반응 줄은 그대로. `RoomShelf` `accent`(DEV-523): accentSoft 바탕 + accentPressed 굵은 머리.
+- `NewsRoom` 소비자 반응은 `ReactionIcon`(48 터치, 아이콘 24, 빈/찬 하트·말풍선). 생산자 반응 줄은 그대로. `RoomShelf` `accent`(DEV-523): accentSoft 바탕 + accentPressed 굵은 머리. `accent`이고 상품이 있으면 화살표 대신 글자 알약 ‘상품 보기’/‘접기’(DEV-519, PM 승인 12/03). 판매 중 0개·품목만 있을 때도 같은 알약, 상품 0개·생산자 줄은 화살표. 접근성 이름 ‘판매 품목’ + `aria-expanded`는 그대로.
 - `ChatNotice`: 정보 아이콘 16 + 보조색 caption(DEV-523). `Icon`: `info`, `chatPlus`.

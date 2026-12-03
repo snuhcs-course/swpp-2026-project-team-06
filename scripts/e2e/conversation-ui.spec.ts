@@ -63,6 +63,12 @@ for (const width of [360, 390, 430]) {
     // DEV-295: 판매 품목은 소비자도 한 줄로 접힌 채 시작한다(Figma 7:78)
     const shelf = page.getByRole("button", { name: "판매 품목", exact: true });
     await expect(shelf).toHaveAttribute("aria-expanded", "false");
+    // DEV-519: 소비자 줄 오른쪽 글자 알약 ‘상품 보기’(펼치면 ‘접기’), 360px에서도 줄 안에 보인다
+    const action = page.getByTestId("room-shelf-action");
+    await expect(action).toHaveText("상품 보기");
+    const shelfBox = await shelf.boundingBox();
+    const actionBox = await action.boundingBox();
+    expect(actionBox!.x + actionBox!.width).toBeLessThanOrEqual(shelfBox!.x + shelfBox!.width);
     await expect(
       page.getByRole("link", { name: "하우스 감귤 5kg / 10kg 상품 상세" }),
     ).toHaveCount(0);
@@ -71,6 +77,7 @@ for (const width of [360, 390, 430]) {
     ).toHaveCount(0);
     await shelf.click();
     await expect(shelf).toHaveAttribute("aria-expanded", "true");
+    await expect(action).toHaveText("접기");
     await expect(
       page.getByRole("link", { name: "하우스 감귤 5kg / 10kg 상품 상세" }),
     ).toBeVisible();
