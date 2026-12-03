@@ -6,7 +6,7 @@ A consumer follows Halla Orchard, receives a welcome with a fan number, and like
 
 | Asset | Value |
 | --- | --- |
-| File for the team editor | `consumer-i5.mp4` |
+| File for the team editor | [Play the consumer segment](consumer-i5.mp4) |
 | Playback | 22.28 seconds, H.264, 1280 × 800, 25 fps, silent |
 | SHA-256 | `e6491ea9e704d319bba8f3f524106afa8817e737a62c2a0188586cccf4623c82` |
 | Recorded checkout | `3bb3a016c781dcb60f4cc4d90b22536d23193c3e` |
@@ -14,7 +14,7 @@ A consumer follows Halla Orchard, receives a welcome with a fan number, and like
 
 On December 4, the shared `iteration-5-demo` branch was still being prepared locally. The recording used the current main product with its own local PostgreSQL database. The recorded checkout adds the recording procedure and task scope. Its app, shared packages and server match the product SHA.
 
-The MP4 is supplied separately with five product screenshots. For assembly, verify the hash and copy the file into the team's `docs/demo-i5/` media folder alongside the other approved segments.
+The MP4 is stored beside this handoff, following the media layout of the I4 demo branch. The assembly editor can copy both files into the team demo branch and verify the digest above. The recorder also produces five product screenshots.
 
 ## What the viewer sees
 
