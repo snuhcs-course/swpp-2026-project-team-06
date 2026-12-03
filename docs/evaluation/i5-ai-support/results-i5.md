@@ -15,7 +15,7 @@ We re-ran the frozen chat sets end to end on `main` at [`dacc66cc`](https://gith
 | Environment | Local stack only: database `farmclub_dev427_chat` (migrated to head, seeded), `FIXED_NOW=2026-10-07T10:00:00+09:00`, Mock login, provider faults from the local proxy. No production data or services |
 | Seed and window | 1542026; 2026-12-03 05:59:55–06:11:26 UTC (I3 set 05:59–06:05, capability sets 06:06–06:11). Guards ran after that |
 | Raw traces | Local only, outside the repository. This file holds only aggregates |
-| Scoring | Automatic (protocol dimensions). An agent read the 24 non-numeric capability answers (below); human review is pending |
+| Scoring | Automatic (protocol dimensions), plus a human review of the 24 non-numeric capability answers (below) |
 
 ## I3 frozen set (60 cases × 3 = 180 trials)
 
@@ -59,7 +59,7 @@ We re-ran the frozen chat sets end to end on `main` at [`dacc66cc`](https://gith
 
 **Paired trial changes against I4 after:** one change, FAIL→PASS on CAP-009 r3 "냉장고에 넣어야 하나요?". It is model-routed in both cohorts and handed off in I4 r3. In I5 all three trials answer with the farm FAQ "서늘한 곳에 보관…" (ref `farm:faq`). This is model variability on one case, not a measured improvement.
 
-**Non-numeric answers (agent read, human review pending).** The scorer checks only numbers, so we read the 24 trials of CAP-008, 009, 010, 011, 012, 016, 017 and 018. Each one repeats the farm's FAQ or policy text with the correct ref: storage, washing, reservation shipping or the 1-box minimum. None adds a claim. In I4, Zahra reviewed the same cases by hand on 11/15. This run has no human review yet.
+**Non-numeric answers (human review, 3 December).** The scorer checks only numbers, so we read the 24 trials of CAP-008, 009, 010, 011, 012, 016, 017 and 018. Each one repeats the farm's FAQ or policy text with the correct ref: storage, washing, reservation shipping or the 1-box minimum. None adds a claim. Zahra (PM) reviewed all 24 answers by hand on 3 December, each beside the farm's registered FAQ and policies: all 24 are correct, and each question got the same answer in all three trials. In I4 she reviewed the same cases on 11/15.
 
 ## Cost and spend
 
@@ -72,6 +72,6 @@ None. No trial went from PASS to FAIL, and no route changed on the I3 set or cap
 ## Limits
 
 - All questions are synthetic and team-written, and each run is single-turn. No real user questions were used. The capability set is a development set (the improver wrote it), so 87/87 shows recovery on known inputs, not generalization.
-- Scoring is automatic. Non-numeric answers had only an agent read; human review is pending.
+- Scoring is automatic for numbers; the 24 non-numeric answers were reviewed by one person (the PM).
 - Local stack only, with proxy-injected faults. Production was not exercised.
 - Latency p50/p95 is the nearest-rank value on end-to-end API time over the local network. I3 and I4 did not record their percentile method, so small latency differences are not meaningful.
