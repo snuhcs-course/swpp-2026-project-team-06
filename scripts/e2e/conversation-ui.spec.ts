@@ -135,7 +135,7 @@ for (const width of [360, 390, 430]) {
     await page.getByRole("button", { name: "강씨네 귤밭 농가 보기" }).click();
     await expect(page).toHaveURL(/\/farms\/f-kang\/info$/);
     await expect(
-      page.getByRole("button", { name: "소식방으로" }),
+      page.getByRole("button", { name: "농가 신고" }),
     ).toBeVisible();
     expect(errors).toEqual([]);
   });
