@@ -138,6 +138,7 @@ export default function DepositGuide() {
               <DepositCard
                 o={o}
                 onCopy={copy}
+                onTransferCopyFeedback={toast.show}
                 hideAmount
                 hideHint
                 style={{ marginTop: 12 }}

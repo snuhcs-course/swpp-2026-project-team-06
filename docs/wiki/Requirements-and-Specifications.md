@@ -603,6 +603,8 @@ Flow: Reserve on the checkout screen → the server takes the stock and sets the
 - **THEN** the fixed bottom bar holds one filled main button, "I made the deposit", and the outlined copy under the account rows is gone
 - **AND** "Cancel reservation" is a plain text button in the red error color (so it does not look like "Ask the farm") at the very end of the page, under "You can cancel right away before you pay", and still asks for confirmation; other states keep their bottom bars
 
+**AC-09-16 · Copy the transfer details together.** A buyer who can still report a deposit can copy one line containing the bank name, account number and formatted order total on the deposit instructions and order details screens. Each screen retains its individual copy buttons. The app confirms a successful copy and explains how to use the displayed values if the clipboard is unavailable. The combined action is absent on order completion, after reporting, or when account details are missing.
+
 ### FEAT-10: Order history
 
 **As a** consumer, **I want to** see each order's status and anything I need to do, **so that** I can respond to changes and confirm when it arrives.

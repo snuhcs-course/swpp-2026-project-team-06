@@ -263,7 +263,7 @@ export default function OrderDetail() {
 
           {awaiting ? (
             <>
-              <DepositCard o={o} onCopy={copy} style={{ marginTop: 24 }} />
+              <DepositCard o={o} onCopy={copy} onTransferCopyFeedback={toast.show} style={{ marginTop: 24 }} />
               {/* ‘입금을 마쳤어요’는 하단 바 주 버튼(DEV-521, AC-09-15) */}
             </>
           ) : null}

@@ -93,3 +93,61 @@ test("DEV-521 AC-09-15: 'I made the deposit' is the one primary bar button and c
   await expect(page.getByRole("button", { name: "농가에 물어보기", exact: true })).toBeVisible();
   assertClean();
 });
+
+test("AC-09-16: the two unpaid screens copy the same bank, account and total as plain text", async ({ page, context, request }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: consumerUrl });
+  const token = await apiLogin(request, "u-minji", "consumer");
+  const orderId = await awaitingOrder(request, token, `clipboard-${Date.now()}`);
+  const orderUrl = `${apiUrl}/api/orders/${orderId}`;
+  const response = await request.get(orderUrl, { headers: { Authorization: `Bearer ${token}` } });
+  expect(response.ok()).toBe(true);
+  const { depositAccount, depositCode, totalAmount } = await response.json();
+  const expected = `${depositAccount.bankName} ${depositAccount.accountNumber} · ${totalAmount.toLocaleString("ko-KR")}원`;
+  const readClipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const combined = page.getByRole("button", { name: "계좌·금액 함께 복사", exact: true });
+  const assertClean = monitor(page);
+  await loginConsumer(page);
+  const pay = `${consumerUrl}/checkout/p-house/pay?orderId=${orderId}&optionId=opt-5&quantity=1`;
+  const detail = `${consumerUrl}/orders/${orderId}`;
+  for (const url of [pay, detail]) {
+    await page.goto(url);
+    // Start with a distinct value so a stale clipboard from the first screen cannot pass.
+    await page.evaluate(() => navigator.clipboard.writeText("before copy"));
+    await combined.click();
+    await expect(page.getByText("계좌와 금액을 함께 복사했어요.", { exact: true })).toBeVisible();
+    await expect.poll(readClipboard).toBe(expected);
+    const individual = page.getByRole("button", { name: "복사", exact: true });
+    await individual.nth(0).click();
+    await expect.poll(readClipboard).toBe(depositAccount.accountNumber);
+    await individual.nth(1).click();
+    await expect.poll(readClipboard).toBe(depositCode);
+    if (url === pay) {
+      await page.getByRole("button", { name: "입금할 금액 복사", exact: true }).click();
+      await expect.poll(readClipboard).toBe(String(totalAmount));
+    }
+  }
+  // A browser can deny the write even when its clipboard API is available.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw new DOMException("Denied", "NotAllowedError"); };
+  });
+  await combined.click();
+  await expect(page.getByText("복사할 수 없어요. 화면에서 값을 확인해 주세요.", { exact: true })).toBeVisible();
+
+  // An old order without a usable bank account must never copy a placeholder.
+  await page.route(orderUrl, async route => {
+    const result = await route.fetch();
+    await route.fulfill({ response: result, json: { ...await result.json(), depositAccount: null } });
+  });
+  await page.goto(pay);
+  await expect(page.getByText("입금 기한", { exact: true })).toBeVisible();
+  await expect(combined).toHaveCount(0);
+  await page.unroute(orderUrl);
+  await page.goto(`${detail}/done`);
+  await expect(page.getByText(depositCode, { exact: true })).toBeVisible();
+  await expect(combined).toHaveCount(0);
+  await page.goto(detail);
+  await page.getByRole("button", { name: "입금을 마쳤어요", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "입금 확인 중" })).toBeVisible();
+  await expect(combined).toHaveCount(0);
+  assertClean();
+});
