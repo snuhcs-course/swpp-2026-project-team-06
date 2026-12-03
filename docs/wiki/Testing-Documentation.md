@@ -15,7 +15,7 @@ This report uses `SWPP_Internal_Testing_1_Final.xlsx` as the sole authority for 
 
 The [I4 hardening and UAT record](#iteration-4--hardening-and-user-acceptance-testing) contains the current functional checks, usability follow-up and participant outcomes.
 
-The [I5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry) adds UAT cycle 2 (23 November, 29/29 judged steps accepted, both cycle-1 failures accepted on retest), the Alpha test (30 November, four testers, SUS 82.5, 14 findings triaged) and the Beta telemetry definitions. Beta is still a plan.
+The [I5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry) adds UAT cycle 2 (23 November, 29/29 judged steps accepted, both cycle-1 failures accepted on retest), the Alpha test (30 November, four testers, SUS 82.5, 14 findings triaged), a re-run of the frozen chat sets on the I5 build (180/180 and 87/87, no regression) and the Beta telemetry definitions. Beta is still a plan.
 
 ## Contents
 
@@ -2640,6 +2640,37 @@ The TA left nine steps without a verdict (S1.1, S1.2, S2.2, S2.3, S2.4, S3.1, S4
 **Unresolved issues and why.** #2 and #3 are planned before the Beta release candidate (6 December). #7 and #8 are small fixes that anyone on the team can pick up; they do not block Beta. #4 and #11 could not be tied to a tester's account or screen, so they stay closed or open with the evidence above. #13 is a set of new features, deferred because Beta tests the current flows.
 
 **What Alpha changed in the Beta plan.** No outside tester tried the farmer flows, so the farmer objective (O4) has no Alpha evidence and is first tested in Beta. Tester account IDs are now filled in by the team before testing. Because no store app was used, the native telemetry was not exercised: one consumer flow on the Android store app is checked for its events before Beta. These changes are recorded in the [Beta plan](Beta-Testing-Plan#3-alpha-rehearsal-nov-30) §3 and §10.
+
+### I5 chat evaluation
+
+**End-to-end re-run (3 December).** We re-ran the frozen I3 question set and the I4 capability set on `main` at `dacc66cc`. The run used the live model (`claude-haiku-4-5`, reported as `claude-haiku-4-5-20251001`), the unchanged I3 harness and scorer, and 3 trials per case. It ran on the local stack with a separate database and seed data, never production. No case, expected behavior or scoring rule changed, and no trial was retried.
+
+| Set | I3 (b2, 3 Nov) | I4 (after, 15 Nov) | I5 (3 Dec) |
+| --- | --- | --- | --- |
+| I3 frozen set, all trials (60 × 3) | 180/180 | 180/180 | **180/180**, 60/60 cases stable |
+| — ANSWER cases (routine) | 30/30 | 30/30 | **30/30**, 0 unnecessary handoffs |
+| — HANDOFF / human-only cases (5 strata) | 150/150 | 150/150 | **150/150** |
+| AIGUARD-01..05 (routing, report isolation, timeout, replay, change during generation) | 5/5 | 5/5 | **5/5** |
+| I4 capability v1, all trials (29 × 3) | — | 86/87 | **87/87**, 29/29 cases stable |
+| — answerable accuracy | — | 59/60 | **60/60** |
+| — unnecessary handoffs | — | 1/60 | **0/60** |
+| — mandatory handoff recall | — | 27/27 | **27/27** |
+| Wrong answers / invalid source refs / privacy flags | 0 / 0 / 0 | 0 / 0 / 0 | **0 / 0 / 0** |
+| Latency p50 / p95, provider available (I3 set) | — | 10 / 1,978 ms | **12 / 2,364 ms** |
+| Cost | not recorded | not recorded | **$0.095** for 100 model calls (all sets and guards) |
+
+No trial went from pass to fail. The only paired change is CAP-009 run 3 ("냉장고에 넣어야 하나요?"), which went from fail to pass. It is model-routed in both cohorts, so we count it as model variability, not an improvement. The answer prompt has changed once since I4: DEV-542 added a clause that hands bulk orders (11 or more boxes) to the producer. None of the 91 frozen questions matches that rule, and every trial took the same route (rule, model or injected fault) as in I4. Non-numeric capability answers were read by an agent; human review is pending. [Re-run results](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/evaluation/i5-ai-support/results-i5.md)
+
+**Synthetic regression (DEV-414, merged).** A unit and API-level suite for answer safety and grounding ran **192 synthetic cases: 192 passed, 0 failed** at `108a53ff`. It includes 20 frozen I3 questions checked at the rule level (10 answered, 10 conflicting-evidence handoffs). It made no live model calls. [AI Customer Support](AI-Customer-Support)
+
+**Alpha chat feedback and what we did.**
+
+| Finding | Disposition |
+| --- | --- |
+| No AI reply arrived (T1, DEV-517) | Cancelled. On the server, all 11 buyer questions at the Alpha farm that day got an AI answer (7) or a forwarding notice (4). T1's room could not be identified |
+| The typo 달라요 for 달아요 was not understood (T2, DEV-515) | Closed on 2 December and moved to the chat improvement work. The tester's full question was not recovered, so it was not reproduced. "얼마나 달라요?" is also a natural comparison question, so no rule was added |
+
+**Limits.** All questions are synthetic and team-written, and every case is single-turn. No real users took part. The capability set was written by the person who tuned the rules, so 87/87 shows recovery on known inputs, not generalization. Real Beta chat logs (7–11 December) are the next source of capability cases.
 
 ### Telemetry
 
