@@ -444,6 +444,7 @@ The current contract is [source-integration](https://github.com/snuhcs-course/sw
 - **AND** on home cards and farm list rows, sold-out and sales-closed photos get a dark grey layer (#111111 at 60%) with a bold white label in the middle; white on that layer is at least 4.94:1 even over a pure white photo. A not-open product keeps its photo as is with a white "Not open yet" pill in the top left
 - **AND** those cards show no price: a not-open card says when reservations open, and a sales-closed card says when reservations closed, with the number of people who reserved underneath (hidden at zero)
 - **AND** on the product page of a sales-closed or not-open product the main button is Follow instead of Reserve, or "Go to news room" if I already follow the farm. Nothing promises a notification
+- **AND** a sales-closed product page drops the guidance that only matters to someone about to reserve: the delivery window line, the pay-the-farm and final ship date rows, and the cancellation summary line. It keeps the farm row, name and origin, the closed date, the reserved count, the story and the product information. A not-open product page is unchanged
 - **AND** paused, not-yet-open and sales-closed products are still left out of farm highlights, and paused products are left out of home too
 
 **AC-07-7: Empty values**

@@ -513,40 +513,44 @@ function SaleRows({
   myReservation?: MyReservation;
 }) {
   const fee = shippingText(p.shippingFeeType, p.shippingFee);
+  // 판매 완료(DEV-541): 더 살 수 없으니 받는 시기·입금·최종 출하일·취소 규정 줄은 뺀다(예약 안내라 뜻이 없음)
+  const ended = p.availability === "ENDED";
   return (
     <>
       {/* 받는 시기 + 배송비·‘이 가격은 ○월 ○일까지’ 한 줄(DEV-348 UX ②). 펼치면 기간 변경·지연 환불·도서산간 안내 */}
-      <Fold
-        label={deliveryText(p.deliveryWindow, lastReservationEnd(p))}
-        sub={joinMeta(
-          fee,
-          // 계단 ‘지금 · ○월 ○일까지’와 같은 날: 같은 가격이 이어지면 그 구간의 끝(리뷰 반영)
-          p.soldOut
-            ? ""
-            : priceUntilText(priceHoldsUntil(p, stairBasisOptionId(p))) ||
-                closesText(p.dDay),
-        )}
-        open={open === "window"}
-        onPress={() => toggle("window")}
-      >
-        <T variant="sub">
-          {joinSentences(
-            p.deliveryWindow ? null : DELIVERY_PENDING_NOTE,
-            "농가 사정으로 바뀌면 새 기간으로 받을 수 있어요. 예약을 취소하면 농가가 입금액을 모두 돌려드려요.",
-            p.maxDelayUntil
-              ? `${md(p.maxDelayUntil)}까지 보내지 못하면 예약이 자동 취소되고, 농가가 입금액을 모두 돌려드려요.`
-              : null,
+      {ended ? null : (
+        <Fold
+          label={deliveryText(p.deliveryWindow, lastReservationEnd(p))}
+          sub={joinMeta(
+            fee,
+            // 계단 ‘지금 · ○월 ○일까지’와 같은 날: 같은 가격이 이어지면 그 구간의 끝(리뷰 반영)
+            p.soldOut
+              ? ""
+              : priceUntilText(priceHoldsUntil(p, stairBasisOptionId(p))) ||
+                  closesText(p.dDay),
           )}
-        </T>
-        <T variant="sub">
-          {joinSentences(
-            p.shippingFeeType !== "FREE" && !(p.shippingFee > 0)
-              ? "배송비는 확정 전이에요."
-              : null,
-            `도서산간 주소는 추가 운임 ${won(p.remoteAreaFee)}이 붙어요.`,
-          )}
-        </T>
-      </Fold>
+          open={open === "window"}
+          onPress={() => toggle("window")}
+        >
+          <T variant="sub">
+            {joinSentences(
+              p.deliveryWindow ? null : DELIVERY_PENDING_NOTE,
+              "농가 사정으로 바뀌면 새 기간으로 받을 수 있어요. 예약을 취소하면 농가가 입금액을 모두 돌려드려요.",
+              p.maxDelayUntil
+                ? `${md(p.maxDelayUntil)}까지 보내지 못하면 예약이 자동 취소되고, 농가가 입금액을 모두 돌려드려요.`
+                : null,
+            )}
+          </T>
+          <T variant="sub">
+            {joinSentences(
+              p.shippingFeeType !== "FREE" && !(p.shippingFee > 0)
+                ? "배송비는 확정 전이에요."
+                : null,
+              `도서산간 주소는 추가 운임 ${won(p.remoteAreaFee)}이 붙어요.`,
+            )}
+          </T>
+        </Fold>
+      )}
       {p.soldOut ? (
         <>
           <T variant="heading">{unavailableLabel(p.availability)}</T>
@@ -621,41 +625,45 @@ function SaleRows({
       <PriceStair p={p} />
       {/* 알아 둘 세 줄(AC-07-10, DEV-348 UX ①) */}
       <TrustRows p={p} myReservation={myReservation} />
-      {/* 취소·환불 규정 한 줄 + 펼치기(DEV-293). 세 줄에 없는 ‘출하 후 단순 변심 반품 불가’를 담아 그대로 둔다(DEV-348) */}
-      <Pressable
-        accessibilityRole="button"
-        aria-expanded={open === "cancel"}
-        onPress={() => toggle("cancel")}
-        style={{
-          minHeight: tokens.touchTarget.min,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 4,
-        }}
-      >
-        <T variant="sub" muted style={{ flexShrink: 1 }}>
-          출하 전 취소 시 입금액 모두 반환 · 출하 후 단순 변심 반품 불가
-        </T>
-        <Icon
-          name={open === "cancel" ? "chevronDown" : "chevron"}
-          size={16}
-          color={tokens.color.textMuted}
-        />
-      </Pressable>
-      {open === "cancel" ? (
-        <View style={{ gap: 8, marginTop: -8 }}>
-          <T variant="sub">예약할 때 전액을 한 번에 입금해요.</T>
-          <T variant="sub">
-            출하 전에는 언제든 취소할 수 있고, 농가가 입금액을 모두 돌려드려요. 수수료는 없어요.
-          </T>
-          <T variant="sub">
-            신선식품이라 보낸 뒤에는 단순 변심으로 취소·반품할 수 없어요.
-          </T>
-          <T variant="sub">
-            받은 상품에 문제가 있으면 받은 뒤 24시간 안에 사진과 함께 알려 주세요.
-          </T>
-        </View>
-      ) : null}
+      {ended ? null : (
+        <>
+          {/* 취소·환불 규정 한 줄 + 펼치기(DEV-293). 세 줄에 없는 ‘출하 후 단순 변심 반품 불가’를 담아 그대로 둔다(DEV-348) */}
+          <Pressable
+            accessibilityRole="button"
+            aria-expanded={open === "cancel"}
+            onPress={() => toggle("cancel")}
+            style={{
+              minHeight: tokens.touchTarget.min,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+            }}
+          >
+            <T variant="sub" muted style={{ flexShrink: 1 }}>
+              출하 전 취소 시 입금액 모두 반환 · 출하 후 단순 변심 반품 불가
+            </T>
+            <Icon
+              name={open === "cancel" ? "chevronDown" : "chevron"}
+              size={16}
+              color={tokens.color.textMuted}
+            />
+          </Pressable>
+          {open === "cancel" ? (
+            <View style={{ gap: 8, marginTop: -8 }}>
+              <T variant="sub">예약할 때 전액을 한 번에 입금해요.</T>
+              <T variant="sub">
+                출하 전에는 언제든 취소할 수 있고, 농가가 입금액을 모두 돌려드려요. 수수료는 없어요.
+              </T>
+              <T variant="sub">
+                신선식품이라 보낸 뒤에는 단순 변심으로 취소·반품할 수 없어요.
+              </T>
+              <T variant="sub">
+                받은 상품에 문제가 있으면 받은 뒤 24시간 안에 사진과 함께 알려 주세요.
+              </T>
+            </View>
+          ) : null}
+        </>
+      )}
     </>
   );
 }
@@ -704,16 +712,19 @@ function TrustRows({
       onPress: reserved?.onPress,
     });
   }
-  rows.push({
-    icon: "card",
-    title: "농가 계좌로 직접 입금해요",
-    note: (
-      <T variant="sub" muted>
-        예약하면 24시간 동안 물량을 잡아 둬요
-      </T>
-    ),
-  });
-  if (p.maxDelayUntil)
+  // 판매 완료는 예약 수 줄만 남긴다(DEV-541). 입금·최종 출하일은 예약할 사람에게만 뜻이 있다
+  const ended = p.availability === "ENDED";
+  if (!ended)
+    rows.push({
+      icon: "card",
+      title: "농가 계좌로 직접 입금해요",
+      note: (
+        <T variant="sub" muted>
+          예약하면 24시간 동안 물량을 잡아 둬요
+        </T>
+      ),
+    });
+  if (p.maxDelayUntil && !ended)
     rows.push({
       icon: "refund",
       title: `최종 출하일 ${md(p.maxDelayUntil)}`,
@@ -723,6 +734,8 @@ function TrustRows({
         </T>
       ),
     });
+  // 줄이 하나도 없으면(판매 완료·예약 0명) 빈 칸이 부모 간격을 한 번 더 먹지 않게 아예 그리지 않는다
+  if (!rows.length) return null;
   return (
     <View testID="product-trust-rows">
       {rows.map((r, i) => {

@@ -312,6 +312,10 @@ test("AC-07-3 DEV-541: home keeps not-open and ended products, drops paused; far
   assert.equal(home.recommended[1].nextStageStartsAt, "2026-12-01");
   assert.equal(home.recommended[3].salesEndedAt, "2026-09-30");
   assert.equal(home.recommended[0].salesEndedAt, null);
+  // 판매 완료 상세도 같은 마감일을 실어 '○월 ○일 예약 마감'을 그린다(예약 안내 줄을 빼는 기준은 availability)
+  const nojiDetail = await ok("GET", "/api/products/p-noji");
+  assert.equal(nojiDetail.availability, "ENDED");
+  assert.equal(nojiDetail.salesEndedAt, "2026-09-30");
   // 판매 중지된 히어로 상품은 히어로 링크도 비운다
   reset();
   db().products["p-house"].salesPaused = true;

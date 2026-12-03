@@ -210,6 +210,7 @@ DEV-289 최종 사용자 지시: 헤더 AI 아이콘+하단 AI 답변 ON/OFF, �
 
 ## 사진 위 상태 표시 (DEV-327, 2026-11-15 → DEV-541, 2026-12-02)
 - `SoldOutOverlay`(`SoldOutOverlay.tsx`)는 `Photo`를 감싸는 View다. `status`(`photoStatus(availability, soldOut)`로 고름)가 `soldOut`·`ended`면 같은 모서리 반경의 `#111111` 60% 막과 가운데 흰 굵은 ‘품절’·‘판매 완료’(글자 `soldOutFontSize(height)` = clamp(16, round(height × 0.116), 20), 줄 높이 ×1.3)를 얹는다. 60%는 보드 (가)의 55%를 올린 값이다: 흰 글자와 막 아래가 순백일 때 대비 4.94:1(55%는 4.17:1). `notOpen`이면 막 없이 왼쪽 위 8에 흰 92% 알약 ‘예약 시작 전’(#111 13/18 굵게)이다. `testID`는 `sold-out-overlay`·`ended-overlay`·`not-open-badge`, `pointerEvents="none"`, 바깥 여백은 감싼 View의 `style`로. `Photo`는 바꾸지 않는다.
+- 판매 완료(`availability === "ENDED"`) 상세(`SaleRows`)는 받는 시기 `Fold`, `TrustRows`의 입금·최종 출하일 줄, 취소 규정 한 줄을 그리지 않는다. `TrustRows`는 줄이 없으면 `null`이라 부모 간격이 비지 않는다(FEAT-07 AC-07-3, DEV-541 12/03). 예약 시작 전은 그대로.
 - 쓰는 곳은 소비자 홈 ‘제철 상품’ 카드와 농가 목록 줄뿐이다(AC-07-3, PM 11/15). 상품 상세·판매 품목·소식 선반에는 넣지 않는다.
 
 ## DEV-378 아이디 로그인 접기

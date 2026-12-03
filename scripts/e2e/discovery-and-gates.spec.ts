@@ -353,6 +353,10 @@ test.describe("AC-07-3 DEV-541: upcoming and ended products on home", () => {
     await expect(page.getByText(/^9월 30일 예약 마감/)).toBeVisible();
     await expect(page.getByRole("button", { name: "예약하기" })).toHaveCount(0);
     await expect(page.getByText(/알려 드려요|알림을 보내/)).toHaveCount(0);
+    // 더 살 수 없으니 예약 안내(받는 시기·입금·최종 출하일·취소 규정 줄)는 없고, 예약 수 줄은 남는다
+    for (const guide of [/도착 예정/, "농가 계좌로 직접 입금해요", /^최종 출하일/, /^출하 전 취소 시/])
+      await expect(page.getByText(guide)).toHaveCount(0);
+    await expect(page.getByText(/^\d+명이 예약했어요$/)).toBeVisible();
     // 비로그인은 관문 시트
     await page.getByRole("button", { name: "팔로우", exact: true }).click();
     await expect(page.getByText("로그인하고 팔로우해요")).toBeVisible();
@@ -369,6 +373,9 @@ test.describe("AC-07-3 DEV-541: upcoming and ended products on home", () => {
     // 예약 시작 전 상세: 여는 날, 팔로우 중인 농가(효돈은 이서준이 팔로우하지 않음 → '팔로우')
     await page.goto(`${consumerUrl}/products/p-hyodon`);
     await expect(page.getByText("다음 예약은 12월 1일에 열려요.")).toBeVisible();
+    // 예약 시작 전은 그대로: 입금 안내·취소 규정 줄이 남는다
+    await expect(page.getByText("농가 계좌로 직접 입금해요")).toBeVisible();
+    await expect(page.getByText(/^출하 전 취소 시/)).toBeVisible();
     await expect(page.getByRole("button", { name: "팔로우", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "예약하기" })).toHaveCount(0);
     assertClean();
