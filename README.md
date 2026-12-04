@@ -150,9 +150,9 @@ FARMCLUB_INTEGRATION_SKIP_DOCKER=1 FARMCLUB_INTEGRATION_API=0 \
   scripts/e2e/fan-note.spec.ts scripts/e2e/news-out-of-chats.spec.ts \
   scripts/e2e/chat-handoff-reply.spec.ts scripts/e2e/order-cap.spec.ts \
   scripts/e2e/deposit-code.spec.ts scripts/e2e/producer-order-undo.spec.ts \
-  scripts/e2e/source-combined-setup.spec.ts scripts/e2e/source-preserving.spec.ts
+  scripts/e2e/source-combined-setup.spec.ts
 ```
 
-On 2026-12-04 these 11 specifications ran 53 cases on the pinned commit: all 53 passed, in 1.8 minutes. (On 2026-12-03 the earlier pin `a9c6e3a8` ran 51 cases: 50 passed and 1 skipped.) Together they cover the welcome screen and sign-in sheet, home news and the farm row, the farm profile, the fan card and the farmer's note, news outside the chat tab and product inquiries, the producer's quoted reply to forwarded questions, the 10-box cap and boxes-left notice, the deposit code, order cards with undo and the newest-first **출하** tab, and the combined product setup with source-preserving drafts. The video recorders under `demo/record/i5/` are not tests and are not in this list.
+On 2026-12-04 these 10 specifications ran 53 cases on the pinned commit: all 53 passed, in 1.8 minutes. (On 2026-12-03 the earlier pin `a9c6e3a8` ran 51 cases in 11 specifications, including `source-preserving.spec.ts`, which the combined editor change removed: 50 passed and 1 skipped.) Together they cover the welcome screen and sign-in sheet, home news and the farm row, the farm profile, the fan card and the farmer's note, news outside the chat tab and product inquiries, the producer's quoted reply to forwarded questions, the 10-box cap and boxes-left notice, the deposit code, order cards with undo and the newest-first **출하** tab, and the combined product setup with source-preserving drafts. The video recorders under `demo/record/i5/` are not tests and are not in this list.
 
 See the [product specification](docs/spec/README.md) and the [GitHub Wiki](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki) for implementation and testing evidence.
