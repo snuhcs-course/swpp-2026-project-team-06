@@ -1,8 +1,8 @@
 # Requirements and Specifications
 
-Team 6 | Farmclub | Iteration 5 | 3 December 2026
+Team 6 | Farmclub | Iteration 5 | 4 December 2026
 
-**I5 reading guide.** Implementation reference for I5: [`1bd56ba5`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/1bd56ba5) (main on 3 December 2026). [Section 8.1](#81-changes-since-i4-changed-feat-ids) lists each FEAT ID changed since the I4 reference, with its pull requests and acceptance criteria. Section 8 gives the release scope and the remaining boundaries. Behavior that has not been verified or has been deferred is marked as such there and in the linked feature pages.
+**I5 reading guide.** Implementation reference for I5: [`a18080d7`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/a18080d7) (main on 4 December 2026). [Section 8.1](#81-changes-since-i4-changed-feat-ids) lists each FEAT ID changed since the I4 reference, with its pull requests and acceptance criteria. Section 8 gives the release scope and the remaining boundaries. Behavior that has not been verified or has been deferred is marked as such there and in the linked feature pages.
 
 ### I4 local editor follow-up — 8 November 2026 (DEV-287)
 
@@ -48,7 +48,7 @@ Implementation reference for I4: [`77b2be33`](https://github.com/snuhcs-course/s
 | 4.6 | 2026-12-01 | Team 6 | DEV-529: welcome screen motion — photo crossfade with a slow zoom and a staged entrance; still with "reduce motion" |
 | 4.7 | 2026-12-01 | Team 6 | DEV-531: welcome is the intro only; mid-task login happens inside the gate sheet (Kakao / ID); `/login` is the single plain login page; "전체" shows the sheet |
 | 4.8 | 2026-12-03 | Team 6 | DEV-519: the consumer farm room sale row ends in a "See products" / "Fold" pill so it reads as the way to the products (still collapsed by default) |
-| 5.0 | 2026-12-03 | Team 6 | DEV-399: I5 edition. Reference `1bd56ba5`; FEAT-18 order notifications added to Section 5; Section 8 status updated for I5; new Section 8.1 lists the changed FEAT IDs since I4 with PRs and acceptance criteria |
+| 5.0 | 2026-12-04 | Team 6 | DEV-399: I5 edition. Reference `a18080d7`; FEAT-18 order notifications added to Section 5; Section 8 status updated for I5; new Section 8.1 lists the changed FEAT IDs since I4 with PRs and acceptance criteria |
 
 ## 1. Project Abstract
 
@@ -1290,7 +1290,7 @@ Reading a room never follows the farm automatically.
 
 ## 8. Implementation Status and References
 
-**I5 status (reference `1bd56ba5`).** The table below adds what changed in I5. The I4 table after it is kept unchanged as the I4 record.
+**I5 status (reference `a18080d7`).** The table below adds what changed in I5. The I4 table after it is kept unchanged as the I4 record.
 
 | Area | Implemented in the I5 reference | Remaining boundary |
 | --- | --- | --- |
@@ -1337,7 +1337,7 @@ Sources: [PRD](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/m
 
 ### 8.1 Changes since I4 (changed FEAT IDs)
 
-Range: I4 reference `77b2be33` → I5 reference `1bd56ba5`. The list was built from the merged PRs and the `docs/spec/functional` diff in that range. The Korean product spec and folder implementation records provide the governing rules. The linked wiki pages give the English details. Wording-only and documentation-only PRs are not listed.
+Range: I4 reference `77b2be33` → I5 reference `a18080d7`. The list was built from the merged PRs and the `docs/spec/functional` diff in that range. The Korean product spec and folder implementation records provide the governing rules. The linked wiki pages give the English details. Wording-only and documentation-only PRs are not listed.
 
 | FEAT | What changed | Acceptance criteria / rules | PRs |
 | --- | --- | --- | --- |
