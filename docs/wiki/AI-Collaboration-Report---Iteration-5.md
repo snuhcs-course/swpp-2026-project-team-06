@@ -1,6 +1,6 @@
 # AI Collaboration Report – Iteration 5
 
-**Team 6 — Farmclub | December 2026 | Draft for review**
+**Team 6 — Farmclub | December 2026**
 
 **Contributions** — Zahra Gholami, Jinwoo Jang, Minsun Kim and Hyun Park. **Development tools** — Claude Code (Opus 5.5, Fable 5.2) and Codex (GPT-6.1 Sol for most work, GPT-6 Luna and GPT-6.1 Terra for shorter tasks). [Member evidence and selected inputs](AI-Collaboration-Report---Iteration-5---Evidence)
 
