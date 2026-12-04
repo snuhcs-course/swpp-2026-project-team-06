@@ -2,13 +2,7 @@
 
 Team 6 | Farmclub | Iteration 5 | 4 December 2026
 
-**I5 reading guide.** Implementation reference for I5: [`a18080d7`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/a18080d7) (main on 4 December 2026). [Section 8.1](#81-changes-since-i4-changed-feat-ids) lists each FEAT ID changed since the I4 reference, with its pull requests and acceptance criteria. Section 8 gives the release scope and the remaining boundaries. Behavior that has not been verified or has been deferred is marked as such there and in the linked feature pages.
-
-### I4 local editor follow-up — 8 November 2026 (DEV-287)
-
-The producer composer keeps editable fields visually distinct after filling. The origin directly below the product name is editable and shares its value with the product-information row. The buyer-preview toggle remains usable while the AI material sheet is open and preserves unsaved fields. AI analysis accepts text or document material without a representative product photo; a photo is still required before public application. Header page/pencil controls toggle preview without saving, including incomplete sales settings; missing values remain explicitly missing. The composer-only AI control opens a sheet that starts closed and preserves its contents. Submission still validates and saves before requesting approval. The author reviewed the PR diff; release follows required CI and merge-queue checks.
-
-Implementation reference for I4: [`77b2be33`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/77b2be3326ebed5fd728c93669c202eec4a1cd1b). Earlier sections and dated records preserve the requirements in effect at the time. Section 8 summarizes the current release scope. The [Testing Documentation](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Testing-Documentation) records what was verified in each environment.
+Implementation reference: [`a18080d7`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/a18080d7) (main on 4 December 2026). Section 8 gives the release scope and what is not yet verified. The [Testing Documentation](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Testing-Documentation) records what was verified in each environment.
 
 ## Table of Contents
 
@@ -21,7 +15,6 @@ Implementation reference for I4: [`77b2be33`](https://github.com/snuhcs-course/s
 - [6. Non-Functional Requirements](#6-non-functional-requirements)
 - [7. User Interface Requirements](#7-user-interface-requirements)
 - [8. Implementation Status and References](#8-implementation-status-and-references)
-  - [8.1 Changes since I4 (changed FEAT IDs)](#81-changes-since-i4-changed-feat-ids)
 
 ## Document Revision History
 
@@ -48,8 +41,9 @@ Implementation reference for I4: [`77b2be33`](https://github.com/snuhcs-course/s
 | 4.6 | 2026-12-01 | Team 6 | DEV-529: welcome screen motion — photo crossfade with a slow zoom and a staged entrance; still with "reduce motion" |
 | 4.7 | 2026-12-01 | Team 6 | DEV-531: welcome is the intro only; mid-task login happens inside the gate sheet (Kakao / ID); `/login` is the single plain login page; "전체" shows the sheet |
 | 4.8 | 2026-12-03 | Team 6 | DEV-519: the consumer farm room sale row ends in a "See products" / "Fold" pill so it reads as the way to the products (still collapsed by default) |
-| 5.0 | 2026-12-04 | Team 6 | DEV-399: I5 edition. Reference `a18080d7`; FEAT-18 order notifications added to Section 5; Section 8 status updated for I5; new Section 8.1 lists the changed FEAT IDs since I4 with PRs and acceptance criteria |
+| 5.0 | 2026-12-04 | Team 6 | DEV-399: I5 edition, reference `a18080d7`. Added FEAT-18 (order notifications to producers). Updated acceptance criteria after UAT cycle 2 and Alpha: up to 10 boxes per order, with the reason shown at the limit (FEAT-08); deposit confirmation goes straight to the shipping queue and producers can undo their last order action (FEAT-09, FEAT-17); farm news moved out of the chat tab and a reply bar in 1:1 chat (FEAT-12, FEAT-15); first-follow welcome, fan cards and challenges (FEAT-06); Enter sends only in desktop browsers (FEAT-12); every product opens in the combined editor (FEAT-04); test-account farms hidden from the public (FEAT-06, FEAT-07, FEAT-19). Section 8 status updated for I5 |
 | 5.1 | 2026-12-04 | Team 6 | DEV-570: the consumer site's first screen (welcome) shows the Korean service name 팜클럽 under the logo and the business-information footer below the fold; the tab title and share-preview site name start with "팜클럽(farmclub)" (Kakao business channel review); the browsing home header stays as it is, since the reviewer opens the welcome screen |
+| 5.2 | 2026-12-04 | Team 6 | DEV-424: FEAT-18 written as a user story with Given-When-Then criteria like the other features; the I4 editor note moved into FEAT-03 |
 
 ## 1. Project Abstract
 
@@ -299,6 +293,8 @@ Consumer My info identifies accounts with a username as “아이디 계정” (
 - **WHEN** source analysis finishes
 - **THEN** the expected Brix field is prefilled with 11 by a server rule (no model decides it), and I can edit it
 - **AND** a range such as "11–12 Brix" fills the lower bound (11); different values ("12 this year, 13 last year") leave it empty; a value I already entered is never overwritten; weight, price, count and date numbers are ignored
+
+**Editor follow-up (DEV-287, 8 November 2026).** The producer composer keeps editable fields visually distinct after filling. The origin directly below the product name is editable and shares its value with the product-information row. The buyer-preview toggle remains usable while the AI material sheet is open and preserves unsaved fields. AI analysis accepts text or document material without a representative product photo; a photo is still required before public application. Header page/pencil controls toggle preview without saving, including incomplete sales settings; missing values remain explicitly missing. The composer-only AI control opens a sheet that starts closed and preserves its contents. Submission still validates and saves before requesting approval. The author reviewed the PR diff; release follows required CI and merge-queue checks.
 
 ### FEAT-03 extension: Private source-assisted product pages (AC-SRC)
 
@@ -966,18 +962,55 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 
 *Added in I5 (DEV-495, [#875](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/875), [#892](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/892)). Details: [Order Notifications](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Order-Notifications).*
 
-**User story.** As a producer, I want a KakaoTalk message (Alimtalk) when an order arrives or a buyer reports a deposit, so that I can act before the 24-hour deposit deadline (R-28) without keeping the app open.
+**As a** producer, **I want to** get a KakaoTalk message (Alimtalk) when an order arrives or a buyer reports a deposit, **so that** I can act before the 24-hour deposit deadline (R-28) without keeping the app open.
 
-| AC | Requirement (summary) |
-| --- | --- |
-| AC-18-1 | When an order becomes awaiting deposit, exactly one "new order" notification is queued for the farm. Retries, new idempotency keys and an undo back to awaiting deposit do not add another. |
-| AC-18-2 | Each "I have paid" report queues one "deposit reported" notification. A repeat tap does not add one; a new report after the producer declines does. |
-| AC-18-3 | Provider errors, a missing key (`NOTIFY_PROVIDER=none`) or a failed notification insert never change the order response or state. Order requests never call the provider. |
-| AC-18-4 | Seed test-account farms (operator-marked tester accounts still receive notifications), unapproved farms, farms with notifications off, non-mobile numbers and rate limits (30 per farm per hour, 1,000 per server per KST day) are recorded as `SKIPPED` with a reason. |
-| AC-18-5 | Logs and admin responses never contain the full phone number, template variables, request body, API key or signature. Only the last four digits are shown. |
-| AC-18-6 | A leased sender loop sends each notification once. Transient failures retry after 1, 5 and 30 minutes, then `FAILED`; 4xx failures are `FAILED` at once. |
-| AC-18-7 | Operators can list notifications and retry a `FAILED` one with an `Idempotency-Key`. |
-| AC-18-8 | Human production check: two Alimtalk messages reach the farm phone and match the provider console. **Not yet verified.** It needs approved templates and production variables, which a human sets. |
+**AC-18-1: One message per new order**
+- **GIVEN** a buyer is placing an order for my product
+- **WHEN** the buyer receives the deposit instructions and the order starts waiting for the deposit
+- **THEN** exactly one "new order" message is queued for my farm
+- **AND** a repeated request, or an undo that returns the order to awaiting deposit, does not queue another
+
+**AC-18-2: One message per deposit report**
+- **GIVEN** an order is awaiting deposit
+- **WHEN** the buyer taps "입금을 마쳤어요" (I have paid)
+- **THEN** one "deposit reported" message is queued
+- **AND** tapping again does not queue another, but a new report after I decline the first one does
+
+**AC-18-3: Orders never wait for the message**
+- **GIVEN** the message service fails or times out, is not set up, or the message cannot be recorded
+- **WHEN** a buyer receives the deposit instructions or reports a deposit
+- **THEN** the order is saved and the buyer sees the same result as without notifications
+- **AND** a message that cannot be sent because the service is not set up is recorded as skipped
+
+**AC-18-4: Messages that are not sent**
+- **GIVEN** the farm belongs to a test account, is not approved or has notifications turned off, its contact number is not a mobile number, or the limit is reached (30 per farm per hour, 1,000 per day for the whole service)
+- **WHEN** a message would be queued or sent
+- **THEN** nothing is sent and the message is recorded as skipped with the reason
+- **AND** operator-marked tester accounts still receive messages
+
+**AC-18-5: Phone numbers and contents stay private**
+- **GIVEN** messages are queued, sent and retried
+- **WHEN** someone reads the server logs or the operator screens
+- **THEN** only the last four digits of the phone number are shown
+- **AND** message contents (such as depositor and product names), keys and signatures never appear
+
+**AC-18-6: Retries and outdated messages**
+- **GIVEN** a message is waiting to be sent
+- **WHEN** sending fails for a temporary reason
+- **THEN** it is retried after 1, 5 and 30 minutes and then marked failed; a message the service rejects is marked failed at once
+- **AND** a message whose order has changed state, or that is more than 6 hours old, is skipped instead of sent
+
+**AC-18-7: Operator view and retry**
+- **GIVEN** I am an operator
+- **WHEN** I open an order's notifications and retry a failed one
+- **THEN** I see each message's status, attempts and the last four digits of the number, and the failed message is queued again once
+- **AND** only failed messages can be retried, and non-operators are refused
+
+**AC-18-8: Production check**
+- **GIVEN** the KakaoTalk channel, approved templates and production settings are ready
+- **WHEN** a tester account orders one box from a tester farm and reports the deposit
+- **THEN** two KakaoTalk messages reach the farm phone and match the provider's sending history
+- **AND** this check is **not yet verified**: a person must set the approved templates and production settings
 
 ### FEAT-19: Farm sharing
 
@@ -1335,53 +1368,6 @@ I3 primary evidence: [authorized order-chat regression](https://github.com/snuhc
 **Share boundary:** the public share endpoint renders escaped Open Graph metadata for approved visible farms. Ineligible/missing farms receive the same uncached 404 without private metadata. Share delivery and public visibility are distinct from product approval.
 
 Sources: [PRD](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/spec/prd.md), [functional criteria/rules](https://github.com/snuhcs-course/swpp-2026-project-team-06/tree/main/docs/spec/functional), [screen specification](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/spec/screens.md), [source integration](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/spec/source-integration.md), [source editor](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/spec/source-editor.md), [UI 1.6](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/spec/conversation-ui-1.6.md), [Design Documentation](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Design-Documentation). The later contracts' current-state notices take precedence over their retained historical proposals.
-
-### 8.1 Changes since I4 (changed FEAT IDs)
-
-Range: I4 reference `77b2be33` → I5 reference `a18080d7`. The list was built from the merged PRs and the `docs/spec/functional` diff in that range. The Korean product spec and folder implementation records provide the governing rules. The linked wiki pages give the English details. Wording-only and documentation-only PRs are not listed.
-
-| FEAT | What changed | Acceptance criteria / rules | PRs |
-| --- | --- | --- | --- |
-| FEAT-01 Account access | ID login behind a link; account-deletion page and split "kept" line in the withdraw sheet; ID login for existing UAT producers; account-type labels; live-launch copy; consumer welcome screen as the sign-in entry, never shown on Back, plus a "로그인" button in the home header | AC-01-20–23, 26, 30, 34–41 | [#749](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/749) · [#751](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/751) · [#768](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/768) · [#770](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/770) · [#774](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/774) · [#837](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/837) · [#919](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/919) · [#927](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/927) · [#930](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/930) |
-| FEAT-02 Farm profile | Link to a hidden farm fixed in the apps | AC-02-3 | [#842](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/842) |
-| FEAT-03 extension (AC-SRC) | Source-preserving draft pipeline with combined product setup ([Source-Preserving Drafts](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Source-Preserving-Drafts)) | AC-SRC-2, M-11 | [#885](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/885) |
-| FEAT-04 Product approval and editing | Failed sales-page saves keep input ([Sales Page Save Recovery](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Sales-Page-Save-Recovery)); sales management sheet replaces sales settings; post-UAT approval simplification | AC-04-5, 8, 9 | [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778) · [#783](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/783) · [#862](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/862) |
-| FEAT-05 Periods and prices | Period validation and historical-order locks ([Sales Period Validation](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Sales-Period-Validation)); dates edited from the card title; a period with orders can change dates, only deletion is blocked; no per-period box counts | AC-05-4; R-18, R-21, R-25 | [#784](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/784) · [#858](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/858) · [#860](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/860) · [#861](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/861) |
-| FEAT-06 Discovery and following | Test-account farms hidden from the public; first-follow welcome and fan number ([Customer Engagement](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Customer-Engagement)) | AC-06-10, 11; AC-ENG-1; R-29 | [#814](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/814) · [#827](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/827) |
-| FEAT-07 Product information | "Already reserved" line replaces the nth-reservation hint; per-product visibility; hidden test-account products | AC-07-10, 11, 12; R-09 | [#750](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/750) · [#827](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/827) · [#841](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/841) |
-| FEAT-08 Checkout | Reserve up to the remaining stock; confirm changed price, period or weight; stock alert returns to the product ([Checkout Stock Exit](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Checkout-Stock-Exit)) | AC-08-2, 6, 8, 9 | [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778) · [#780](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/780) · [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802) |
-| FEAT-09 Bank transfer | Deposit confirmation goes straight to the shipping queue; deposit decisions on order cards with undo | AC-09-3, 8, 9, 11; R-15, R-19 | [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778) · [#819](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/819) |
-| FEAT-12 News rooms and chat | Web 1:1 chat sends on Enter with IME support ([Chat Keyboard Input](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Chat-Keyboard-Input)); emoticons and shared attachment panel ([Chat Emoticons](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Chat-Emoticons)); safety notice and guide sheet in all rooms | AC-12-6, 19–23; M-16, M-22, M-25 | [#782](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/782) · [#835](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/835) · [#836](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/836) · [#844](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/844) |
-| FEAT-13 Answers and handoff | Reply-request action under forwarded questions; farm AI reply aligned with its sender | — | [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778) · [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802) |
-| FEAT-14 Producer dashboard | Per-option boxes without per-period counts; shipping queue after deposit confirmation | AC-14-3, 5 | [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778) · [#861](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/861) |
-| FEAT-15 Public news | Post cards; reply to a chosen post with up to three private photos; emoticons; hidden test-account news | AC-15-3, 10–15; M-19, M-23 | [#820](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/820) · [#827](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/827) · [#835](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/835) · [#844](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/844) |
-| FEAT-17 Shipment | Waybill formatted while typing ([Live Waybill Input](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Live-Waybill-Input)); carrier required with tracking; order cards with status change and undo ([Producer Order Undo](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Producer-Order-Undo)) | AC-17-3, 5, 7, 8, 10, 11, 12 | [#776](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/776) · [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778) · [#781](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/781) · [#819](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/819) |
-| FEAT-18 Notifications (new) | Producer Alimtalk for new orders and deposit reports ([Order Notifications](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Order-Notifications)) | AC-18-1–8 (AC-18-8 not yet verified); R-05, R-15, R-28 | [#875](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/875) · [#887](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/887) · [#892](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/892) |
-| FEAT-19 Farm sharing | Shares of hidden test-account farms behave like suspended farms | AC-19-4 | [#827](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/827) |
-| FEAT-23 Operator admin | Per-product hide/show with reason; retire UAT farms and tester access | AC-23-13–15 | [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778) · [#841](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/841) |
-| FEAT-34 Support | Chat safety notice also in farmclub support rooms | AC-34-6 | [#836](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/836) |
-| Engagement extension (FEAT-06/12/15) | Farm temperature, verified ratings and reports, customer challenges, fan cards and farmer's note ([Customer Engagement](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Customer-Engagement)) | AC-ENG-1–6, AC-FAN-1–4 | [#814](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/814) · [#931](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/931) |
-
-The I5 reference also includes the following changes, merged from 1 to 4 December. For the team's rationale and the recorded Figma status, see [Design Documentation, Sections 2.10 and 2.11](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Design-Documentation#210-iteration-5-design-changes).
-
-| FEAT | What changed | Merged PR |
-| --- | --- | --- |
-| FEAT-01 | The welcome screen introduces Farmclub and gates sign-in behind the sign-in sheet. | [#947](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/947) |
-| FEAT-02, FEAT-06, FEAT-07 | Consumer home adds a farm browse row, farm profiles change layout, and product and farm photos use fitted layouts and the shared viewer. | [#938](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/938), [#941](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/941), [#950](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/950) |
-| FEAT-03 extension (AC-SRC) | Draft paragraph formatting uses OpenRouter Haiku. | [#958](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/958) |
-| FEAT-08 | One order allows up to 10 boxes, subject to lower remaining stock. Checkout shows the number of boxes left. | [#963](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/963) |
-| FEAT-12, FEAT-13, FEAT-15 | Farm news moves out of the chat tab, product inquiries start from chats, and AI-enabled chat rooms show a "24시간 상담" chip. Consumers can open their replies per post, and copy applies only to the selected message. Producer toast dismissals apply to the specific toast instance, so a previous timer cannot dismiss a newer message. | [#949](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/949), [#951](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/951), [#957](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/957), [#969](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/969) |
-| FEAT-12 | Enter sends in 1:1 chat and farm news on desktop browsers; Shift, Cmd or Ctrl with Enter adds a line; phone and tablet browsers and the apps keep the return key as a new line (AC-12-25). | [#973](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/973) |
-| FEAT-17 | The producer Shipped tab lists orders by shipping time, newest first (AC-17-14, UAT cycle 2 finding P1.5). | [#982](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/982) |
-| FEAT-04, FEAT-03 extension (AC-SRC) | Every product, including one typed in by hand, opens in the combined product editor; the older editor is no longer reachable (AC-04-1, AC-SRC-9, AC-SRC-11). | [#974](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/974) |
-| FEAT-06 | The consumer home farm row lists farms with citrus in season first (AC-06-13); the farm list order is unchanged. | [#1015](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1015) |
-| FEAT-06, FEAT-07 | Upcoming and ended products stay in the consumer home list with a status overlay on the photo; before a sale opens, the card shows the opening date instead of a price (AC-07-3, AC-07-7, R-27). | [#1008](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1008) |
-| FEAT-08 | When + stops at the limit, the quantity sheet says why: how many boxes are left, or that one order is limited to 10 boxes. For products with a shipping fee, the sheet total includes shipping (AC-08-3, AC-08-11, R-23). | [#1022](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1022) |
-| FEAT-09, FEAT-11 | On order details awaiting deposit, reporting the deposit is the main button and cancelling is a small secondary link; the cancel sheet names the reservation being cancelled (AC-09-10, 15, 16; AC-11-2, 3; R-07). | [#995](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/995), [#1013](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1013) |
-| FEAT-10 | Back on order details stays inside the app when there is no browser history (AC-10-5, AC-10-10). | [#989](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/989) |
-| FEAT-12, FEAT-02, FEAT-15 | The farm room sale row ends in a "상품 보기" / "접기" pill so it reads as the way to the products (AC-12-12, AC-02-4, AC-15-7). | [#993](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/993) |
-| FEAT-12 | In 1:1 chat, a consumer taps a farm or AI message to get a "답장 \| 복사" bar; on desktop a reply icon appears on hover. Nothing is shown before a tap or hover (AC-12-26). | [#1021](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1021) |
-
 
 ### DEV-179 producer workflow decisions (owner, 2026-11-02)
 Representative photos are required before public application, but not before analysis. Variety remains mandatory and uses the existing basic-info save/flush from the AI sheet above the start button; the older workspace retains its basic-info card. Producer editors remove AI provenance badges and evidence buttons/lists, while evidence remains stored and returned by the review API for audit. Distinct normalized values for the same fact (specification/origin, composition/weight, piece count, or Brix) show the choice picker, including the current refined/basic-info value. Without a current refinement (including a pending refinement), multiple distinct safe raw candidates remain selectable for both fact and narrative fields. With no refinement requested, fact candidates that normalize to one value use a representative raw value and its evidence as ready/EXTRACTED/UNREVIEWED; while refinement is pending they stay missing. Successful refinement omissions stay missing. Refined complementary facts and combined narrative summaries/farm stories remain ready and auto-save as UNREVIEWED; outdated and explicit producer decisions are preserved.
