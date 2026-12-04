@@ -1,6 +1,6 @@
 # Farmclub
 
-> Working name. The final team/service name is still being decided.
+> 팜클럽(farmclub). Consumer app [farmclub.kr](https://farmclub.kr), farmer app [farm.farmclub.kr](https://farm.farmclub.kr); Android apps on OneStore since 28 November 2026.
 
 ## Project
 
@@ -22,10 +22,14 @@ Consumers commit to produce before it is grown or harvested, and producers plan 
 - [[Requirements and Specifications|Requirements-and-Specifications]]
 - [[Design Documentation|Design-Documentation]]
 - [[Testing Documentation|Testing-Documentation]]
+  - [[Beta Testing Plan|Beta-Testing-Plan]]
 - [[User Study Results|User-Study-Results]]
 - [[Risk Management|Risk-Management]]
 - [[AI Customer Support|AI-Customer-Support]]
 - [[Source Analysis|Source-Analysis]]
 - [[AI Collaboration Report – Iteration 1|AI-Collaboration-Report-–-Iteration-1]]
 - [[AI Collaboration Report – Iteration 2|AI-Collaboration-Report---Iteration-2]]
+- [[AI Collaboration Report – Iteration 3|AI-Collaboration-Report---Iteration-3]]
+- [[AI Collaboration Report – Iteration 4|AI-Collaboration-Report---Iteration-4]]
+- [[AI Collaboration Report – Iteration 5|AI-Collaboration-Report---Iteration-5]]
 - [[Meeting Logs|Meeting-Logs]]
