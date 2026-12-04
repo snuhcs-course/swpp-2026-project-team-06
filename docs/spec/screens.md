@@ -693,7 +693,7 @@ I1 열: Must 화면(4장)이 쓰는 API는 Must, 나머지는 Should다. 단 Mus
 
 | 메서드·경로 | 권한 | 화면 | 요청 | 응답 | FEAT | I1 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `GET /api/home` | 공개 | SCR-01 | — | 시즌 히어로(설정 값), 추천 상품 전부(판매 일시 중지 제외, 판매 중 → 예약 시작 전 → 품절 → 판매 완료, `reservedCount`·판매 완료면 `salesEndedAt` 포함, DEV-541), 농가 둘러보기(농가 카드: 사진, 농가명, 지역, 팔로워 수. 홈은 사진·농가명·팔로워 수만 보인다, DEV-532) | FEAT-06 | Must |
+| `GET /api/home` | 공개 | SCR-01 | — | 시즌 히어로(설정 값), 추천 상품 전부(판매 일시 중지 제외, 판매 중 → 예약 시작 전 → 품절 → 판매 완료, `reservedCount`·판매 완료면 `salesEndedAt` 포함, DEV-541), 농가 둘러보기(농가 카드: 사진, 농가명, 지역, 팔로워 수. 홈은 사진·농가명·팔로워 수만 보인다, DEV-532. 순서는 감귤 농가 → 상품 없는 농가 → 그 밖 농가, 묶음 안 팬 수 순, FEAT-06 AC-06-13·DEV-566) | FEAT-06 | Must |
 | `GET /api/farms` | 공개 | SCR-02 | `q`, `cursor`, `limit` | 농가 카드 목록 | FEAT-06 | Should |
 | `GET /api/farms/{farmId}` | 공개 | SCR-03 | — | 프로필, 팔로워 수, 내 팔로우 여부(소비자 로그인 시), 판매 중 상품(`reservedCount` 포함), 최신 공개 소식 한 개 | FEAT-02, 06 | Must |
 | `PUT /api/farms/{farmId}/follow` | 소비자 | SCR-03, 12 | — | 팔로우 상태, 팔로워 수 | FEAT-06 | Must |

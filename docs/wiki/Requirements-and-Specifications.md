@@ -377,6 +377,13 @@ The current contract is [source-integration](https://github.com/snuhcs-course/sw
 - **WHEN** I open the farm list
 - **THEN** farm A is listed above farm B
 
+**AC-06-13: In-season citrus farms first on Home (DEV-566)**
+- **GIVEN** two farms have citrus products (128 and 41 fans), one farm has no public products, and one farm only sells sweet potatoes (500 fans)
+- **WHEN** I open Home
+- **THEN** "Browse farms" lists the two citrus farms (more fans first), then the farm with no products, then the sweet-potato farm
+- **AND** a product counts as citrus when its name or variety contains a citrus name (mandarin, Hallabong, Cheonhyehyang, Redhyang, Hwanggeumhyang and others), including paused and ended products; citrus farms with equal fans keep the closing-soon order
+- **AND** the full farm list (SCR-02, "All") keeps the closing-soon order of AC-06-1
+
 **AC-06-2: Search by variety**
 - **GIVEN** two farms sell Gungcheon early mandarins, and one of them also has a draft Hallabong product
 - **WHEN** I search for "Gungcheon", then for "Hallabong"
