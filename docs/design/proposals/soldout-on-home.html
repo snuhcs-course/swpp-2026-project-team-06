@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>홈 판매 완료 상품</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 레이아웃: 과업·흐름 → ① 지금 → ② 안 A·B·C 같은 홈 → ③ 눌렀을 때(상세) → ④ 경계 → ⑤ 결정·대표가 정할 것.
+   휴대폰 프레임 안은 앱 토큰(packages/ui/src/tokens.ts, docs/design/README.md 현재 토큰)만 쓴다. 이슈 키가 생기면 파일 이름을 dev-<번호>-…로 바꾼다. */
+:root {
+  --bg: #EFEEEA; --panel: #FFFFFF; --ink: #111111; --ink-2: #55544F; --rule: #DAD9D4;
+  --mark: #C94F0C; --bad: #B42318; --good: #2F6B3A;
+  --app-bg: #FFFFFF; --app-text: #111111; --app-muted: #6B6B6B; --app-surface: #F5F5F3; --app-border: #E8E8E6; --app-accent: #C94F0C;
+  --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+* { box-sizing: border-box; }
+body { word-break: keep-all; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 23px; padding: 40px 16px 72px; }
+.wrap { max-width: 1360px; margin: 0 auto; display: flex; flex-direction: column; gap: 72px; }
+h1 { font-size: 34px; line-height: 44px; letter-spacing: -0.02em; margin: 0; }
+h2 { font-size: 28px; line-height: 36px; letter-spacing: -0.015em; margin: 0; }
+h3 { font-size: 18px; line-height: 26px; margin: 0; }
+p { margin: 0; }
+.eyebrow { font-size: 13px; line-height: 18px; letter-spacing: 0.04em; color: var(--ink-2); font-weight: 700; }
+.lede { max-width: 80ch; color: var(--ink-2); font-size: 18px; line-height: 28px; }
+.head { display: flex; flex-direction: column; gap: 12px; }
+.num { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 17px; font-weight: 700; margin-right: 10px; vertical-align: 3px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.86em; background: #E4E3DE; padding: 1px 5px; border-radius: 4px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.card p { color: var(--ink-2); }
+.frames { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 12px; width: 390px; max-width: 100%; }
+.tag { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.tag i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.tag.before i { background: var(--bad); } .tag.after i { background: var(--good); } .tag.alt i { background: var(--ink-2); }
+.note { color: var(--ink-2); font-size: 15px; line-height: 23px; }
+.note b { color: var(--ink); }
+.flow { display: flex; flex-wrap: wrap; gap: 0; align-items: center; }
+.step { background: var(--panel); border-radius: 16px; padding: 16px 18px; width: 250px; display: flex; flex-direction: column; gap: 6px; }
+.step b { font-size: 17px; }
+.step span { color: var(--ink-2); font-size: 14px; line-height: 21px; }
+.arrow { width: 40px; display: grid; place-items: center; font-size: 22px; color: var(--ink-2); }
+.branch { display: flex; flex-direction: column; gap: 10px; }
+
+/* 휴대폰 프레임 */
+.phone { width: 390px; height: 844px; background: var(--app-bg); border-radius: 28px; overflow: hidden; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 28px rgba(0,0,0,.08); color: var(--app-text); }
+.phone img.shot { width: 390px; display: block; }
+.scroll { position: absolute; inset: 0 0 72px 0; overflow: hidden; }
+.bar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.logo { font-weight: 900; font-size: 22px; letter-spacing: -0.02em; } .logo b { color: #8A9A4B; } .logo span { color: #F08A24; }
+.bar .r { display: flex; gap: 16px; align-items: center; font-size: 14px; color: var(--app-accent); font-weight: 600; }
+.sec { padding: 20px 0 0; position: relative; }
+.sh { display: flex; justify-content: space-between; align-items: baseline; padding: 0 16px 10px; }
+.sh h4 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 700; }
+.sh a { font-size: 14px; color: var(--app-muted); }
+.sh .cnt { font-size: 14px; color: var(--app-muted); }
+.subl { padding: 0 16px 12px; margin-top: -4px; font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.row { display: flex; gap: 12px; padding: 0 16px; overflow: hidden; }
+.dot { flex: 0 0 80px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.dot .ph { width: 80px; height: 80px; border-radius: 999px; background: var(--app-surface) center/cover; display: grid; place-items: center; font-size: 26px; font-weight: 700; color: var(--app-muted); }
+.dot .n { font-size: 12px; line-height: 16px; font-weight: 600; width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dot .f { font-size: 12px; line-height: 16px; color: var(--app-muted); }
+.notebox { margin: 0 16px 16px; padding: 14px 16px; border-radius: 16px; background: var(--app-surface); font-size: 14px; line-height: 20px; display: flex; gap: 12px; align-items: center; }
+.stair { display: flex; gap: 2px; align-items: flex-end; height: 20px; flex: none; }
+.stair i { width: 3px; border-radius: 3px; background: #111; display: block; } .stair i + i { background: rgba(17,17,17,.28); }
+.grid { display: grid; grid-template-columns: 173px 173px; column-gap: 12px; row-gap: 24px; padding: 0 16px; }
+.pc { display: flex; flex-direction: column; gap: 4px; position: relative; }
+.pc .ph { width: 173px; height: 173px; border-radius: 16px; background: var(--app-surface) center/cover; margin-bottom: 8px; position: relative; }
+.pc .fm { font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.pc .nm { font-size: 16px; line-height: 22px; font-weight: 600; }
+.pc .pr { font-size: 18px; line-height: 26px; font-weight: 700; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.pc .pr s { font-size: 14px; font-weight: 400; color: var(--app-muted); }
+.pc .st { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--app-muted); }
+.pc .st.ink { color: var(--app-text); }
+.pc .dd { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--app-accent); }
+.pc .mt { font-size: 12px; line-height: 16px; color: var(--app-muted); }
+.pc .mt14 { font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.scrim { position: absolute; inset: 0; border-radius: 16px; background: rgba(255,255,255,.62); display: grid; place-items: center; font-size: 28px; font-weight: 700; color: rgba(74,74,74,.85); }
+.corner { position: absolute; left: 8px; top: 8px; background: rgba(17,17,17,.82); color: #fff; font-size: 13px; line-height: 18px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+.hc { flex: 0 0 150px; display: flex; flex-direction: column; gap: 4px; }
+.hc .ph { width: 150px; height: 112px; border-radius: 8px; background: var(--app-surface) center/cover; }
+.hc .nm { font-size: 16px; line-height: 22px; font-weight: 600; margin-top: 4px; }
+.hc .st { font-size: 16px; line-height: 24px; font-weight: 600; }
+.hc .mt { font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.farmc { margin: 0 16px; border: 1px solid var(--app-border); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.farmc + .farmc { margin-top: 12px; }
+.farmc .top { display: flex; gap: 12px; align-items: center; }
+.farmc .av { width: 48px; height: 48px; border-radius: 999px; background: var(--app-surface) center/cover; flex: none; }
+.farmc .who b { display: block; font-size: 16px; line-height: 22px; }
+.farmc .who span { font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.farmc .items { display: flex; gap: 8px; }
+.farmc .items i { width: 56px; height: 56px; border-radius: 8px; background: center/cover; flex: none; }
+.farmc .items div { font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.farmc .items div b { color: var(--app-text); font-weight: 600; display: block; font-size: 15px; }
+.btn { height: 48px; border-radius: 16px; display: grid; place-items: center; font-size: 16px; font-weight: 600; }
+.btn.out { border: 1px solid var(--app-text); }
+.btn.pri { background: var(--app-accent); color: #fff; font-size: 17px; }
+.btn.off { background: #E8E8E6; color: #9A9A96; font-size: 17px; }
+.empty { padding: 4px 16px 0; font-size: 16px; line-height: 24px; color: var(--app-muted); }
+.footer { margin: 28px 16px 0; padding-top: 16px; border-top: 1px solid var(--app-border); font-size: 12px; line-height: 18px; color: var(--app-muted); }
+.tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; border-top: 1px solid var(--app-border); background: #fff; display: grid; grid-template-columns: repeat(4,1fr); font-size: 12px; color: var(--app-muted); text-align: center; padding-top: 14px; }
+.tabs .on { color: var(--app-accent); font-weight: 700; }
+.callout { position: absolute; border: 2px dashed var(--app-accent); border-radius: 14px; pointer-events: none; }
+.pin { position: absolute; background: var(--app-accent); color: #fff; font-size: 13px; font-weight: 700; border-radius: 999px; padding: 2px 10px; z-index: 2; }
+.pin.dark { background: #111; }
+
+/* 상세 */
+.hero { height: 300px; background: center/cover; position: relative; }
+.hero .bk { position: absolute; top: 12px; width: 40px; height: 40px; border-radius: 999px; background: rgba(0,0,0,.45); display: grid; place-items: center; color: #fff; font-size: 20px; }
+.dbody { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.seller { display: flex; gap: 10px; align-items: center; }
+.seller .av { width: 40px; height: 40px; border-radius: 999px; background: center/cover; }
+.seller b { font-size: 16px; display: block; line-height: 22px; color: var(--app-text); }
+.seller span { font-size: 14px; color: var(--app-muted); line-height: 20px; }
+.dname { font-size: 22px; line-height: 30px; font-weight: 700; }
+.dorigin { font-size: 22px; line-height: 30px; font-weight: 400; margin-top: -10px; }
+.fold { min-height: 52px; border-top: 1px solid var(--app-border); border-bottom: 1px solid var(--app-border); display: flex; flex-direction: column; justify-content: center; font-size: 16px; line-height: 22px; padding: 6px 0; }
+.fold span { font-size: 14px; color: var(--app-muted); }
+.shead { font-size: 18px; line-height: 26px; font-weight: 700; }
+.ssub { font-size: 14px; line-height: 20px; color: var(--app-muted); margin-top: -10px; }
+.minirow { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 16px; background: var(--app-surface); }
+.minirow i { width: 52px; height: 52px; border-radius: 8px; background: center/cover; flex: none; }
+.minirow div { flex: 1; font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.minirow div b { color: var(--app-text); display: block; font-size: 16px; line-height: 22px; font-weight: 600; }
+.minirow em { font-style: normal; font-size: 18px; font-weight: 700; color: var(--app-text); }
+.dbar { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 12px 14px; background: #fff; border-top: 1px solid var(--app-border); display: flex; flex-direction: column; gap: 8px; }
+.dbar .hint { text-align: center; font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.dbar .btns { display: flex; gap: 8px; }
+.dbar .btns .btn { height: 52px; }
+.dbar .btns .btn.out { flex: 1; } .dbar .btns .btn.pri, .dbar .btns .btn.off { flex: 2; }
+
+table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 16px; overflow: hidden; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; font-size: 14px; line-height: 21px; }
+thead th { background: #F7F6F2; color: var(--ink-2); font-weight: 700; font-size: 13px; }
+tbody th { font-weight: 700; color: var(--ink); width: 170px; }
+td.hide { color: var(--bad); font-weight: 600; }
+td.show { color: var(--good); font-weight: 600; }
+ol, ul { margin: 0; padding-left: 22px; } li + li { margin-top: 8px; }
+.big { font-size: 22px; line-height: 32px; font-weight: 700; max-width: 60ch; }
+.dec { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 12px; }
+.dec .card b.k { font-size: 17px; }
+.ask { background: #FFF4EC; border: 1px solid #EFC6A8; }
+</style>
+<body>
+<div class="wrap">
+
+<header class="head">
+  <span class="eyebrow">이슈 키 전 · 소비자 SCR-01 홈 · SCR-04 상품 상세 · FEAT-06 · FEAT-07 AC-07-3 · R-27 · 2026-12-02 · 제안(승인 전)</span>
+  <h1>판매가 끝난 상품도 홈에 남기고, ‘판매 완료’라고 적어요</h1>
+  <p class="lede">지금 홈 ‘제철 상품’은 예약할 수 있는 상품과 품절 상품만 보여요. 마지막 예약 기간이 끝난 상품(<code>ENDED</code>)은 홈에서 사라지고 농가 정보 맨 아래에만 남아요. 농가와 상품이 적은 지금은 시즌이 끝나면 홈 상품 칸이 비어요. 판매가 끝난 상품을 ‘판매 완료’로 남기고, 본 사람이 그 농가를 팔로우해 다음 예약 소식을 받게 해요.</p>
+</header>
+
+<section class="head">
+  <h2>과업과 흐름 — 판매 완료 상품을 본 사람이 할 수 있어야 하는 일</h2>
+  <p class="note">지금 있는 기능만 써요(팔로우·소식방·1:1 채팅·농가 정보). 소비자에게 가는 알림은 없어서(FEAT-18 1차는 농가 알림톡만) ‘알려 드려요’라고 약속하지 않아요.</p>
+  <div class="flow">
+    <div class="step"><b>홈에서 본다</b><span>사진·농가·상품명과 ‘판매 완료’. 예약할 수 없다는 것이 사진을 가리지 않고 글자로 읽혀요.</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>상세를 연다</b><span>언제 끝났는지(‘11월 9일 예약 마감’)와 몇 명이 예약했는지. 가격·예약하기는 없어요.</span></div>
+    <div class="arrow">→</div>
+    <div class="branch">
+      <div class="step"><b>① 팔로우</b><span>농가 팬이 되면 다음 예약 소식이 소식방에 올라와요(주요 버튼).</span></div>
+      <div class="step"><b>② 같은 농가의 다른 상품</b><span>그 농가에 예약할 수 있거나 다음 예약일이 정해진 상품이 있으면 바로 아래 한 줄.</span></div>
+      <div class="step"><b>③ 1:1 채팅</b><span>“내년에도 하세요?”를 물을 길(보조 버튼, 지금과 같음).</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ① 지금 -->
+<section class="head">
+  <h2><span class="num">1</span>지금: 예약 기간이 끝난 상품은 홈에서 빠져요</h2>
+  <p class="big">홈에 남는 것은 ‘예약 가능’과 ‘품절’ 둘뿐이에요. 시즌이 끝나 상품이 모두 예약 종료가 되면 ‘제철 상품’에는 문장 한 줄만 남아요.</p>
+  <div class="frames">
+    <div class="col">
+      <span class="tag before"><i></i>지금 첫 화면 (main, Mock 캡처 · DEV-532)</span>
+      <div class="phone"><img class="shot" src="DEV-532/after-home.png" alt="지금 홈 첫 화면: 농가 소식, 농가 둘러보기, 제철 상품 순서"></div>
+      <p class="note">순서: 머리(워드마크·로그인·검색) → 농가 소식 → 농가 둘러보기(최대 6곳, 상품이 없어도 보임) → 제철 상품(개념 상자 + 2열, 최대 6개).</p>
+    </div>
+    <div class="col">
+      <span class="tag before"><i></i>시즌이 끝난 홈 (아래로 내린 모습, 추정 상황)</span>
+      <div class="phone">
+        <div class="scroll">
+          <div class="bar"><span class="logo"><b>FARM</b> <span>CLUB</span></span><span class="r">로그인 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span></div>
+          <div class="sec">
+            <div class="sh"><h4>농가 둘러보기</h4><a>전체</a></div>
+            <div class="row">
+              <div class="dot"><div class="ph" style="background-image:url(../assets/farmer.jpg)"></div><span class="n">강씨네 귤밭</span><span class="f">팬 128명</span></div>
+              <div class="dot"><div class="ph" style="background-image:url(../assets/greenhouse-aisle.jpg)"></div><span class="n">효돈 하우스농원</span><span class="f">팬 41명</span></div>
+              <div class="dot"><div class="ph" style="background-image:url(../assets/harvest-hand.jpg)"></div><span class="n">한라네 과수원</span><span class="f">팬 86명</span></div>
+              <div class="dot"><div class="ph" style="background-image:url(../assets/branch.jpg)"></div><span class="n">남원 귤빛농원</span><span class="f">팬 19명</span></div>
+            </div>
+          </div>
+          <div class="sec" style="padding-top:28px">
+            <div class="sh"><h4>제철 상품</h4></div>
+            <p class="empty">현재 예약 가능한 상품이 없어요</p>
+            <span class="callout" style="left:8px;top:14px;width:374px;height:80px"></span>
+          </div>
+          <div class="footer">이용약관 · 개인정보 처리방침 · 사업자 정보<br>farmclub은 통신판매중개자예요.</div>
+        </div>
+        <div class="tabs"><span class="on">발견</span><span>내 주문</span><span>채팅</span><span>내 정보</span></div>
+      </div>
+      <p class="note">개념 상자 ‘일찍 예약할수록 싸요’도 상품이 없으면 숨어요(AC-06-9). <b>운영 데이터는 보지 않았어요</b> — Beta 농가 상품이 지금 이 상태인지는 대표가 앱에서 확인해 주세요.</p>
+    </div>
+    <div class="col" style="width:480px">
+      <span class="tag alt"><i></i>상태별로 어디에 보이나 (main 4b05892)</span>
+      <table>
+        <thead><tr><th>상태(<code>availability</code>)</th><th>홈 제철 상품</th><th>농가 정보 <code>/info</code></th><th>상세</th></tr></thead>
+        <tbody>
+          <tr><th>예약 가능 <code>AVAILABLE</code></th><td class="show">보임, 마감 임박순</td><td>‘지금 예약할 수 있어요’</td><td>예약하기</td></tr>
+          <tr><th>이번 기간 품절 <code>PERIOD_SOLD_OUT</code></th><td class="show">뒤에, 흰 막 + ‘품절’, ‘다음 예약 ○월 ○일부터’</td><td>아래 칸 ‘이번 판매 기간 마감’</td><td>꺼짐 + 다음 예약일</td></tr>
+          <tr><th>전체 물량 품절 <code>TOTAL_SOLD_OUT</code></th><td class="show">뒤에, 흰 막 + ‘품절’</td><td>아래 칸 ‘품절’</td><td>꺼짐</td></tr>
+          <tr><th>판매 일시 중지 <code>PAUSED</code></th><td class="hide">빠짐</td><td>아래 칸</td><td>꺼짐</td></tr>
+          <tr><th>예약 시작 전 <code>NOT_OPEN</code></th><td class="hide">빠짐</td><td>아래 칸 + 다음 기간</td><td>꺼짐 + 여는 날</td></tr>
+          <tr><th>예약 종료 <code>ENDED</code></th><td class="hide">빠짐</td><td>아래 칸 ‘판매 종료’</td><td>‘예약 종료’, 꺼짐</td></tr>
+          <tr><th>상태 <code>CLOSED</code></th><td class="hide">빠짐</td><td class="hide">없음</td><td class="hide">찾을 수 없음</td></tr>
+          <tr><th>운영자 숨김 <code>is_hidden</code></th><td class="hide">빠짐</td><td class="hide">없음</td><td class="hide">찾을 수 없음</td></tr>
+        </tbody>
+      </table>
+      <p class="note">홈 필터는 서버 <code>farms/service.py</code> <code>LISTED_AVAILABILITY</code>(DEV-327, PM 11/15). 같은 상품이 화면마다 ‘예약 종료’(상세·소식방, ia.md 4장)와 ‘판매 종료’(농가 정보, DEV-534)로 따로 불려요. <code>CLOSED</code>는 시드(조생 감귤 5kg)에만 있고 만드는 API가 없어요.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ② 안 A·B·C -->
+<section class="head">
+  <h2><span class="num">2</span>세 안을 같은 홈에서: 판매 완료를 어디에, 어떻게 적나</h2>
+  <p class="big">셋 다 사진은 그대로 두고 글자로 알려요. 품절의 흰 막(DEV-327)처럼 사진을 덮거나 회색으로 바꾸지 않아요.</p>
+  <p class="note">같은 상황: 예약 가능 1(노지 감귤 10kg) · 이번 기간 품절 1(레드향 3kg) · 판매 완료 3(조생 감귤 5kg, 하우스 감귤 5kg / 10kg, 하우스 감귤 3kg). 농가·상품은 Mock 시드, 날짜·숫자는 예시예요. 첫 화면에서 농가 소식은 위로 넘긴 상태예요.</p>
+  <div class="frames">
+
+    <!-- A -->
+    <div class="col">
+      <span class="tag after"><i></i>안 A · ‘판매 완료’ 칸을 따로 (추천)</span>
+      <div class="phone">
+        <div class="scroll">
+          <div class="bar"><span class="logo"><b>FARM</b> <span>CLUB</span></span><span class="r">로그인 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span></div>
+          <div class="sec" style="padding-top:4px">
+            <div class="sh"><h4>제철 상품</h4></div>
+            <div class="notebox"><span class="stair"><i style="height:10px"></i><i style="height:15px"></i><i style="height:20px"></i></span><span><b>일찍 예약할수록 싸요.</b> 농가가 기간마다 가격을 정하고, 지금 예약하면 지금 가격으로 받아요.</span></div>
+            <div class="grid">
+              <div class="pc"><div class="ph" style="background-image:url(../assets/tangerine-sky.jpg)"></div><span class="fm">한라네 과수원</span><span class="nm">노지 감귤 10kg</span><span class="pr">24,000원 <s>27,000원</s></span><span class="dd">이 가격 D-6</span><span class="mt">12명 예약</span></div>
+              <div class="pc"><div class="ph" style="background-image:url(../assets/tangerine-box.jpg)"><div class="scrim">품절</div></div><span class="fm">강씨네 귤밭</span><span class="nm">레드향 3kg</span><span class="st">이번 기간 품절</span><span class="mt">다음 예약 12월 10일부터</span></div>
+            </div>
+          </div>
+          <div class="sec" style="padding-top:32px">
+            <div class="sh"><h4>판매 완료</h4><span class="cnt">3개</span></div>
+            <p class="subl">농가를 팔로우하면 다음 예약 소식을 소식방에서 볼 수 있어요.</p>
+            <div class="row">
+              <div class="hc"><div class="ph" style="background-image:url(../assets/orchard-crate.jpg)"></div><span class="nm">조생 감귤 5kg</span><span class="st">판매 완료</span><span class="mt">강씨네 귤밭 · 52명 예약</span></div>
+              <div class="hc"><div class="ph" style="background-image:url(../assets/basket.jpg)"></div><span class="nm">하우스 감귤 5kg / 10kg</span><span class="st">판매 완료</span><span class="mt">강씨네 귤밭 · 37명 예약</span></div>
+              <div class="hc"><div class="ph" style="background-image:url(../assets/greenhouse-aisle.jpg)"></div><span class="nm">하우스 감귤 3kg</span><span class="st">판매 완료</span></div>
+            </div>
+            <span class="callout" style="left:8px;top:22px;width:374px;height:296px"></span>
+            <span class="pin" style="left:150px;top:10px">새 칸</span>
+          </div>
+        </div>
+        <div class="tabs"><span class="on">발견</span><span>내 주문</span><span>채팅</span><span>내 정보</span></div>
+      </div>
+      <p class="note"><b>‘제철 상품’의 뜻이 그대로예요</b> — 위는 지금처럼 살 수 있는 것, 아래는 끝난 것. 카드는 농가 정보의 ‘지금 예약할 수 있어요’ 가로 카드(150, <code>FarmProfileProducts</code>)를 그대로 쓰고, 가격 자리에 ‘판매 완료’ 16 굵게, 그 아래 농가·‘n명 예약’ 14. 판매 중 6개 제한과 따로 세요.</p>
+    </div>
+
+    <!-- B -->
+    <div class="col">
+      <span class="tag alt"><i></i>안 B · 같은 목록 뒤로, 카드에 표시</span>
+      <div class="phone">
+        <div class="scroll">
+          <div class="bar"><span class="logo"><b>FARM</b> <span>CLUB</span></span><span class="r">로그인 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span></div>
+          <div class="sec" style="padding-top:4px">
+            <div class="sh"><h4>제철 상품</h4></div>
+            <div class="notebox"><span class="stair"><i style="height:10px"></i><i style="height:15px"></i><i style="height:20px"></i></span><span><b>일찍 예약할수록 싸요.</b> 농가가 기간마다 가격을 정하고, 지금 예약하면 지금 가격으로 받아요.</span></div>
+            <div class="grid">
+              <div class="pc"><div class="ph" style="background-image:url(../assets/tangerine-sky.jpg)"></div><span class="fm">한라네 과수원</span><span class="nm">노지 감귤 10kg</span><span class="pr">24,000원 <s>27,000원</s></span><span class="dd">이 가격 D-6</span><span class="mt">12명 예약</span></div>
+              <div class="pc"><div class="ph" style="background-image:url(../assets/tangerine-box.jpg)"><div class="scrim">품절</div></div><span class="fm">강씨네 귤밭</span><span class="nm">레드향 3kg</span><span class="st">이번 기간 품절</span><span class="mt">다음 예약 12월 10일부터</span></div>
+              <div class="pc"><div class="ph" style="background-image:url(../assets/orchard-crate.jpg)"><span class="corner">판매 완료</span></div><span class="fm">강씨네 귤밭</span><span class="nm">조생 감귤 5kg</span><span class="st">9월 30일 예약 마감</span><span class="mt">52명 예약</span></div>
+              <div class="pc"><div class="ph" style="background-image:url(../assets/basket.jpg)"><span class="corner">판매 완료</span></div><span class="fm">강씨네 귤밭</span><span class="nm">하우스 감귤 5kg / 10kg</span><span class="st">11월 9일 예약 마감</span><span class="mt">37명 예약</span></div>
+            </div>
+            <span class="callout" style="left:8px;top:436px;width:374px;height:320px"></span>
+            <span class="pin" style="right:14px;top:424px">뒤로 보냄</span>
+          </div>
+        </div>
+        <div class="tabs"><span class="on">발견</span><span>내 주문</span><span>채팅</span><span>내 정보</span></div>
+      </div>
+      <p class="note"><b>홈이 가장 꽉 차 보여요.</b> 대신 ‘제철 상품’ 2열에 살 수 없는 카드가 섞여 품절·판매 완료 둘이 같은 자리에서 다른 표시를 써요. ‘판매 완료’는 사진 왼쪽 위 검정 82% 알약(흰 글자 13 굵게) 한 곳, 가격 자리는 끝난 날. 알약은 새 부품이고 ‘칩은 D-day·품절만’ 규칙(README 컴포넌트)에 어긋나요. 6개 제한 안에서 자리를 다퉈요.</p>
+    </div>
+
+    <!-- C -->
+    <div class="col">
+      <span class="tag alt"><i></i>안 C · 농가 단위 ‘이번 시즌 판매 완료’</span>
+      <div class="phone">
+        <div class="scroll">
+          <div class="bar"><span class="logo"><b>FARM</b> <span>CLUB</span></span><span class="r">로그인 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span></div>
+          <div class="sec" style="padding-top:4px">
+            <div class="sh"><h4>제철 상품</h4></div>
+            <div class="notebox"><span class="stair"><i style="height:10px"></i><i style="height:15px"></i><i style="height:20px"></i></span><span><b>일찍 예약할수록 싸요.</b> 농가가 기간마다 가격을 정하고, 지금 예약하면 지금 가격으로 받아요.</span></div>
+            <div class="grid">
+              <div class="pc"><div class="ph" style="background-image:url(../assets/tangerine-sky.jpg)"></div><span class="fm">한라네 과수원</span><span class="nm">노지 감귤 10kg</span><span class="pr">24,000원 <s>27,000원</s></span><span class="dd">이 가격 D-6</span><span class="mt">12명 예약</span></div>
+              <div class="pc"><div class="ph" style="background-image:url(../assets/tangerine-box.jpg)"><div class="scrim">품절</div></div><span class="fm">강씨네 귤밭</span><span class="nm">레드향 3kg</span><span class="st">이번 기간 품절</span><span class="mt">다음 예약 12월 10일부터</span></div>
+            </div>
+          </div>
+          <div class="sec" style="padding-top:32px">
+            <div class="sh"><h4>이번 시즌 판매 완료</h4></div>
+            <div class="farmc">
+              <div class="top"><span class="av" style="background-image:url(../assets/farmer.jpg)"></span><span class="who"><b>강씨네 귤밭</b><span>상품 2개 판매 완료 · 팬 128명</span></span></div>
+              <div class="items"><i style="background-image:url(../assets/orchard-crate.jpg)"></i><i style="background-image:url(../assets/basket.jpg)"></i><div><b>조생 감귤 5kg 외 1개</b>11월 9일 예약 마감</div></div>
+              <div class="btn out">팔로우하고 소식 받기</div>
+            </div>
+            <div class="farmc">
+              <div class="top"><span class="av" style="background-image:url(../assets/greenhouse-aisle.jpg)"></span><span class="who"><b>효돈 하우스농원</b><span>상품 1개 판매 완료 · 팬 41명</span></span></div>
+            </div>
+            <span class="callout" style="left:8px;top:22px;width:374px;height:330px"></span>
+            <span class="pin" style="left:150px;top:10px">새 칸</span>
+          </div>
+        </div>
+        <div class="tabs"><span class="on">발견</span><span>내 주문</span><span>채팅</span><span>내 정보</span></div>
+      </div>
+      <p class="note"><b>팬 되기가 가장 직접적이에요.</b> 하지만 바로 위 ‘농가 둘러보기’와 같은 일(농가 고르기)을 두 번 하고, 과일 사진이 56으로 작아져 ‘과일을 보고 들어온다’는 입구가 약해요. 팔로우 버튼이 카드마다 붙어 홈에 버튼이 늘어요(강조색은 쓰지 않음).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ③ 상세 -->
+<section class="head">
+  <h2><span class="num">3</span>판매 완료 상품을 누르면: 예약하기 자리에 ‘팔로우’</h2>
+  <p class="big">꺼진 ‘예약하기’를 남기는 대신, 이 상품에서 할 수 있는 다음 일(팬 되기)을 주요 버튼으로 둬요. 가격은 보이지 않아요.</p>
+  <div class="frames">
+    <div class="col">
+      <span class="tag before"><i></i>지금 (ENDED 상품 상세, 코드 기준으로 그림)</span>
+      <div class="phone">
+        <div class="hero" style="background-image:url(../assets/basket.jpg)"><span class="bk" style="left:12px">‹</span><span class="bk" style="right:12px">↗</span></div>
+        <div class="dbody">
+          <div class="seller"><span class="av" style="background-image:url(../assets/farmer.jpg)"></span><span><b>강씨네 귤밭 ›</b><span>제주 서귀포 · 팬 128명</span></span></div>
+          <div class="dname">하우스 감귤 5kg / 10kg</div>
+          <div class="dorigin">원산지 제주 서귀포</div>
+          <div class="fold">11월 10일~20일 도착 예정 ⌄<span>무료배송</span></div>
+          <div class="shead">예약 종료</div>
+          <div class="ssub" style="margin-top:-12px">지금은 새 예약을 받지 않아요.</div>
+        </div>
+        <div class="dbar"><div class="btns"><div class="btn out">채팅</div><div class="btn off">예약하기</div></div></div>
+      </div>
+      <p class="note">‘예약 종료’ 제목과 한 문장(<code>ProductPage.tsx</code>), 가격·계단 없음, 예약하기 꺼짐. 끝난 날짜도, 다음에 할 일도 없어요.</p>
+    </div>
+    <div class="col">
+      <span class="tag after"><i></i>제안 · 팔로우 전</span>
+      <div class="phone">
+        <div class="hero" style="background-image:url(../assets/basket.jpg)"><span class="bk" style="left:12px">‹</span><span class="bk" style="right:12px">↗</span></div>
+        <div class="dbody">
+          <div class="seller"><span class="av" style="background-image:url(../assets/farmer.jpg)"></span><span><b>강씨네 귤밭 ›</b><span>제주 서귀포 · 팬 128명</span></span></div>
+          <div class="dname">하우스 감귤 5kg / 10kg</div>
+          <div class="dorigin">원산지 제주 서귀포</div>
+          <div style="position:relative">
+            <div class="shead">판매 완료</div>
+            <div class="note" style="color:var(--app-muted);font-size:14px;line-height:20px">11월 9일 예약 마감 · 37명 예약</div>
+            <span class="callout" style="left:-8px;top:-6px;width:374px;height:66px"></span>
+          </div>
+          <div style="position:relative">
+            <div class="shead" style="font-size:16px;line-height:22px;margin:6px 0 8px">강씨네 귤밭의 다른 상품</div>
+            <div class="minirow"><i style="background-image:url(../assets/tangerine-box.jpg)"></i><div><b>레드향 3kg</b>다음 예약 12월 10일부터</div><span style="color:var(--app-muted)">›</span></div>
+          </div>
+        </div>
+        <div class="dbar"><span class="hint">다음 예약 소식은 농가 소식방에 올라와요.</span><div class="btns"><div class="btn out">채팅</div><div class="btn pri">팔로우</div></div></div>
+      </div>
+      <p class="note">상태 제목 ‘판매 완료’ 18 굵게 + 끝난 날·예약 수 14 보조(값이 없으면 그 조각만 뺌, M-24). 같은 농가의 다른 상품 중 예약 가능하거나 다음 예약일이 있는 것만 한 줄씩(최대 2, 없으면 칸째 없음). 농가 조회 <code>GET /api/farms/:id</code>를 이미 부르고 있어 새 API는 없어요. 받는 시기 줄은 지난 일이라 뺐어요. 하단 ‘팔로우’는 화면의 강조색 하나예요.</p>
+    </div>
+    <div class="col">
+      <span class="tag after"><i></i>제안 · 팔로우했고, 같은 농가에 다른 상품 없음</span>
+      <div class="phone">
+        <div class="hero" style="background-image:url(../assets/basket.jpg)"><span class="bk" style="left:12px">‹</span><span class="bk" style="right:12px">↗</span></div>
+        <div class="dbody">
+          <div class="seller"><span class="av" style="background-image:url(../assets/farmer.jpg)"></span><span><b>강씨네 귤밭 ›</b><span>제주 서귀포 · 팬 128명</span></span></div>
+          <div class="dname">하우스 감귤 5kg / 10kg</div>
+          <div class="dorigin">원산지 제주 서귀포</div>
+          <div>
+            <div class="shead">판매 완료</div>
+            <div class="note" style="color:var(--app-muted);font-size:14px;line-height:20px">11월 9일 예약 마감 · 37명 예약</div>
+          </div>
+        </div>
+        <div class="dbar"><span class="hint">팔로우 중이에요. 다음 예약 소식은 소식방에 올라와요.</span><div class="btns"><div class="btn out">채팅</div><div class="btn pri">소식방 보기</div></div></div>
+      </div>
+      <p class="note">팔로우 중이면 주요 버튼이 소식방으로 가요. 지난 가격은 보이지 않아요 — 살 수 없는 상품의 가격은 ‘품절에 가짜 가격 없음’(SCR-04)과 같은 이유로 빼요.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ④ 경계 -->
+<section class="head">
+  <h2><span class="num">4</span>경계: 지난 90일 안에 끝난 것, 최대 6개, 늦게 끝난 것부터</h2>
+  <p class="big">판매 완료는 ‘지금 시즌의 흔적’까지만 남겨요. 오래된 상품이 쌓여 홈이 진열장이 되지 않게 기간과 개수를 함께 둬요.</p>
+  <div class="frames">
+    <div class="col" style="width:700px">
+      <table>
+        <thead><tr><th>항목</th><th>제안(안 A 기준)</th></tr></thead>
+        <tbody>
+          <tr><th>무엇이 ‘판매 완료’</th><td><code>ENDED</code>(마지막 예약 기간이 지남, 상태 <code>PUBLISHED</code>)만. 품절은 지금처럼 ‘품절’로 위 목록에, 판매 일시 중지·예약 시작 전은 판매 완료가 아니에요.</td></tr>
+          <tr><th>기간</th><td>마지막 예약 기간 끝날이 오늘부터 90일 안. 감귤 한 시즌(예약~도착)이 2~3달이라 다음 시즌 예약이 열리기 전에 빠져요. 값은 서버 상수.</td></tr>
+          <tr><th>개수·정렬</th><td>최대 6개(지금 추천 개수와 같음), 늦게 끝난 것이 앞. 같은 농가 상품이 몰리면 농가마다 2개까지.</td></tr>
+          <tr><th>빼는 것</th><td>운영자 숨김(<code>is_hidden</code>), 공개가 아닌 농가(테스트 농가·승인 취소, AC-06-10), 초안·승인 대기·반려, <code>CLOSED</code>. 지금 목록 조회(<code>published_cards</code>)가 이미 거르는 것과 같아요.</td></tr>
+          <tr><th>판매 완료만 있는 홈</th><td>‘제철 상품’에 ‘현재 예약 가능한 상품이 없어요’(AC-06-5 그대로) → 바로 아래 ‘판매 완료’ 칸. 개념 상자는 지금처럼 숨김.</td></tr>
+          <tr><th>홈 첫 칸(히어로)</th><td>지금처럼 예약 가능 상품만.</td></tr>
+          <tr><th>농가 목록·검색</th><td>바꾸지 않아요. 농가 대표 상품은 지금처럼 예약 가능·품절만.</td></tr>
+          <tr><th>농가가 내리고 싶을 때</th><td>지금은 농가가 끝난 상품을 공개 화면에서 내릴 방법이 없어요(숨김은 운영자만). 1차는 90일 기간으로 대신하고, 필요하면 후속.</td></tr>
+          <tr><th>문구</th><td>새 문구는 ‘판매 완료’(칸 제목·가격 자리·상세 제목), ‘○월 ○일 예약 마감’, ‘농가를 팔로우하면 다음 예약 소식을 소식방에서 볼 수 있어요.’, ‘다음 예약 소식은 농가 소식방에 올라와요.’, ‘○○의 다른 상품’, 버튼 ‘소식방 보기’.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="col">
+      <span class="tag after"><i></i>판매 완료만 있는 홈 (안 A)</span>
+      <div class="phone">
+        <div class="scroll">
+          <div class="bar"><span class="logo"><b>FARM</b> <span>CLUB</span></span><span class="r">로그인 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span></div>
+          <div class="sec">
+            <div class="sh"><h4>농가 둘러보기</h4><a>전체</a></div>
+            <div class="row">
+              <div class="dot"><div class="ph" style="background-image:url(../assets/farmer.jpg)"></div><span class="n">강씨네 귤밭</span><span class="f">팬 128명</span></div>
+              <div class="dot"><div class="ph" style="background-image:url(../assets/greenhouse-aisle.jpg)"></div><span class="n">효돈 하우스농원</span><span class="f">팬 41명</span></div>
+              <div class="dot"><div class="ph" style="background-image:url(../assets/harvest-hand.jpg)"></div><span class="n">한라네 과수원</span><span class="f">팬 86명</span></div>
+              <div class="dot"><div class="ph">서</div><span class="n">서울증류소</span></div>
+            </div>
+          </div>
+          <div class="sec" style="padding-top:28px">
+            <div class="sh"><h4>제철 상품</h4></div>
+            <p class="empty">현재 예약 가능한 상품이 없어요</p>
+          </div>
+          <div class="sec" style="padding-top:28px">
+            <div class="sh"><h4>판매 완료</h4><span class="cnt">3개</span></div>
+            <p class="subl">농가를 팔로우하면 다음 예약 소식을 소식방에서 볼 수 있어요.</p>
+            <div class="row">
+              <div class="hc"><div class="ph" style="background-image:url(../assets/basket.jpg)"></div><span class="nm">하우스 감귤 5kg / 10kg</span><span class="st">판매 완료</span><span class="mt">강씨네 귤밭 · 37명 예약</span></div>
+              <div class="hc"><div class="ph" style="background-image:url(../assets/greenhouse-aisle.jpg)"></div><span class="nm">하우스 감귤 3kg</span><span class="st">판매 완료</span><span class="mt">효돈 하우스농원</span></div>
+              <div class="hc"><div class="ph" style="background-image:url(../assets/orchard-crate.jpg)"></div><span class="nm">조생 감귤 5kg</span><span class="st">판매 완료</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="tabs"><span class="on">발견</span><span>내 주문</span><span>채팅</span><span>내 정보</span></div>
+      </div>
+      <p class="note">서울증류소 고구마가 아직 <b>예약 시작 전</b>이면 지금 규칙으로는 홈 어디에도 안 보여요(아래 정할 것 ④).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ⑤ 결정 -->
+<section class="head">
+  <h2><span class="num">5</span>설계 결정과 대표가 정할 것</h2>
+  <p class="big">추천은 안 A: ‘제철 상품’은 지금처럼 살 수 있는 것만, 그 아래 ‘판매 완료’ 칸을 따로 둬요. 상세는 예약하기 대신 팔로우.</p>
+  <div class="dec">
+    <div class="card"><b class="k">1. 판매 완료 = 예약 기간이 끝난 상품(<code>ENDED</code>)</b><p>품절(수량 소진)은 이미 홈에 ‘품절’로 남아 있어요(DEV-327). 남은 빈자리는 기간이 끝난 상품이라, 대표의 말은 이쪽으로 읽었어요(추측). 판매 일시 중지·예약 시작 전은 넣지 않아요.</p></div>
+    <div class="card"><b class="k">2. 사진은 가리지 않고 글자로</b><p>가격 자리에 ‘판매 완료’, 그 아래 끝난 날·예약 수. 흰 막·흑백은 쓰지 않아요. 품절의 흰 막은 지금 규칙이라 그대로 둬요.</p></div>
+    <div class="card"><b class="k">3. 따로 한 칸, 판매 중 6개와 따로 세기</b><p>살 수 있는 상품이 늘어도 판매 완료가 그 자리를 뺏지 않고, 판매 완료가 많아도 위 목록이 밀리지 않아요. 카드는 기존 농가 정보 가로 카드.</p></div>
+    <div class="card"><b class="k">4. 상세의 주요 버튼은 ‘팔로우’</b><p>꺼진 예약하기 대신 팬 되기. 팔로우 중이면 ‘소식방 보기’. 같은 농가의 다른 상품(예약 가능·다음 예약일 있음) 한 줄. 가격·지난 가격은 보이지 않아요.</p></div>
+    <div class="card"><b class="k">5. 90일·6개·늦게 끝난 순</b><p>시즌이 지나면 저절로 빠져요. 농가가 직접 내리는 기능은 1차에 없어요.</p></div>
+    <div class="card"><b class="k">6. 알림을 약속하지 않기</b><p>소비자 알림이 없어서 문구는 ‘소식방에 올라와요’까지만. ‘다시 열면 알려 드려요’는 쓰지 않아요(DEV-215 Q2와 같은 이유).</p></div>
+  </div>
+  <div class="dec" style="margin-top:12px">
+    <div class="card ask"><b class="k">정할 것 ① 이름: ‘판매 완료’로 갈까요?</b><p>ia.md는 같은 상태를 ‘예약 종료’로 부르고(상세·소식방), 농가 정보는 ‘판매 종료’로 불러요. ‘판매 완료’는 다 팔렸다(완판)로도 읽혀서 조금만 팔린 상품에도 붙으면 오해할 수 있어요. 제안: 이름은 ‘판매 완료’로 하되 늘 ‘○월 ○일 예약 마감’을 함께 보이고, 세 화면(상세·소식방·농가 정보)을 같은 이름으로 맞춰요.</p></div>
+    <div class="card ask"><b class="k">정할 것 ② 안 A / B / C</b><p>추천 A. B는 홈이 가장 꽉 차 보이지만 살 수 없는 카드가 ‘제철 상품’에 섞이고 새 표시가 생겨요. C는 팬 되기가 직접적이지만 ‘농가 둘러보기’와 겹쳐요.</p></div>
+    <div class="card ask"><b class="k">정할 것 ③ 기간 90일과 개수 6개</b><p>더 짧게(30일) 또는 ‘다음 같은 상품이 열릴 때까지’로 할 수도 있어요. 후자는 ‘같은 상품’을 판단할 값이 없어 범위가 커져요.</p></div>
+    <div class="card ask"><b class="k">정할 것 ④ 예약 시작 전 상품도 홈에?</b><p>서울증류소 고구마를 내년 기간으로 올리면 지금은 홈에 안 보여요. 카카오 채널 심사의 ‘판매 상품이 보여야’에는 판매 완료보다 이쪽이 직접 닿아요. 같은 이슈에서 ‘예약 시작 전 · ○월 ○일부터’로 위 목록에 넣을지 정해 주세요(별도 이슈 권장).</p></div>
+    <div class="card ask"><b class="k">정할 것 ⑤ 품절 흰 막은 그대로?</b><p>사진을 덮는 방식은 이번 안과 결이 달라요. 지금은 승인된 규칙(DEV-327, PM 11/15)이라 손대지 않는 안이에요. 맞추려면 별도 이슈예요.</p></div>
+  </div>
+</section>
+
+<section class="head">
+  <h2>승인되면 고칠 곳 (어림)</h2>
+  <ul>
+    <li>서버: <code>server/app/farms/service.py</code> <code>home()</code>에 판매 완료 목록, <code>farms/schemas.py</code> <code>Home</code>에 필드 하나, <code>catalog/schemas.py</code>·<code>catalog/service.py</code> <code>card()</code>에 마지막 예약 끝날. 모델·마이그레이션 없음. 기간 값은 서버 상수로 두면 고위험 경로(<code>core/config.py</code>)에 닿지 않아요.</li>
+    <li>Mock: <code>packages/api/src/mock/derive.ts</code>·<code>farms.ts</code>, 타입.</li>
+    <li>앱: 홈 <code>apps/consumer/src/app/(tabs)/index.tsx</code>(칸 하나, 기존 가로 카드 재사용), 상세 <code>packages/ui/src/ProductPage.tsx</code> 상태 블록·<code>products/[productId].tsx</code> 하단 바, 이름을 맞추면 <code>format.ts</code> <code>AVAILABILITY_LABEL.ENDED</code>·<code>FarmProfileProducts.tsx</code>.</li>
+    <li>테스트: pytest(홈 판매 완료 포함·90일·숨김 제외), <code>scripts/test-storefront.mjs</code> 계열 Mock, <code>scripts/e2e/discovery-and-gates.spec.ts</code>.</li>
+    <li>문서: FEAT-06 정상 흐름·E3·AC-06-5, FEAT-07 AC-07-3, rules.md R-27, ia.md 4장 이름 표·5장, screens.md SCR-01·SCR-04, wiki 영문 요약, Figma v6.</li>
+  </ul>
+</section>
+
+</div>
+</body>
+</html>

@@ -88,21 +88,24 @@ export async function newPage(context: BrowserContext) {
 }
 
 /**
- * DEV-452 (PM 11/26): '새 상품' opens the combined setup page. The one-screen composer is still the
- * editor of an existing draft; tests of it open a fresh draft directly. Returns the batch id.
+ * DEV-543: every product opens in the combined editor. Product fields and the sale-terms button live in the
+ * '✎ 정보 고치기' sheet, not on the page.
  */
-export async function openFreshComposer(page: Page) {
-  await page.goto(`${producerUrl}/products`);
-  await page.getByRole("button", { name: "새 상품", exact: true }).click();
-  await expect(page).toHaveURL(/product-setup\?id=/);
-  const token = await apiLogin(page.request, "u-kang", "producer");
-  const opened = await page.request.post(`${apiUrl}/api/source-analysis/product-workspaces`, {
-    headers: { Authorization: `Bearer ${token}`, "Idempotency-Key": crypto.randomUUID() },
-    data: {},
-  });
-  expect(opened.ok(), await opened.text()).toBeTruthy();
-  const { batchId } = await opened.json();
-  await page.goto(`${producerUrl}/products/source-analysis?batchId=${batchId}&composer=1`);
-  return batchId as string;
+export async function openInfo(page: Page) {
+  // '✎ 정보 보기' on a closed product (read-only sheet)
+  await page.getByRole("button", { name: /^✎ 정보 (고치기|보기)$/ }).click();
+  const facts = page.getByTestId("combined-facts");
+  await expect(facts).toBeVisible();
+  return facts;
 }
-
+/** Close the info sheet without saving (its edits stay in the editor, like the old inline fields). */
+export async function closeInfo(page: Page) {
+  await page.getByRole("button", { name: "닫기", exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByTestId("combined-facts")).toHaveCount(0);
+}
+/** The sale-terms sheet opens from the info sheet's sales block (which closes the info sheet). */
+export async function openTermsSheet(page: Page) {
+  await openInfo(page);
+  await page.getByRole("button", { name: "판매 조건 고치기", exact: true }).click();
+  await expect(page.getByTestId("sales-terms-editor")).toBeVisible();
+}

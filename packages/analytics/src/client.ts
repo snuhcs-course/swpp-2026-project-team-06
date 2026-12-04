@@ -24,6 +24,7 @@ import {
   isAllowedHost,
   maskText,
   parseHosts,
+  personProps,
   scrubException,
   scrubUrls,
   type AppEventName,
@@ -112,6 +113,8 @@ type AnalyticsUser = {
   userId: string;
   role: string;
   isTestAccount: boolean;
+  /** 관리자 「테스트로 표시」(DEV-504). 없으면 false */
+  opsTester?: boolean;
 } | null;
 
 /**
@@ -133,15 +136,16 @@ export function useAnalytics(
   const userId = user?.userId ?? null;
   const role = user?.role;
   const isTestAccount = user?.isTestAccount;
+  const opsTester = user?.opsTester;
   useEffect(() => {
     if (!ready || !start(app)) return;
     const identified = posthog.get_property("$user_state") === "identified";
     if (userId) {
       // 다른 계정으로 바뀌었으면 이전 사람과 섞이지 않게 먼저 끊는다
       if (identified && posthog.get_distinct_id() !== userId) restart(app);
-      posthog.identify(userId, { app, role, isTestAccount });
+      posthog.identify(userId, personProps(app, { role, isTestAccount, opsTester }));
     } else if (identified) {
       restart(app);
     }
-  }, [app, ready, userId, role, isTestAccount]);
+  }, [app, ready, userId, role, isTestAccount, opsTester]);
 }

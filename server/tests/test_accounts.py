@@ -33,6 +33,7 @@ def test_AC_01_1_login_returns_token_and_user(client):
         "name": "김민지",
         "role": "CONSUMER",
         "isTestAccount": True,
+        "opsTester": False,
         "farmId": None,
         "farmStatus": "NONE",
         "suspendReason": None,

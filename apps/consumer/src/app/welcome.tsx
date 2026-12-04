@@ -26,9 +26,9 @@ const PHOTOS = [
   require("../../assets/welcome/orchard-crate.webp"),
 ];
 const CARDS = [
-  { icon: require("../../assets/welcome/farm.webp"), label: "농부님의\n팬이 되고" },
-  { icon: require("../../assets/welcome/updates.webp"), label: "수확 소식을\n함께 기다리고" },
-  { icon: require("../../assets/welcome/packing.webp"), label: "제철 귤을\n미리 예약해요" },
+  { icon: require("../../assets/welcome/farm.webp"), label: "좋아하는 농가의\n팬 되기" },
+  { icon: require("../../assets/welcome/updates.webp"), label: "수확까지\n소식 받아보기" },
+  { icon: require("../../assets/welcome/packing.webp"), label: "수확 전에\n먼저 예약" },
 ];
 
 export default function Welcome() {
@@ -160,7 +160,7 @@ export default function Welcome() {
           </Rise>
           <Rise delay={280} reduce={reduce}>
             <T variant="body" color={WHITE_SOFT}>
-              {"좋아하는 농부의 팬이 되어,\n수확 전에 미리 예약하고 제철에 받아요"}
+              {"농가의 팬이 되어 크는 과정을 지켜보고,\n제철에 받아요"}
             </T>
           </Rise>
         </View>
@@ -250,7 +250,7 @@ export default function Welcome() {
               </T>
             </Pressable>
             <T variant="caption" color={WHITE_SOFT}>
-              {" · 약관 동의는 처음 가입할 때 한 번만 받아요"}
+              {" · 가입할 때 약관 동의를 한 번만 받아요"}
             </T>
           </View>
         </Rise>

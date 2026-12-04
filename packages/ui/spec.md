@@ -208,8 +208,9 @@ DEV-289 최종 사용자 지시: 헤더 AI 아이콘+하단 AI 답변 ON/OFF, �
 - 앱 코드가 `require`하는 장식·로고 PNG는 원본 대신 옆의 `<원본 이름>.display.webp`를 쓴다. 크기 = 코드에서 가장 크게 그리는 크기 × 3(소제목 아이콘 8종은 36px 표시라 ×4인 144px로 둔다), 원본보다 크면 원본 크기. `cwebp -q 82 -alpha_q 90 -m 6`(알파 유지). 원본 PNG는 출처 보존으로 그대로 둔다(로고 원본은 위 DEV-85 절대로 자르거나 변형하지 않고 사본만 더한다).
 - 새 장식·로고를 더하거나 표시 크기를 키우면 사본도 다시 만든다. 크기 표와 명령은 `assets/source/README.md`·`assets/brand/README.md`.
 
-## 품절 덮개 (DEV-327, 2026-11-15)
-- `SoldOutOverlay`(`SoldOutOverlay.tsx`)는 `Photo`를 감싸는 View다. `show`면 같은 모서리 반경의 흰색 62% 막과 가운데 굵은 ‘품절’(`rgba(74,74,74,0.85)`, 글자 `soldOutFontSize(height)` = clamp(20, round(height × 0.16), 28))을 얹는다. `testID="sold-out-overlay"`, `pointerEvents="none"`, 바깥 여백은 감싼 View의 `style`로. `Photo`는 바꾸지 않는다.
+## 사진 위 상태 표시 (DEV-327, 2026-11-15 → DEV-541, 2026-12-02)
+- `SoldOutOverlay`(`SoldOutOverlay.tsx`)는 `Photo`를 감싸는 View다. `status`(`photoStatus(availability, soldOut)`로 고름)가 `soldOut`·`ended`면 같은 모서리 반경의 `#111111` 60% 막과 가운데 흰 굵은 ‘품절’·‘판매 완료’(글자 `soldOutFontSize(height)` = clamp(16, round(height × 0.116), 20), 줄 높이 ×1.3)를 얹는다. 60%는 보드 (가)의 55%를 올린 값이다: 흰 글자와 막 아래가 순백일 때 대비 4.94:1(55%는 4.17:1). `notOpen`이면 막 없이 왼쪽 위 8에 흰 92% 알약 ‘예약 시작 전’(#111 13/18 굵게)이다. `testID`는 `sold-out-overlay`·`ended-overlay`·`not-open-badge`, `pointerEvents="none"`, 바깥 여백은 감싼 View의 `style`로. `Photo`는 바꾸지 않는다.
+- 판매 완료(`availability === "ENDED"`) 상세(`SaleRows`)는 받는 시기 `Fold`, `TrustRows`의 입금·최종 출하일 줄, 취소 규정 한 줄을 그리지 않는다. `TrustRows`는 줄이 없으면 `null`이라 부모 간격이 비지 않는다(FEAT-07 AC-07-3, DEV-541 12/03). 예약 시작 전은 그대로.
 - 쓰는 곳은 소비자 홈 ‘제철 상품’ 카드와 농가 목록 줄뿐이다(AC-07-3, PM 11/15). 상품 상세·판매 품목·소식 선반에는 넣지 않는다.
 
 ## DEV-378 아이디 로그인 접기
@@ -250,5 +251,8 @@ Local recovery editor uses the actual private workspace endpoints and inline edi
 ## DEV-518 이름표·아이콘 (2026-12-02)
 - `ConversationHeader` `badge`: 이름 옆 칩(testID `header-badge`, 높이 20, surface 바탕·테두리, 접근성 이름에 붙임). 소비자 AI 1:1 방의 ‘24시간 상담’.
 - `composer.tsx` `AudienceLine`·`AUDIENCE_FARM`(‘농가 운영자만 봐요’, 자물쇠 14 + 굵은 caption, testID `composer-audience`): 소비자 소식방 입력칸 위에만. 1:1·운영팀 방은 두지 않는다.
-- `NewsRoom` 소비자 반응은 `ReactionIcon`(48 터치, 아이콘 24, 빈/찬 하트·말풍선). 생산자 반응 줄은 그대로. `RoomShelf` `accent`(DEV-523): accentSoft 바탕 + accentPressed 굵은 머리.
+- `NewsRoom` 소비자 반응은 `ReactionIcon`(48 터치, 아이콘 24, 빈/찬 하트·말풍선). 생산자 반응 줄은 그대로. `RoomShelf` `accent`(DEV-523): accentSoft 바탕 + accentPressed 굵은 머리. `accent`이고 상품이 있으면 화살표 대신 글자 알약 ‘상품 보기’/‘접기’(DEV-519, PM 승인 12/03). 판매 중 0개·품목만 있을 때도 같은 알약, 상품 0개·생산자 줄은 화살표. 접근성 이름 ‘판매 품목’ + `aria-expanded`는 그대로.
 - `ChatNotice`: 정보 아이콘 16 + 보조색 caption(DEV-523). `Icon`: `info`, `chatPlus`.
+
+## DEV-565 하단 고지의 한글 서비스명 (2026-12-03)
+- 사이트 하단·정적 HTML의 통신판매중개자 고지 `BROKER_NOTICE`는 ‘팜클럽(farmclub)은 …’으로 쓴다(카카오 채널명 확인). 이용약관 머리글의 같은 고지는 약관 본문이라 `TERMS_BROKER_INTRO`로 떼어 두고, 바꿀 때는 약관 제4조 고지·부칙 절차를 따른다.

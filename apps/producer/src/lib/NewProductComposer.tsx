@@ -680,7 +680,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   const router = useRouter(),
     navigation = useNavigation(),
     { batchId, notice: openNotice, terms: termsParam, from, view: viewParam } = useLocalSearchParams<{ batchId?: string; notice?: string; terms?: string; from?: string; view?: string }>();
-  const combinedSetup = from === "setup";
+  // DEV-543 (PM 12/2): every batch composer is the combined editor, with or without setup answers
+  // (hand-typed and older products too). Only the product-only composer (mock, source analysis off) is not.
+  const combinedSetup = !fixedProductId;
   // DEV-452 (PM 11/27 redesign): the generated page is shown as buyers see it; fixing happens in sheets.
   const [nameNoticeOff, setNameNoticeOff] = useState("");
   const [sizeCardOff, setSizeCardOff] = useState(false);
@@ -800,8 +802,10 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   useEffect(() => {
     if (!batch || !product || !form || openedUpload.current === batch.id) return;
     openedUpload.current = batch.id;
+    // DEV-543: the combined editor never pops the older AI sheet; materials are added on the setup screen
+    if (combinedSetup) return;
     if (batch.sourceCopyEnabled && ["DRAFT", "REJECTED"].includes(product.status) && !runs.length && !batch.sources.length) setSheetOpen(true);
-  }, [batch, product, form, runs.length]);
+  }, [batch, product, form, runs.length, combinedSetup]);
 
 
   // DEV-361: 구매자에게 보이는 상품의 판매 조건(화면 안 초안)과 서버 상품 초안
@@ -1773,6 +1777,13 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
     }
     await saveAll();
     if (combinedSetup) {
+      // DEV-543: older products may miss required product info; say where to fill it instead of the server's field list.
+      // 품종 lives on the batch target in a batch composer (same read as the ordinary composer above).
+      if (form) {
+        const variety = batch && target ? ((await api.get(batch.id)).targets.find((t) => t.id === target.id)?.basicInfo?.variety ?? "") : form.variety;
+        const missing = DEFAULT_NAMES.includes(form.name.trim()) ? "상품명이" : !form.origin.trim() ? "원산지가" : !variety.trim() ? "품종명이" : !form.storage.trim() ? "보관 방법이" : null;
+        if (missing) throw new Error(`${missing} 없어요. 위 ‘✎ 정보 고치기’에서 채워 주세요.`);
+      }
       if (!terms) throw new Error("자료·판매 설정을 먼저 확인해 주세요.");
       const problem = checkTerms(terms);
       if (problem) throw new Error(`${problem.message} 위 ‘자료·판매 설정 고치기’에서 채워 주세요.`);
@@ -1827,6 +1838,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   };
   const openTerms = () => {
     if (!terms) return;
+    // DEV-543: in the combined editor this button sits in the '상품 정보' sheet; close it first or the terms sheet opens behind it
+    setReviewSheet(null);
     setTermsEdit(terms);
     setTermsInvalid({});
     setTermsToast(null);
@@ -2024,6 +2037,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
     await load();
     setCopyTick((t) => t + 1);
   };
+  /** DEV-543: closing a sheet only refreshes; if that read fails the page stays as it is (the next save or reload reads again). */
+  const refreshAfterClose = () => { afterCheck().catch(() => undefined); };
   /** ② 가격·구성: put the material's wording into the page, or take it out again (the sale settings stay as entered). */
   const toggleDocPassages = (list: SourceCopyPassage[], on: boolean, notes: [string, string]) => mutate(async () => {
     if (!batch || !target || !copyPlan || !list.length) return;
@@ -2078,7 +2093,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
       <Scroll bottom={batch && !readOnly ? footerHeight + 24 : 140} onScroll={top.onScroll} scrollRef={scrollRef}>
         {/* 미리보기와 같은 구매자 화면(ProductPageBody)에서 빈 칸만 점선으로, 누르면 그 자리에서 고친다(DEV-184). */}
         {hasTop ? <CollapsingSpacer height={top.height} /> : null}
-        {soldOutAfter !== null && live && !pagePreview ? (
+        {/* DEV-543: the combined editor is pagePreview too; only the buyer preview hides this */}
+        {soldOutAfter !== null && live && !buyerPreview ? (
           <View style={{ paddingHorizontal: tokens.space.gutter, paddingVertical: 12 }}>
             <Notice
               title="상품에 반영했어요."
@@ -2113,12 +2129,16 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
         ) : null}
         {reviewChrome ? (
           <View testID="check-bar" style={{ padding: 16, gap: 10 }}>
-            <View style={{ padding: 14, borderRadius: 14, backgroundColor: toCheck ? "#FFF7EB" : "#EDF4E8" }}>
+            {/* DEV-543: a closed product has nothing to check or apply; its notice above says so */}
+            {readOnly ? null : <View style={{ padding: 14, borderRadius: 14, backgroundColor: toCheck ? "#FFF7EB" : "#EDF4E8" }}>
               <T variant="sub" weight={toCheck ? "semibold" : undefined}>{toCheck
                 ? `섹션마다 ‘확인·고치기’를 눌러 확인해 주세요 · 남은 확인 ${toCheck}개`
-                : "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 판매 시작을 요청해 주세요."}</T>
-            </View>
-            {photoChecks ? (
+                : preSale
+                  ? "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 판매 시작을 요청해 주세요."
+                  // DEV-543: a product buyers already see is applied, not requested for sale
+                  : "확인할 것을 모두 마쳤어요. 페이지를 훑어보고 고친 내용을 상품에 반영해 주세요."}</T>
+            </View>}
+            {photoChecks && !readOnly ? (
               // DEV-452 (round 3): photos are not a section, so say where their checks are.
               <View testID="photo-check" style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#E9B980", gap: 8 }}>
                 <T variant="sub">{`자료에서 가져온 사진 ${photoChecks}장을 확인해야 해요. 쓸 사진은 ‘확인’, 아니면 ‘빼기’를 눌러 주세요.`}</T>
@@ -2256,7 +2276,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
               };
               const coverEditable = !readOnly && !busy && !activeRun;
               // DEV-452 ② 기본 정보: the producer's input is used; a different document value is shown under it.
-              const factRows = (): FactRow[] => {
+              // A closed product is read-only here too: no field edits and no '자료 문구 쓰기' shortcuts (DEV-543)
+              const factRows = (): FactRow[] => (readOnly ? allFactRows().map((r) => ({ ...r, onUseDoc: undefined, onAddDoc: undefined })) : allFactRows());
+              const allFactRows = (): FactRow[] => {
                 if (!target) return [];
                 const doc = (key: string) => docValue(review, target.id, key);
                 const useBasic = (key: BasicInfoKey, value: string) => () => basic.change(target.id, key, value);
@@ -2269,9 +2291,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                   return { key, label, input, doc: differs(value, d) ? d : null, onUseDoc: differs(value, d) && onUse && d.trim().length <= max ? () => onUse(d.trim()) : undefined };
                 };
                 return [
-                  row("name", "상품명", <FillInput label="상품명" value={form.name} placeholder="예: 서귀포 천혜향" maxLength={60} editable={!fieldsLocked} changed={changed("name")} onChange={(v) => setField("name", v)} />, form.name, (v) => setField("name", v), 60),
+                  row("name", "상품명", <FillInput label="상품명" value={form.name} placeholder="예: 서귀포 천혜향" maxLength={60} editable={!fieldsLocked && !readOnly} changed={changed("name")} onChange={(v) => setField("name", v)} />, form.name, (v) => setField("name", v), 60),
                   row("variety", "품종", basicField("variety", "품종명", "예: 천혜향", 100), variety, (v) => useBasic("variety", v)(), 100),
-                  row("origin", "원산지", <FillInput label="원산지" value={form.origin} placeholder="예: 제주 서귀포" maxLength={30} editable={!fieldsLocked} changed={changed("origin")} onChange={(v) => setField("origin", v)} />, form.origin, (v) => setField("origin", v)),
+                  row("origin", "원산지", <View style={{ gap: 6 }}><FillInput label="원산지" value={form.origin} placeholder="예: 제주 서귀포" maxLength={30} editable={!fieldsLocked && !readOnly} changed={changed("origin")} onChange={(v) => setField("origin", v)} />{/* DEV-543: the labelling hint and notice link of the older editor (DEV-121) */}<OriginFieldHint onOpen={() => setReviewSheet(null)} /></View>, form.origin, (v) => setField("origin", v)),
                   {
                     key: "composition",
                     label: "구성 (판매 설정)",
@@ -2281,7 +2303,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                     onAddDoc: docWeights.length && copyPlan ? () => void toggleDocPassages(docWeights, !weightsOn, [WEIGHT_KEEP_NOTE, WEIGHT_TRANSFER_NOTE]) : undefined,
                   },
                   row("size", "크기", basicField("size", "사이즈", "예: 중과, 지름 6~7cm", 200), size, (v) => useBasic("size", v)(), 200),
-                  row("storage", "보관", <FillInput label="보관" value={form.storage} placeholder="예: 서늘한 곳" maxLength={30} editable={!fieldsLocked} changed={changed("storage")} onChange={(v) => setField("storage", v)} />, form.storage, (v) => setField("storage", v)),
+                  row("storage", "보관", <FillInput label="보관" value={form.storage} placeholder="예: 서늘한 곳" maxLength={30} editable={!fieldsLocked && !readOnly} changed={changed("storage")} onChange={(v) => setField("storage", v)} />, form.storage, (v) => setField("storage", v)),
                   {
                     key: "price",
                     label: "가격 (판매 설정)",
@@ -2322,10 +2344,11 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                           {shownCover
                             ? <Photo uri={shownCover} resizeMode="contain" width="100%" height={244} alt="대표사진" />
                             : <View style={{ height: 160, alignItems: "center", justifyContent: "center", backgroundColor: "#F5F1E8" }}><T muted>상품 사진이 없어요</T></View>}
-                          <View style={{ position: "absolute", right: 12, bottom: 12 }}>
+                          {/* DEV-543: a closed product is read-only (C-11): no photo edits */}
+                          {readOnly ? null : <View style={{ position: "absolute", right: 12, bottom: 12 }}>
                             <Button compact variant="secondary" label={shownCover ? (photoChecks ? `사진 확인 ${photoChecks} · 고치기` : `사진 고치기 · ${productPhotos(batch, target.id).length}장`) : "사진 추가"}
                               onPress={() => (shownCover ? setReviewSheet("photos") : void pickPhoto(false))} />
-                          </View>
+                          </View>}
                         </View>
                       ) : combinedSetup && pagePreview && !shownCover ? <View/> : (
                         <FieldFeedback field="representativePhoto">
@@ -2434,14 +2457,14 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                         <View style={{ gap: 8 }}>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                           <T variant="heading" style={{ flex: 1 }}>{form.name}</T>
-                          <Button compact variant="text" label="✎ 정보 고치기" onPress={() => setReviewSheet("info")} />
+                          <Button compact variant="text" label={readOnly ? "✎ 정보 보기" : "✎ 정보 고치기"} onPress={() => setReviewSheet("info")} />
                         </View>
                           {reviewSheet === "info" ? (
                             <Sheet visible onClose={() => { if (!busy) setReviewSheet(null); }} title="상품 정보">
                               <View style={{ gap: 12 }}>
                                 <BasicFacts busy={busy || working} rows={factRows()} />
                                 {salesBlock(shown)}
-                                <Button label="저장하고 닫기" loading={busy} disabled={busy} onPress={() => void mutate(async () => { await saveAll(); setReviewSheet(null); })} />
+                                {readOnly ? null : <Button label="저장하고 닫기" loading={busy} disabled={busy} onPress={() => void mutate(async () => { await saveAll(); setReviewSheet(null); })} />}
                               </View>
                             </Sheet>
                           ) : null}
@@ -2557,9 +2580,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                                 emptyHint
                                 preview={pagePreview || readOnly}
                                 combined={combinedSetup}
-                                sectionAccessory={reviewChrome ? sectionAccessory : undefined}
+                                sectionAccessory={reviewChrome && !readOnly ? sectionAccessory : undefined}
                                 editSection={reviewChrome ? editSection : null}
-                                onCloseSection={() => { setEditSection(null); void afterCheck(); }}
+                                onCloseSection={() => { setEditSection(null); refreshAfterClose(); }}
                                 onEnabledChange={setPageSections}
                                 sizeSuggestion={reviewChrome}
                                 sizeOff={sizeCardOff}
@@ -2588,8 +2611,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                                   await load();
                                 }}
                               />
-                              {reviewChrome && target ? (
-                                // Unfolded like the product editor's 내용 추가 (user review 11/28).
+                              {reviewChrome && target && !readOnly ? (
+                                // Unfolded like the product editor's 내용 추가 (user review 11/28). Not on a closed product (DEV-543, C-11).
                                 <View testID="add-section-row" style={{ marginHorizontal: tokens.space.gutter, marginBottom: 12, gap: 8 }}>
                                   <T variant="caption" muted>내용 추가</T>
                                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -2613,7 +2636,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                                   </View>
                                 </View>
                               ) : null}
-                              {reviewChrome && (leftovers || autoRemoved) ? (
+                              {reviewChrome && !readOnly && (leftovers || autoRemoved) ? (
                                 <Pressable
                                   testID="leftover-row"
                                   accessibilityRole="button"
@@ -2631,7 +2654,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                               testID="detail-placeholder"
                               accessibilityRole="button"
                               accessibilityLabel="사진·자료 넣기"
-                              onPress={() => setSheetOpen(true)}
+                              // DEV-543: in the combined editor materials go in on the setup screen
+                              onPress={() => (combinedSetup && productId ? void openCombinedSetup() : setSheetOpen(true))}
                               style={{
                                 ...panel,
                                 margin: 20,
@@ -2757,6 +2781,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
       </CollapsingFrame>
       {reviewChrome && batch && target && reviewSheet && typeof reviewSheet === "object" ? (
         <CheckSheet
+          live={!preSale}
           batch={batch}
           targetId={target.id}
           photos={reviewSheet.only ? [] : photosInUse(batch, target.id).filter(needsPhotoConfirm)}
@@ -2780,7 +2805,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
         </Sheet>
       ) : null}
       {reviewChrome && batch && target && reviewSheet === "leftover" && review ? (
-        <Sheet visible onClose={() => { if (!busy) { setReviewSheet(null); void afterCheck(); } }} title="자료에서 안 쓴 내용">
+        <Sheet visible onClose={() => { if (!busy) { setReviewSheet(null); refreshAfterClose(); } }} title="자료에서 안 쓴 내용">
           <SourceCopyReview batchId={batch.id} targetId={target.id} section={null}
             enabled={!!review.sourceCopyEnabled} reviewVersion={review.reviewVersion}
             locked={busy}

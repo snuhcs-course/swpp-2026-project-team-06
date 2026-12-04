@@ -22,10 +22,12 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useHideTabBar } from "../../../../lib/session";
-import { useGoBack } from "../../../../lib/nav";
+import { useGoBack, useHardwareBack } from "../../../../lib/nav";
 import { errMsg, LoadError } from "../../../../lib/views";
 export default function InquiryForm() {
   useHideTabBar();
+  // 다시 로그인한 뒤 이 화면으로 돌아오면 스택 바닥이다. Android 뒤로도 헤더처럼 그 주문(DEV-513, AC-10-10)
+  useHardwareBack();
   const { orderId } = useLocalSearchParams<{ orderId: string }>(),
     router = useRouter(),
     back = useGoBack(),
