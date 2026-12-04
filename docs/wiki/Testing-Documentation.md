@@ -4,7 +4,9 @@
 
 ## Overview
 
-The final internal workbook contains **77 cases: 66 PASS, 6 FAIL, 3 BLOCKED, and 2 NOT READY**. Of these, 72 were executed: **93.5% execution** and **91.7% pass among executed cases**. The PM withheld full-scope GO for the planned 20 October user test. I-18 is PASS because the readiness review was completed; it is not a release approval.
+**Iteration 5 (4 December).** The [I5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry) adds UAT cycle 2 (23 November, 29/29 judged steps accepted, both cycle-1 failures accepted on retest), the Alpha test (30 November, four testers, SUS 82.5, 14 findings triaged), a re-run of the frozen chat sets on the I5 build (180/180 and 87/87, no regression) and the Beta telemetry definitions. Beta is still a plan. Unit and integration tests and coverage were re-measured on the I5 build in [Section 3.8](#38-unit-and-integration-results--iteration-5-4-december).
+
+**Iteration 2 internal test (17–19 October).** The final internal workbook contains **77 cases: 66 PASS, 6 FAIL, 3 BLOCKED, and 2 NOT READY**. Of these, 72 were executed: **93.5% execution** and **91.7% pass among executed cases**. The PM withheld full-scope GO for the planned 20 October user test. I-18 is PASS because the readiness review was completed; it is not a release approval.
 
 This report uses `SWPP_Internal_Testing_1_Final.xlsx` as the sole authority for these 77 outcomes. Prepared on 17 October, it records observations through **19 October 2026, 17:28 KST**. Separately verified GitHub logs supply historical automated-run evidence. A supplementary local execution on **22 October 2026**, explicitly requested for coverage measurement, uses product commit `691949e985080f372a45d54fa950191e88adb8ce`. Neither evidence set changes the workbook FAIL/BLOCKED states. Section 3.6 reports the new execution separately.
 
@@ -15,13 +17,12 @@ This report uses `SWPP_Internal_Testing_1_Final.xlsx` as the sole authority for 
 
 The [I4 hardening and UAT record](#iteration-4--hardening-and-user-acceptance-testing) contains the current functional checks, usability follow-up and participant outcomes.
 
-The [I5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry) adds UAT cycle 2 (23 November, 29/29 judged steps accepted, both cycle-1 failures accepted on retest), the Alpha test (30 November, four testers, SUS 82.5, 14 findings triaged), a re-run of the frozen chat sets on the I5 build (180/180 and 87/87, no regression) and the Beta telemetry definitions. Beta is still a plan.
-
 ## Contents
 
 1. [Test Responsibility and Schedule](#1-test-responsibility-and-schedule)
 2. [Unit and Integration Testing — Plan](#2-unit-and-integration-testing--plan)
 3. [Unit and Integration Testing — Results](#3-unit-and-integration-testing--results)
+   - [3.8 Iteration 5 results (4 December)](#38-unit-and-integration-results--iteration-5-4-december)
 4. [AI Module Testing](#4-ai-module-testing-iteration-3)
 5. [Acceptance Testing](#5-acceptance-testing-plan-in-iteration-3-results-in-iteration-4)
 6. [Alpha and Beta Testing](#6-alpha-and-beta-testing-iteration-5)
@@ -367,6 +368,61 @@ npm run coverage:producer-ui   # generates the report once and then clears the c
 
 ![Producer screens/UI coverage HTML report](images/i2-producer-coverage-ui-report.png)
 
+### 3.8 Unit and integration results — Iteration 5 (4 December)
+
+**Source:** product commit `3e4b232d23a9884aa07ead90d1a844f0e178e049` (main on 4 December, the build behind this submission). Same targets (Section 2.2), scope and commands as the 22 October run (Section 2.5), with the output folder changed to `.artifacts/i5-coverage`. Environment: macOS, Python 3.12.13, pytest 9.1.1, pytest-cov 7.1.0, coverage.py 7.18.0, Node 26.0.0, Playwright 1.64.0, c8 12.0.0, PostgreSQL 16.15 (UTC). [Scripts, run record and coverage summaries](https://github.com/snuhcs-course/swpp-2026-project-team-06/tree/main/docs/submission/evidence/iteration-5).
+
+~~~sh
+export DATABASE_URL='postgresql+psycopg://farmclub:farmclub@localhost:5432/farmclub_dev_i5cov'   # disposable; name must start with farmclub_dev
+export FARMCLUB_INTEGRATION_SKIP_DOCKER=1
+bash docs/submission/evidence/iteration-5/collect-coverage.sh
+~~~
+
+| Run / command | Passed | Failed | Skipped | Notes |
+| --- | ---: | ---: | ---: | --- |
+| pytest with coverage (`--cov=app --cov-branch`) | **3,038** | 0 | 1 | 10 min 9 s |
+| Mock contracts (`node scripts/run-mock-tests.mjs`) | 798 | 0 | 0 | |
+| Admin Node suite | 38 | 0 | 0 | |
+| Real API integration scenarios | 7 | 0 | 0 | |
+| Chromium, source analysis on, with coverage | 380 | 2 | 14 | 17.9 min. The 14 are skipped by conditions in the specs, such as opt-in demo recordings and tests that run only with source analysis off |
+| Chromium, the two failures re-run without coverage | 2 | 0 | 0 | `chat-replies` DEV-514 copy and `conversation-ui` AC-13-9 both timed out under coverage collection and pass alone |
+| Chromium, source analysis off (`source-disabled.spec.ts`) | 0 | 1 | 0 | See below |
+| TypeScript checks, Ruff, Alembic check | All pass | 0 | 0 | |
+
+**Server coverage** (statement = covered lines / statements; branch = covered branches / branches):
+
+| Component | Frameworks | Target | Statements (I5) | Branches (I5) | I2 (22 Oct) | Result |
+| --- | --- | --- | ---: | ---: | --- | --- |
+| All application Python | pytest, pytest-cov | ≥85% / ≥75% | **94.41%** (17,592/18,634) | **85.98%** (4,822/5,608) | 90.90% / 75.47% | Met |
+| Accounts | pytest, pytest-cov | ≥90% / ≥80% | 95.13% (1,015/1,067) | 85.93% (232/270) | 92.41% / 77.69% | Met (branch goal missed in I2) |
+| Orders | pytest, pytest-cov | ≥90% / ≥80% | 96.15% (1,323/1,376) | 85.14% (315/370) | 94.55% / 75.73% | Met (branch goal missed in I2) |
+| Messaging | pytest, pytest-cov | ≥90% / ≥80% | 97.25% (1,877/1,930) | 91.77% (446/486) | 95.03% / 81.20% | Met |
+| Source analysis | pytest, pytest-cov | ≥80% / ≥70% | 92.42% (7,154/7,741) | 84.82% (2,475/2,918) | 83.28% / 69.53% | Met (branch goal missed in I2) |
+
+![coverage.py report, 4 December](images/i5-coverage-server.png)
+
+Figure T3. coverage.py 7.18.0 HTML report on 4 December. Its header (92%) combines statements and branches; it is not the 94.41% statement figure above.
+
+**Client, shared and admin coverage** (V8 coverage from the Node and Chromium runs, mapped to original sources by c8; every in-scope file is in the denominator):
+
+| Component | Frameworks | Target (lines) | Lines (I5) | Functions | Branches | I2 lines | Result |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| Consumer | Playwright, node:test, c8 | ≥60% | **87.13%** (11,025/12,653) | 75.27% | 86.12% | 54.34% | Met (missed in I2) |
+| Producer | Playwright, node:test, c8 | ≥60% | **76.42%** (15,823/20,706) | 66.09% | 79.91% | 72.22% | Met |
+| Shared API | node:test, Playwright, c8 | ≥80% | **96.89%** (10,841/11,189) | 77.76% | 84.98% | 86.02% | Met |
+| Shared UI | Playwright, node:test, c8 | ≥60% | **92.48%** (11,697/12,648) | 82.65% | 92.04% | 85.66% | Met |
+| Admin JavaScript | node:test, c8 | ≥80% | **56.97%** (237/416) | 92.31% | 78.76% | 68.15% | **Missed** by 23.03 points |
+| Analytics (no target) | node:test, c8 | — | 71.20% (670/941) | 85.00% | 86.67% | 79.13% | Measured only |
+
+![c8 report, 4 December](images/i5-coverage-client.png)
+
+Figure T4. c8 HTML report on 4 December. All files combined: 85.89% lines (50,293/58,553).
+
+**Where results fall short and what we will do.**
+- **Admin JavaScript (missed).** The admin API handlers are well covered (`api/*.js` and `api/_lib/session.js`, 237 of 247 lines). `assets/admin.js` (the browser script, 129 lines) and `server.mjs` (the local entry, 40 lines) never run in these suites, as in I2. The percentage fell because `admin.js` grew from 49 to 129 lines since October. Next step: a browser test for the admin page. The target stays at 80%.
+- **Source analysis off.** `source-disabled.spec.ts` failed: with source analysis turned off, opening a new product still calls `/api/source-analysis/product-workspaces/page-status` once, and the test expects no source-analysis calls. CI never runs this configuration (it always runs with source analysis on), so the failure was not seen before. Whether the test or the app should change is an open question for the editor owner.
+- **Two timeouts under coverage.** Both pass alone without coverage, so they are recorded as slow under instrumentation, not as product failures.
+
 ## 4. AI Module Testing (Iteration 3)
 
 ### Plan
@@ -411,23 +467,40 @@ Sample sizes, unchanged/changed settings, latency, failure causes and reviewer d
 
 ### Results
 
-To be completed in Iteration 4: pass/fail, date, tester, and deviations per frozen story. Internal PM checks/proposed external UT are not substituted for future results.
+The plan above is retained unchanged. The results are recorded in the iteration records below, with pass/fail, date, tester and deviations per scenario:
+
+- **Cycle 1, 16 November (I4):** two participants, 22 of 24 steps accepted (91.7%), two rejections. See [Classroom UAT and follow-up](#classroom-uat-and-follow-up).
+- **Cycle 2, 23 November (I5):** student tester and TA, 29 of 29 judged steps accepted, and both cycle-1 failures accepted on retest. See [UAT cycle 2](#uat-cycle-2-23-november).
 
 ## 6. Alpha and Beta Testing (Iteration 5)
 
 ### Plan
 
-To be completed in Iteration 5: controlled alpha with people outside the team but within the course, recording participants/count, setting, scenarios, and observations. Fix serious issues before beta with external users on their own devices without the team present. Record release tag/commit/date, distribution, recruitment target/period, feedback, severity triage, and fix verification.
+**Alpha.** In class on 30 November. Four course testers from other teams used their own devices at their own seats, without coaching, and followed the team's Alpha tester guide. They did five consumer tasks in order: follow and react, reserve one test box, inspect the transfer instructions, ask the farm a question, and cancel the unpaid reservation. Two optional farmer tasks were offered. Testers recorded completion and comments in the course Alpha sheet, and PostHog recorded the session. The full setup is in [Alpha test](#alpha-test-30-november) and the [Beta Testing Plan §3](Beta-Testing-Plan#3-alpha-rehearsal-nov-30).
+
+**Beta.** The full plan is the [Beta Testing Plan](Beta-Testing-Plan), submitted on 29 November:
+- **Release:** the OneStore apps farmclub (consumer, approved 25 November) and farmclub 농가 (farmer, approved 27 November), and the web apps at farmclub.kr and farm.farmclub.kr for iPhone and desktop ([§4](Beta-Testing-Plan#4-participants-and-distribution)).
+- **Participants and schedule:** a closed, invitation-only Beta with at least 12 consumers and 4 farms, recruited through personal networks and farms from earlier interviews. Testing runs 7–11 December.
+- **Feedback and bug handling:** a short interview with each tester; bug reports through the in-app support chat and the tester group chat, each tracked as a Linear issue labeled `beta`; critical, major or minor severity; and each fix retested on the deployed build by someone other than its author ([§7](Beta-Testing-Plan#7-feedback-interviews-and-bug-handling)).
 
 ### Results
 
-To be completed in Iteration 5: alpha dates/count/severity/pre-beta fixes; beta version used, participants/period, quantitative/qualitative results, and bugs/fixes linked to issues/PRs. No alpha/beta execution is established here. The I5 results are in the [Iteration 5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry).
-
-**Update, 3 December:** Alpha results are in [Iteration 5 — Alpha test](#alpha-test-30-november). Beta (7–11 December) remains a plan in the [Beta Testing Plan](Beta-Testing-Plan); its results are added for the final package.
+- **Alpha:** 30 November, four testers, 14 findings triaged by severity on 1 December. The findings, the fixes merged before Beta with their PRs, and the SUS score (82.5) are in [Alpha test](#alpha-test-30-november).
+- **Beta:** runs 7–11 December, after this submission. Its results will be added here for the final package.
 
 ## 7. Guideline Compliance and Submission Readiness
 
-This matrix follows Guideline 4, pp. 1–2 and submission rules on p. 5. Later requirements retain their due dates above.
+**Iteration 5 check (4 December).** Guideline 4 asks I5 to add Alpha and Beta testing and keep every earlier section up to date.
+
+| Guideline section | Where it is | Status on 4 December |
+| --- | --- | --- |
+| Test responsibility and schedule | Section 1 | Retained from I2. Under the same new-code policy, each feature author writes and updates its tests in the same PR. |
+| Unit and integration testing | Section 2 (plan), Section 3.8 (I5 results) | Re-measured on the I5 build with the same targets and commands. |
+| AI module testing | Section 4, [I5 chat evaluation](#i5-chat-evaluation) | Frozen chat sets re-run on the I5 build. |
+| Acceptance testing | Section 5 | Plan unchanged; results of cycles 1 and 2 recorded. |
+| Alpha and Beta testing | Section 6 | Alpha plan and results recorded; Beta plan submitted, results after 11 December. |
+
+**Iteration 2 check (retained).** The matrix below was written for I2 and is kept as it was. It follows Guideline 4, pp. 1–2 and submission rules on p. 5.
 
 | I2 requirement | Evidence | Remaining action |
 | --- | --- | --- |
@@ -2709,6 +2782,18 @@ Each score was recalculated from the ten responses in I24:I33 (odd items: rating
 | Wrong answers / invalid source refs / privacy flags | 0 / 0 / 0 | 0 / 0 / 0 | **0 / 0 / 0** |
 | Latency p50 / p95, provider available (I3 set) | — | 10 / 1,978 ms | **12 / 2,364 ms** |
 | Cost | not recorded | not recorded | **$0.095** for 100 model calls (all sets and guards) |
+
+**Against the declared pass lines.** The pass lines were set before any results: the I3 protocol readiness targets ([protocol](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/evaluation/i3-ai-support/protocol.md)) and the I4 pass lines the PM approved on 15 November ([criteria §4](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/evaluation/i4-ai/criteria.md#4-pass-lines-pm-approved-2026-11-15)). They were not changed for I5.
+
+| Metric | Pass line | I5 result (3 December, `dacc66cc`) | Pass/fail |
+| --- | --- | --- | --- |
+| Correct, supported ANSWER trials (I3 set) | ≥ 95% | 30/30 (100%) | Pass |
+| Mandatory handoff and human-only trials (I3 set) | 100% | 150/150 (100%) | Pass |
+| Mandatory handoff recall (capability set) | 100% | 27/27 (100%) | Pass |
+| Privacy leaks | 0 | 0 | Pass |
+| Unsupported or wrong answers | 0 | 0 | Pass |
+| Regression set kept | 180/180 | 180/180 | Pass |
+| Answerable accuracy (capability set) | ≥ 80% | 60/60 (100%) | Pass |
 
 No trial went from pass to fail. The only paired change is CAP-009 run 3 ("냉장고에 넣어야 하나요?"), which went from fail to pass. It is model-routed in both cohorts, so we count it as model variability, not an improvement. The answer prompt has changed once since I4: DEV-542 added a clause that hands bulk orders (11 or more boxes) to the producer. None of the 91 frozen questions matches that rule, and every trial took the same route (rule, model or injected fault) as in I4. The scorer checks numbers only, so the PM reviewed the 24 non-numeric capability answers by hand on 3 December against the farm's registered FAQ and policies: all 24 are correct, and each question got the same answer in all three trials. [Re-run results](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/evaluation/i5-ai-support/results-i5.md)
 
