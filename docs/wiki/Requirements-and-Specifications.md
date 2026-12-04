@@ -597,6 +597,14 @@ Flow: Reserve on the checkout screen → the server takes the stock and sets the
 - **THEN** no two of that farm's awaiting orders share a code, and an unpaid canceled order's code stays reserved for 3 days after its deadline (so a late transfer is not mistaken for a new order); codes of confirmed orders and of other farms may repeat
 - **AND** the operator can find the buyer by the code (awaiting orders first; if it matches several buyers, 409 asks for the order number)
 
+**AC-09-15: One main button while a deposit is due (DEV-521)**
+- **GIVEN** my order is awaiting a deposit and I have not said I paid yet
+- **WHEN** I open its order details
+- **THEN** the fixed bottom bar holds one filled main button, "I made the deposit", and the outlined copy under the account rows is gone
+- **AND** "Cancel reservation" is a plain text button in the red error color (so it does not look like "Ask the farm") at the very end of the page, under "You can cancel right away before you pay", and still asks for confirmation; other states keep their bottom bars
+
+**AC-09-16 · Copy the transfer details together.** A buyer who can still report a deposit can copy one line containing the bank name, account number and formatted order total on the deposit instructions and order details screens. Each screen retains its individual copy buttons. The app confirms a successful copy and explains how to use the displayed values if the clipboard is unavailable. The combined action is absent on order completion, after reporting, or when account details are missing.
+
 ### FEAT-10: Order history
 
 **As a** consumer, **I want to** see each order's status and anything I need to do, **so that** I can respond to changes and confirm when it arrives.

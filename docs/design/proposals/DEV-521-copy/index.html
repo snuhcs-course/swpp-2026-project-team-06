@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>입금 안내 · 계좌와 금액 함께 복사</title>
+  <style>
+    @font-face { font-family: Pretendard; src: url("../../sales-templates/assets/PretendardVariable.woff2") format("woff2"); font-weight: 100 900; }
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f5f5f3; color: #111; font: 16px/1.5 Pretendard, -apple-system, sans-serif; }
+    main { max-width: 1080px; margin: auto; padding: 44px clamp(16px,4vw,48px) 48px; }
+    h1,h2,p { margin: 0 }
+    p,li { word-break: keep-all; overflow-wrap: anywhere; }
+    h1 { font-size: clamp(28px,4vw,42px); letter-spacing: -.045em; line-height: 1.2; }
+    header p { margin-top: 10px; color: #555; max-width: 48em }
+    section { margin-top: 32px }
+    h2 { font-size: 20px; letter-spacing: -.025em; margin-bottom: 10px }
+    .versions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; }
+    .versions h2 { margin-bottom: 12px }
+    .screen { border: 1px solid #e8e8e6; border-radius: 16px; background: white; overflow: hidden; }
+    .capture { margin: 0; }
+    .capture img { display: block; width: 100%; height: auto; }
+    figcaption,.note { color: #626260; font-size: 14px; margin: 9px 0 0; }
+    .sample { padding: 16px; }
+    .sub { font-size: 14px; color: #6b6b6b; }
+    .amount,.row,.value { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .amount { margin-bottom: 20px; }
+    .amount strong { font-size: 22px; line-height: 30px; }
+    .row { min-height: 56px; border-top: 1px solid #e8e8e6; }
+    .row span:first-child { color: #6b6b6b; }
+    .row:last-of-type { border-bottom: 1px solid #e8e8e6; }
+    .value { text-align: right; min-width: 0; font-size: 16px; }
+    button { cursor: pointer; font: inherit; }
+    button:focus-visible { outline: 2px solid #c94f0c; outline-offset: 2px; }
+    .copy { min-width: 48px; min-height: 48px; padding: 4px 8px; font-size: 14px; background: transparent; color: #111; border: 0; }
+    .both { margin: 12px 0 0; width: 100%; min-height: 48px; border: 0; border-radius: 16px; background: #f5f5f3; font-size: 16px; font-weight: 600; color: #111; }
+    .both:active { background: #e8e8e6; }
+    #status { min-height: 24px; color: #333; font-size: 14px; margin-top: 12px; }
+    #status:empty { display: none; }
+    fieldset { border:0; padding:0; margin:20px 0 0; display:flex; gap:16px; flex-wrap:wrap; }
+    fieldset legend { font-size:14px; color:#626260; margin-bottom:4px; }
+    fieldset input { accent-color:#c94f0c; }
+    fieldset label { cursor:pointer; min-height:32px; display:flex; align-items:center; gap:5px; }
+    [hidden] { display:none !important }
+    ul { padding-left: 20px; margin: 0 } li + li { margin-top: 6px; }
+    a { color: #993a08; }
+    @media (max-width: 720px) { .versions { grid-template-columns: 1fr; } main { padding-top: 24px; } }
+    @media (max-width: 370px) { .value { font-size: 14px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>계좌와 금액 함께 복사</h1>
+    <p>입금할 때 은행명·계좌번호·금액을 한 줄로 옮기고 싶다는 알파 피드백(T4, S3)에 대한 검토 시안입니다.</p>
+  </header>
+  <fieldset>
+    <legend>검토할 화면</legend>
+    <label><input type="radio" name="context" value="pay" checked> 입금 안내</label>
+    <label><input type="radio" name="context" value="order"> 입금 대기 주문 상세</label>
+  </fieldset>
+  <section class="versions" aria-label="현재 화면과 제안 비교">
+    <div>
+      <h2 id="current-title">현재 입금 안내</h2>
+      <figure class="capture">
+        <div class="screen"><img id="current" src="current-deposit.png" alt="실제 앱의 입금 금액과 계좌정보 표. 금액·계좌번호·입금자명에 개별 복사가 있다." width="390" height="375"></div>
+        <figcaption>로컬 소비자 앱 · main f7540475 · 합성 주문. 식별 가능한 값은 가렸습니다.</figcaption>
+      </figure>
+    </div>
+    <div>
+      <h2>함께 복사를 더한 시안</h2>
+      <div class="screen sample" id="example">
+        <div id="pay-heading"><p class="sub">입금할 금액</p>
+        <div class="amount" style="margin-bottom: 6px"><strong>29,000원</strong><button class="copy" data-copy="29000" aria-label="입금할 금액 복사">복사</button></div>
+        <p class="sub" style="margin-bottom:12px">하우스 감귤 5kg × 1 · 예시 농가</p></div>
+        <div class="row" id="detail-heading" hidden><span>입금액</span><b>29,000원</b></div>
+        <div class="row"><span>계좌번호</span><div class="value"><b>예시은행 000-000-000</b><button class="copy" data-copy="000-000-000" aria-label="계좌번호 복사">복사</button></div></div>
+        <div class="row"><span>예금주</span><div class="value">예시 농가</div></div>
+        <div class="row"><span>입금자명</span><div class="value"><b>귤상자12</b><button class="copy" data-copy="귤상자12" aria-label="입금자명 복사">복사</button></div></div>
+        <div class="row"><span>입금 기한</span><div class="value">12월 5일 오전 10시까지</div></div>
+        <button class="both" data-copy="예시은행 000-000-000 · 29,000원">계좌·금액 함께 복사</button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </div>
+      <p class="note">합성 값으로 직접 눌러 볼 수 있습니다. 복사 예시 <strong>예시은행 000-000-000 · 29,000원</strong></p>
+    </div>
+  </section>
+  <section>
+    <h2>검토할 동작</h2>
+    <ul>
+      <li>계좌가 있는 입금 안내와 입금 신고 전 주문 상세에만 같은 보조 버튼을 둡니다. 별도 복사와 하단의 입금 신고 버튼은 기존 자리에 둡니다.</li>
+      <li>은행명·계좌번호·원화 총액을 일반 텍스트로 복사합니다. 은행 앱의 금액 자동 입력 여부는 확인되지 않았습니다.</li>
+      <li>복사한 뒤에만 완료를 알립니다. 권한이 없으면 화면에서 계좌번호와 금액을 직접 확인하도록 안내합니다.</li>
+    </ul>
+    <p class="note">기획 결정 요청 · <a href="https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a313caad67f38da96302b1432d69cdf5d57258c1/docs/design/proposals/order-detail-i5-feedback/README.md">12월 3일 승인된 주문 상세 보드</a></p>
+  </section>
+</main>
+<script>
+const statusText = document.getElementById("status");
+for (const option of document.querySelectorAll('input[name="context"]')) {
+  option.addEventListener("change", () => {
+    const detail = option.value === "order";
+    document.getElementById("pay-heading").hidden = detail;
+    document.getElementById("detail-heading").hidden = !detail;
+    document.getElementById("current-title").textContent = detail ? "현재 주문 상세" : "현재 입금 안내";
+    const current = document.getElementById("current");
+    current.src = detail ? "current-order-deposit.png" : "current-deposit.png";
+    current.alt = detail ? "현재 주문 상세의 입금액과 계좌정보 표. 계좌번호와 입금자명에 개별 복사가 있다." : "현재 입금 안내의 금액과 계좌정보 표. 금액·계좌번호·입금자명에 개별 복사가 있다.";
+    statusText.textContent = "";
+  });
+}
+for (const button of document.querySelectorAll("[data-copy]")) {
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(button.dataset.copy);
+      const label = button.getAttribute("aria-label");
+      statusText.textContent = label ? label.replace(" 복사", "") + " 복사 완료" : "계좌와 금액을 함께 복사했어요.";
+    } catch {
+      statusText.textContent = "복사할 수 없어요. 화면에서 값을 확인해 주세요.";
+    }
+  });
+}
+</script>
+</body>
+</html>

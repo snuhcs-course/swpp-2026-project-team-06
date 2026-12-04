@@ -32,6 +32,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { DepositCard } from "../../../../lib/DepositCard";
+import { cancelInBody, reportInBar } from "../../../../lib/depositActions";
 import { PurchaseReview } from "../../../../lib/PurchaseReview";
 import { FarmerNote } from "../../../../lib/FarmerNote";
 import {
@@ -262,21 +263,8 @@ export default function OrderDetail() {
 
           {awaiting ? (
             <>
-              <DepositCard o={o} onCopy={copy} style={{ marginTop: 24 }} />
-              {o.actions.includes("reportDeposit") ? (
-                <Button
-                  label="입금을 마쳤어요"
-                  variant="outline"
-                  loading={busy}
-                  onPress={() =>
-                    act(
-                      () => orders.depositReported(o.orderId),
-                      "농가에 입금했다고 알렸어요",
-                    )
-                  }
-                  style={{ marginHorizontal: tokens.space.gutter, marginTop: 12 }}
-                />
-              ) : null}
+              <DepositCard o={o} onCopy={copy} onTransferCopyFeedback={toast.show} style={{ marginTop: 24 }} />
+              {/* ‘입금을 마쳤어요’는 하단 바 주 버튼(DEV-521, AC-09-15) */}
             </>
           ) : null}
 
@@ -352,6 +340,32 @@ export default function OrderDetail() {
               style={{ marginHorizontal: tokens.space.gutter, marginTop: 16 }}
             />
           )}
+          {/* 입금 전 취소는 본문 끝 보조 글자 버튼(DEV-521, AC-09-15). 확인 시트는 그대로 */}
+          {cancelInBody(o) ? (
+            <View style={{ marginHorizontal: tokens.space.gutter, marginTop: tokens.space.lg }}>
+              <T variant="sub" muted>
+                {bottomSummary(o, fmt)}
+              </T>
+              {/* ‘농가에 물어보기 ›’와 구분되게 오류 글자색(tokens.color.error, PM 12/03). Button에는 글자색 옵션이 없어 글자 버튼을 직접 그린다 */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="예약 취소하기"
+                accessibilityState={{ disabled: busy }}
+                disabled={busy}
+                onPress={() => setCancelSheet(true)}
+                style={({ pressed }) => ({
+                  alignSelf: "flex-start",
+                  minHeight: tokens.touchTarget.min,
+                  justifyContent: "center",
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <T variant="body" weight="semibold" color={tokens.color.error}>
+                  예약 취소하기
+                </T>
+              </Pressable>
+            </View>
+          ) : null}
         </Scroll>
       )}
 
@@ -463,8 +477,21 @@ function Bar({
   onCancel: () => void;
   onRefund: () => void;
   onAsk: () => void;
-  act: (fn: () => Promise<Order>) => Promise<void>;
+  act: (fn: () => Promise<Order>, success?: string) => Promise<void>;
 }) {
+  // 입금 대기·알리기 전: 할 일 하나만 주 버튼으로. 취소는 본문 끝(DEV-521, AC-09-15)
+  if (reportInBar(o))
+    return (
+      <BottomBar>
+        <Button
+          label="입금을 마쳤어요"
+          loading={busy}
+          onPress={() =>
+            act(() => orders.depositReported(o.orderId), "농가에 입금했다고 알렸어요")
+          }
+        />
+      </BottomBar>
+    );
   if (o.actions.includes("respondDeliveryWindow"))
     return (
       <BottomBar summary="고르기 전까지 주문은 그대로 있어요.">
