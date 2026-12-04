@@ -33,6 +33,8 @@ export type IconName =
   | "question"
   | "home"
   | "copy"
+  /** 인용 답장(채팅 말풍선 ‘답장’, DEV-568) */
+  | "reply"
   /** 지우기(예약 기간 삭제, DEV-486) */
   | "trash"
   | "lock"
@@ -222,6 +224,12 @@ export function Icon({
         <>
           <Rect x={9} y={9} width={11} height={11} rx={2} {...p} />
           <Path d="M5 15V5a1 1 0 0 1 1-1h9" {...p} />
+        </>
+      )}
+      {name === "reply" && (
+        <>
+          <Path d="M9 14L4 9l5-5" {...p} />
+          <Path d="M4 9h10a6 6 0 0 1 6 6v5" {...p} />
         </>
       )}
       {name === "trash" && (
