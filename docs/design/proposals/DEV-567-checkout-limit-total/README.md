@@ -1,6 +1,6 @@
-# DEV-567 수량 상한 안내 · 배송비 포함 금액 (제안, 승인 전)
+# DEV-567 수량 상한 안내 · 배송비 포함 금액
 
-- 상태: **제안**. Zahra(PM) 승인 전에는 구현하지 않는다.
+- 상태: **승인 2026-12-04 Zahra(PM): 1-A + 2-A**. 로그인 관문 ‘상품 금액’ 카드(배송비 제외)는 그대로. Figma v6 반영은 후속(PR `Figma:` 줄).
 - 스펙: FEAT-08 AC-08-3·AC-08-11, 규칙 R-23, 화면 SCR-04 옵션·수량 시트, SCR-10 주문서(`docs/spec/`).
 - 보드: `index.html`(안 그림은 main 캡처 위에 바뀌는 부분만 그린 목업, 점선 = 바뀌는 곳).
 - UAT 2차(11/23) 의견
@@ -48,8 +48,22 @@
 
 확인할 것: 로그인 관문 요약 카드는 일부러 ‘상품 금액’(배송비 제외)을 보인다(AC-01-21). 2-A를 고르면 시트(포함)와 카드(제외)가 다르지만 카드에 ‘상품 금액’ 라벨이 있어 그대로 두려 한다.
 
-## 승인 뒤 바꿀 것
+## 바뀌기 전·후 캡처 (390×844, 같은 장면)
 
-- 스펙: FEAT-08 AC-08-11(남은 박스 10 이하 문구 추가), SCR-04 옵션 시트 상한 줄·합계 줄, wiki 영문 요약.
-- Figma v6 옵션 시트.
-- 테스트: `scripts/test-order-cap.mjs`, `scripts/e2e/order-cap.spec.ts`.
+| 장면 | 전 (main) | 후 (이 브랜치) |
+| -- | -- | -- |
+| 옵션 시트 10박스 상한 | `captures/before-1-sheet-cap-10.png` | `captures/after-1-sheet-cap-10.png` — 캡션 ‘한 주문은 10박스까지예요’, 문의 줄 한 줄 |
+| 옵션 시트 3박스 남음 | `captures/before-2-sheet-3-left.png` | `captures/after-2-sheet-3-left.png` — 캡션 ‘지금 3박스만 남았어요’ |
+| 옵션 시트 10박스, 배송비 4,000원 | `captures/before-7-sheet-cap-10-shipping.png` | `captures/after-7-sheet-cap-10-shipping.png` — ‘5kg × 10 · 배송비 4,000원 포함’ · 294,000원 |
+| 주문서 1박스(무료배송) | `captures/before-3-checkout-1-box.png` | `captures/after-3-checkout-1-box.png` — 그대로, 총 입금액 스크롤 없이 보임 |
+| 주문서 10박스(무료배송) | `captures/before-4-checkout-10-boxes.png` | `captures/after-4-checkout-10-boxes.png` — 그대로 |
+| 주문서 1박스(배송비 4,000원) | `captures/before-5-checkout-1-box-shipping.png` | `captures/after-5-checkout-1-box-shipping.png` — 그대로 |
+| 주문서 10박스(배송비 4,000원) | `captures/before-6-checkout-10-boxes-shipping.png` | `captures/after-6-checkout-10-boxes-shipping.png` — 그대로 |
+| 주문서 10박스, 동의 후 끝까지 내림 | `captures/before-8-checkout-10-agreed-scrolled.png` | `captures/after-8-checkout-10-agreed-scrolled.png` — 그대로 |
+
+## 구현
+
+- 옵션 시트(`apps/consumer/src/lib/views.tsx` OptionSheet), 문구는 순수 함수 `apps/consumer/src/lib/quantityLimit.ts`.
+- 스펙: FEAT-08 AC-08-3·AC-08-11, SCR-04 옵션 시트 상한·합계 줄, wiki 영문 요약.
+- 테스트: `scripts/test-option-sheet-limit.mjs`(Mock), `scripts/e2e/order-cap.spec.ts`.
+- Figma v6 옵션 시트는 후속.
