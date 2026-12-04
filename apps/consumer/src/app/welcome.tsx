@@ -155,12 +155,12 @@ export default function Welcome() {
                 textShadowRadius: 12,
               }}
             >
-              {"좋아하는 농가의\n팬이 되는 곳"}
+              {"누가 키웠는지 아는\n제주 감귤"}
             </T>
           </Rise>
           <Rise delay={280} reduce={reduce}>
             <T variant="body" color={WHITE_SOFT}>
-              {"수확까지 소식을 받아 보고,\n수확 전에 먼저 예약해요"}
+              {"농가의 팬이 되어 크는 과정을 지켜보고,\n제철에 받아요"}
             </T>
           </Rise>
         </View>
