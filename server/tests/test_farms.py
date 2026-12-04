@@ -249,7 +249,8 @@ def test_AC_06_1_farms_with_sold_out_featured_sort_after_available(client):
     assert farms[2]["featured"]["availability"] == "TOTAL_SOLD_OUT"
     assert farms[3]["featured"] is None
     home = client.get("/api/home").json()
-    assert [f["farmId"] for f in home["farms"]] == [f["farmId"] for f in farms]
+    # 홈은 품절 대표와 상관없이 AC-06-13 순서(감귤 농가 팬 수 순 → 상품 없는 농가, DEV-566).
+    assert [f["farmId"] for f in home["farms"]] == ["f-kang", "f-halla", "f-hyodon", "f-namwon"]
 
 
 def _set_followers(farm_id: str, count: int) -> None:
