@@ -421,7 +421,7 @@ To be completed in Iteration 5: controlled alpha with people outside the team bu
 
 ### Results
 
-To be completed in Iteration 5: alpha dates/count/severity/pre-beta fixes; beta version used, participants/period, quantitative/qualitative results, and bugs/fixes linked to issues/PRs. No alpha/beta execution is established here.
+To be completed in Iteration 5: alpha dates/count/severity/pre-beta fixes; beta version used, participants/period, quantitative/qualitative results, and bugs/fixes linked to issues/PRs. No alpha/beta execution is established here. The I5 results are in the [Iteration 5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry).
 
 **Update, 3 December:** Alpha results are in [Iteration 5 — Alpha test](#alpha-test-30-november). Beta (7–11 December) remains a plan in the [Beta Testing Plan](Beta-Testing-Plan); its results are added for the final package.
 
@@ -2615,15 +2615,15 @@ The TA judged 10 of 19 steps and rated only S2.1 (5/5). Across the two used tabs
 | 1.3 → S2.3, price changes during checkout | Student 1 rejected (Severe, 2/5): ordering was possible and the home price stayed stale until refresh. Student 2 accepted (5/5). TA marked Not Tested (row 10) | [#649](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/649): price refresh and reconfirmation | Student tester accepted (4/5). TA gave no verdict and asked for a more prominent "바뀐 금액으로 예약하기" button |
 | 2.3 → R2.3, deposit under a different name | Student 1 rejected (Severe, 2/5): the transfer was matched only by elimination. Student 2 and the TA both accepted (5/5, row 16) | [#648](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/648): short depositor code and order-based message | Student tester accepted (3/5). TA accepted |
 
-**Key findings and changes.** No marked verdict was Rejected. The findings come from comments and low satisfaction scores. Status is as of 3 December.
+**Key findings and changes.** No marked verdict was Rejected. The findings come from comments and low satisfaction scores. Status is as of 4 December.
 
 | Step | Comment | What changed |
 | --- | --- | --- |
-| S2.1 (3/5) | No feedback when + is pressed at the limit | [#963](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/963): an order is capped at 10 boxes; checkout shows a notice at the cap and how many boxes are left |
-| S2.2 (3/5) | Show the total including shipping | No change. Checkout already listed the product amount, shipping and total transfer amount. Whether the total was visible without scrolling on the tester's phone was not checked |
+| S2.1 (3/5) | No feedback when + is pressed at the limit | [#963](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/963): an order is capped at 10 boxes; checkout shows a notice at the cap and how many boxes are left. [#1022](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1022) (4 December) adds a reason line when + stops |
+| S2.2 (3/5) | Show the total including shipping | Checkout already listed the product amount, shipping and total transfer amount. On 4 December a 390×844 screen showed the total above the reserve button without scrolling. [#1022](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1022) also adds shipping to the quantity sheet's sum |
 | S2.3 (TA) | Make the price-change confirmation more prominent | [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802): a price, period or weight change opens a modal that must be confirmed before ordering |
 | Overall | Separate farm news from 1:1 chat | [#820](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/820) turned news into post cards; [#951](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/951) moved farm news out of the chat tab |
-| Overall | Reply to a message without copying it | Partly. Quoted replies already existed in the message menu. [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802) added a visible reply action under questions forwarded to the producer; consumers still use the menu |
+| Overall | Reply to a message without copying it | Quoted replies already existed in the message menu. [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802) added a visible reply action under questions forwarded to the producer. [#1021](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1021) (4 December): consumers tap a farm or AI message to get a reply and copy bar |
 | Overall | Producers match order number, depositor and tracking number by hand | Open. The short depositor code helps with deposits. Automatic matching with bank or carrier records is out of scope for the course |
 | P1.2 (TA) | Allow undo after rejecting a deposit | [#819](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/819): undo of the last status change on producer order cards |
 | P1.5 (2/5, lowest) | Shipped orders are not sorted by shipping time | [#982](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/982): the 출하 tab lists orders by shipping time, newest first. The word "출하" is kept on purpose; consumers see "배송 중" |
