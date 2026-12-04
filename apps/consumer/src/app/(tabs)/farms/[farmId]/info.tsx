@@ -111,7 +111,7 @@ export default function FarmInfo() {
               <View style={styles.stats}>
                 <FarmTemperature key={`${farmId}:${session.key}:${farm.data.isFollowing}`} farmId={farmId} compact />
                 <Stat value={`${farm.data.followerCount.toLocaleString("ko-KR")}명`} label="팬" />
-                <Stat value={`${products.open.length}개`} label="예약 중" />
+                <Stat value={`${products.open.length}개`} label="예약 가능" />
               </View>
             </View>
             <View style={[styles.pad, { gap: 8 }]}>
@@ -152,8 +152,6 @@ export default function FarmInfo() {
             ) : null}
             <ClosedProducts products={products.closed} onOpen={(p) => openProduct(p.productId)} />
             <View style={[styles.pad, styles.links]}>
-              <SmallLink label="소식방으로" onPress={() => router.replace(`/farms/${farmId}`)} />
-              <SmallLink label="농가 링크 공유" onPress={() => void share()} />
               <SmallLink label="농가 신고" onPress={() => requireLogin("report", here, () => setReport(true))} />
             </View>
           </View>
@@ -161,9 +159,9 @@ export default function FarmInfo() {
       </Scroll>
       <Sheet visible={confirm} onClose={() => setConfirm(false)}>
         <T variant="heading">팔로우하고 대화를 시작해요</T>
-        <T>농가를 팔로우하면 소식과 함께 1:1로 이야기할 수 있어요.</T>
+        <T>팔로우하면 소식을 받고 1:1 채팅도 할 수 있어요.</T>
         <Button
-          label="시작하기"
+          label="팔로우하고 채팅하기"
           onPress={() => {
             setConfirm(false);
             start();
@@ -193,7 +191,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** 맨 아래 작은 글씨 링크(공유·신고·소식방, 승인 시안 A). 누르는 영역은 48 */
+/** 맨 아래 작은 글씨 링크(신고만, DEV-561: 소식방·공유는 위 버튼과 겹쳐 뺌). 누르는 영역은 48 */
 function SmallLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable

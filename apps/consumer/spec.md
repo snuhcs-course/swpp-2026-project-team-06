@@ -1,5 +1,8 @@
 # apps/consumer spec
 
+## DEV-513 Android 뒤로 버튼(주문 상세·주문 완료·주문 문의·1:1 방·상품 상세·농가 소식방)
+- `lib/nav.ts` `useHardwareBack(fallback?)`: 화면이 보이는 동안(`useFocusEffect`) Android `hardwareBackPress`를 받아 `backTargets.ts` `handleHardwareBack`(헤더의 `goBackOr`와 같은 판단, 늘 `true`)을 부른다. fallback을 안 주면 `useGoBack`과 같은 `parentOf`. 웹·iOS는 아무것도 하지 않는다. 시트·메뉴(RN `Modal`)는 `onRequestClose`가, 키보드는 IME가 먼저 받는다. 건 화면: 주문 상세(`/orders`), 주문 완료·주문 문의(인자 없음 = parentOf), 1:1 방(`roomBackTarget(params) ?? "/chats"`), 상품 상세(`/farms/:farmId`, 못 불러왔으면 `/`), `FarmRoom`(농가·소식방 `/`). 입금 안내는 루트 스택에서 늘 탭 위라 걸지 않는다. 기록이 없어 다른 탭으로 fallback할 때는 헤더 `goBackOr`(호출 22곳)와 Android 뒤로 모두 replace 전에 탭 navigator를 `CommonActions.reset`으로 지금 탭이 빠진 기록(`withoutCurrentTab`)으로 바꾼다. 컨테이너 ref는 루트 `_layout`의 `useBackNavigationRef()`가 `nav.ts`에 넣고, 내부 상태 읽기·dispatch는 `leaveTabSafely`가 모양 검사와 try/catch로 감싸 모양이 다르면 정리 없이 replace만 한다. expo-router의 `replace`가 탭 사이에서는 JUMP_TO라 탭 기록에 떠난 탭이 남고, 그 탭으로 되돌아와 상품 ↔ 농가를 돌았다(에뮬레이터). 화면별 진입 길 점검은 `tasks/DEV-513.md`(AC-10-10).
+
 ## DEV-531 환영은 소개, 로그인 요청은 시트
 - FEAT-01 AC-01-41(DEV-527을 대신함). `login.tsx`의 `/welcome` Redirect를 없앴다: `/login`은 다시 일반 로그인 화면. `welcome.tsx`의 진입 모드(next·from·닫기·이어 갈 일 줄·resume)를 없앴다 — 목적지는 늘 홈.
 - 관문 시트(`lib/session.tsx`)가 카카오 설정을 한 번 읽어(`useAsync(withTimeout(auth.kakaoConfig()))`) 켜졌으면 ‘카카오로 시작하기’(노랑)·‘아이디로 로그인’(outline, `/login?…&id=1`), 꺼졌거나 못 읽으면 ‘로그인’ 한 버튼(`/login?next&from`). 시트 카카오는 `startKakaoLogin(..., stay: !!resume)` — Mock은 로그인 뒤 화면을 옮기지 않고 보던 화면이 resume으로 잇는다(상품 상세 `resume.next === here`), 실서버는 `/auth/kakao` 복귀가 next·resume을 되살린다.
@@ -240,6 +243,11 @@ DEV-112: `/auth/kakao`는 생산자 앱(DEV-108)과 같은 모양(닫기 + 가�
 - 농가 목록 줄은 `featured.availability`가 `TOTAL_SOLD_OUT`·`PERIOD_SOLD_OUT`일 때만(필드가 없으면 판매 중) 농가 사진에 덮개를 얹고, 가격·D-day 칩 대신 `unavailableLabel(availability)` 한 줄만 둔다(상품 다시 읽기 `FeaturedPrice`도 부르지 않음).
 
 
+## 홈 예약 시작 전·판매 완료 상품 (DEV-541, 2026-12-02)
+- 홈은 서버가 준 `recommended`를 그대로 그리되 `PAGE`(12)개씩 잘라 보이고, 남으면 ‘상품 더 보기 · n개’로 12개 더(화면 상태, 다시 읽어도 유지). 섹션 머리에 전체 개수.
+- 카드 사진 표시는 `photoStatus(availability, soldOut)`. `NOT_OPEN`·`ENDED` 카드는 가격 줄 대신 `WaitingLines`(‘○월 ○일 예약 시작’ / ‘○월 ○일 예약 마감’ + 예약 수). 그 밖은 기존 `PriceLines`.
+- 상품 상세는 `availability`가 `ENDED`·`NOT_OPEN`이면 하단 주요 버튼을 ‘팔로우’(비로그인은 `requireLogin("follow")`, 팔로우는 `useFollowWelcome`)·팔로우 중이면 ‘소식방 보기’로 바꾼다. 팔로우 여부는 이미 읽는 `farms.get`의 `isFollowing`(로그인이 바뀌면 다시 읽음).
+
 ## DEV-337 Consumer price freshness
 
 Home/product data use useFocusedAsync: useAsync loads initially and on resource changes; later focus events reload with its existing request-generation guard. Failed refreshes preserve content and expose retry; the product reservation CTA stays disabled during loading/error. Checkout retains its own reviewed snapshot and existing AC-08-8 conflict gate. Product entry carries the previously seen unit price for an informational notice when initial checkout loads a different price; it never replaces the server-authoritative amount.
@@ -273,3 +281,7 @@ The checkout uses a dedicated condition-change modal while preserving the existi
 - `/news`(news/index.tsx)는 `messaging.rooms` 목록, 탭 바는 발견 강조. `/chats`는 1:1만이고 `view=news`는 `<Redirect href="/news">`(hook 뒤 early return).
 - 상품 문의 시트 `lib/InquiryStartSheet.tsx`: 팔로우 목록 첫 페이지에서 최대 20곳만 상세를 읽어 상품을 모은다(시트가 느려지지 않게. 그 너머는 DEV-540·서버 검색). 상세를 하나도 못 읽으면 오류와 다시 시도, 팔로우 0곳과 상품 0개 안내를 나눈다. 고르면 `/chats/[farmId]?start=1&productId=`.
 - 1:1 방: AI 방만 `ConversationHeader` `badge` ‘24시간 상담’, 시스템 문구는 Mock 표시만. ‘누가 봐요’ 한 줄은 소식방에만(`FarmRoom` → `NewsRoom`).
+
+## 입금 대기 버튼 위계 (DEV-521, 2026-12-03)
+- 주문 상세 입금 대기(알리기 전): `lib/depositActions.ts` `reportInBar`면 하단 바(`Bar`)가 주 버튼 ‘입금을 마쳤어요’ 하나(요약 없음, 받는 시기 변경 응답이 있으면 그 바가 먼저), `cancelInBody`면 본문 끝에 `bottomSummary` 한 줄 + 글자 버튼 ‘예약 취소하기’(기존 확인 시트). 글자는 `tokens.color.error`(PM 12/03, ‘농가에 물어보기 ›’와 구분). 공용 `Button`에 글자색 옵션이 없어 화면에서 `Pressable` + `T`로 그린다(터치 48). 계좌 카드 아래 테두리 버튼은 없앴다. 알린 뒤·예약 완료 뒤 바는 그대로. FEAT-09 AC-09-15, 테스트 `scripts/test-deposit-actions.mjs`, `scripts/e2e/deposit-button-hierarchy.spec.ts`.
+- 입금 안내와 미신고 주문 상세만 공용 `DepositCard`에 복사 결과 알림을 연결한다. `canReportDeposit`와 계좌 정보가 모두 있어야 기한 아래 함께 복사 버튼이 나타난다. 은행명·계좌번호·표시 총액을 일반 텍스트 한 줄로 쓰며 브라우저 쓰기 실패는 오류 안내로 처리한다(AC-09-16).

@@ -776,12 +776,14 @@ export function FollowButton({
 export function Notice({
   title,
   body,
+  bodyVariant = "sub",
   tone,
   action,
   style,
 }: {
   title: string;
   body?: string;
+  bodyVariant?: "sub" | "caption";
   tone?: "error";
   action?: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -795,7 +797,7 @@ export function Notice({
       >
         {title}
       </T>
-      {body ? <T variant="sub">{body}</T> : null}
+      {body ? <T variant={bodyVariant}>{body}</T> : null}
       {action}
     </View>
   );

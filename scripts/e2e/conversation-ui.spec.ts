@@ -23,7 +23,7 @@ for (const width of [360, 390, 430]) {
     const note = page.getByTestId("stage-price-note");
     await expect(note).toHaveCount(1);
     await expect(note).toContainText(
-      "일찍 예약할수록 싸요. 농가가 기간마다 가격을 정하고, 지금 예약하면 지금 가격으로 받아요.",
+      "일찍 예약할수록 저렴해요. 예약한 때의 가격 그대로 받아요.",
     );
     const mark = note.getByTestId("stair-mark");
     await expect(mark.locator("rect")).toHaveCount(3);
@@ -63,6 +63,12 @@ for (const width of [360, 390, 430]) {
     // DEV-295: 판매 품목은 소비자도 한 줄로 접힌 채 시작한다(Figma 7:78)
     const shelf = page.getByRole("button", { name: "판매 품목", exact: true });
     await expect(shelf).toHaveAttribute("aria-expanded", "false");
+    // DEV-519: 소비자 줄 오른쪽 글자 알약 ‘상품 보기’(펼치면 ‘접기’), 360px에서도 줄 안에 보인다
+    const action = page.getByTestId("room-shelf-action");
+    await expect(action).toHaveText("상품 보기");
+    const shelfBox = await shelf.boundingBox();
+    const actionBox = await action.boundingBox();
+    expect(actionBox!.x + actionBox!.width).toBeLessThanOrEqual(shelfBox!.x + shelfBox!.width);
     await expect(
       page.getByRole("link", { name: "하우스 감귤 5kg / 10kg 상품 상세" }),
     ).toHaveCount(0);
@@ -71,6 +77,7 @@ for (const width of [360, 390, 430]) {
     ).toHaveCount(0);
     await shelf.click();
     await expect(shelf).toHaveAttribute("aria-expanded", "true");
+    await expect(action).toHaveText("접기");
     await expect(
       page.getByRole("link", { name: "하우스 감귤 5kg / 10kg 상품 상세" }),
     ).toBeVisible();
@@ -112,7 +119,7 @@ for (const width of [360, 390, 430]) {
     expect(Math.abs(label!.y + label!.height - (strike!.y + strike!.height))).toBeLessThan(3);
     // AC-07-9 가격 계단(시드 p-house 세 기간): 칸마다 날짜와 그 기간 가격, 차액 문구 없음
     const stair = page.getByTestId("price-stair");
-    await expect(stair.getByText("일찍 예약할수록 싸요 · 5kg 기준", { exact: true })).toBeVisible();
+    await expect(stair.getByText("일찍 예약할수록 저렴해요 · 5kg 기준", { exact: true })).toBeVisible();
     await expect(page.getByTestId("price-stair-step")).toHaveCount(2);
     await expect(stair.getByTestId("price-stair-label")).toHaveText([
       "지금 · 10월 12일까지29,000원",
@@ -135,7 +142,7 @@ for (const width of [360, 390, 430]) {
     await page.getByRole("button", { name: "강씨네 귤밭 농가 보기" }).click();
     await expect(page).toHaveURL(/\/farms\/f-kang\/info$/);
     await expect(
-      page.getByRole("button", { name: "소식방으로" }),
+      page.getByRole("button", { name: "농가 신고" }),
     ).toBeVisible();
     expect(errors).toEqual([]);
   });
