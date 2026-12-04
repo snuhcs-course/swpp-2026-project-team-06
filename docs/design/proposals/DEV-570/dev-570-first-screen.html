@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>첫 화면 팜클럽·사업자 정보 DEV-570</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 적용본 전·후 보드(사용자 요청 12/04). 캡처는 로컬 Mock export 390 폭(2배 해상도)을 줄이지 않고 390 그대로 놓는다. 사업자 정보는 더미 값. */
+:root {
+  --bg: #EFEEEA; --panel: #FFFFFF; --ink: #111111; --ink-2: #5E5D59; --rule: #DAD9D4;
+  --mark: #C94F0C; --mark-ink: #FFFFFF; --bad: #B42318; --good: #2F6B3A;
+  --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+* { box-sizing: border-box; }
+body { word-break: keep-all; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 22px; padding: 40px 30px 56px; }
+.wrap { width: 1380px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+h1 { font-size: 30px; line-height: 38px; letter-spacing: -0.02em; margin: 0; }
+h2 { font-size: 22px; line-height: 30px; letter-spacing: -0.01em; margin: 0; }
+p { margin: 0; }
+.eyebrow { font-size: 13px; line-height: 18px; letter-spacing: 0.04em; color: var(--ink-2); font-weight: 600; }
+.lede { color: var(--ink-2); font-size: 17px; line-height: 26px; max-width: 70ch; }
+.head { display: flex; flex-direction: column; gap: 10px; }
+.row { display: grid; grid-template-columns: 390px 390px 1fr; gap: 28px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 10px; }
+.tag { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 700; }
+.tag i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.tag.before i { background: var(--bad); } .tag.after i { background: var(--good); }
+.shot { position: relative; width: 390px; }
+.shot img { display: block; width: 390px; height: auto; border-radius: 28px; border: 1px solid var(--rule); }
+.box { position: absolute; border: 3px solid var(--mark); border-radius: 18px; pointer-events: none; }
+.pin { position: absolute; width: 34px; height: 34px; border-radius: 999px; background: var(--mark); color: var(--mark-ink); font-weight: 700; font-size: 18px; display: grid; place-items: center; box-shadow: 0 0 0 3px #FFFFFF; }
+.note { background: var(--panel); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 14px; margin-top: 30px; }
+.item { display: grid; grid-template-columns: 34px 1fr; gap: 4px 12px; align-items: start; }
+.item .pin { position: static; box-shadow: none; }
+.item b { font-size: 17px; line-height: 34px; }
+.item p { grid-column: 2; color: var(--ink-2); font-size: 15px; line-height: 23px; }
+.keep { border-top: 1px solid var(--rule); padding-top: 14px; color: var(--ink-2); font-size: 15px; line-height: 23px; }
+.keep b { color: var(--ink); }
+</style>
+<body>
+<main class="wrap">
+  <header class="head">
+    <p class="eyebrow">DEV-570 · 소비자 시작 화면(/welcome) · 적용본 전·후 · 12/04</p>
+    <h1>farmclub.kr 첫 화면에 ‘팜클럽’과 사업자 정보</h1>
+    <p class="lede">카카오 채널 심사는 주소를 연 화면 위에서 채널명을, 아래에서 사업자 정보를 찾는다. 바뀐 곳은 두 군데다.</p>
+  </header>
+
+  <section class="row" aria-label="열었을 때">
+    <div class="col">
+      <span class="tag before"><i></i>전 · 열었을 때</span>
+      <div class="shot"><img src="before-welcome-top-390.png" alt="전: 시작 화면 첫 화면"></div>
+    </div>
+    <div class="col">
+      <span class="tag after"><i></i>후 · 열었을 때</span>
+      <div class="shot">
+        <img src="after-welcome-top-390.png" alt="후: 로고 카드 안에 팜클럽">
+        <span class="box" style="left:16px; top:8px; width:120px; height:112px"></span>
+        <span class="pin" style="left:142px; top:14px">1</span>
+      </div>
+    </div>
+    <div class="note">
+      <div class="item">
+        <span class="pin">1</span><b>로고 카드 안 ‘팜클럽’</b>
+        <p>로고 아래에 한글 이름을 넣었다. 크림 카드 안이라 사진이 바뀌어도 잘 읽힌다. 카드만 한 줄 길어졌다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="row" aria-label="끝까지 내렸을 때">
+    <div class="col">
+      <span class="tag before"><i></i>전 · 끝까지 내렸을 때(더 내려가지 않음)</span>
+      <div class="shot"><img src="before-welcome-bottom-390.png" alt="전: 내려도 사업자 정보 없음"></div>
+    </div>
+    <div class="col">
+      <span class="tag after"><i></i>후 · 끝까지 내렸을 때</span>
+      <div class="shot">
+        <img src="after-welcome-bottom-390.png" alt="후: 아래에 사업자 정보">
+        <span class="box" style="left:2px; top:556px; width:386px; height:284px"></span>
+        <span class="pin" style="left:340px; top:568px">2</span>
+      </div>
+    </div>
+    <div class="note">
+      <div class="item">
+        <span class="pin">2</span><b>내리면 나오는 사업자 정보</b>
+        <p>홈 맨 아래와 같은 하단을 붙였다. 누르지 않고 내리기만 하면 보인다. 첫 화면 높이는 전과 같다.</p>
+      </div>
+      <p class="keep"><b>홈 상단은 바꾸지 않음.</b> 심사자가 여는 주소는 이 시작 화면이다.</p>
+      <p class="keep">탭 제목·공유 미리보기 이름도 ‘팜클럽(farmclub)’으로 시작한다(화면 밖).</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

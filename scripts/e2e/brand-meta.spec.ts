@@ -7,7 +7,9 @@ const apps = [
   {
     name: "consumer",
     url: consumerUrl,
-    title: "farmclub · 좋아하는 농가를 수확 전에 예약해요",
+    // DEV-570: 탭 제목·사이트 이름 앞에 카카오 채널명과 같은 한글 서비스명
+    title: "팜클럽(farmclub) · 좋아하는 농가를 수확 전에 예약해요",
+    siteName: "팜클럽(farmclub)",
     description: "농가가 기간마다 가격을 정하고, 지금 예약하면 지금 가격으로 받아요.",
   },
   // 생산자 메타·공유 카드는 통합안 보드에 문구가 없어 그대로 둔다(apps/consumer/tasks/DEV-358.md 판단 필요)
@@ -15,6 +17,7 @@ const apps = [
     name: "producer",
     url: producerUrl,
     title: "farmclub 농가 · 수확 전에 예약받는 산지 직송",
+    siteName: "farmclub",
     description: "농가가 정한 시기별 가격으로 수확 전에 예약을 받아요",
   },
 ];
@@ -27,7 +30,7 @@ for (const app of apps) {
     expect(await content('meta[property="og:title"]')).toBe(app.title);
     expect(await content('meta[property="og:description"]')).toBe(app.description);
     expect(await content('meta[name="description"]')).toBe(app.description);
-    expect(await content('meta[property="og:site_name"]')).toBe("farmclub");
+    expect(await content('meta[property="og:site_name"]')).toBe(app.siteName);
     expect(await content('meta[property="og:image:width"]')).toBe("1200");
     expect(await content('meta[property="og:image:height"]')).toBe("630");
     expect(await content('meta[name="twitter:card"]')).toBe("summary_large_image");
