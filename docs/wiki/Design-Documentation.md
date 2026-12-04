@@ -47,6 +47,7 @@ This document describes the implemented architecture and cites the [I4 product s
 | 4.7 | 2026-12-01 | Team 6 | DEV-503: the privacy policy names Sentry (Functional Software, Inc., US) for app crash and ANR records: what is sent, no IP address stored, 90-day retention, effective 2026-12-01 |
 | 5.0 | 2026-12-04 | Team 6 | DEV-399: I5 edition. Reference `a18080d7`; Section 2.10 I5 design changes (migrations 0037–0043); Section 2.11 Figma v6 frames from DEV-430; Section 3 completes two design patterns (Strategy for notification senders, Memento for producer order undo); Section 4 I5 status |
 | 5.1 | 2026-12-04 | Team 6 | DEV-570: Section 2.10 notes the Korean service name and business footer on the consumer welcome screen (#1024), added after the reference commit |
+| 5.2 | 2026-12-04 | Team 6 | DEV-424: Sections 3.1 and 3.2 explain why each pattern was chosen over the alternatives |
 
 
 ## 1. System Architecture
@@ -288,7 +289,7 @@ Figure 5. Authorization precedes metadata reuse. Read advancement occurs only un
 
 ### 2.10 Iteration 5 design changes
 
-The I5 changes add two server modules (`notifications`, `engagement`) and seven migrations (`0037`–`0043`). The following decisions draw on the team's meeting records, reviews, specs and merged PRs through December 4. Implementation, distribution and verification may be at different stages. Section 8.1 of the [Requirements and Specifications](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Requirements-and-Specifications#81-changes-since-i4-changed-feat-ids) maps them to FEAT IDs.
+The I5 changes add two server modules (`notifications`, `engagement`) and seven migrations (`0037`–`0043`). The following decisions draw on the team's meeting records, reviews, specs and merged PRs through December 4. Implementation, distribution and verification may be at different stages. The matching user stories and acceptance criteria are in Section 5 of the [Requirements and Specifications](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Requirements-and-Specifications#5-functional-requirements).
 
 | Boundary | Implemented design and reason | Source |
 | --- | --- | --- |
@@ -420,6 +421,8 @@ def run_once(sender: Sender, batch: int = BATCH) -> int:
     return len(jobs)
 ```
 
+**Why Strategy over the alternatives.** An `if provider == ...` branch inside the sender loop would mix provider code with the lease and retry logic, and every provider change would touch the loop. Calling the provider directly from the order code would make an order depend on an outside service, which AC-18-3 forbids. With Strategy, the loop only knows the `Sender` interface, the choice is made once in `build_sender`, and tests can pass in a fake sender.
+
 **Justification and benefits.**
 - *Provider change stayed local.* The SENS switch ([#892](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/892)) added `sens.py` and changed `build_sender`. The lease, retry schedule and `finish` logic in the loop, and all order code, did not change. The worker did change how it builds the message, because SENS needs the full template text instead of variables only.
 - *Errors become values.* Every strategy returns one of `sent`, `retry`, `failed` or `skipped` instead of raising. The context keeps one retry policy (1, 5, 30 minutes) for all providers (AC-18-6).
@@ -509,6 +512,8 @@ def undo_action(db, farm_id, actor_id, order_id, action_id) -> dict:
 result = undo.record_action(db, farm.id, user.id, order_id, "confirm_deposit",
     lambda: service.confirm_deposit(db, order_id, farm_id=farm.id, confirmed_by="PRODUCER"))
 ```
+
+**Why Memento over the alternatives.** The Command pattern would give each action its own undo method, so every new producer action would need a matching inverse, and each inverse would be a new place to forget a field or a stock change. Full event sourcing would let us replay any history but would require storing orders as event streams, a much larger change than one undo button needs. A snapshot of the transaction fields works for every action the same way, and comparing it with the current state is a simple check for later changes.
 
 **Justification and benefits.**
 - *One undo for every action.* Each route wraps its existing service call in `record_action`. The undo does not need to know what the action did, so adding a new producer action needs no new inverse code.
