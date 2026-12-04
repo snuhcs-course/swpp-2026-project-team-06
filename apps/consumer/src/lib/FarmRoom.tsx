@@ -28,13 +28,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession, useHideTabBar } from "./session";
 import { useToast } from "./toast";
 import { LoadError, copyText, isStatus } from "./views";
-import { goBackOr } from "./nav";
+import { goBackOr, useHardwareBack } from "./nav";
 import { useFollowWelcome } from "./FollowWelcome";
 
 /** Canonical farm URLs and the existing news URL share one room, not a redirect loop. */
 export default function FarmRoom() {
   const { farmId } = useLocalSearchParams<{ farmId: string }>();
   const router = useRouter();
+  // 상품의 Android 뒤로가 이 화면으로 오면 스택 바닥이다. Android 뒤로도 헤더처럼 홈, 앱 종료 대신(DEV-513, AC-10-10)
+  useHardwareBack("/");
   const { user, ready, requireLogin, resume, clearResume } = useSession();
   const [active, setActive] = useState(false);
   const [revision, setRevision] = useState(0);

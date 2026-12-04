@@ -26,7 +26,7 @@ import { useHideTabBar, useSession } from "../../../lib/session";
 import { useToast } from "../../../lib/toast";
 import { useFarmChat } from "../../../lib/farmChat";
 import { LoadError, OptionSheet, copyText, isStatus } from "../../../lib/views";
-import { goBackOr } from "../../../lib/nav";
+import { goBackOr, useHardwareBack } from "../../../lib/nav";
 import { useFocusedAsync } from "../../../lib/useFocusedAsync";
 import { useFollowWelcome } from "../../../lib/FollowWelcome";
 import { useEngagementSession } from "../../../lib/engagementSession";
@@ -203,6 +203,8 @@ export default function ProductPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.userId, resume, p?.productId]);
 
+  // 결제 흐름 뒤(주문 완료 → 뒤로) 상품이 스택 바닥에 남는다. Android 뒤로도 헤더처럼 그 농가(못 불러왔으면 홈), 앱 종료 대신(DEV-513, AC-10-10)
+  useHardwareBack(p ? `/farms/${p.farmId}` : "/");
   if (error && isStatus(error, 404)) return <Ended />;
   if (!p)
     return (
