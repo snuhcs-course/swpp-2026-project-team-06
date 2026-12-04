@@ -26,7 +26,7 @@ Prompts worked better once they described what a user should see, or what eviden
 - **Unsupported claims.** Agents said features were missing after checking one code path or only PR titles, cited the wrong AC (caught by our spec checker, fixed in #973), and called app crash reporting "wired" before device checks.
 - **Answering without reading the source.** Preparing UAT cycle 2, Codex mixed up cycles 1 and 2, answered about test scope without reading the UAT sheet, and drafted a team message with wrong assignments until Zahra asked it to fact-check.
 - **Stale data under a lock.** Minsun's first follow code reused a farm row loaded before the lock; Codex refreshed it and reran the concurrency test.
-- **Acting without asking.** An agent sent a Slack message from Zahra's account when she had asked for a draft.
+- **Combining branches without checking the result.** When Codex applied the latest producer-editor changes on top of the draft-pipeline branch, generation broke: no photos, missing facts and incomplete review cards. Zahra found it in preview QA, and the fix became one setup screen for product details and uploads (#885).
 
 ## 5. Manual Decisions and Review
 
