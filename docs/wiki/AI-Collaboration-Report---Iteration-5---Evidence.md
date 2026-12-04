@@ -1,8 +1,8 @@
 # AI Collaboration Report – Iteration 5 – Member Evidence and Selected Inputs
 
-**Team 6 — Farmclub | Review draft**
+**Team 6 — Farmclub**
 
-This appendix collects each member's I5 contribution. Each entry identifies the source, preserves the contributor’s account and keeps their selected prompts in the original language. Other members' sections are added when they are handed in (DEV-425).
+This appendix collects each member's I5 contribution. Each entry identifies the source, preserves the contributor’s account and keeps their selected prompts in the original language.
 
 ## Zahra Gholami
 
@@ -109,8 +109,8 @@ Times are Asia/Seoul as recorded in the session log. Typos are kept as typed.
 
 ## Minsun Kim
 
-*Pending (DEV-392).*
+[Contribution](DEV-392-minsun-review) (DEV-392). Linked records: [PR #814](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/814).
 
 ## Hyun Park
 
-*Pending (DEV-438).*
+[Contribution](DEV-438-hyun-review) (DEV-438). Chronological evidence and original prompts: [appendix](DEV-438-hyun-appendix).
