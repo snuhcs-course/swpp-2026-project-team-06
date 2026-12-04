@@ -279,3 +279,31 @@ test("DEV-529: with 'reduce motion' on, the welcome screen shows everything at o
   expect(first.equals(second)).toBe(true);
 });
 
+
+// DEV-570: 카카오 채널 심사는 URL을 열어 첫 화면 위에서 채널명(팜클럽)을, 같은 화면 아래(스크롤 포함)에서 사업자 정보를 본다.
+test("DEV-570: the first screen shows '팜클럽' at the top without a click, and the business-info footer below the fold", async ({ page }) => {
+  const assertClean = monitor(page);
+  await page.goto(consumerUrl);
+  await expectWelcome(page);
+  await expect(page.getByText("팜클럽", { exact: true })).toBeInViewport();
+  // 첫 화면(화면 높이 칸)은 그대로라 두 버튼이 처음부터 보이고, 푸터는 그 아래에 있다
+  await expect(page.getByRole("button", { name: "먼저 둘러볼게요" })).toBeInViewport();
+  const footer = page.getByTestId("legal-footer");
+  await expect(footer).toHaveCount(1);
+  await expect(footer).not.toBeInViewport();
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer).toBeInViewport();
+  await expect(footer.getByRole("link", { name: "이용약관" })).toBeVisible();
+  await expect(footer.getByRole("link", { name: "개인정보 처리방침" })).toBeVisible();
+  await expect(footer.getByText("팜클럽(farmclub)은 통신판매중개자이며", { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(`${consumerUrl}/welcome`);
+  assertClean();
+});
+
+test("DEV-570: the browsing home header shows '팜클럽' next to the wordmark", async ({ page }) => {
+  await page.goto(consumerUrl);
+  await page.getByRole("button", { name: "먼저 둘러볼게요" }).click();
+  await expect(page.getByRole("heading", { name: "농가 소식" })).toBeVisible();
+  // 처음 열 때의 ‘먼저 둘러볼게요’는 홈을 위에 쌓아 아래 환영 화면도 DOM에 남는다(DEV-531). 위에 쌓인 홈 쪽이 마지막
+  await expect(page.getByText("팜클럽", { exact: true }).last()).toBeInViewport();
+});
