@@ -165,6 +165,8 @@ DEV-289 사용자 후속: 답장은 말풍선 옆 20px 인용 답장 아이콘(4
 
 DEV-289 최종 사용자 지시: 헤더 AI 아이콘+하단 AI 답변 ON/OFF, 메시지 답장·수정은 우클릭/길게 누르기 메뉴로만 제공. 본인 메시지 텍스트 수정, 하단 이탤릭 수정됨. Modal 키보드·외부 클릭은 web.ts 플랫폼 도우미로 처리한다.
 
+DEV-568(AC-12-26, 12/04 승인 안 C): 소비자 `ChatThread`(producer=false, replies)는 메뉴에 더해 농가·AI 글 말풍선 한 번 누르기로 `QuickReplyBar`(‘답장 | 복사’)를 연다. 대상·토글은 `chatReplyBar.ts`(canQuickReply·nextQuickReply). 웹 답장 아이콘(`ReplyHoverButton`)은 DOM mouseenter/leave·포커스로만 띄우고 `desktopPointer()`(composer, DEV-549 기준)일 때만 쓴다(RN Pressable hover는 안쪽 아이콘에 들어가면 바깥 hover를 끝내고, 휴대폰은 누르면 포커스가 남는다). 말풍선에 상시 노출하지 않는다.
+
 소식방 생산자 메뉴 답장은 익명 인용 방송 composer를 열고, 1:1 채팅은 별도 private route를 연다. 인용 대상+본문이 같은 실패 재시도는 같은 idempotency key를 쓴다. 전송 확인에서 인용과 전체 팔로워 범위를 함께 보여주며 취소 시 발송하지 않는다.
 
 ## 기준표 토큰·공통 머리 (DEV-293, 2026-11-09)
