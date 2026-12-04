@@ -285,3 +285,8 @@ The checkout uses a dedicated condition-change modal while preserving the existi
 ## 입금 대기 버튼 위계 (DEV-521, 2026-12-03)
 - 주문 상세 입금 대기(알리기 전): `lib/depositActions.ts` `reportInBar`면 하단 바(`Bar`)가 주 버튼 ‘입금을 마쳤어요’ 하나(요약 없음, 받는 시기 변경 응답이 있으면 그 바가 먼저), `cancelInBody`면 본문 끝에 `bottomSummary` 한 줄 + 글자 버튼 ‘예약 취소하기’(기존 확인 시트). 글자는 `tokens.color.error`(PM 12/03, ‘농가에 물어보기 ›’와 구분). 공용 `Button`에 글자색 옵션이 없어 화면에서 `Pressable` + `T`로 그린다(터치 48). 계좌 카드 아래 테두리 버튼은 없앴다. 알린 뒤·예약 완료 뒤 바는 그대로. FEAT-09 AC-09-15, 테스트 `scripts/test-deposit-actions.mjs`, `scripts/e2e/deposit-button-hierarchy.spec.ts`.
 - 입금 안내와 미신고 주문 상세만 공용 `DepositCard`에 복사 결과 알림을 연결한다. `canReportDeposit`와 계좌 정보가 모두 있어야 기한 아래 함께 복사 버튼이 나타난다. 은행명·계좌번호·표시 총액을 일반 텍스트 한 줄로 쓰며 브라우저 쓰기 실패는 오류 안내로 처리한다(AC-09-16).
+
+## 옵션 시트 상한 이유·배송비 포함 합계 (DEV-567, 2026-12-04)
+- 캡션·문의 줄·합계 줄 문구는 `lib/quantityLimit.ts`의 순수 함수(`quantityCaption`, `sheetTotal`, `ASK_FARM_LINE`)가 만들고 `OptionSheet`(`lib/views.tsx`)는 그리기만 한다. 상한 값은 `ORDER_MAX_BOXES`를 넘긴다.
+- 최대에 닿으면 캡션을 진하게(semibold, 흐림 해제) 바꾸고, 캡션을 감싼 `View`가 `accessibilityLiveRegion="polite"`라 바뀐 이유를 읽는다. 문의 줄은 상한(남은 박스 > 10)일 때만.
+- 시트 합계는 배송비 별도(금액 > 0)면 배송비를 더한다(주문서 `total`에서 도서산간 추가 운임만 뺀 값). 로그인 관문 요약 카드는 그대로 ‘상품 금액’(AC-01-21).

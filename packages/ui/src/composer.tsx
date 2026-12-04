@@ -44,7 +44,7 @@ function useWebAutoHeight(value: string) {
  * matchMedia가 없는 브라우저는 데스크톱으로 본다(기존 동작 유지).
  */
 const DESKTOP_POINTER = "(hover: hover) and (pointer: fine)";
-function desktopPointer(): boolean {
+export function desktopPointer(): boolean {
   try {
     const mq = (globalThis as { matchMedia?: (q: string) => { matches: boolean } }).matchMedia;
     return typeof mq === "function" ? mq(DESKTOP_POINTER).matches : true;

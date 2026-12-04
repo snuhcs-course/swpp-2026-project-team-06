@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DEV-567 수량 상한 안내 · 배송비 포함 금액</title>
+  <style>
+    @font-face { font-family: Pretendard; src: url("../../sales-templates/assets/PretendardVariable.woff2") format("woff2"); font-weight: 100 900; }
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f5f5f3; color: #111; font: 16px/1.5 Pretendard, -apple-system, sans-serif; }
+    main { max-width: 1320px; margin: auto; padding: 44px clamp(16px,4vw,48px) 48px; }
+    h1,h2,h3,p { margin: 0 }
+    p,li { word-break: keep-all; }
+    h1 { font-size: clamp(26px,3.4vw,38px); letter-spacing: -.045em; line-height: 1.2; }
+    header p { margin-top: 10px; color: #555; max-width: 56em }
+    section { margin-top: 40px }
+    h2 { font-size: 22px; letter-spacing: -.025em; margin-bottom: 6px }
+    h3 { font-size: 16px; margin: 0 0 8px }
+    .lead { color: #555; max-width: 56em; margin-bottom: 16px }
+    .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start }
+    figure { margin: 0; width: 390px }
+    figcaption { color: #626260; font-size: 14px; margin-top: 8px }
+    .rec { display: inline-block; font-size: 13px; font-weight: 700; color: #fff; background: #c94f0c; border-radius: 999px; padding: 1px 10px; margin-left: 6px; vertical-align: 2px }
+    img.cap { width: 390px; height: 844px; display: block; border: 1px solid #e8e8e6; border-radius: 16px }
+
+    /* 390×844 휴대폰 틀. 바탕은 main 캡처, 바뀌는 부분만 위에 그린다 */
+    .phone { position: relative; width: 390px; height: 844px; overflow: hidden; border: 1px solid #e8e8e6; border-radius: 16px; background-size: 390px 844px; font-family: Pretendard, sans-serif; }
+    .phone > * { position: absolute }
+    .cover { left: 0; right: 0; bottom: 0; background: #f9f9f8 }
+    .line { left: 16px; right: 16px; height: 1px; background: #e8e8e6 }
+    .label { left: 16px; font-size: 16px; font-weight: 700; line-height: 24px }
+    .caption { left: 16px; font-size: 13px; line-height: 18px; color: #6b6b6b }
+    .caption.strong { color: #111; font-weight: 600 }
+    .step { width: 48px; height: 48px; border: 1px solid #e3e3e1; border-radius: 50%; display: grid; place-items: center; font-size: 22px; color: #111 }
+    .step.off { color: #c7c7c7 }
+    .num { width: 40px; text-align: center; font-size: 17px; font-weight: 700 }
+    .ask { left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; line-height: 20px }
+    .ask b { font-weight: 500 }
+    .sum { left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: baseline }
+    .sum span { font-size: 14px; color: #6b6b6b }
+    .sum b { font-size: 16px }
+    .btn { left: 16px; right: 16px; height: 52px; border-radius: 16px; background: #c94f0c; color: #fff; display: grid; place-items: center; font-size: 16px; font-weight: 600 }
+    .toast { left: 50%; transform: translateX(-50%); white-space: nowrap; background: rgba(17,17,17,.88); color: #fff; font-size: 14px; line-height: 20px; padding: 10px 16px; border-radius: 999px }
+    .bar { left: 0; right: 0; bottom: 0; height: 125px; background: #fff; border-top: 1px solid #e8e8e6 }
+    .hint { left: 16px; right: 16px; text-align: center; font-size: 13px; line-height: 18px; color: #6b6b6b }
+    .new { outline: 2px dashed #c94f0c; outline-offset: 3px; border-radius: 4px }
+    ul { margin: 8px 0 0; padding-left: 20px; color: #333; max-width: 56em }
+    li + li { margin-top: 4px }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>DEV-567 수량 상한 안내 · 배송비 포함 금액</h1>
+    <p>UAT 2차(11/23) S2.1 “플러스 버튼을 누르면 ‘최대 한도로 했습니다’ 등의 안내가 뜨면 좋겠다”, S2.2 “예약서에서 배송비까지 포함한 금액을 보여주면 좋겠다”. 390×844, 로컬 스택 시드(김민지, 하우스 감귤 5kg). 점선 테두리가 바뀌는 곳이다. 안 그림은 main 캡처 위에 바뀌는 부분만 그린 목업이다.</p>
+  </header>
+
+  <section>
+    <h2>지금 (main)</h2>
+    <p class="lead">남은 박스가 10보다 적으면 +만 꺼지고 이유가 없다. 10박스 상한에서는 문의 줄이 있다. 주문서는 1박스·10박스 모두 ‘총 입금액’과 버튼 ‘N원 예약하기’(배송비 포함)가 스크롤 없이 보인다. 옵션 시트 합계는 배송비를 빼고 보인다.</p>
+    <div class="row">
+      <figure><img class="cap" src="captures/before-2-sheet-3-left.png" alt=""><figcaption>3박스 남음, 3에서 + 꺼짐. 이유 없음</figcaption></figure>
+      <figure><img class="cap" src="captures/before-7-sheet-cap-10-shipping.png" alt=""><figcaption>10박스 상한(배송비 4,000원 상품). 합계 290,000원은 배송비 제외</figcaption></figure>
+      <figure><img class="cap" src="captures/before-6-checkout-10-boxes-shipping.png" alt=""><figcaption>주문서 10박스: 총 입금액 294,000원이 버튼 위에 보임</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>1. + 가 멈출 때 이유</h2>
+    <h3>안 A · 수량 아래 캡션이 이유로 바뀐다 <span class="rec">추천</span></h3>
+    <p class="lead">최대에 닿으면 흐린 캡션 ‘한 번에 최대 N박스’가 진한 한 줄로 바뀐다. 누르지 않아도 보이고, 화면 읽기도 그대로 읽는다.</p>
+    <div class="row">
+      <figure>
+        <div class="phone" id="a1-left" style="background-image:url(captures/before-2-sheet-3-left.png)">
+          <div class="cover" style="top:656px"></div>
+          <div class="line" style="top:655px"></div>
+          <div class="label" style="top:671px">수량</div>
+          <div class="caption strong new" style="top:695px">지금 3박스만 남았어요</div>
+          <div class="step" style="left:230px;top:668px">–</div>
+          <div class="num" style="left:282px;top:680px">3</div>
+          <div class="step off" style="left:326px;top:668px">+</div>
+          <div class="sum" style="top:728px"><span>5kg × 3 · 무료배송</span><b>87,000원</b></div>
+          <div class="btn" style="top:764px">주문서로</div>
+        </div>
+        <figcaption>남은 박스가 10 이하: ‘지금 N박스만 남았어요’ (주문서 안내와 같은 말)</figcaption>
+      </figure>
+      <figure>
+        <div class="phone" id="a1-cap" style="background-image:url(captures/before-1-sheet-cap-10.png)">
+          <div class="cover" style="top:604px"></div>
+          <div class="line" style="top:603px"></div>
+          <div class="label" style="top:619px">수량</div>
+          <div class="caption strong new" style="top:643px">한 주문은 10박스까지예요</div>
+          <div class="step" style="left:230px;top:616px">–</div>
+          <div class="num" style="left:282px;top:628px">10</div>
+          <div class="step off" style="left:326px;top:616px">+</div>
+          <div class="ask" style="top:680px"><span class="new">더 필요하면 농가에 문의해 주세요</span><b>농가에 문의하기</b></div>
+          <div class="sum" style="top:728px"><span>5kg × 10 · 무료배송</span><b>290,000원</b></div>
+          <div class="btn" style="top:764px">주문서로</div>
+        </div>
+        <figcaption>10박스 상한: ‘한 주문은 10박스까지예요’ + 문의 줄을 한 줄로 줄임(지금은 ‘주세/요’로 끊김)</figcaption>
+      </figure>
+    </div>
+
+    <h3 style="margin-top:28px">안 B · + 를 누르면 잠깐 알림(토스트)</h3>
+    <p class="lead">최대에서도 + 를 눌리게 두고, 누르면 2초 동안 알림이 뜬다. 테스터가 말한 그대로지만, 누르기 전에는 이유가 안 보이고, 꺼진 버튼처럼 보이지 않게 따로 만들어야 한다.</p>
+    <div class="row">
+      <figure>
+        <div class="phone" id="b1-left" style="background-image:url(captures/before-2-sheet-3-left.png)">
+          <div class="cover" style="top:656px"></div>
+          <div class="line" style="top:655px"></div>
+          <div class="label" style="top:671px">수량</div>
+          <div class="caption" style="top:695px">한 번에 최대 3박스</div>
+          <div class="step" style="left:230px;top:668px">–</div>
+          <div class="num" style="left:282px;top:680px">3</div>
+          <div class="step" style="left:326px;top:668px">+</div>
+          <div class="sum" style="top:728px"><span>5kg × 3 · 무료배송</span><b>87,000원</b></div>
+          <div class="btn" style="top:764px">주문서로</div>
+          <div class="toast new" style="top:596px">지금 3박스만 남았어요</div>
+        </div>
+        <figcaption>남은 박스가 10 이하에서 + 를 누름</figcaption>
+      </figure>
+      <figure>
+        <div class="phone" id="b1-cap" style="background-image:url(captures/before-1-sheet-cap-10.png)">
+          <div class="toast new" style="top:540px">한 주문은 10박스까지예요</div>
+        </div>
+        <figcaption>10박스에서 + 를 누름(아래 문의 줄은 지금 그대로)</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. 배송비 포함 금액</h2>
+    <p class="lead">주문서는 390×844에서 1박스·10박스 모두 ‘총 입금액’이 스크롤 없이 버튼 위에 보이고, 버튼도 ‘294,000원 예약하기’(배송비 포함)다. 배송비를 뺀 금액이 보이는 곳은 옵션 시트 합계다(테스터가 어디를 봤는지는 확인하지 못했다).</p>
+    <h3>안 A · 옵션 시트 합계를 배송비 포함으로 <span class="rec">추천</span></h3>
+    <div class="row">
+      <figure>
+        <div class="phone" id="a2-sheet" style="background-image:url(captures/before-7-sheet-cap-10-shipping.png)">
+          <div class="cover" style="top:604px"></div>
+          <div class="line" style="top:603px"></div>
+          <div class="label" style="top:619px">수량</div>
+          <div class="caption strong" style="top:643px">한 주문은 10박스까지예요</div>
+          <div class="step" style="left:230px;top:616px">–</div>
+          <div class="num" style="left:282px;top:628px">10</div>
+          <div class="step off" style="left:326px;top:616px">+</div>
+          <div class="ask" style="top:680px"><span>더 필요하면 농가에 문의해 주세요</span><b>농가에 문의하기</b></div>
+          <div class="sum new" style="top:728px"><span>5kg × 10 · 배송비 4,000원 포함</span><b>294,000원</b></div>
+          <div class="btn" style="top:764px">주문서로</div>
+        </div>
+        <figcaption>합계 = 주문서 총 입금액과 같은 값. 무료배송 상품은 지금과 같다. 주문서는 그대로</figcaption>
+      </figure>
+    </div>
+
+    <h3 style="margin-top:28px">안 B · 주문서 버튼 위 줄에 배송비를 적는다</h3>
+    <p class="lead">스크롤과 상관없이 버튼 바로 위에 배송비가 보인다. 다만 390×844에서는 끝까지 내려도 ‘총 입금액’이 화면 위쪽에 남아 있어(오른쪽 캡처) 얻는 것이 작다. 지금 줄의 ‘누르면 농가 계좌를 알려 드려요’(DEV-356)를 빼야 한 줄에 들어간다.</p>
+    <div class="row">
+      <figure>
+        <div class="phone" id="b2-bar" style="background-image:url(captures/before-8-checkout-10-agreed-scrolled.png)">
+          <div class="bar" style="height:125px"></div>
+          <div class="hint new" style="top:732px">배송비 4,000원 포함 · 24시간 안에 입금</div>
+          <div class="btn" style="top:764px">294,000원 예약하기</div>
+        </div>
+        <figcaption>동의 후 내린 주문서. 무료배송이면 ‘무료배송 · 24시간 안에 입금’</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>추천</h2>
+    <ul>
+      <li><b>1-A + 2-A.</b> 둘 다 옵션 시트 한 곳만 바뀌고, 누르기 전에 보이며, 주문서 문구(‘지금 N박스만 남았어요’, ‘한 주문은 10박스까지예요’)와 말이 같다.</li>
+      <li>주문서는 바꾸지 않는다. 390×844에서 총 입금액이 이미 버튼 위에 보이고, 버튼 금액도 배송비 포함이다.</li>
+      <li>확인할 것: 로그인 관문 요약 카드는 ‘상품 금액’(배송비 제외)을 일부러 보인다(AC-01-21). 2-A를 고르면 시트(포함)와 카드(제외) 금액이 다르지만 카드에 라벨이 있어 그대로 둔다.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

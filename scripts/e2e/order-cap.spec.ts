@@ -120,8 +120,10 @@ test("DEV-542 AC-08-11 AC-13-14: a buyer who wants 15 boxes hits the cap, asks t
     for (let i = 0; i < 14 && await plus.isEnabled(); i++) await plus.click();
     await expect(plus).toBeDisabled();
     await expect(page.getByText(/^5kg\S* × 10 ·/)).toBeVisible();
-    await expect(page.getByText("한 번에 최대 10박스", { exact: true })).toBeVisible();
-    await expect(page.getByText("10박스 넘게 필요하면 농가에 문의해 주세요", { exact: true })).toBeVisible();
+    // 최대에 닿으면 캡션이 + 가 멈춘 이유로 바뀌고, 문의 줄은 한 줄 문장(DEV-567)
+    await expect(page.getByText("한 주문은 10박스까지예요", { exact: true })).toBeVisible();
+    await expect(page.getByText("한 번에 최대 10박스", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("더 필요하면 농가에 문의해 주세요", { exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("after-option-sheet-cap.png") });
 
     await page.getByRole("button", { name: "농가에 문의하기", exact: true }).click();
@@ -160,6 +162,29 @@ test("DEV-542 AC-08-11 AC-13-14: a buyer who wants 15 boxes hits the cap, asks t
     await expect(row.getByRole("button", { name: "답장 요청에 답장", exact: true })).toBeVisible();
   } finally {
     await room.restore();
+  }
+});
+
+test("DEV-567 AC-08-11: with fewer than 10 boxes left the option sheet says why + stopped", async ({ page, request }) => {
+  const boxes = await stock(request);
+  expect(boxes.left, "seed has at least 3 boxes of 5kg left").toBeGreaterThanOrEqual(3);
+  await loginConsumer(page);
+  try {
+    await boxes.set(boxes.option.reservedCount + 3);
+    await page.goto(`${consumerUrl}/products/p-house`);
+    await page.getByRole("button", { name: "예약하기", exact: true }).click();
+    await page.getByRole("radio", { name: /^5kg/ }).click();
+    const plus = page.getByRole("button", { name: "더하기", exact: true });
+    await expect(page.getByText("한 번에 최대 3박스", { exact: true })).toBeVisible();
+    for (let i = 0; i < 5 && await plus.isEnabled(); i++) await plus.click();
+    await expect(plus).toBeDisabled();
+    await expect(page.getByText(/^5kg\S* × 3 ·/)).toBeVisible();
+    await expect(page.getByText("지금 3박스만 남았어요", { exact: true })).toBeVisible();
+    await expect(page.getByText("한 번에 최대 3박스", { exact: true })).toHaveCount(0);
+    // 상한이 아니라 남은 박스 때문이라 농가 문의 줄은 없다
+    await expect(page.getByRole("button", { name: "농가에 문의하기", exact: true })).toHaveCount(0);
+  } finally {
+    await boxes.set(boxes.option.quantity);
   }
 });
 

@@ -39,6 +39,10 @@ type Props = {
   side?: ReactNode;
   /** 말풍선 줄 아래(예: '답변 확인 요청' 글자 버튼) */
   footer?: ReactNode;
+  /** 눌러서 고른 말풍선(DEV-568): 주황 테두리 2 */
+  selected?: boolean;
+  /** 고른 말풍선 바로 아래 '답장 | 복사' 줄(DEV-568). footer 위에 둔다 */
+  actions?: ReactNode;
   /** AI 답변 확인 요청 깃발(DEV-296): flagged = 빨간 테두리(확인 전), struck = 흐리게 + 취소선(농가가 바로잡음) */
   check?: "flagged" | "struck";
   /** 'AI 안내' 라벨 옆 작은 칩(예: '확인 요청', '농가가 바로잡았어요') */
@@ -65,12 +69,17 @@ export function ChatBubble({
   status,
   side,
   footer,
+  selected,
+  actions,
   check,
   labelSide,
   children,
 }: Props) {
   const mine = kind === "me";
   const withAvatar = !mine && kind !== "ai" && avatar !== undefined;
+  // 고른 말풍선은 테두리가 두꺼워진 만큼 안쪽 여백을 줄여 크기가 그대로다(DEV-568)
+  const baseBorder = kind === "ai" ? (check === "flagged" ? 1.5 : 1) : 0;
+  const border = selected ? 2 : baseBorder;
   const meta =
     side || (last && time) ? (
       <View
@@ -146,8 +155,8 @@ export function ChatBubble({
                 testID={kind === "ai" ? "ai-answer-content" : undefined}
                 style={{
                   maxWidth: 272,
-                  paddingVertical: 12,
-                  paddingHorizontal: tokens.space.md,
+                  paddingVertical: 12 - (border - baseBorder),
+                  paddingHorizontal: tokens.space.md - (border - baseBorder),
                   borderRadius: tokens.radius.md,
                   ...(first
                     ? alignRight
@@ -155,8 +164,9 @@ export function ChatBubble({
                       : { borderTopLeftRadius: tokens.radius.bubbleTail }
                     : null),
                   backgroundColor: alignRight ? MINE_BG : tokens.color.background,
-                  borderWidth: kind === "ai" ? (check === "flagged" ? 1.5 : 1) : 0,
-                  borderColor: check === "flagged" ? tokens.color.error : tokens.color.border,
+                  borderWidth: border,
+                  borderColor: selected ? tokens.color.accent
+                    : check === "flagged" ? tokens.color.error : tokens.color.border,
                 }}
               >
                 {quote ? (
@@ -203,6 +213,7 @@ export function ChatBubble({
             수정됨
           </T>
         ) : null}
+        {actions}
         {footer}
         {status ? (
           <View
