@@ -17,7 +17,6 @@ Period: November 23 – December 2, 2026, Asia/Seoul.
 - It selected 79 sessions in this repository: 20 Claude Code and 59 Codex. Many of the Codex sessions are worker agents started by an orchestrator session, not sessions I typed in. Two Claude Code sessions were excluded because their working directory moved outside the repository.
 - The final re-scan passed. The redacted archive is kept privately, outside the repository (SHA-256 `37d375c3465e0b25cfd74b24e096c29a18f08e4a676a394f7451abcc59165151`).
 - I read the messages I typed in those sessions. Automatic continuation notices, pasted teammate text, tool output and Codex's automatic approval reviewer are left out.
-- Left out on purpose: sessions and messages where I asked an agent what other teammates had worked on or contributed. Those were for my PM follow-up, not for building anything.
 - Tool output, pasted teammate text, credentials, holdout material and the original logs are not published.
 
 **Tools and models.**
