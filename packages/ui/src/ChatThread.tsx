@@ -1046,7 +1046,8 @@ function ReplyHoverButton({ testID, onPress }: { testID: string; onPress: () => 
       </Pressable>
       {tip ? (
         <View pointerEvents="none" style={{
-          position: "absolute", bottom: 32, left: -6, paddingHorizontal: 8, paddingVertical: 4,
+          // 절대 위치 칸은 폭이 줄어 글자가 세로로 꺾이므로 폭을 고정한다
+          position: "absolute", bottom: 32, left: -8, width: 44, alignItems: "center", paddingVertical: 4,
           borderRadius: 6, backgroundColor: "#2B2B2B",
         }}>
           <T variant="caption" color="#FFFFFF">답장</T>
