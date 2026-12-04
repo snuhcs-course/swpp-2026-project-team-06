@@ -19,6 +19,8 @@
   - [[Prompt Log|AI-Collaboration-Report-–-Iteration-1-–-Prompt-Log]]
 - [[AI Collaboration Report – Iteration 2|AI-Collaboration-Report---Iteration-2]]
   - [[Prompt Log|AI-Collaboration-Report---Iteration-2---Prompt-Log]]
+- [[AI Collaboration Report – Iteration 3|AI-Collaboration-Report---Iteration-3]]
+  - [[Member evidence and selected inputs|AI-Collaboration-Report---Iteration-3---Evidence]]
 - [[AI Collaboration Report – Iteration 4|AI-Collaboration-Report---Iteration-4]]
   - [[Member evidence and selected inputs|AI-Collaboration-Report---Iteration-4---Evidence]]
 - [[AI Collaboration Report – Iteration 5|AI-Collaboration-Report---Iteration-5]]
