@@ -287,6 +287,8 @@ test.describe("DEV-568 phone width", () => {
     // 같은 말풍선을 다시 누르면 닫힌다
     await farmText.tap();
     await expect(bar).toHaveCount(0);
+    // 닫힌 뒤에도(말풍선에 포커스가 남아도) 휴대폰에는 데스크톱 답장 아이콘이 없다
+    await expect(page.getByTestId(`reply-hover-${s.farmId}`)).toHaveCount(0);
     // AI 말풍선도 열리고, 다른 말풍선을 누르면 옮겨 간다
     const aiRow = page.getByTestId(`chat-message-${s.aiId}`);
     await (await revealSeedAi(page)).tap();

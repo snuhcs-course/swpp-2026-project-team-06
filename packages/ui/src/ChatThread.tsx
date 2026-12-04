@@ -734,7 +734,8 @@ export function ChatThread({
                 // 터치 뒤 따라오는 가짜 마우스 이벤트는 무시한다(마우스·트랙패드 기기만, DEV-549와 같은 기준)
                 onMouseEnter: () => { if (quick && desktopPointer()) setHoverFor(m.messageId); },
                 onMouseLeave: () => setHoverFor(h => h === m.messageId ? null : h),
-                onFocus: () => { if (quick) setHoverFor(m.messageId); },
+                // 휴대폰 웹은 누르면 말풍선에 포커스가 가므로 포커스 아이콘도 마우스·트랙패드 기기에서만
+                onFocus: () => { if (quick && desktopPointer()) setHoverFor(m.messageId); },
                 onBlur: (e: { currentTarget: unknown; relatedTarget?: unknown }) => {
                   const row = e.currentTarget as { contains?: (n: unknown) => boolean };
                   if (row.contains?.(e.relatedTarget)) return;
