@@ -513,7 +513,9 @@ The current contract is [source-integration](https://github.com/snuhcs-course/sw
 **AC-08-11: One order holds at most 10 boxes (DEV-542)**
 - **GIVEN** an option has more than 10 boxes left
 - **WHEN** I raise the quantity in the option sheet
-- **THEN** "+" stops at 10, the caption reads "max 10 boxes per order", and a line "need more than 10 boxes? ask the farm" with an "Ask the farm" link opens the farm's 1:1 chat with the product attached (follow confirmation first if I don't follow the farm)
+- **THEN** "+" stops at 10, the caption changes from "max 10 boxes at once" to a darker "one order holds up to 10 boxes" (DEV-567), and a one-line "need more? ask the farm" with an "Ask the farm" link opens the farm's 1:1 chat with the product attached (follow confirmation first if I don't follow the farm)
+- **AND** with 10 or fewer boxes left, "+" stops at that number and the caption changes to a darker "only N boxes left" (no farm line, DEV-567)
+- **AND** the option sheet total includes a separate shipping fee ("5kg × 10 · incl. 4,000 won shipping", the same as the checkout total; the remote-area fee is added only at checkout, DEV-567)
 - **AND** the server rejects 11+ boxes with 409 `QUANTITY_LIMIT` (`maxQuantity` 10), not `SOLD_OUT`; a checkout opened with more than 10 offers "Switch to 10 boxes" and "Ask the farm"
 
 **AC-08-12: Fewer boxes left than I asked for (DEV-542)**
