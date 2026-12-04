@@ -360,13 +360,10 @@ export function BrandHeader({
   title,
   right,
   logo,
-  nameKo,
 }: {
   title: string;
   right?: ReactNode;
   logo?: "wordmark" | "icon";
-  /** 워드마크 옆 한글 서비스명(카카오 채널명과 같게, DEV-570). 워드마크일 때만 보인다 */
-  nameKo?: string;
 }) {
   return (
     <View
@@ -384,13 +381,8 @@ export function BrandHeader({
       {logo === "wordmark" ? (
         // 워드마크 애셋은 왼쪽에 투명 여백이 있다(174×56 contain에서 약 8px). 애셋·크기는 그대로 두고
         // 보이는 글자가 섹션 제목과 같은 시작선 16에 오게 그만큼 당긴다(DEV-293)
-        <View style={{ flex: 1, minWidth: 0, marginLeft: -WORDMARK_INSET, flexDirection: "row", alignItems: "center" }}>
+        <View style={{ flex: 1, marginLeft: -WORDMARK_INSET }}>
           <BrandLogo variant="wordmark" />
-          {nameKo ? (
-            <T variant="body" weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {nameKo}
-            </T>
-          ) : null}
         </View>
       ) : (
         <>

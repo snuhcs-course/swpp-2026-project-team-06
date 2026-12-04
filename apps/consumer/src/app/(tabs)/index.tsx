@@ -75,7 +75,6 @@ function HomeFeed() {
       <BrandHeader
         title="farmclub"
         logo="wordmark"
-        nameKo="팜클럽"
         right={
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             {/* DEV-528·531: 로그인하지 않았으면 가입·로그인 입구(환영 소개 화면). 뒤로로는 환영이 나오지 않으므로 여기서 찾게 한다 */}
