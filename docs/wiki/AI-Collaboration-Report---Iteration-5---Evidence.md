@@ -2,7 +2,7 @@
 
 **Team 6 — Farmclub**
 
-This appendix collects each member's I5 contribution. Each entry identifies the source, preserves the contributor’s account and keeps their selected prompts in the original language.
+This appendix accompanies the [team report](AI-Collaboration-Report---Iteration-5) and collects each member's I5 contribution. Each entry identifies the source, preserves the contributor’s account and keeps their selected prompts in the original language.
 
 ## Zahra Gholami
 
