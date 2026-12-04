@@ -2,7 +2,7 @@
 
 SNU Software Development Principles and Practice · Team 6
 
-Farmclub connects consumers and small Jeju citrus farms through advance reservations, farm updates and direct communication. This branch pins the application source at [`3e23aeb1`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/3e23aeb13688be6d6e9b3c951c042e0f673f3aa9) (`main` on 2026-12-04).
+Farmclub connects consumers and small Jeju citrus farms through advance reservations, farm updates and direct communication. This branch pins the application source at [`a18080d7`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/a18080d7fdffc29897b227bbbf6b6b90c3e8b8e8) (`main` on 2026-12-04, the I5 reference used in the requirements and design documents).
 
 ## One farm, two perspectives
 
@@ -14,7 +14,7 @@ Consumers ask about products from the chat tab. The farm's AI answers questions 
 
 ## Demo video
 
-[Farmclub I5 demo · 2:44](docs/demo-i5/farmclub-i5-demo.mp4) (1920×1200, 30 fps, H.264, silent, English captions, played at 1.4× speed, SHA-256 `8d13c29c…d3cd992c`). Recorded on 2026-12-04 on a local stack with the synthetic seed data at the pinned commit. Logins happen off camera, and the app clock is fixed to 2026-10-07. Captions marked **New in I5** point to this iteration's changes.
+[Farmclub I5 demo · 2:44](docs/demo-i5/farmclub-i5-demo.mp4) (1920×1200, 30 fps, H.264, silent, English captions, played at 1.4× speed, SHA-256 `8d13c29c…d3cd992c`). Recorded on 2026-12-04 on a local stack with the synthetic seed data at [`3e23aeb1`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/3e23aeb13688be6d6e9b3c951c042e0f673f3aa9), two commits before the pin. The two later changes, the box-limit reason in the quantity sheet and the chat reply bar, are not shown. Logins happen off camera, and the app clock is fixed to 2026-10-07. Captions marked **New in I5** point to this iteration's changes.
 
 - **Part 1 · Consumer app.** A new account scrolls the home page (farm news, every farm, this season's products) and opens a farm's page. Following the farm shows the fan number (“4번째 소중한 손님”), and the fan card holds four badges. In the farm's news room the consumer likes a post and replies to it. The consumer reserves a box, reports the transfer and gets the order receipt. **내 주문** lists the order, and the challenges page shows 3 of 5 done (follow, like, first hello).
 - **Part 2 · Grower app.** A buyer question the AI could not answer appears in **1:1 채팅**, and the grower replies to it with the question quoted. The grower posts news with a photo; its reply list shows the consumer's comment from Part 1. Order cards mark returning top fans, and the grower writes one of them a note.
