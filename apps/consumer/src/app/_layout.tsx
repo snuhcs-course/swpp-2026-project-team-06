@@ -4,6 +4,7 @@ import { KeyboardRoot } from "@farmclub/ui";
 import { StatusBar } from "expo-status-bar";
 
 import { RootBoundary, StackScreenBoundary } from "../lib/ScreenBoundary";
+import { useBackNavigationRef } from "../lib/nav";
 import { SessionProvider } from "../lib/session";
 
 // DEV-497: 앱 오류·ANR 수집(Sentry)을 화면을 그리기 전에 켠다. 웹·DSN 없는 빌드에서는 아무것도 하지 않는다
@@ -13,6 +14,8 @@ startCrashReporting("consumer");
 export { RootBoundary as ErrorBoundary };
 
 export default function Layout() {
+  // 헤더·Android 뒤로가 다른 탭으로 갈 때 탭 기록을 정리하도록 내비게이션 ref를 넘긴다(DEV-513)
+  useBackNavigationRef();
   return (
     <SessionProvider>
       {/* 앱은 상태 표시줄 아이콘을 어둡게(흰 배경). Android 기본값은 밝은 아이콘이라 보이지 않았다(DEV-33). 웹에는 영향 없음 */}

@@ -89,7 +89,7 @@
           "scripts/e2e/source-*.spec.ts",
           "scripts/e2e/new-product-*.spec.ts",
           "scripts/e2e/product-page-workspace.spec.ts",
-          "scripts/e2e/producer-format-flow.spec.ts"
+          "scripts/e2e/product-setup-save.spec.ts"
         ]
       },
       {

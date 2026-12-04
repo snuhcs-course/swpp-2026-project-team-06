@@ -488,9 +488,15 @@ export const isStatus = (e: unknown, status: number) =>
 export const errMsg = (e: unknown, fallback = "잠시 뒤 다시 시도해 주세요.") =>
   e instanceof ApiError ? e.message : fallback;
 
-/** 클립보드 복사. 웹·앱 모두 expo-clipboard(DEV-33) */
-export async function copyText(text: string) {
+/** Expo의 구형 웹 대체 경로는 execCommand의 실패 반환값도 성공으로 보고한다.
+ * 성공·실패를 확실히 구분할 때는 브라우저의 Clipboard API 쓰기 결과를 사용한다. */
+export async function copyText(text: string, options?: { requireConfirmedWrite: boolean }) {
   try {
+    if (Platform.OS === "web" && options?.requireConfirmedWrite) {
+      if (!navigator.clipboard?.writeText) return false;
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
     return await Clipboard.setStringAsync(text);
   } catch {
     return false;

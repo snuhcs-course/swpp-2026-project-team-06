@@ -85,7 +85,7 @@ def test_AC_07_3_paused_product_leaves_home_and_farm_featured(client):
         (lambda: _set_product("p-hyodon", sales_paused=True), "PAUSED"),
     ],
 )
-def test_AC_07_3_paused_not_open_and_ended_still_leave_home_and_featured(
+def test_AC_07_3_paused_not_open_and_ended_still_leave_farm_featured(
     client, change, availability
 ):
     change()
@@ -93,11 +93,69 @@ def test_AC_07_3_paused_not_open_and_ended_still_leave_home_and_featured(
     assert client.get("/api/products/p-hyodon").json()["availability"] == availability
     body = client.get("/api/home").json()
 
-    # DEV-327은 품절만 남긴다. 중지·예약 시작 전·예약 종료는 지금처럼 빠진다.
-    assert "p-hyodon" not in [c["productId"] for c in body["recommended"]]
+    # 농가 대표는 DEV-327 그대로 품절까지만 남긴다. 중지·예약 시작 전·예약 종료는 빠진다.
     assert _farm(body, "f-hyodon")["featured"] is None
     farms = client.get("/api/farms").json()["items"]
     assert next(f for f in farms if f["farmId"] == "f-hyodon")["featured"] is None
+
+
+def test_AC_07_3_home_keeps_not_open_and_ended_but_drops_paused(client):
+    # DEV-541: 효돈은 예약 시작 전(12/1 열림), 노지는 판매 완료(9/30 마감), 하우스는 판매 일시 중지.
+    _set_stages("p-hyodon", date(2026, 12, 1), date(2026, 12, 31))
+    _set_stages("p-noji", date(2026, 9, 1), date(2026, 9, 30))
+    _set_product("p-house", sales_paused=True)
+
+    recommended = client.get("/api/home").json()["recommended"]
+
+    assert [(c["productId"], c["availability"]) for c in recommended] == [
+        ("p-hyodon", "NOT_OPEN"),
+        ("p-redhyang", "PERIOD_SOLD_OUT"),
+        ("p-noji", "ENDED"),
+    ]
+    hyodon, _, noji = recommended
+    assert hyodon["nextStageStartsAt"] == "2026-12-01"
+    assert hyodon["salesEndedAt"] is None
+    assert noji["salesEndedAt"] == "2026-09-30"
+    assert noji["nextStageStartsAt"] is None
+    assert noji["soldOut"] is True
+
+
+def test_AC_07_3_home_orders_available_not_open_sold_out_then_ended(client):
+    # 판매 중(하우스) → 예약 시작 전(노지 11/20, 효돈 12/1: 일찍 열리는 순) → 품절(레드향)
+    # → 판매 완료(늦게 끝난 것이 위).
+    _set_stages("p-hyodon", date(2026, 12, 1), date(2026, 12, 31))
+    _set_stages("p-noji", date(2026, 11, 20), date(2026, 12, 31))
+
+    recommended = client.get("/api/home").json()["recommended"]
+
+    assert [c["productId"] for c in recommended] == ["p-house", "p-noji", "p-hyodon", "p-redhyang"]
+    assert [c["availability"] for c in recommended] == [
+        "AVAILABLE",
+        "NOT_OPEN",
+        "NOT_OPEN",
+        "PERIOD_SOLD_OUT",
+    ]
+
+
+def test_AC_07_3_home_ended_sorted_latest_end_first(client):
+    _set_stages("p-hyodon", date(2026, 8, 1), date(2026, 8, 31))
+    _set_stages("p-noji", date(2026, 9, 1), date(2026, 9, 30))
+
+    recommended = client.get("/api/home").json()["recommended"]
+
+    ended = [c["productId"] for c in recommended if c["availability"] == "ENDED"]
+    assert ended == ["p-noji", "p-hyodon"]
+    assert [c["availability"] for c in recommended][-2:] == ["ENDED", "ENDED"]
+
+
+def test_AC_07_3_home_still_excludes_closed_and_hidden_products(client):
+    _set_product("p-hyodon", is_hidden=True)
+
+    ids = [c["productId"] for c in client.get("/api/home").json()["recommended"]]
+
+    # 숨김 상품과 시드의 CLOSED 상품(p-josaeng)은 판매 완료로도 나오지 않는다.
+    assert "p-hyodon" not in ids
+    assert "p-josaeng" not in ids
 
 
 def test_AC_07_3_sold_out_stays_on_home_after_available(client):
@@ -127,15 +185,21 @@ def test_AC_07_3_hero_skips_sold_out_product(client):
     assert body["hero"]["productId"] is None
 
 
-def test_AC_07_3_recommended_limit_keeps_available_first(client, monkeypatch):
+def test_AC_07_3_home_recommended_has_no_count_limit(client, monkeypatch):
     from app.core.config import get_settings
 
     monkeypatch.setattr(get_settings(), "home_recommend_limit", 3)
 
-    recommended = client.get("/api/home").json()["recommended"]
+    body = client.get("/api/home").json()
 
-    # 상위 N은 거른 뒤 자른다. 예약 가능 상품이 N개면 품절 상품은 밀려난다.
-    assert [c["productId"] for c in recommended] == ["p-house", "p-hyodon", "p-noji"]
+    # DEV-541: 제철 상품은 자르지 않는다. 한도는 농가 둘러보기에만 남는다.
+    assert [c["productId"] for c in body["recommended"]] == [
+        "p-house",
+        "p-hyodon",
+        "p-noji",
+        "p-redhyang",
+    ]
+    assert len(body["farms"]) == 3
 
 
 def test_AC_07_3_farm_featured_falls_back_to_sold_out_with_availability(client):
@@ -185,7 +249,86 @@ def test_AC_06_1_farms_with_sold_out_featured_sort_after_available(client):
     assert farms[2]["featured"]["availability"] == "TOTAL_SOLD_OUT"
     assert farms[3]["featured"] is None
     home = client.get("/api/home").json()
-    assert [f["farmId"] for f in home["farms"]] == [f["farmId"] for f in farms]
+    # 홈은 품절 대표와 상관없이 AC-06-13 순서(감귤 농가 팬 수 순 → 상품 없는 농가, DEV-566).
+    assert [f["farmId"] for f in home["farms"]] == ["f-kang", "f-halla", "f-hyodon", "f-namwon"]
+
+
+def _set_followers(farm_id: str, count: int) -> None:
+    from app.farms.models import Farm
+
+    with get_sessionmaker()() as session, session.begin():
+        session.execute(update(Farm).where(Farm.id == farm_id).values(follower_count=count))
+
+
+def _home_farm_ids(client) -> list[str]:
+    return [f["farmId"] for f in client.get("/api/home").json()["farms"]]
+
+
+def test_AC_06_13_citrus_farms_first_then_no_products_then_other_items(client):
+    # 한라네의 유일한 상품을 고구마로 바꾼다. 남원은 공개 상품이 없다.
+    _set_product("p-noji", name="백고구마 5kg", variety="호박고구마")
+    _set_followers("f-halla", 500)
+
+    farm_ids = _home_farm_ids(client)
+
+    # 감귤(강씨네 128·효돈 41, 팬 수 순) → 상품 없음(남원)
+    # → 감귤 아닌 상품만(한라네, 팬이 가장 많아도).
+    assert farm_ids == ["f-kang", "f-hyodon", "f-namwon", "f-halla"]
+    # 농가 목록·검색(홈 '전체')은 이 순서를 쓰지 않는다: 예약 마감 임박순 그대로(AC-06-1).
+    listed = [f["farmId"] for f in client.get("/api/farms").json()["items"]]
+    assert listed == ["f-kang", "f-hyodon", "f-halla", "f-namwon"]
+
+
+def test_AC_06_13_more_fans_first_within_citrus_group(client):
+    _set_followers("f-hyodon", 300)
+
+    # 효돈(팬 300)이 마감이 더 이른 강씨네(팬 128)보다 앞이다.
+    assert _home_farm_ids(client)[:2] == ["f-hyodon", "f-kang"]
+
+
+def test_AC_06_13_same_fans_keep_deadline_order(client):
+    _set_followers("f-kang", 50)
+    _set_followers("f-halla", 50)
+    _set_followers("f-hyodon", 50)
+
+    # 팬 수가 같으면 지금 순서(예약 마감 임박순: 강씨네 10/12 → 효돈 10/16 → 한라네 10/25).
+    assert _home_farm_ids(client) == ["f-kang", "f-hyodon", "f-halla", "f-namwon"]
+
+
+def test_AC_06_13_paused_or_ended_citrus_still_counts_as_citrus(client):
+    # 강씨네 상품을 모두 판매 일시 중지하고 팬을 0으로. 대표 상품은 없어져도 감귤 농가다.
+    with get_sessionmaker()() as session, session.begin():
+        session.execute(
+            update(Product).where(Product.farm_id == "f-kang").values(sales_paused=True)
+        )
+    _set_followers("f-kang", 0)
+    _set_product("p-noji", name="백고구마 5kg", variety="호박고구마")
+
+    farm_ids = _home_farm_ids(client)
+
+    assert farm_ids.index("f-kang") < farm_ids.index("f-namwon") < farm_ids.index("f-halla")
+
+
+def test_AC_06_13_limit_applies_after_citrus_order(client, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "home_recommend_limit", 3)
+    _set_product("p-noji", name="백고구마 5kg", variety="호박고구마")
+    _set_followers("f-halla", 500)
+
+    # 자르기 전에 정렬한다: 감귤 아닌 한라네가 빠지고 상품 없는 남원이 남는다.
+    assert _home_farm_ids(client) == ["f-kang", "f-hyodon", "f-namwon"]
+
+
+def test_AC_06_13_seasonal_item_words_match_name_or_variety():
+    from app.farms.service import is_seasonal_item
+
+    assert is_seasonal_item("하우스 감귤 5kg")
+    assert is_seasonal_item("황금향")
+    assert is_seasonal_item("궁천조생")
+    assert is_seasonal_item("한라 봉 3kg")  # 공백 무시
+    assert not is_seasonal_item("[테스트] 서울증류소 백고구마 5kg")
+    assert not is_seasonal_item("호박고구마")
 
 
 def test_AC_07_3_paused_product_stays_on_farm_page(client):
@@ -404,10 +547,11 @@ def test_AC_06_1_farm_list_sorted_by_soonest_deadline_and_searchable(client):
     assert cards and all(
         set(c) >= {"farmId", "name", "region", "followerCount", "featured"} for c in cards
     )
+    assert [c["farmId"] for c in cards] == ["f-kang", "f-hyodon", "f-halla", "f-namwon"]
+    # 홈 농가 둘러보기는 같은 농가를 AC-06-13 순서(감귤 농가 팬 수 순 → 상품 없는 농가)로
+    # 준다(DEV-566).
     home = client.get("/api/home").json()
-    assert [c["farmId"] for c in cards][: len(home["farms"])] == [
-        c["farmId"] for c in home["farms"]
-    ]
+    assert [c["farmId"] for c in home["farms"]] == ["f-kang", "f-halla", "f-hyodon", "f-namwon"]
     with_featured = [c for c in cards if c["featured"]]
     assert [c["featured"]["dDay"] for c in with_featured] == sorted(
         c["featured"]["dDay"] for c in with_featured

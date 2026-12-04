@@ -143,6 +143,8 @@ class ProductCard(SalesState):
     delivery_window: DateRange | None
     sold_out: bool
     next_stage_starts_at: date | None
+    # DEV-541: 예약 기간이 모두 끝난 상품(ENDED)의 마지막 예약 마감일. 다른 상태에서는 None.
+    sales_ended_at: date | None = None
     reserved_count: int
     expected_brix: float | None
 
