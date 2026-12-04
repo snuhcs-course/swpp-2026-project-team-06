@@ -2,7 +2,7 @@
 
 SNU Software Development Principles and Practice · Team 6
 
-Farmclub connects consumers and small Jeju citrus farms through advance reservations, farm updates and direct communication. This branch pins the application source at [`a9c6e3a8`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/a9c6e3a812681ca1c4eedc3f52c05d153f3d51e6).
+Farmclub connects consumers and small Jeju citrus farms through advance reservations, farm updates and direct communication. This branch pins the application source at [`3e23aeb1`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/3e23aeb13688be6d6e9b3c951c042e0f673f3aa9) (`main` on 2026-12-04).
 
 ## One farm, two perspectives
 
@@ -12,14 +12,15 @@ Minji reserves a box. A notice explains the 10-box limit for one order and shows
 
 Consumers ask about products from the chat tab. The farm's AI answers questions it can answer from registered information. Questions that need the grower's judgement go to the grower. The grower then replies with the original question quoted. To prepare the next listing, the grower enters source material and current sale terms on one setup screen. Farmclub drafts a private page from that material, and the grower reviews it before it goes live.
 
-- Consumer story video: **to be added.** It has not been recorded yet.
-- Producer story video: **to be added.** It has not been recorded yet.
+## Demo video
 
-## AI feature walkthroughs
+[Farmclub I5 demo · 2:44](docs/demo-i5/farmclub-i5-demo.mp4) (1920×1200, 30 fps, H.264, silent, English captions, played at 1.4× speed, SHA-256 `8d13c29c…d3cd992c`). Recorded on 2026-12-04 on a local stack with the synthetic seed data at the pinned commit. Logins happen off camera, and the app clock is fixed to 2026-10-07. Captions marked **New in I5** point to this iteration's changes.
 
-- [AI replies and grower handoff · 0:36](docs/demo-i5/ai-operations.mp4) (2560×1600, 30 fps, H.264, SHA-256 `241dab7c…08e8d2`). Recorded on a local stack with the synthetic seed data at product commit `cd5b3bdb`, an ancestor of the pinned commit. A consumer opens the **하우스 감귤 5kg / 10kg** product and selects **채팅**. They ask when the box will arrive and how sweet it is. Both answers come from fixed rules over the farm's registered information: the delivery window and the measured 11.8 Brix. No live model call is made in this clip. The consumer then asks the farm to drop the shipping fee (“택배비 빼주시면 안 돼요?”). The rules always send this kind of request to the grower, and the chat says the farm has been asked to answer. In the producer app the grower opens **채팅 → 1:1 채팅**, selects **답장 요청에 답장** on that question and replies. The question appears quoted above the reply. The consumer sees the grower's reply in the same chat.
+- **Part 1 · Consumer app.** A new account scrolls the home page (farm news, every farm, this season's products) and opens a farm's page. Following the farm shows the fan number (“4번째 소중한 손님”), and the fan card holds four badges. In the farm's news room the consumer likes a post and replies to it. The consumer reserves a box, reports the transfer and gets the order receipt. **내 주문** lists the order, and the challenges page shows 3 of 5 done (follow, like, first hello).
+- **Part 2 · Grower app.** A buyer question the AI could not answer appears in **1:1 채팅**, and the grower replies to it with the question quoted. The grower posts news with a photo; its reply list shows the consumer's comment from Part 1. Order cards mark returning top fans, and the grower writes one of them a note.
+- **Part 3 · AI & operations.** The grower uploads a PDF of harvest notes with three photos ([`demo/record/i5/harvest-notes.pdf`](demo/record/i5/harvest-notes.pdf)). **이 정보로 페이지 만들기** builds a draft page whose sections come from the notes. The photo sheet shows the three photos cut out of the PDF; the grower confirms them and adds one to the page. **정보 고치기** shows what was found in the material next to each field, and the grower applies the measured 12.1 Brix. The grower selects **판매 시작 요청**, an operator approves, and the page appears in the consumer app. Last, the AI answers a buyer's delivery and sweetness questions from registered information and sends a shipping-fee request to the grower.
 
-The clip has on-screen Korean captions. It was produced with `scripts/e2e/ai-i5-demo.spec.ts`, whose recording notes are in the `demo/tasks/` folder. The first second of the recording was trimmed.
+What is not live in the video: the text-extraction step of page generation uses a fixed response ([`source_worker.py`](demo/record/i5/source_worker.py)), so no AI provider is called. Photo finding, the OCR privacy pass, page building and the checks are the real code. The operator approval is an admin API call made off camera. The chat answers come from fixed rules over the farm's registered information. To record again, follow the header of [`demo/record/i5/record-all.sh`](demo/record/i5/record-all.sh).
 
 ## Run locally
 
@@ -135,7 +136,7 @@ Select **고치기** next to a section to open its **확인·고치기** sheet, 
 
 ## Verification
 
-On 2026-12-03 a fresh worktree of the pinned commit was set up with the commands above. `make setup`, `make db`, `createdb`, `make migrate seed`, the API (`make dev-api`), the standalone worker and both Expo apps were all started. Ports 8000, 8081 and 8082 were in use by another local session. The API and apps therefore ran on alternative ports using the override above.
+On 2026-12-03 a fresh worktree of the earlier pin `a9c6e3a8` was set up with the commands above. `make setup`, `make db`, `createdb`, `make migrate seed`, the API (`make dev-api`), the standalone worker and both Expo apps were all started. Ports 8000, 8081 and 8082 were in use by another local session. The API and apps therefore ran on alternative ports using the override above.
 
 A scripted browser pass then walked through steps 1–5 and the opening of step 6 in this order: welcome screen, home news and farm row, farm profile, boxes-left line, sign-in sheet to checkout, fan card, news list, product-inquiry picker, the 10-box cap, rule answers for delivery and Brix, handoff, the producer's quoted reply, the top-fan mark in **배송 대기** and **새 상품 → 자료·판매 설정**. The standalone worker finished a draft run for the mock text with status `SUCCEEDED`. It produced name, summary and storage candidates.
 
@@ -152,6 +153,6 @@ FARMCLUB_INTEGRATION_SKIP_DOCKER=1 FARMCLUB_INTEGRATION_API=0 \
   scripts/e2e/source-combined-setup.spec.ts scripts/e2e/source-preserving.spec.ts
 ```
 
-On 2026-12-03 these 11 specifications ran 51 cases on the pinned commit: 50 passed and 1 was skipped, in 1.9 minutes. The skipped case is the presentation-failure variant in `source-preserving.spec.ts`. It runs only when `SOURCE_PRESENTATION_ENABLED=true`, and the runner leaves that unset. Together they cover the welcome screen and sign-in sheet, home news and the farm row, the farm profile, the fan card and the farmer's note, news outside the chat tab and product inquiries, the producer's quoted reply to forwarded questions, the 10-box cap and boxes-left notice, the deposit code, order cards with undo and the newest-first **출하** tab, and the combined product setup with source-preserving drafts. The recorder `scripts/e2e/ai-i5-demo.spec.ts` is not in this list. It runs only with `FARMCLUB_I5_AI_DEMO=1` and records video.
+On 2026-12-04 these 11 specifications ran 53 cases on the pinned commit: all 53 passed, in 1.8 minutes. (On 2026-12-03 the earlier pin `a9c6e3a8` ran 51 cases: 50 passed and 1 skipped.) Together they cover the welcome screen and sign-in sheet, home news and the farm row, the farm profile, the fan card and the farmer's note, news outside the chat tab and product inquiries, the producer's quoted reply to forwarded questions, the 10-box cap and boxes-left notice, the deposit code, order cards with undo and the newest-first **출하** tab, and the combined product setup with source-preserving drafts. The video recorders under `demo/record/i5/` are not tests and are not in this list.
 
 See the [product specification](docs/spec/README.md) and the [GitHub Wiki](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki) for implementation and testing evidence.
