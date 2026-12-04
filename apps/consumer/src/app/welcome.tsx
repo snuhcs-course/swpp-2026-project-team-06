@@ -155,7 +155,7 @@ export default function Welcome() {
                 textShadowRadius: 12,
               }}
             >
-              {"좋아하는 농가의\n팬이 되는 곳"}
+              {"누가 키웠는지 아는\n제주 감귤"}
             </T>
           </Rise>
           <Rise delay={280} reduce={reduce}>

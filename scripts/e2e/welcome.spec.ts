@@ -7,7 +7,7 @@ import { consumerUrl, loginConsumer, monitor } from "./helpers";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const headline = (page: Page) => page.getByRole("heading", { name: /좋아하는 농가의/ });
+const headline = (page: Page) => page.getByRole("heading", { name: /누가 키웠는지 아는/ });
 const tabBar = (page: Page) => page.getByText("내 주문", { exact: true });
 
 async function expectWelcome(page: Page) {
