@@ -625,6 +625,8 @@ Flow: Reserve on the checkout screen → the server takes the stock and sets the
 
 ### FEAT-11: Cancellation before shipping
 
+For a reservation awaiting its first deposit notice, Order details opens a confirmation sheet with the order number, product, option, quantity and total. It explains that cancellation makes the quantity available to other shoppers. The next line warns that cancellation cannot be undone. Both sentences use the app’s 14 px secondary text with 20 px line height. Back or a tap outside keeps the reservation. Confirming cancels it. Shoppers who already transferred the money are directed to report the deposit.
+
 **As a** consumer, **I want to** cancel before shipping, **so that** I get a full refund if my plans change.
 
 **AC-11-1: Cancel a reserved order**

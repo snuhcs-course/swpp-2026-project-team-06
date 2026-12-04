@@ -7,6 +7,10 @@ import { apiLogin, apiUrl, consumerUrl, loginConsumer, monitor } from "./helpers
 type Order = {
   orderId: string;
   orderNo: string;
+  productName: string;
+  optionLabel: string;
+  quantity: number;
+  totalAmount: number;
   status: string;
   depositReportedAt: string | null;
   depositIssue: string | null;
@@ -63,6 +67,59 @@ function deferred() {
   const promise = new Promise<void>(done => { resolve = done; });
   return { promise, resolve };
 }
+
+test("DEV-522 FEAT-11: an unpaid order is canceled only after explicit sheet confirmation", async ({ page, request }) => {
+  const clean = monitor(page);
+  const order = await depositOrder(request);
+  const orderPath = `/api/orders/${order.orderId}/cancel`;
+  const cancelRequests: string[] = [];
+  page.on("request", req => {
+    if (req.method() === "POST" && new URL(req.url()).pathname === orderPath) {
+      cancelRequests.push(req.url());
+    }
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openDetail(page, order.orderId);
+  const cancelButton = page.getByRole("button", { name: "예약 취소하기", exact: true });
+  const sheet = page.getByRole("dialog");
+  await cancelButton.click();
+  await expect(sheet.getByText("예약을 취소할까요?", { exact: true })).toBeVisible();
+  const detail = await readOrder(request, order.orderId, order.headers);
+  expect(detail.status).toBe("AWAITING_DEPOSIT");
+  await expect(sheet.getByText(`주문번호 ${detail.orderNo}`, { exact: true })).toBeVisible();
+  await expect(sheet.getByText(detail.productName, { exact: true })).toBeVisible();
+  const terms = `${detail.optionLabel} × ${detail.quantity} · ${detail.totalAmount.toLocaleString("ko-KR")}원`;
+  await expect(sheet.getByText(terms, { exact: true })).toBeVisible();
+  const cancellationNotice = sheet.getByText("취소하면 이 수량을 다른 사람이 예약할 수 있어요.");
+  await expect(cancellationNotice).toBeVisible();
+  await expect(cancellationNotice).toHaveCSS("font-size", "14px");
+  await expect(cancellationNotice).toHaveCSS("line-height", "20px");
+  await expect(cancellationNotice).toHaveJSProperty("innerText",
+    "취소하면 이 수량을 다른 사람이 예약할 수 있어요.\n취소한 예약은 되돌릴 수 없어요.",
+  );
+  await expect(sheet.getByText("이미 입금했다면 ‘입금을 마쳤어요’를 눌러 주세요.", { exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "돌아가기", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await cancelButton.click();
+  await sheet.getByLabel("닫기", { exact: true }).click({ position: { x: 10, y: 10 } });
+  await expect(sheet).toHaveCount(0);
+  expect((await readOrder(request, order.orderId, order.headers)).status).toBe("AWAITING_DEPOSIT");
+  expect(cancelRequests).toHaveLength(0);
+
+  await cancelButton.click();
+  const confirmed = page.waitForResponse(response =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === orderPath,
+  );
+  await sheet.getByRole("button", { name: "예약 취소하기", exact: true }).click();
+  expect((await confirmed).ok()).toBe(true);
+  await expect(page.getByRole("heading", { name: "취소됨", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "취소됨", exact: true })).toBeVisible();
+  expect((await readOrder(request, order.orderId, order.headers)).status).toBe("CANCELED");
+  expect(cancelRequests).toHaveLength(1);
+  clean();
+});
 
 test("DEV-318 AC-09-9/10: re-reporting a rejected deposit shows the farm's turn in detail and list", async ({ page, request }) => {
   const clean = monitor(page);

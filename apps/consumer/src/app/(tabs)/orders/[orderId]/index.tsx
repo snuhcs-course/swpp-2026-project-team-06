@@ -370,9 +370,19 @@ export default function OrderDetail() {
         <T variant="heading">예약을 취소할까요?</T>
         {awaiting ? (
           <>
-            <T variant="body">아직 입금 전이라 바로 취소돼요.</T>
+            <View style={{
+              backgroundColor: tokens.color.surface,
+              borderRadius: tokens.radius.md,
+              paddingVertical: 12,
+              paddingHorizontal: tokens.space.md,
+            }}>
+              <T variant="caption" muted>주문번호 {o.orderNo}</T>
+              <T weight="bold" style={{ marginTop: 4, marginBottom: 2 }}>{o.productName}</T>
+              <T>{o.optionLabel} × {o.quantity} · {won(o.totalAmount)}</T>
+            </View>
+            <T variant="sub">{"취소하면 이 수량을 다른 사람이 예약할 수 있어요.\n취소한 예약은 되돌릴 수 없어요."}</T>
             <T variant="sub" muted>
-              이미 입금했다면 취소하지 말고 「입금을 마쳤어요」를 눌러 주세요.
+              이미 입금했다면 ‘입금을 마쳤어요’를 눌러 주세요.
             </T>
           </>
         ) : (
@@ -387,7 +397,7 @@ export default function OrderDetail() {
         )}
         <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
           <Button
-            label="닫기"
+            label={awaiting ? "돌아가기" : "닫기"}
             variant="secondary"
             onPress={() => setCancelSheet(false)}
             style={{ flex: 1 }}
