@@ -249,7 +249,86 @@ def test_AC_06_1_farms_with_sold_out_featured_sort_after_available(client):
     assert farms[2]["featured"]["availability"] == "TOTAL_SOLD_OUT"
     assert farms[3]["featured"] is None
     home = client.get("/api/home").json()
-    assert [f["farmId"] for f in home["farms"]] == [f["farmId"] for f in farms]
+    # 홈은 품절 대표와 상관없이 AC-06-13 순서(감귤 농가 팬 수 순 → 상품 없는 농가, DEV-566).
+    assert [f["farmId"] for f in home["farms"]] == ["f-kang", "f-halla", "f-hyodon", "f-namwon"]
+
+
+def _set_followers(farm_id: str, count: int) -> None:
+    from app.farms.models import Farm
+
+    with get_sessionmaker()() as session, session.begin():
+        session.execute(update(Farm).where(Farm.id == farm_id).values(follower_count=count))
+
+
+def _home_farm_ids(client) -> list[str]:
+    return [f["farmId"] for f in client.get("/api/home").json()["farms"]]
+
+
+def test_AC_06_13_citrus_farms_first_then_no_products_then_other_items(client):
+    # 한라네의 유일한 상품을 고구마로 바꾼다. 남원은 공개 상품이 없다.
+    _set_product("p-noji", name="백고구마 5kg", variety="호박고구마")
+    _set_followers("f-halla", 500)
+
+    farm_ids = _home_farm_ids(client)
+
+    # 감귤(강씨네 128·효돈 41, 팬 수 순) → 상품 없음(남원)
+    # → 감귤 아닌 상품만(한라네, 팬이 가장 많아도).
+    assert farm_ids == ["f-kang", "f-hyodon", "f-namwon", "f-halla"]
+    # 농가 목록·검색(홈 '전체')은 이 순서를 쓰지 않는다: 예약 마감 임박순 그대로(AC-06-1).
+    listed = [f["farmId"] for f in client.get("/api/farms").json()["items"]]
+    assert listed == ["f-kang", "f-hyodon", "f-halla", "f-namwon"]
+
+
+def test_AC_06_13_more_fans_first_within_citrus_group(client):
+    _set_followers("f-hyodon", 300)
+
+    # 효돈(팬 300)이 마감이 더 이른 강씨네(팬 128)보다 앞이다.
+    assert _home_farm_ids(client)[:2] == ["f-hyodon", "f-kang"]
+
+
+def test_AC_06_13_same_fans_keep_deadline_order(client):
+    _set_followers("f-kang", 50)
+    _set_followers("f-halla", 50)
+    _set_followers("f-hyodon", 50)
+
+    # 팬 수가 같으면 지금 순서(예약 마감 임박순: 강씨네 10/12 → 효돈 10/16 → 한라네 10/25).
+    assert _home_farm_ids(client) == ["f-kang", "f-hyodon", "f-halla", "f-namwon"]
+
+
+def test_AC_06_13_paused_or_ended_citrus_still_counts_as_citrus(client):
+    # 강씨네 상품을 모두 판매 일시 중지하고 팬을 0으로. 대표 상품은 없어져도 감귤 농가다.
+    with get_sessionmaker()() as session, session.begin():
+        session.execute(
+            update(Product).where(Product.farm_id == "f-kang").values(sales_paused=True)
+        )
+    _set_followers("f-kang", 0)
+    _set_product("p-noji", name="백고구마 5kg", variety="호박고구마")
+
+    farm_ids = _home_farm_ids(client)
+
+    assert farm_ids.index("f-kang") < farm_ids.index("f-namwon") < farm_ids.index("f-halla")
+
+
+def test_AC_06_13_limit_applies_after_citrus_order(client, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "home_recommend_limit", 3)
+    _set_product("p-noji", name="백고구마 5kg", variety="호박고구마")
+    _set_followers("f-halla", 500)
+
+    # 자르기 전에 정렬한다: 감귤 아닌 한라네가 빠지고 상품 없는 남원이 남는다.
+    assert _home_farm_ids(client) == ["f-kang", "f-hyodon", "f-namwon"]
+
+
+def test_AC_06_13_seasonal_item_words_match_name_or_variety():
+    from app.farms.service import is_seasonal_item
+
+    assert is_seasonal_item("하우스 감귤 5kg")
+    assert is_seasonal_item("황금향")
+    assert is_seasonal_item("궁천조생")
+    assert is_seasonal_item("한라 봉 3kg")  # 공백 무시
+    assert not is_seasonal_item("[테스트] 서울증류소 백고구마 5kg")
+    assert not is_seasonal_item("호박고구마")
 
 
 def test_AC_07_3_paused_product_stays_on_farm_page(client):
@@ -468,10 +547,11 @@ def test_AC_06_1_farm_list_sorted_by_soonest_deadline_and_searchable(client):
     assert cards and all(
         set(c) >= {"farmId", "name", "region", "followerCount", "featured"} for c in cards
     )
+    assert [c["farmId"] for c in cards] == ["f-kang", "f-hyodon", "f-halla", "f-namwon"]
+    # 홈 농가 둘러보기는 같은 농가를 AC-06-13 순서(감귤 농가 팬 수 순 → 상품 없는 농가)로
+    # 준다(DEV-566).
     home = client.get("/api/home").json()
-    assert [c["farmId"] for c in cards][: len(home["farms"])] == [
-        c["farmId"] for c in home["farms"]
-    ]
+    assert [c["farmId"] for c in home["farms"]] == ["f-kang", "f-halla", "f-hyodon", "f-namwon"]
     with_featured = [c for c in cards if c["featured"]]
     assert [c["featured"]["dDay"] for c in with_featured] == sorted(
         c["featured"]["dDay"] for c in with_featured

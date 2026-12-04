@@ -1,6 +1,6 @@
 # server/app/farms spec
 
-> 구현하는 기능: FEAT-02, FEAT-06(홈 포함), FEAT-12(자동 팔로우), FEAT-19 · 지키는 규칙: R-22, R-24, N-06 · 인수 조건: AC-02-1~2, AC-06-1~5, AC-12-4, AC-19-1~3
+> 구현하는 기능: FEAT-02, FEAT-06(홈 포함), FEAT-12(자동 팔로우), FEAT-19 · 지키는 규칙: R-22, R-24, N-06 · 인수 조건: AC-02-1~2, AC-06-1~5, AC-06-13, AC-12-4, AC-19-1~3
 > API 원본: docs/spec/screens.md 7.2 farms
 > 동작·규칙·인수 조건 원본: docs/spec/functional/FEAT-02·06·19, rules.md (여기에 다시 쓰지 않는다)
 > 흐름: docs/spec/tech-design/stack.md 5장 "공유 링크", ADR 0006
@@ -42,6 +42,7 @@
 DEV-38: `share.py`의 `/s/farms/{farm_id}`는 Jinja2 자동 이스케이프 HTML로 승인 농가의 OG 태그와 소비자 앱 이동을 제공한다. 농가 조회/내 농가/프로필 수정 응답의 shareUrl은 요청 서버 기준 절대 URL이다. 비승인·없는 농가는 no-store 404이며 농가 정보 없이 목록 링크만 표시한다. 상대 사진은 소비자 앱 기준 HTTP(S) URL로 만든다.
 | 2026-10-17 | `GET /api/farms`(공개, `q`·`cursor`·`limit`)와 `GET /api/farms/following`(소비자)을 `/{farm_id}` 앞에 추가. 목록 정렬은 `farm_cards`와 같고 `q`는 농가명·지역·주 품목·판매 중 상품명 부분 일치. 팔로우 목록은 최근 팔로우가 위, 승인 취소 농가 제외. 페이지는 orders와 같은 offset cursor | Mock에만 있던 두 경로가 서버에 없어 소비자 검색·내 정보가 실서버에서 404(DEV-60) | AC-06-1, AC-06-3 |
 | 2026-11-05 | 검색할 품종(대상은 FEAT-06 정상 흐름 3)은 `ProductCard`에 넣지 않고 `catalog.published_varieties`로 따로 읽어 `search_farms`에서 상품명과 함께 비교한다. 정규화 없이 부분 일치 | 카드 응답 모양을 바꾸지 않으려고. 품종으로 찾으면 실서버만 빈 결과였다(DEV-217) | AC-06-2 |
+| 2026-12-04 | 홈 농가 둘러보기는 `home_farm_cards`가 `farm_cards` 결과를 다시 정렬한다: 감귤 상품 있음(0) → 공개 상품 없음(1) → 감귤 아닌 상품만(2), 묶음 안 팬 수 내림차순, 안정 정렬이라 같으면 `farm_cards` 순서. 감귤 판정은 공개 상품(`published_cards`, 중지·판매 완료 포함)의 상품명과 `published_varieties`의 품종에 `SEASONAL_ITEM_WORDS`가 공백 무시로 들어 있는지. 홈이 이미 읽은 `published`를 넘겨 상품을 다시 읽지 않는다. `search_farms`(SCR-02)는 그대로 | 상품 분류 칸이 없고 DB 칸을 늘리지 않으려고. `source_analysis`의 `cultivars`는 문구 안전 검사용이고 '감귤'·'조생' 같은 일반 이름이 없어 쓰지 않았다. 상품 없는 농가는 서비스 대상(감귤 산지)으로 보고 감귤 아닌 농가 앞에 둔다(DEV-566) | AC-06-13 |
 
 ## DEV-68 입금 계좌
 - `Farm.bank_name`·`account_number`·`account_holder`·`account_updated_at`. `PATCH /api/farms/me`는 세 칸을 함께 받고(하나만 오면 400) 계좌번호는 숫자·하이픈 6~32자. `GET /api/farms/me`에만 내려주고 공개 `FarmDetail`에는 없다.
