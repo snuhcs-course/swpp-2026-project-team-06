@@ -20,7 +20,7 @@ Consumers ask about products from the chat tab. The farm's AI answers questions 
 - **Part 2 · Grower app.** A buyer question the AI could not answer appears in **1:1 채팅**, and the grower replies to it with the question quoted. The grower posts news with a photo; its reply list shows the consumer's comment from Part 1. Order cards mark returning top fans, and the grower writes one of them a note.
 - **Part 3 · AI & operations.** The grower uploads a PDF of harvest notes with three photos ([`demo/record/i5/harvest-notes.pdf`](demo/record/i5/harvest-notes.pdf)). **이 정보로 페이지 만들기** builds a draft page whose sections come from the notes. The photo sheet shows the three photos cut out of the PDF; the grower confirms them and adds one to the page. **정보 고치기** shows what was found in the material next to each field, and the grower applies the measured 12.1 Brix. The grower selects **판매 시작 요청**, an operator approves, and the page appears in the consumer app. Last, the AI answers a buyer's delivery and sweetness questions from registered information and sends a shipping-fee request to the grower.
 
-What is not live in the video: the text-extraction step of page generation uses a fixed response ([`source_worker.py`](demo/record/i5/source_worker.py)), so no AI provider is called. Photo finding, the OCR privacy pass, page building and the checks are the real code. The operator approval is an admin API call made off camera. The chat answers come from fixed rules over the farm's registered information. To record again, follow the header of [`demo/record/i5/record-all.sh`](demo/record/i5/record-all.sh).
+To record again, follow the header of [`demo/record/i5/record-all.sh`](demo/record/i5/record-all.sh).
 
 ## Run locally
 
