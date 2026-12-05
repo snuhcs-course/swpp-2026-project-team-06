@@ -277,6 +277,83 @@ test("DEV-361 PM 11/18: leaving with unapplied changes asks first, and the produ
   assertClean();
 });
 
+test("AC-04-1 DEV-576: a product changed since its last opening applies twice from the card's composer and recovers from a version mismatch", async ({ page, request }) => {
+  test.skip(!sourceEnabled, "Requires explicitly enabled local source API");
+  test.setTimeout(180000);
+  // the deliberate mismatch below logs one 409 in the console
+  const assertClean = monitor(page, [/Failed to load resource: the server responded with a status of 409/]);
+  const headers = await producerApi(request);
+  const mineNow = async () => (await request.get(`${apiUrl}/api/products/mine/p-house`, { headers })).json();
+  const seed = await mineNow();
+  // A change made elsewhere bumps the product version, like a sale request or its approval does.
+  const bumpProduct = async () => {
+    const now = await mineNow();
+    const res = await request.patch(`${apiUrl}/api/products/p-house`, {
+      headers: { ...headers, "Idempotency-Key": `e2e-dev576-${Date.now()}-${Math.random()}` },
+      data: { version: now.version, maxQuantityPerOrder: now.maxQuantityPerOrder === 5 ? 4 : 5 },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+  };
+  const applyButton = page.getByRole("button", { name: /^상품에 반영(?: \(\d+\))?$/ });
+  const sheet = page.getByTestId("apply-confirm");
+  const mismatch = page.getByText("변경된 내용을 다시 확인해 주세요.");
+  try {
+    await loginProducer(page, "강영수");
+    await page.goto(`${producerUrl}/products/p-house/detail`);
+    await expect(page).toHaveURL(/composer=1/);
+    await expect(applyButton).toBeEnabled();
+    const composerUrl = page.url();
+    // 1) the card opens the composer directly (no /detail open) after the product changed
+    await bumpProduct();
+    await page.goto(composerUrl);
+    await expect(applyButton).toBeEnabled();
+    let info = await openInfo(page);
+    await info.getByLabel("상품명", { exact: true }).fill(`${seed.name} DEV-576`);
+    await info.getByLabel("보관", { exact: true }).fill("서늘한 곳에 두세요");
+    await closeInfo(page);
+    await page.getByRole("button", { name: "상품에 반영 (2)", exact: true }).click();
+    await sheet.getByRole("button", { name: "반영하기", exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(mismatch).toHaveCount(0);
+    await expect.poll(async () => (await mineNow()).name).toBe(`${seed.name} DEV-576`);
+    // 2) apply again on the same screen (a field-only apply bumped the product version)
+    info = await openInfo(page);
+    await info.getByLabel("상품명", { exact: true }).fill(`${seed.name} DEV-576 again`);
+    await closeInfo(page);
+    await page.getByRole("button", { name: "상품에 반영 (1)", exact: true }).click();
+    await sheet.getByRole("button", { name: "반영하기", exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(async () => (await mineNow()).name).toBe(`${seed.name} DEV-576 again`);
+    // 3) the workspace moves on behind the screen: the mismatch shows once, '다시 확인' keeps the edit and the retry applies it
+    info = await openInfo(page);
+    await info.getByLabel("보관", { exact: true }).fill("냉장고에 보관해 주세요");
+    await closeInfo(page);
+    await bumpProduct();
+    const opened = await request.post(`${apiUrl}/api/source-analysis/product-workspaces`, {
+      headers: { ...headers, "Idempotency-Key": `e2e-dev576-open-${Date.now()}` },
+      data: { productId: "p-house" },
+    });
+    expect(opened.ok(), await opened.text()).toBeTruthy();
+    await page.getByRole("button", { name: "상품에 반영 (1)", exact: true }).click();
+    await expect(mismatch.filter({ visible: true }).first()).toBeVisible();
+    await page.getByRole("button", { name: "다시 확인", exact: true }).filter({ visible: true }).first().click();
+    await expect(mismatch).toHaveCount(0);
+    await page.getByRole("button", { name: "상품에 반영 (1)", exact: true }).click();
+    await expect(sheet.getByTestId("change-group-now").getByLabel(/^보관 방법, /)).toBeVisible();
+    await sheet.getByRole("button", { name: "반영하기", exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(async () => (await mineNow()).info.storage).toBe("냉장고에 보관해 주세요");
+  } finally {
+    await discardDraft(request, "p-house");
+    const now = await mineNow();
+    await request.patch(`${apiUrl}/api/products/p-house`, {
+      headers: { ...headers, "Idempotency-Key": `e2e-dev576-restore-${Date.now()}` },
+      data: { version: now.version, name: seed.name, maxQuantityPerOrder: seed.maxQuantityPerOrder, info: { storage: seed.info.storage } },
+    });
+  }
+  assertClean();
+});
+
 test("AC-05 R-18 DEV-361 scan: a new period saved in the draft can be applied after reopening", async ({ page, request }) => {
   test.skip(!sourceEnabled, "Requires explicitly enabled local source API");
   test.setTimeout(120000);

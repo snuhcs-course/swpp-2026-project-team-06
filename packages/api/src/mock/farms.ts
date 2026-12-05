@@ -27,6 +27,47 @@ function sortedFarmCards(ctx: Ctx) {
     );
 }
 
+/** 지금 제철 품목(감귤류) 이름. 서버 farms.SEASONAL_ITEM_WORDS와 같다(AC-06-13, DEV-566). */
+const SEASONAL_ITEM_WORDS = [
+  "귤",
+  "밀감",
+  "만감",
+  "조생",
+  "한라봉",
+  "천혜향",
+  "레드향",
+  "황금향",
+  "카라향",
+  "청견",
+  "진지향",
+  "남진해",
+  "세토카",
+  "신예감",
+  "한라향",
+];
+
+/** 홈 농가 둘러보기(AC-06-13, DEV-566, 서버 home_farm_cards와 같음): 감귤 상품이 있는 농가 →
+ *  공개 상품이 없는 농가 → 감귤 아닌 상품만 있는 농가, 묶음 안은 팬 수 많은 순, 같으면
+ *  sortedFarmCards 순서. 농가 목록·검색(GET /api/farms)은 쓰지 않는다. */
+function homeFarmCards(ctx: Ctx) {
+  const group = (farmId: string) => {
+    const texts = Object.values(ctx.db.products)
+      .filter((p) => p.farmId === farmId && p.status === "PUBLISHED")
+      .flatMap((p) => [p.name, p.variety]);
+    if (!texts.length) return 1;
+    const seasonal = texts.some((t) => {
+      const compact = t.replace(/\s+/g, "");
+      return SEASONAL_ITEM_WORDS.some((w) => compact.includes(w));
+    });
+    return seasonal ? 0 : 2;
+  };
+  // Array.prototype.sort는 안정 정렬이라 같으면 sortedFarmCards 순서가 남는다
+  return sortedFarmCards(ctx)
+    .map((c) => ({ c, g: group(c.farmId) }))
+    .sort((a, b) => a.g - b.g || b.c.followerCount - a.c.followerCount)
+    .map(({ c }) => c);
+}
+
 function myFarm(ctx: Ctx) {
   const u = ctx.me();
   const f = u.farmId ? ctx.db.farms[u.farmId] : null;
@@ -67,7 +108,7 @@ register({
           : null,
       },
       recommended: listed,
-      farms: sortedFarmCards(ctx).slice(0, 6),
+      farms: homeFarmCards(ctx).slice(0, 6),
     };
   },
 

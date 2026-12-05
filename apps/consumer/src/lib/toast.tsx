@@ -20,7 +20,7 @@ export function useToast(bottom?: number) {
   const [t, setT] = useState<State>(null);
   const hide = useCallback(() => setT(null), []);
   const show = useCallback(
-    (message: string) => setT({ message, tone: "success" }),
+    (message: string, tone: "success" | "error" = "success") => setT({ message, tone }),
     [],
   );
   /** 행동 버튼이 있는 성공 토스트(4초). 예: ‘팔로우를 끊었어요 · 되돌리기’(DEV-230) */

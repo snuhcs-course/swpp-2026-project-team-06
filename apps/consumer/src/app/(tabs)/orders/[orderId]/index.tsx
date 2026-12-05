@@ -32,6 +32,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { DepositCard } from "../../../../lib/DepositCard";
+import { cancelInBody, reportInBar } from "../../../../lib/depositActions";
 import { PurchaseReview } from "../../../../lib/PurchaseReview";
 import { FarmerNote } from "../../../../lib/FarmerNote";
 import {
@@ -51,7 +52,7 @@ import {
   isStatus,
   openExternal,
 } from "../../../../lib/views";
-import { goBackOr } from "../../../../lib/nav";
+import { goBackOr, useHardwareBack } from "../../../../lib/nav";
 import { orderChatTarget } from "../../../../lib/orderChat";
 import { useOrderDetail } from "../../../../lib/useOrderDetail";
 import { orderSummaryLabel, orderSummaryLine } from "../../../../lib/orderSummary";
@@ -60,6 +61,8 @@ const fmt = { md, deadline, time, won };
 
 export default function OrderDetail() {
   useHideTabBar();
+  // Android 뒤로 버튼도 헤더 뒤로와 같이: 앞 화면이 없으면 앱 종료 대신 주문 내역(DEV-513, AC-10-10)
+  useHardwareBack("/orders");
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const router = useRouter();
   const {
@@ -296,21 +299,8 @@ export default function OrderDetail() {
 
           {awaiting ? (
             <>
-              <DepositCard o={o} onCopy={copy} style={{ marginTop: 24 }} />
-              {o.actions.includes("reportDeposit") ? (
-                <Button
-                  label="입금을 마쳤어요"
-                  variant="outline"
-                  loading={busy}
-                  onPress={() =>
-                    act(
-                      () => orders.depositReported(o.orderId),
-                      "농가에 입금했다고 알렸어요",
-                    )
-                  }
-                  style={{ marginHorizontal: tokens.space.gutter, marginTop: 12 }}
-                />
-              ) : null}
+              <DepositCard o={o} onCopy={copy} onTransferCopyFeedback={toast.show} style={{ marginTop: 24 }} />
+              {/* ‘입금을 마쳤어요’는 하단 바 주 버튼(DEV-521, AC-09-15) */}
             </>
           ) : null}
 
@@ -357,6 +347,32 @@ export default function OrderDetail() {
               style={{ marginHorizontal: tokens.space.gutter, marginTop: 16 }}
             />
           )}
+          {/* 입금 전 취소는 본문 끝 보조 글자 버튼(DEV-521, AC-09-15). 확인 시트는 그대로 */}
+          {cancelInBody(o) ? (
+            <View style={{ marginHorizontal: tokens.space.gutter, marginTop: tokens.space.lg }}>
+              <T variant="sub" muted>
+                {bottomSummary(o, fmt)}
+              </T>
+              {/* ‘농가에 물어보기 ›’와 구분되게 오류 글자색(tokens.color.error, PM 12/03). Button에는 글자색 옵션이 없어 글자 버튼을 직접 그린다 */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="예약 취소하기"
+                accessibilityState={{ disabled: busy }}
+                disabled={busy}
+                onPress={() => setCancelSheet(true)}
+                style={({ pressed }) => ({
+                  alignSelf: "flex-start",
+                  minHeight: tokens.touchTarget.min,
+                  justifyContent: "center",
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <T variant="body" weight="semibold" color={tokens.color.error}>
+                  예약 취소하기
+                </T>
+              </Pressable>
+            </View>
+          ) : null}
         </Scroll>
       )}
 
@@ -375,9 +391,19 @@ export default function OrderDetail() {
         <T variant="heading">예약을 취소할까요?</T>
         {awaiting ? (
           <>
-            <T variant="body">아직 입금 전이라 바로 취소돼요.</T>
+            <View style={{
+              backgroundColor: tokens.color.surface,
+              borderRadius: tokens.radius.md,
+              paddingVertical: 12,
+              paddingHorizontal: tokens.space.md,
+            }}>
+              <T variant="caption" muted>주문번호 {o.orderNo}</T>
+              <T weight="bold" style={{ marginTop: 4, marginBottom: 2 }}>{o.productName}</T>
+              <T>{o.optionLabel} × {o.quantity} · {won(o.totalAmount)}</T>
+            </View>
+            <T variant="sub">{"취소하면 이 수량을 다른 사람이 예약할 수 있어요.\n취소한 예약은 되돌릴 수 없어요."}</T>
             <T variant="sub" muted>
-              이미 입금했다면 취소하지 말고 「입금을 마쳤어요」를 눌러 주세요.
+              이미 입금했다면 ‘입금을 마쳤어요’를 눌러 주세요.
             </T>
           </>
         ) : (
@@ -392,7 +418,7 @@ export default function OrderDetail() {
         )}
         <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
           <Button
-            label="닫기"
+            label={awaiting ? "돌아가기" : "닫기"}
             variant="secondary"
             onPress={() => setCancelSheet(false)}
             style={{ flex: 1 }}
@@ -458,8 +484,21 @@ function Bar({
   onCancel: () => void;
   onRefund: () => void;
   onAsk: () => void;
-  act: (fn: () => Promise<Order>) => Promise<void>;
+  act: (fn: () => Promise<Order>, success?: string) => Promise<void>;
 }) {
+  // 입금 대기·알리기 전: 할 일 하나만 주 버튼으로. 취소는 본문 끝(DEV-521, AC-09-15)
+  if (reportInBar(o))
+    return (
+      <BottomBar>
+        <Button
+          label="입금을 마쳤어요"
+          loading={busy}
+          onPress={() =>
+            act(() => orders.depositReported(o.orderId), "농가에 입금했다고 알렸어요")
+          }
+        />
+      </BottomBar>
+    );
   if (o.actions.includes("respondDeliveryWindow"))
     return (
       <BottomBar summary="고르기 전까지 주문은 그대로 있어요.">

@@ -128,13 +128,15 @@ function jpegSize(p) {
 }
 
 const APPS = {
-  consumer: { host: "https://farmclub.kr", bg: "#FFF4E8" },
-  producer: { host: "https://farm.farmclub.kr", bg: "#56652A" },
+  // siteName: 공유 미리보기 사이트 이름. 소비자는 한글 서비스명(카카오 채널명)을 앞에 쓴다(DEV-570)
+  consumer: { host: "https://farmclub.kr", bg: "#FFF4E8", siteName: "팜클럽(farmclub)" },
+  producer: { host: "https://farm.farmclub.kr", bg: "#56652A", siteName: "farmclub" },
 };
 
 test("DEV-358 소비자 메타 제목·설명은 통합안 문구(보드 ‘카톡 공유 카드’ 3)", () => {
   const { title, meta } = head(read("apps/consumer/public/index.html"));
-  const t = "farmclub · 좋아하는 농가를 수확 전에 예약해요";
+  // DEV-570: 앞에 카카오 채널명과 같은 한글 서비스명
+  const t = "팜클럽(farmclub) · 좋아하는 농가를 수확 전에 예약해요";
   const d = "농가가 기간마다 가격을 정하고, 지금 예약하면 지금 가격으로 받아요.";
   assert.equal(title, t);
   assert.equal(meta["og:title"], t);
@@ -144,13 +146,13 @@ test("DEV-358 소비자 메타 제목·설명은 통합안 문구(보드 ‘카�
   assert.doesNotMatch(`${title} ${meta["og:title"]} ${meta["og:site_name"]}`, /farmclub\./);
 });
 
-for (const [app, { host, bg }] of Object.entries(APPS)) {
+for (const [app, { host, bg, siteName }] of Object.entries(APPS)) {
   test(`DEV-358 ${app} index.html: 있던 메타·아이콘 연결이 그대로 있다(더하기만)`, () => {
     const { title, meta, links } = head(read(`apps/${app}/public/index.html`));
-    assert.ok(title?.startsWith("farmclub"), title);
+    assert.ok(title?.startsWith(siteName), title);
     for (const key of ["description", "og:type", "og:site_name", "og:title", "og:description", "twitter:card", "theme-color", "apple-mobile-web-app-title"])
       assert.ok(meta[key], `${key} 있음`);
-    assert.equal(meta["og:site_name"], "farmclub");
+    assert.equal(meta["og:site_name"], siteName);
     assert.equal(meta["og:image"], `${host}/og.jpg`);
     assert.equal(meta["og:url"], `${host}/`);
     assert.equal(meta["og:image:width"], "1200");
@@ -260,7 +262,7 @@ const INSTALLED = {
     slug: "farmclub-consumer",
     id: "kr.farmclub.consumer",
     projectId: "5144c1ff-a874-426d-bb44-0c22dae62561",
-    webTitle: "farmclub · 좋아하는 농가를 수확 전에 예약해요",
+    webTitle: "팜클럽(farmclub) · 좋아하는 농가를 수확 전에 예약해요",
     pwa: ["farmclub · 산지 직송 감귤 예약", "farmclub"],
   },
   producer: {

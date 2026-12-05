@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import {
   apiLogin,
   apiUrl,
@@ -211,4 +211,157 @@ test("DEV-289: mobile long press opens the reply menu without visible message ac
   } finally {
     await context.close();
   }
+});
+
+// DEV-568 (FEAT-12 AC-12-26): 소비자가 농가·AI 말풍선을 한 번 누르면 ‘답장 | 복사’ 줄, 데스크톱은 마우스를 올리면 답장 아이콘.
+async function seedFarmMessage(request: APIRequestContext, label: string) {
+  const producerToken = await apiLogin(request, "u-kang", "producer");
+  const consumerToken = await apiLogin(request, "u-minji", "consumer");
+  const consumerAuth = { Authorization: `Bearer ${consumerToken}` };
+  const stamp = crypto.randomUUID().replace(/[0-9]/g, d => String.fromCharCode(97 + Number(d)));
+  const body = `${label} ${stamp}`;
+  const mineBody = `내가 보낸 질문 ${stamp}`;
+  const mine = await request.post(`${apiUrl}/api/messaging/chats/f-kang/messages`, {
+    headers: { ...consumerAuth, "Idempotency-Key": `quick-mine-${stamp}` },
+    data: { text: mineBody },
+  });
+  expect(mine.ok()).toBeTruthy();
+  const seeded = await request.post(`${apiUrl}/api/messaging/producer/chats/u-minji/messages`, {
+    headers: { Authorization: `Bearer ${producerToken}`, "Idempotency-Key": `quick-${stamp}` },
+    data: { text: body },
+  });
+  expect(seeded.ok()).toBeTruthy();
+  const farm = (await seeded.json()).message as { messageId: string };
+  // 시드 AI 답(11.8Brix)은 앞 페이지에 있을 수 있어 cursor로 끝까지 찾는다
+  let cursor: string | null = null, aiId: string | undefined, mineId: string | undefined;
+  do {
+    const list = await request.get(`${apiUrl}/api/messaging/chats/f-kang/messages${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+      { headers: consumerAuth });
+    expect(list.ok()).toBeTruthy();
+    const json = await list.json() as { items: { messageId: string; senderType: string; body: string }[]; nextCursor: string | null };
+    aiId ??= json.items.find(m => m.senderType === "AI" && m.body.includes("11.8Brix"))?.messageId;
+    mineId ??= json.items.find(m => m.body === mineBody)?.messageId;
+    cursor = json.nextCursor;
+  } while (cursor && !aiId);
+  expect(aiId && mineId).toBeTruthy();
+  return { body, farmId: farm.messageId, aiId: aiId!, mineId: mineId!, stamp, consumerToken };
+}
+
+/** 시드 AI 답이 보일 때까지 ‘이전 대화 보기’를 누른다 */
+async function revealSeedAi(page: Page) {
+  const ai = page.getByText("11.8Brix", { exact: false }).first();
+  for (let i = 0; i < 20 && !(await ai.isVisible()); i++) {
+    const older = page.getByRole("button", { name: "이전 대화 보기", exact: true });
+    if (!(await older.count())) break;
+    await older.click();
+    await page.waitForTimeout(500);
+  }
+  await ai.scrollIntoViewIfNeeded();
+  await expect(ai).toBeVisible();
+  return ai;
+}
+
+test.describe("DEV-568 phone width", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("test_AC_12_26 tapping a farm or AI bubble shows the reply bar and replying quotes it", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    const assertClean = monitor(page);
+    const s = await seedFarmMessage(request, "탭해서 답장할 농가 안내");
+    const replyText = `탭 답장 ${s.stamp}`;
+    await loginConsumer(page, "김민지");
+    await page.goto(`${consumerUrl}/chats/f-kang`);
+    const farmText = page.getByText(s.body, { exact: true });
+    await expect(farmText).toBeVisible();
+    // 상시 노출 없음(DEV-289): 누르기 전에는 답장 버튼이 없다
+    await expect(page.getByRole("button", { name: "답장", exact: true })).toHaveCount(0);
+    await expect(page.getByTestId(`reply-hover-${s.farmId}`)).toHaveCount(0);
+
+    await farmText.tap();
+    const bar = page.getByTestId(`quick-reply-bar-${s.farmId}`);
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("button", { name: "답장", exact: true })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "복사", exact: true })).toBeVisible();
+    // 휴대폰에서는 터치 뒤 마우스 이벤트가 와도 데스크톱 답장 아이콘을 띄우지 않는다
+    await expect(page.getByTestId(`reply-hover-${s.farmId}`)).toHaveCount(0);
+    // 같은 말풍선을 다시 누르면 닫힌다
+    await farmText.tap();
+    await expect(bar).toHaveCount(0);
+    // 닫힌 뒤에도(말풍선에 포커스가 남아도) 휴대폰에는 데스크톱 답장 아이콘이 없다
+    await expect(page.getByTestId(`reply-hover-${s.farmId}`)).toHaveCount(0);
+    // AI 말풍선도 열리고, 다른 말풍선을 누르면 옮겨 간다
+    const aiRow = page.getByTestId(`chat-message-${s.aiId}`);
+    await (await revealSeedAi(page)).tap();
+    await expect(page.getByTestId(`quick-reply-bar-${s.aiId}`)).toBeVisible();
+    // AI 말풍선 아래 ‘답변 확인 요청’은 그대로 있다
+    await expect(aiRow.getByRole("button", { name: "답변 확인 요청", exact: true })).toBeVisible();
+    // 내 말풍선을 누르면 줄이 닫히고 새로 열리지 않는다
+    const mineText = page.getByTestId(`chat-message-${s.mineId}`).getByText("내가 보낸 질문", { exact: false });
+    await mineText.scrollIntoViewIfNeeded();
+    await mineText.tap();
+    await expect(page.getByTestId(/^quick-reply-bar-/)).toHaveCount(0);
+
+    await farmText.scrollIntoViewIfNeeded();
+    await farmText.tap();
+    await page.getByTestId(`quick-reply-${s.farmId}`).tap();
+    await expect(page.getByTestId(/^quick-reply-bar-/)).toHaveCount(0);
+    await expect(page.getByText("선택한 메시지에 답장", { exact: true })).toBeVisible();
+    await page.getByRole("textbox", { name: "메시지", exact: true }).fill(replyText);
+    await page.getByRole("button", { name: "전송", exact: true }).tap();
+    await expect(page.getByText(replyText, { exact: true })).toBeVisible();
+    await expect.poll(async () => {
+      const after = await request.get(`${apiUrl}/api/messaging/chats/f-kang/messages`, {
+        headers: { Authorization: `Bearer ${s.consumerToken}` },
+      });
+      const items = (await after.json()).items as { body: string; replyToMessageId?: string }[];
+      return items.find(m => m.body === replyText)?.replyToMessageId;
+    }).toBe(s.farmId);
+    assertClean();
+  });
+});
+
+test("test_AC_12_26 desktop hover shows a reply icon with a tooltip, click and keyboard open the bar", async ({ page, request, context }) => {
+  test.setTimeout(120_000);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: consumerUrl });
+  const assertClean = monitor(page);
+  const s = await seedFarmMessage(request, "마우스로 답장할 농가 안내");
+  await loginConsumer(page, "김민지");
+  await page.goto(`${consumerUrl}/chats/f-kang`);
+  const farmText = page.getByText(s.body, { exact: true });
+  await expect(farmText).toBeVisible();
+  const icon = page.getByTestId(`reply-hover-${s.farmId}`);
+  await expect(icon).toHaveCount(0);
+  await farmText.hover();
+  await expect(icon).toBeVisible();
+  await expect(icon).toHaveAccessibleName("답장");
+  await icon.hover();
+  await expect(page.getByTestId(`chat-message-${s.farmId}`).getByText("답장", { exact: true })).toBeVisible();
+  // 내 말풍선에는 아이콘이 없다
+  await page.getByTestId(`chat-message-${s.mineId}`).getByText("내가 보낸 질문", { exact: false }).hover();
+  await expect(icon).toHaveCount(0);
+  await expect(page.getByTestId(/^reply-hover-/)).toHaveCount(0);
+
+  await farmText.hover();
+  await icon.click();
+  await expect(page.getByText("선택한 메시지에 답장", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "답장 취소", exact: true }).click();
+
+  // 클릭하면 휴대폰과 같은 줄, ‘복사’는 그 본문만 복사한다
+  await farmText.click();
+  await expect(page.getByTestId(`quick-reply-bar-${s.farmId}`)).toBeVisible();
+  await page.getByTestId(`quick-copy-${s.farmId}`).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(s.body);
+  await expect(page.getByTestId(/^quick-reply-bar-/)).toHaveCount(0);
+
+  // 키보드: 말풍선에 포커스 → Enter로 열고 Escape로 닫는다. 우클릭 메뉴는 그대로
+  const row = page.getByTestId(`chat-message-${s.farmId}`).locator('[tabindex="0"]').first();
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId(`quick-reply-bar-${s.farmId}`)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId(/^quick-reply-bar-/)).toHaveCount(0);
+  await farmText.click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "답장", exact: true })).toBeVisible();
+  await expect(page.getByTestId(/^quick-reply-bar-/)).toHaveCount(0);
+  assertClean();
 });

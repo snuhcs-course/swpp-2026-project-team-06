@@ -1003,6 +1003,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
             const changed = reason === "PAGE_CHANGED" || reason === "PHOTO_CHANGED";
             setPageChanged(changed);
             if (changed) setPlan(null); // 확인 시트를 닫아 오류 줄의 '다시 열기'가 보이게
+            // DEV-576: 상품 초안 버전이 뒤처졌으면 고치던 칸은 두고 버전·충돌 칸만 다시 받는다(다음 반영이 지금 버전으로 간다)
+            if (reason === "VERSION_MISMATCH" && draftMode === "draft") void reloadProduct().catch(() => {});
             if (reason === "PRODUCT_CHANGED") {
               // 칸 이름 목록(서버 product_draft). 확인 시트를 닫고 위 안내에서 고른다
               const stale = (e.details as { fields?: unknown }).fields;
@@ -1111,6 +1113,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   const reloadProduct = useCallback(async (force = false) => {
     if (!productId) return;
     const p = await catalog.myProduct(productId);
+    // DEV-576: workspace를 먼저 연다. 여는 요청이 workspace 버전을 올릴 수 있어서(그사이 판매 요청·승인·반영으로 상품이 바뀜)
+    // 초안을 그 뒤에 읽어야 다음 저장·반영이 지금 버전을 보낸다(전에는 읽은 뒤 열어 한 버전 뒤처졌다)
+    const setupView = combinedSetup ? await productWorkspace.open(productId, newIdempotencyKey()) : null;
     let view: ProductDraftView | null = null;
     if (isLive(p.status))
       view = await productWorkspace.productDraft(productId).catch((e) => {
@@ -1119,9 +1124,16 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
         if (e instanceof ApiError && (e.status === 404 || (e.status === 400 && e.details.fields?.productId))) return null;
         throw e;
       });
-    if (!alive.current || (!force && productDirtyRef.current)) return;
+    if (!alive.current) return;
+    if (!force && productDirtyRef.current) {
+      // 고치던 칸은 그대로 두고 버전·충돌 칸만 새로 받는다(DEV-576: '다시 확인'·버전 충돌 뒤 다시 보내는 저장이 지금 버전을 쓰게)
+      if (view) {
+        setDraftView(view);
+        setConflicts(view.conflicts);
+      }
+      return;
+    }
     const shown = withDraft(p, view?.draft ?? null);
-    const setupView = combinedSetup ? await productWorkspace.open(productId, newIdempotencyKey()) : null;
     // DEV-452 (round 4): the setup answers seed the sale terms only before the first request; once submitted the product's own terms win
     // (setup row/option ids differ from the product's, so using them showed a change nobody made).
     const savedTerms = setupView?.snapshot.setupInputs?.terms;

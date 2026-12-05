@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useHideTabBar, useSession } from "../../../lib/session";
 import { roomBackTarget } from "../../../lib/backTargets";
-import { goBackOr } from "../../../lib/nav";
+import { goBackOr, useHardwareBack } from "../../../lib/nav";
 import { chatEntry, chatRequest, initialOrderId } from "../../../lib/orderChat";
 import { chatViewState } from "../../../lib/chatViewState";
 import { matchesChatIdentity } from "../../../lib/chatSession";
@@ -30,6 +30,8 @@ export default function Chat() {
   }>();
   const { farmId, productId, requestedOrderId, shouldStart, generalOrderEntry } = chatEntry(params);
   const router = useRouter(), { user, chatViewScope } = useSession();
+  // Android 뒤로도 헤더 뒤로와 같은 곳(연 화면, 없으면 채팅 목록). 스택 바닥이면 앱 종료 대신 그리로(DEV-513)
+  useHardwareBack(roomBackTarget(params) ?? "/chats");
   const farm = useAsync(() => farms.get(farmId), [farmId]);
   const [active, setActive] = useState(false);
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");

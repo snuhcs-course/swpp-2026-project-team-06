@@ -28,9 +28,12 @@ import { useHideTabBar } from "../../../../lib/session";
 import { useToast } from "../../../../lib/toast";
 import { Avatar, copyText } from "../../../../lib/views";
 import { useFollowWelcome } from "../../../../lib/FollowWelcome";
+import { useHardwareBack } from "../../../../lib/nav";
 
 export default function Done() {
   useHideTabBar();
+  // 입금 안내에서 replace로 와 내 주문 스택 바닥일 수 있다. Android 뒤로는 앱 종료 대신 주문 내역(DEV-513, AC-10-10)
+  useHardwareBack();
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const router = useRouter();
   const {

@@ -328,6 +328,57 @@ def farm_cards(db: Session, viewer: Viewer) -> list[FarmCard]:
     return sorted(cards, key=_featured_sort_key)
 
 
+# AC-06-13(DEV-566, PM 12/04): 지금 제철 품목(감귤류)의 이름. 상품명이나 품종에 하나라도
+# 들어 있으면(공백 무시 부분 일치) 감귤 상품으로 본다. 상품 분류 칸이 없어 이름으로 정한다.
+# 제철이 바뀌면 바꾼다.
+SEASONAL_ITEM_WORDS = (
+    "귤",  # 감귤·하귤·영귤·금귤·귤로향
+    "밀감",
+    "만감",
+    "조생",
+    "한라봉",
+    "천혜향",
+    "레드향",
+    "황금향",
+    "카라향",
+    "청견",
+    "진지향",
+    "남진해",
+    "세토카",
+    "신예감",
+    "한라향",
+)
+
+
+def is_seasonal_item(text: str) -> bool:
+    compact = "".join(text.split())
+    return any(word in compact for word in SEASONAL_ITEM_WORDS)
+
+
+def home_farm_cards(db: Session, viewer: Viewer, published: list[ProductCard]) -> list[FarmCard]:
+    """홈 농가 둘러보기 순서(AC-06-13, DEV-566).
+
+    감귤 상품이 있는 농가 → 공개 상품이 없는 농가 → 감귤 아닌 상품만 있는 농가. 묶음 안은 팬 수
+    많은 순, 같으면 farm_cards 순서. `published`는 홈이 이미 읽은 공개 상품(판매 일시 중지·판매
+    완료 포함)이다. 농가 목록·검색(search_farms)은 이 순서를 쓰지 않는다.
+    """
+    from app.catalog import service as catalog
+
+    cards = farm_cards(db, viewer)
+    grouped = catalog.group_by_farm(published)
+    names = {farm_id: [c.name for c in items] for farm_id, items in grouped.items()}
+    for farm_id, varieties in catalog.published_varieties(db, list(names)).items():
+        names[farm_id] += varieties
+
+    def group(card: FarmCard) -> int:
+        texts = names.get(card.farm_id)
+        if not texts:
+            return 1
+        return 0 if any(is_seasonal_item(t) for t in texts) else 2
+
+    return sorted(cards, key=lambda c: (group(c), -c.follower_count))
+
+
 def search_farms(db: Session, q: str | None, viewer: Viewer) -> list[FarmCard]:
     """농가 목록·검색(SCR-02, FEAT-06).
 
@@ -371,7 +422,8 @@ def following_farms(db: Session, consumer_id: str) -> list[FarmSummary]:
 
 
 def home(db: Session, viewer: Viewer) -> Home:
-    """홈·발견(SCR-01): 시즌 히어로, 제철 상품(한도 없음, DEV-541), 농가 둘러보기(상위 N)."""
+    """홈·발견(SCR-01): 시즌 히어로, 제철 상품(한도 없음, DEV-541), 농가 둘러보기(상위 N, 제철
+    품목 농가 먼저, DEV-566)."""
     from app.catalog import service as catalog
 
     settings = get_settings()
@@ -393,7 +445,7 @@ def home(db: Session, viewer: Viewer) -> Home:
     return Home(
         hero=Hero(**hero, product_id=hero_product),
         recommended=cards,
-        farms=farm_cards(db, viewer)[:limit],
+        farms=home_farm_cards(db, viewer, published)[:limit],
     )
 
 

@@ -7,7 +7,7 @@ import { consumerUrl, loginConsumer, monitor } from "./helpers";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const headline = (page: Page) => page.getByRole("heading", { name: /좋아하는 농가의/ });
+const headline = (page: Page) => page.getByRole("heading", { name: /누가 키웠는지 아는/ });
 const tabBar = (page: Page) => page.getByText("내 주문", { exact: true });
 
 async function expectWelcome(page: Page) {
@@ -27,7 +27,7 @@ test("AC-01-39: first open shows the welcome screen with its content and no tabs
   const assertClean = monitor(page);
   await page.goto(consumerUrl);
   await expectWelcome(page);
-  await expect(page.getByText("수확까지 소식을 받아 보고,", { exact: false })).toBeVisible();
+  await expect(page.getByText("농가의 팬이 되어 크는 과정을 지켜보고,", { exact: false })).toBeVisible();
   // DEV-560: 카드마다 따로 읽히는 말(줄바꿈은 공백으로 맞춤)
   for (const card of ["좋아하는 농가의 팬 되기", "수확까지 소식 받아보기", "수확 전에 먼저 예약"])
     await expect(page.getByText(card, { exact: true })).toBeVisible();
@@ -279,3 +279,23 @@ test("DEV-529: with 'reduce motion' on, the welcome screen shows everything at o
   expect(first.equals(second)).toBe(true);
 });
 
+
+// DEV-570: 카카오 채널 심사는 URL을 열어 첫 화면 위에서 채널명(팜클럽)을, 같은 화면 아래(스크롤 포함)에서 사업자 정보를 본다.
+test("DEV-570: the first screen shows '팜클럽' at the top without a click, and the business-info footer below the fold", async ({ page }) => {
+  const assertClean = monitor(page);
+  await page.goto(consumerUrl);
+  await expectWelcome(page);
+  await expect(page.getByText("팜클럽", { exact: true })).toBeInViewport();
+  // 첫 화면(화면 높이 칸)은 그대로라 두 버튼이 처음부터 보이고, 푸터는 그 아래에 있다
+  await expect(page.getByRole("button", { name: "먼저 둘러볼게요" })).toBeInViewport();
+  const footer = page.getByTestId("legal-footer");
+  await expect(footer).toHaveCount(1);
+  await expect(footer).not.toBeInViewport();
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer).toBeInViewport();
+  await expect(footer.getByRole("link", { name: "이용약관" })).toBeVisible();
+  await expect(footer.getByRole("link", { name: "개인정보 처리방침" })).toBeVisible();
+  await expect(footer.getByText("팜클럽(farmclub)은 통신판매중개자이며", { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(`${consumerUrl}/welcome`);
+  assertClean();
+});
