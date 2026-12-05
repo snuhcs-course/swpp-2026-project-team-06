@@ -696,6 +696,8 @@ def expire_overdue_deposits(
     """기한이 지난 입금 대기 주문을 취소하고 물량을 돌려준다(R-28, AC-09-7).
 
     조회 시점 지연 검사와 운영자 일괄 API가 같이 쓴다. 바뀐 주문 수를 돌려준다.
+    만료할 주문이 없으면 SELECT 한 번으로 끝난다. 생산자 현황·목록은 몇 초마다 다시 읽으므로
+    농가 상품은 하위 쿼리로 거르고 상품 전체(옵션·기간·가격·물량)를 읽지 않는다(DEV-582).
     """
     query = select(Order).where(
         Order.status == "AWAITING_DEPOSIT",
@@ -705,12 +707,11 @@ def expire_overdue_deposits(
     if consumer_id:
         query = query.where(Order.consumer_id == consumer_id)
     if farm_id:
-        from app.catalog import service as catalog
+        from app.catalog.models import Product
 
-        ids = [item.product.id for item in catalog.farm_products(db, farm_id)]
-        if not ids:
-            return 0
-        query = query.where(Order.product_id.in_(ids))
+        query = query.where(
+            Order.product_id.in_(select(Product.id).where(Product.farm_id == farm_id))
+        )
     changed = 0
     for order in list(db.scalars(query)):
         if _expire_if_overdue(db, order):
