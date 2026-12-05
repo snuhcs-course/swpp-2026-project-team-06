@@ -316,3 +316,78 @@ test("DEV-361 PM 11/18 a custom weight option (2.5kg) is saved with its own pric
     withCustom.map((_, i) => 12000 + i * 1000),
   );
 });
+
+// DEV-576: 판매 시작 요청 → 운영자 승인으로 공개된 상품을 카드에서 바로 연 composer. 열기가 초안 버전을 올리므로
+// 앱은 열고 나서 초안을 읽어야 하고, 칸만 반영한 뒤 같은 화면에서 다시 반영해도 지금 버전으로 간다.
+const open = (token, productId) =>
+  ok("POST", BASE, token, { productId });
+async function approved() {
+  const { p, a } = await setup();
+  // 승인 전 화면이 한 번 열렸던 상태(workspace 있음)
+  await open(p, "p-cheonggyeon");
+  await ok(
+    "POST",
+    "/admin/products/p-cheonggyeon/capacity-requests/capacity-p-cheonggyeon/approve",
+    a,
+    { version: 1 },
+  );
+  assert.equal(db().products["p-cheonggyeon"].status, "PUBLISHED");
+  return { p, a };
+}
+
+test("DEV-576 opening after approval bumps the draft version, so a draft read before opening is stale", async () => {
+  const { p } = await approved();
+  // 고치기 전 순서: 초안을 먼저 읽고 연다 → 읽은 버전은 한 버전 뒤처진다
+  const read = await ok("GET", `${BASE}/p-cheonggyeon/product-draft`, p);
+  const opened = await open(p, "p-cheonggyeon");
+  assert.equal(opened.version, read.version + 1);
+  const stale = await api("PUT", `${BASE}/p-cheonggyeon/product-draft`, p, {
+    version: read.version,
+    fields: { name: "청견 새 이름" },
+  });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.details.reason, "VERSION_MISMATCH");
+  // 다시 열어도 상품이 그대로면 더 오르지 않는다
+  assert.equal((await open(p, "p-cheonggyeon")).version, opened.version);
+});
+
+test("DEV-576 open approved product from the card, edit, apply, then apply again on the same screen", async () => {
+  const { p } = await approved();
+  // 앱 순서(reloadProduct): 열기 → 초안 읽기 → 저장 → 반영
+  await open(p, "p-cheonggyeon");
+  let view = await ok("GET", `${BASE}/p-cheonggyeon/product-draft`, p);
+  view = await ok("PUT", `${BASE}/p-cheonggyeon/product-draft`, p, {
+    version: view.version,
+    fields: { name: "청견 새 이름", info: { storage: "서늘한 곳" } },
+  });
+  await ok("POST", `${BASE}/p-cheonggyeon/apply-all`, p, { version: view.version });
+  assert.equal(db().products["p-cheonggyeon"].name, "청견 새 이름");
+  // 반영 뒤 화면이 다시 읽는다(reloadProduct(true)): 칸만 반영해 상품 버전이 올랐으니 열기가 초안 버전을 또 올린다
+  const before = (await ok("GET", `${BASE}/p-cheonggyeon/product-draft`, p)).version;
+  await open(p, "p-cheonggyeon");
+  view = await ok("GET", `${BASE}/p-cheonggyeon/product-draft`, p);
+  assert.equal(view.version, before + 1);
+  view = await ok("PUT", `${BASE}/p-cheonggyeon/product-draft`, p, {
+    version: view.version,
+    fields: { name: "청견 두 번째 이름" },
+  });
+  await ok("POST", `${BASE}/p-cheonggyeon/apply-all`, p, { version: view.version });
+  assert.equal(db().products["p-cheonggyeon"].name, "청견 두 번째 이름");
+});
+
+test("DEV-576 after a version mismatch the re-read version lets the same edits through", async () => {
+  const { p } = await approved();
+  const read = await ok("GET", `${BASE}/p-cheonggyeon/product-draft`, p);
+  await open(p, "p-cheonggyeon");
+  const edits = { name: "청견 새 이름", info: { storage: "서늘한 곳" } };
+  const stale = await api("PUT", `${BASE}/p-cheonggyeon/product-draft`, p, { version: read.version, fields: edits });
+  assert.equal(stale.body.details.reason, "VERSION_MISMATCH");
+  // '다시 확인': 고치던 칸은 화면에 두고 버전만 다시 받아 같은 칸을 보낸다
+  await open(p, "p-cheonggyeon");
+  const fresh = await ok("GET", `${BASE}/p-cheonggyeon/product-draft`, p);
+  assert.equal(fresh.version, stale.body.details.version);
+  const saved = await ok("PUT", `${BASE}/p-cheonggyeon/product-draft`, p, { version: fresh.version, fields: edits });
+  await ok("POST", `${BASE}/p-cheonggyeon/apply-all`, p, { version: saved.version });
+  assert.equal(db().products["p-cheonggyeon"].name, "청견 새 이름");
+  assert.equal(db().products["p-cheonggyeon"].info.storage, "서늘한 곳");
+});
