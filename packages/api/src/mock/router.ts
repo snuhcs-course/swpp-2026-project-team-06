@@ -67,6 +67,8 @@ const PRODUCER_ROUTES = [
   /^\/api\/products\/(mine|drafts|stage-presets)(\/|$)/,
   // DEV-361 상품 초안·'상품에 반영'
   /^\/api\/source-analysis\/product-workspaces\/:productId\/(product-draft|apply-all)$/,
+  // DEV-576 workspace 열기(Mock은 상품 초안 버전만 맞춘다)
+  /^\/api\/source-analysis\/product-workspaces$/,
   /^\/api\/orders\/producer(\/|$)/,
   /^\/api\/messaging\/producer(\/|$)/,
   /^\/api\/messaging\/questions(\/|$)/,
