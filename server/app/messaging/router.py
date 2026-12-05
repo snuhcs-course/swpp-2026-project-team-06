@@ -37,6 +37,7 @@ from app.messaging.schemas import (
     NewsRoomMessage,
     NewsRoomPage,
     NewsRoomSummary,
+    ProducerChatsSummary,
     ProducerChatSummary,
     ProducerSendInput,
     ProducerSendResult,
@@ -391,6 +392,13 @@ def producer_chats(
 ):
     _, farm = producer
     return service.producer_chats(db, farm, needs_reply, cursor, limit)
+
+
+@router.get("/producer/chats/summary", response_model=ProducerChatsSummary)
+def producer_chats_summary(db: Db, producer: ApprovedProducer):
+    """탭 배지용 합계(DEV-577). 목록을 모든 페이지 받아 더하지 않아도 된다."""
+    _, farm = producer
+    return service.producer_chats_summary(db, farm)
 
 
 @router.post("/producer/chats", response_model=ThreadView)

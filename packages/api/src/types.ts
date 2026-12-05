@@ -967,6 +967,13 @@ export type ProducerChatSummary = {
   /** farmclub 문의 대화방. 다른 대화와 같이 최근 순이고 로고로 구분한다 */
   isSupport?: boolean;
 };
+/** 생산자 탭 배지용 합계(DEV-577). 배지 수 = unreadCount + aiCheckRequests */
+export type ProducerChatsSummary = {
+  unreadCount: number;
+  aiCheckRequests: number;
+  /** needsReply가 true인 대화 수 */
+  needsReplyCount: number;
+};
 export type AiSettings = {
   enabled: boolean;
   version: number;

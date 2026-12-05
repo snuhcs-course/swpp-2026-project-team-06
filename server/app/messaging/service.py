@@ -11,9 +11,10 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from sqlalchemy import and_, delete, false, func, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.core import images, masking
 from app.core.clock import now
@@ -60,6 +61,7 @@ from app.messaging.schemas import (
     NewsRoomMessage,
     NewsRoomPage,
     NewsRoomSummary,
+    ProducerChatsSummary,
     ProducerChatSummary,
     ProducerSendInput,
     ProducerSendResult,
@@ -1097,41 +1099,79 @@ def _unread(db: Session, t: Thread, producer: bool) -> int:
     return db.scalar(query) or 0
 
 
-def _needs_reply(db: Session, t: Thread, checks: bool = True) -> bool:
-    """OPEN 전달 질문, 또는 마지막 농가 답 뒤에 직접 응대 대상 소비자 메시지가 있으면 true.
+@dataclass(frozen=True)
+class _ProducerThreadState:
+    """생산자 목록·현황이 대화마다 쓰는 값(DEV-577). 농가 전체를 몇 번의 묶음 조회로 채운다."""
 
-    checks=False면 AI 답변 확인 요청(DEV-296)만 열린 대화는 빼고 본다(현황 '답하지 않은 문의').
+    unread_count: int = 0
+    ai_check_requests: int = 0
+    # 열린 전달 질문(확인 요청 제외)·주문 문의·마지막 농가 답 뒤 직접 응대 대상 소비자 메시지
+    open_question: bool = False
+    # 위 + 열린 AI 답변 확인 요청(DEV-296). 목록 needsReply 필터
+    needs_reply: bool = False
+
+
+def _producer_thread_states(db: Session, farm_id: str) -> dict[str, _ProducerThreadState]:
+    """농가의 모든 대화(메시지 없는 대화 포함)의 안 읽음·답 필요·확인 요청 수.
+
+    대화 수와 상관없이 조회 3번이다(DEV-577: 대화마다 4~8번 묻던 N+1을 없앰).
+    - 안 읽음: 생산자 읽음 위치(메시지 id, 없거나 못 찾으면 0) 뒤의 소비자·운영팀(DEV-111) 메시지 수
+    - 답 필요: OPEN 전달 질문, OPEN 주문 문의, 또는 마지막 농가 답 뒤 needs_human 소비자 메시지.
+      `open_question`은 AI 답변 확인 요청만 열린 대화를 빼고 본다(현황 '답하지 않은 문의', DEV-296)
+    - 확인 요청 수: OPEN이고 reported_message_id가 있는 escalation 수
     """
-    query = select(Escalation.id).where(Escalation.thread_id == t.id, Escalation.status == "OPEN")
-    if not checks:
-        query = query.where(Escalation.reported_message_id.is_(None))
-    open_escalation = db.scalar(query.limit(1))
-    open_inquiry = db.scalar(
-        select(OrderInquiry.id)
-        .where(OrderInquiry.thread_id == t.id, OrderInquiry.status == "OPEN")
-        .limit(1)
-    )
-    if open_escalation or open_inquiry:
-        return True
-    last_producer = (
-        db.scalar(
-            select(func.max(ThreadMessage.seq)).where(
-                ThreadMessage.thread_id == t.id, ThreadMessage.sender_type == "PRODUCER"
+    read_message = aliased(ThreadMessage)
+    message = aliased(ThreadMessage)
+    last_read = func.coalesce(read_message.seq, 0)
+    rows = db.execute(
+        select(
+            Thread.id,
+            func.max(message.seq).filter(message.sender_type == "PRODUCER"),
+            func.max(message.seq).filter(
+                message.sender_type == "CONSUMER", message.needs_human.is_(True)
+            ),
+            func.count(message.id).filter(
+                message.sender_type.in_(("CONSUMER", "OPERATOR")), message.seq > last_read
+            ),
+        )
+        .select_from(Thread)
+        .outerjoin(read_message, read_message.id == Thread.producer_last_read_message_id)
+        .outerjoin(message, message.thread_id == Thread.id)
+        .where(Thread.farm_id == farm_id)
+        .group_by(Thread.id, read_message.seq)
+    ).all()
+    farm_threads = select(Thread.id).where(Thread.farm_id == farm_id)
+    escalations = {
+        thread_id: (plain, checks)
+        for thread_id, plain, checks in db.execute(
+            select(
+                Escalation.thread_id,
+                func.count().filter(Escalation.reported_message_id.is_(None)),
+                func.count().filter(Escalation.reported_message_id.is_not(None)),
             )
+            .where(Escalation.thread_id.in_(farm_threads), Escalation.status == "OPEN")
+            .group_by(Escalation.thread_id)
         )
-        or 0
-    )
-    waiting = db.scalar(
-        select(ThreadMessage.id)
-        .where(
-            ThreadMessage.thread_id == t.id,
-            ThreadMessage.sender_type == "CONSUMER",
-            ThreadMessage.needs_human.is_(True),
-            ThreadMessage.seq > last_producer,
+    }
+    inquiries = set(
+        db.scalars(
+            select(OrderInquiry.thread_id)
+            .where(OrderInquiry.thread_id.in_(farm_threads), OrderInquiry.status == "OPEN")
+            .distinct()
         )
-        .limit(1)
     )
-    return waiting is not None
+    states = {}
+    for thread_id, last_producer, last_waiting, unread in rows:
+        plain, checks = escalations.get(thread_id, (0, 0))
+        waiting = last_waiting is not None and last_waiting > (last_producer or 0)
+        open_question = plain > 0 or thread_id in inquiries or waiting
+        states[thread_id] = _ProducerThreadState(
+            unread_count=unread,
+            ai_check_requests=checks,
+            open_question=open_question,
+            needs_reply=open_question or checks > 0,
+        )
+    return states
 
 
 def _linked_orders(db: Session, t: Thread, messages: list[ThreadMessage]) -> list[LinkedOrder]:
@@ -1730,22 +1770,21 @@ def consumer_read(db: Session, consumer, farm_id: str, message_id: str) -> Unrea
 def producer_chats(
     db: Session, farm, needs_reply: bool, cursor: str | None, limit: int
 ) -> Paged[ProducerChatSummary]:
+    """대화 수와 상관없이 조회 수가 같다(DEV-577): 대화·소비자·대화별 값 3번·마지막 메시지."""
     from app.accounts import service as accounts
     from app.messaging.support import SUPPORT_NAME, is_support
 
     threads = list(db.scalars(select(Thread).where(Thread.farm_id == farm.id)))
     users = accounts.get_users(db, [t.consumer_id for t in threads])
+    states = _producer_thread_states(db, farm.id)
+    empty = _ProducerThreadState()
+    # 조회 사이에 새로 생긴 대화는 아직 값이 없으니 0으로 본다
+    kept = [t for t in threads if not needs_reply or states.get(t.id, empty).needs_reply]
+    last_messages = _last_messages(db, [t.id for t in kept])
     rows = []
-    for t in threads:
-        flagged = _needs_reply(db, t)
-        if needs_reply and not flagged:
-            continue
-        last = db.scalar(
-            select(ThreadMessage)
-            .where(ThreadMessage.thread_id == t.id)
-            .order_by(ThreadMessage.seq.desc())
-            .limit(1)
-        )
+    for t in kept:
+        state = states.get(t.id, empty)
+        last = last_messages.get(t.id)
         user = users.get(t.consumer_id)
         rows.append(
             ProducerChatSummary(
@@ -1754,15 +1793,38 @@ def producer_chats(
                 consumer_name=SUPPORT_NAME if is_support(t) else accounts.public_name(user),
                 last_message=last.body if last else "대화를 시작해 보세요",
                 last_at=last.created_at if last else None,
-                unread_count=_unread(db, t, producer=True),
-                needs_reply=flagged,
-                ai_check_requests=_ai_check_count(db, t.id),
+                unread_count=state.unread_count,
+                needs_reply=state.needs_reply,
+                ai_check_requests=state.ai_check_requests,
                 ai_mode=_effective_mode(t),
                 is_support=is_support(t),
             )
         )
     rows.sort(key=lambda s: (s.last_at is not None, s.last_at or now()), reverse=True)
     return _offset_page(rows, cursor, limit)
+
+
+def _last_messages(db: Session, thread_ids: list[str]) -> dict[str, ThreadMessage]:
+    """대화마다 seq가 가장 큰 메시지 하나(PostgreSQL DISTINCT ON, 조회 1번)."""
+    if not thread_ids:
+        return {}
+    found = db.scalars(
+        select(ThreadMessage)
+        .where(ThreadMessage.thread_id.in_(thread_ids))
+        .order_by(ThreadMessage.thread_id, ThreadMessage.seq.desc())
+        .ext(distinct_on(ThreadMessage.thread_id))
+    )
+    return {m.thread_id: m for m in found}
+
+
+def producer_chats_summary(db: Session, farm) -> ProducerChatsSummary:
+    """생산자 탭 배지용 합계(DEV-577). 목록 전체(모든 페이지)를 더한 값과 같다."""
+    states = _producer_thread_states(db, farm.id).values()
+    return ProducerChatsSummary(
+        unread_count=sum(s.unread_count for s in states),
+        ai_check_requests=sum(s.ai_check_requests for s in states),
+        needs_reply_count=sum(1 for s in states if s.needs_reply),
+    )
 
 
 def producer_start(
@@ -2016,26 +2078,12 @@ def confirm_ai_answer(db: Session, farm, consumer_id: str, message_id: str) -> C
     return _message_view(message, True, _check_state(e))
 
 
-def _ai_check_count(db: Session, thread_id: str) -> int:
-    return (
-        db.scalar(
-            select(func.count()).where(
-                Escalation.thread_id == thread_id,
-                Escalation.status == "OPEN",
-                Escalation.reported_message_id.is_not(None),
-            )
-        )
-        or 0
-    )
-
-
 def open_question_count(db: Session, farm_id: str) -> int:
     """현황의 '답하지 않은 문의' 수(FEAT-14): 답변이 필요한 대화 수.
 
     AI 답변 확인 요청만 열린 대화는 ai_check_request_count로 따로 센다(DEV-296).
     """
-    threads = db.scalars(select(Thread).where(Thread.farm_id == farm_id))
-    return sum(1 for t in threads if _needs_reply(db, t, checks=False))
+    return sum(1 for s in _producer_thread_states(db, farm_id).values() if s.open_question)
 
 
 def ai_check_request_count(db: Session, farm_id: str) -> int:
