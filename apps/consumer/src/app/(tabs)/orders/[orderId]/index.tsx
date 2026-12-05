@@ -55,6 +55,7 @@ import {
 import { goBackOr, useHardwareBack } from "../../../../lib/nav";
 import { orderChatTarget } from "../../../../lib/orderChat";
 import { useOrderDetail } from "../../../../lib/useOrderDetail";
+import { orderSummaryLabel, orderSummaryLine } from "../../../../lib/orderSummary";
 
 const fmt = { md, deadline, time, won };
 
@@ -160,6 +161,39 @@ export default function OrderDetail() {
               {title}
             </T>
             <T variant="body">{sentence}</T>
+            {/* 무엇을 주문했는지 스크롤 없이(DEV-520, AC-10-11). 아래쪽 같은 상품 줄은 뺐다. 누르면 상품 화면 */}
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={orderSummaryLabel(o, won)}
+              onPress={() => router.push(`/products/${o.productId}`)}
+              style={{
+                marginTop: 8,
+                padding: 12,
+                borderRadius: tokens.radius.md,
+                backgroundColor: tokens.color.surface,
+                flexDirection: "row",
+                gap: 12,
+                alignItems: "center",
+              }}
+            >
+              <Photo
+                uri={o.photo}
+                width={tokens.thumb.summary}
+                height={tokens.thumb.summary}
+                alt={o.productName}
+                kind="product"
+              />
+              <View style={{ flex: 1 }}>
+                <T variant="body" weight="semibold" numberOfLines={1}>
+                  {o.productName}
+                </T>
+                <T variant="body">{orderSummaryLine(o, won)}</T>
+                <T variant="sub" muted numberOfLines={1}>
+                  {o.farmName}
+                </T>
+              </View>
+              <Icon name="chevron" color={tokens.color.textMuted} />
+            </Pressable>
             {/* 상품 문제 문의는 주문 번호·제목 아래(DEV-293) */}
             {o.paidAt ? (
               <Button
@@ -269,35 +303,6 @@ export default function OrderDetail() {
               {/* ‘입금을 마쳤어요’는 하단 바 주 버튼(DEV-521, AC-09-15) */}
             </>
           ) : null}
-
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push(`/products/${o.productId}`)}
-            style={{
-              marginHorizontal: tokens.space.gutter,
-              marginTop: tokens.space.xl,
-              flexDirection: "row",
-              gap: 12,
-              alignItems: "center",
-            }}
-          >
-            <Photo
-              uri={o.photo}
-              width={tokens.thumb.summary}
-              height={tokens.thumb.summary}
-              alt={o.productName}
-              kind="product"
-            />
-            <View style={{ flex: 1 }}>
-              <T variant="body" weight="semibold">
-                {o.productName} {o.optionLabel} × {o.quantity}
-              </T>
-              <T variant="sub" muted>
-                {o.farmName} · 예약가 {won(o.unitPrice)}
-              </T>
-            </View>
-            <Icon name="chevron" color={tokens.color.textMuted} />
-          </Pressable>
 
           <View style={{ paddingHorizontal: tokens.space.gutter, paddingTop: 24 }}>
             {o.status === "SHIPPED" && o.carrier ? (
