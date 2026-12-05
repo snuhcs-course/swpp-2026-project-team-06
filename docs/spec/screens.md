@@ -823,7 +823,7 @@ I1 열: Must 화면(4장)이 쓰는 API는 Must, 나머지는 Should다. 단 Mus
 | GET /api/messaging/rooms/{farmId}/broadcasts/{broadcastId}/my-replies | 소비자 본인. 그 소식에 연결된 본인 답장만, 오래된 순 `Paged<NewsRoomMessage>`. 볼 수 없는 소식(다른 농가·지움·없음·비팔로워의 팔로워 전용)은 404, 생산자 403(DEV-538, AC-15-16) | SCR-18 · Should |
 | GET /api/messaging/rooms/{farmId}/unlinked-replies | 소비자 본인. 그 농가에 보낸 본인 답장 중 연결된 소식이 없는 것('예전 답장'), 오래된 순, 팔로우와 무관(DEV-538, AC-15-17) | SCR-18 · Should |
 | GET/POST /api/messaging/producer/chats | 해당 생산자. POST `{consumerId?, roomReplyId?, orderId?}`: 기존 대화·소식방 답장한 팔로워·자기 농가 입금 대기 주문의 소비자만(DEV-342, M-04). 다른 농가·입금 대기가 아닌·없는 주문은 404. 목록에 farmclub 문의 대화방(`isSupport: true`, `consumerId = u-farmclub`)이 최근 순으로 함께 온다(FEAT-34). 줄마다 열린 AI 답변 확인 요청 수 `aiCheckRequests`(DEV-296) | SCR-28 · Should |
-| GET /api/messaging/producer/chats/summary | 해당 생산자(승인 농가, 목록과 같은 권한). 탭 배지용 합계 `{unreadCount, aiCheckRequests, needsReplyCount}` — 목록 모든 페이지의 합과 같다. 배지 수 = `unreadCount + aiCheckRequests`(DEV-577). 앱이 이 API로 바꾸는 일은 생산자 앱 이슈에서 한다 | 생산자 탭 배지 · Should |
+| GET /api/messaging/producer/chats/summary | 해당 생산자(승인 농가, 목록과 같은 권한). 탭 배지용 합계 `{unreadCount, aiCheckRequests, needsReplyCount}` — 목록 모든 페이지의 합과 같다. 배지 수 = `unreadCount + aiCheckRequests`(DEV-577). 생산자 앱 채팅 탭 배지는 목록 대신 이 API만 8초 간격·앱 복귀 때 읽는다(DEV-579) | 생산자 탭 배지 · Should |
 | GET/POST /api/messaging/producer/chats/{consumerId}/messages | 해당 생산자. GET의 AI 답변 행에는 서버가 계산한 확인 요청 여부 `reported`와 `checkState`(DEV-296). POST가 확인 요청된 AI 답변을 인용(`replyToMessageId`)하면 그 요청을 바로잡기로 닫는다 | SCR-28 · Should |
 | POST /api/messaging/producer/chats/{consumerId}/messages/{messageId}/confirm | 그 농가 주인. ‘답이 맞아요’(DEV-296) | SCR-28 · Should |
 | PUT /api/messaging/producer/chats/{consumerId}/ai-mode | 해당 생산자. farmclub 문의 대화방은 400(AI를 쓰지 않음, M-22) | SCR-28 · Should |
@@ -854,6 +854,7 @@ I1 열: Must 화면(4장)이 쓰는 API는 Must, 나머지는 Should다. 단 Mus
 
 | 날짜 | 버전 | 내용 |
 | --- | --- | --- |
+| 2026-12-06 | (1.7.6 뒤) | DEV-579: 생산자 앱 채팅 탭 배지가 1:1 목록(`GET /api/messaging/producer/chats`)을 모든 페이지 받아 더하지 않고 합계 `GET /api/messaging/producer/chats/summary` 한 번으로 읽는다(API 표 summary 줄). 배지 수(안 읽음 + 확인 요청)·보이는 조건·8초 간격·실패 때 이전 값 유지는 그대로, 화면 모양·문구 변화 없음 |
 | 2026-12-05 | (1.7.6 뒤) | DEV-578: 3장 ‘저장된 로그인으로 앱을 열 때’ 생산자 앱 문장(마지막으로 확인한 승인 농가 정보로 탭을 바로 그리고 뒤에서 확인, 401·상태 변경은 답이 온 뒤 옮김). SCR-22 ‘갱신’ 줄(들어올 때 한 번, 돌아올 때 다시, 주문 목록 8초). 화면 모양·문구 변화 없음 |
 | 2026-12-05 | (1.7.6 뒤) | DEV-577: API 표에 `GET /api/messaging/producer/chats/summary`(생산자 탭 배지용 합계, 화면 변경 없음). `producer/chats` 목록·현황 openQuestions는 응답·순서·페이지 그대로 두고 대화 수와 상관없는 묶음 조회로 바꿈 |
 | 2026-12-04 | (1.7.6 뒤) | DEV-570: 카카오 채널 심사(채널명 ‘팜클럽’)를 위해 SCR-00 로고 카드 아래 ‘팜클럽’과 첫 화면 아래 하단 사업자 정보, 소비자 탭 제목·og:title·og:site_name 앞에 ‘팜클럽(farmclub)’. SCR-01 로고 머리에는 넣지 않음(사용자 결정, 심사자가 여는 주소는 SCR-00) |
