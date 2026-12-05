@@ -5,6 +5,7 @@ import secrets
 from datetime import timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -149,11 +150,21 @@ def _short_name(name: str) -> str:
     return re.sub(r"\s\d+(\.\d+)?kg$", "", name.split(" / ")[0])
 
 
-def order_view(db: Session, o: Order) -> OrderView:
+# 목록이 묶음으로 미리 읽은 값을 넘기지 않았다는 표시(None도 읽은 값이라 따로 둔다)
+_UNREAD = object()
+
+
+def order_view(
+    db: Session, o: Order, *, item=None, refund_settled_at=_UNREAD, note=_UNREAD
+) -> OrderView:
+    """item·refund_settled_at·note를 넘기면(목록의 묶음 조회, DEV-584) 주문마다 다시 읽지 않는다."""
     from app.catalog import service as catalog
     from app.farms import service as farms
 
-    item = catalog.load_product(db, o.product_id)
+    if item is None:
+        item = catalog.load_product(db, o.product_id)
+    if refund_settled_at is _UNREAD:
+        refund_settled_at = _refund_settled_at(db, o)
     p = item.product
     farm = farms.get_farm(db, p.farm_id)
     option = next((x for x in item.options if x.id == o.option_id), None)
@@ -198,16 +209,18 @@ def order_view(db: Session, o: Order) -> OrderView:
         deposit_due_at=o.deposit_due_at,
         deposit_reported_at=o.deposit_reported_at,
         cancel_reason=o.cancel_reason,
-        refund_settled_at=_refund_settled_at(db, o),
+        refund_settled_at=refund_settled_at,
         deposit_issue=o.deposit_issue if o.status == "AWAITING_DEPOSIT" else None,
-        refund_issue=_refund_issue(db, o),
+        refund_issue=_unsettled_refund_issue(o, refund_settled_at),
         recipient_name=o.recipient_name,
         recipient_phone=o.recipient_phone,
         postal_code=o.postal_code,
         address=o.address,
         address_detail=o.address_detail,
         actions=_actions(o),
-        farmer_note=consumer_farmer_note(db, o),
+        farmer_note=(
+            consumer_farmer_note(db, o) if note is _UNREAD else _farmer_note_view(o, note)
+        ),
     )
 
 
@@ -223,9 +236,33 @@ def _refund_settled_at(db: Session, o: Order):
     )
 
 
+def _refund_settled_map(db: Session, orders: list[Order]) -> dict:
+    """목록용 _refund_settled_at: 전액 환불 주문마다 마지막 환불 행의 송금 시각을 한 번에 읽는다.
+
+    없는 주문(환불 행 없음·환불 아님)은 빠지고, 쓰는 쪽은 .get으로 None을 받는다(DEV-584).
+    """
+    ids = [o.id for o in orders if o.status == "REFUNDED"]
+    if not ids:
+        return {}
+    rows = db.execute(
+        select(Refund.order_id, Refund.settled_at)
+        .where(Refund.order_id.in_(ids))
+        .order_by(Refund.order_id, Refund.created_at.desc())
+        .ext(distinct_on(Refund.order_id))
+    )
+    return dict(rows.all())
+
+
 def _refund_issue(db: Session, o: Order) -> str | None:
     """농가가 아직 송금하지 못한 사유(환불 미승인). 송금을 마쳤으면 None."""
     if o.status != "REFUNDED" or o.refund_issue is None or _refund_settled_at(db, o) is not None:
+        return None
+    return o.refund_issue
+
+
+def _unsettled_refund_issue(o: Order, settled_at) -> str | None:
+    """_refund_issue와 같은 규칙. 송금 시각(_refund_settled_at 값)을 이미 읽었을 때 쓴다."""
+    if o.status != "REFUNDED" or o.refund_issue is None or settled_at is not None:
         return None
     return o.refund_issue
 
@@ -448,7 +485,52 @@ def list_orders(
         ),
         reverse=True,
     )
-    return [order_view(db, order) for order in orders]
+    # 상품·환불 송금·쪽지는 주문 수와 상관없이 한 번씩 읽는다(DEV-584)
+    from app.catalog import service as catalog
+    from app.catalog.models import Product
+
+    product_ids = sorted({order.product_id for order in orders})
+    products = (
+        {
+            item.product.id: item
+            for item in catalog.load_products(
+                db, list(db.scalars(select(Product).where(Product.id.in_(product_ids))))
+            )
+        }
+        if product_ids
+        else {}
+    )
+    # 농가와 판매자 계정도 한 번에 읽어 목록을 다 만들 때까지 붙잡아 둔다. order_view의
+    # farms.get_farm·farms.seller_info는 db.get이라 세션에 살아 있는 행은 다시 묻지 않는다
+    # (세션은 행을 약하게 참조해 붙잡지 않으면 주문마다 다시 읽는다)
+    from app.accounts import service as accounts
+    from app.farms import service as farms
+
+    farm_rows = farms.get_farms(db, sorted({item.product.farm_id for item in products.values()}))
+    owners = accounts.get_users(db, sorted({farm.producer_id for farm in farm_rows.values()}))
+    settled = _refund_settled_map(db, orders)
+    notes = (
+        {
+            note.order_id: note
+            for note in db.scalars(
+                select(FarmerNote).where(FarmerNote.order_id.in_([o.id for o in orders]))
+            )
+        }
+        if orders
+        else {}
+    )
+    views = [
+        order_view(
+            db,
+            order,
+            item=products[order.product_id],
+            refund_settled_at=settled.get(order.id),
+            note=notes.get(order.id),
+        )
+        for order in orders
+    ]
+    del farm_rows, owners
+    return views
 
 
 def _release_quantity(db: Session, order: Order, quantity: int) -> None:
@@ -1101,12 +1183,19 @@ def producer_order_view(
     undo_action=_UNDO_UNREAD,
     fan_number=_UNDO_UNREAD,
     farmer_note=_UNDO_UNREAD,
+    *,
+    item=None,
+    refund_settled_at=_UNDO_UNREAD,
 ) -> ProducerOrder:
-    """undo_action·fan_number·farmer_note를 넘기면(목록의 묶음 조회) 주문마다 다시 읽지 않는다."""
+    """undo_action·fan_number·farmer_note·item·refund_settled_at을 넘기면(목록의 묶음 조회)
+    주문마다 다시 읽지 않는다(DEV-584: 상품·환불 송금 시각)."""
     from app.catalog import service as catalog
     from app.orders.undo import current_action
 
-    item = catalog.load_product(db, order.product_id)
+    if item is None:
+        item = catalog.load_product(db, order.product_id)
+    if refund_settled_at is _UNDO_UNREAD:
+        refund_settled_at = _refund_settled_at(db, order)
     option = next((row for row in item.options if row.id == order.option_id), None)
     awaiting = order.status == "AWAITING_DEPOSIT"
     # 배송 완료 뒤 환불돼 상태가 바뀌어도 배송 정보는 다시 노출하지 않는다(R-15).
@@ -1140,9 +1229,9 @@ def producer_order_view(
         total_amount=order.total_amount,
         deposit_due_at=order.deposit_due_at,
         deposit_reported_at=order.deposit_reported_at,
-        refund_settled_at=_refund_settled_at(db, order),
+        refund_settled_at=refund_settled_at,
         deposit_issue=order.deposit_issue if awaiting else None,
-        refund_issue=_refund_issue(db, order),
+        refund_issue=_unsettled_refund_issue(order, refund_settled_at),
         # 입금 대조용 이름은 유지하되 배송 완료 뒤에는 이름도 가린다.
         recipient_name="○○○" if delivered else order.recipient_name,
         recipient_phone="" if hide else order.recipient_phone,
@@ -1186,7 +1275,13 @@ def consumer_farmer_note(db: Session, order: Order) -> FarmerNoteView | None:
     """AC-FAN-3: 출하 뒤 있음만, 배송 완료·구매 확정 뒤 내용. 그 밖(환불 포함)은 없음."""
     if order.refunded_at is not None or order.status not in ("SHIPPED", *NOTE_OPEN):
         return None
-    note = db.get(FarmerNote, order.id)
+    return _farmer_note_view(order, db.get(FarmerNote, order.id))
+
+
+def _farmer_note_view(order: Order, note: FarmerNote | None) -> FarmerNoteView | None:
+    """consumer_farmer_note와 같은 규칙. 쪽지 행을 이미 읽었을 때(목록) 쓴다."""
+    if order.refunded_at is not None or order.status not in ("SHIPPED", *NOTE_OPEN):
+        return None
     if note is None:
         return None
     if order.status == "SHIPPED":
@@ -1252,7 +1347,9 @@ def producer_orders(
 
     if expire_overdue_deposits(db, farm_id=farm_id):
         db.commit()
-    product_ids = [item.product.id for item in catalog.farm_products(db, farm_id)]
+    # 농가 상품은 여기서 한 번 읽고 주문마다 다시 읽지 않는다(DEV-584)
+    products = {item.product.id: item for item in catalog.farm_products(db, farm_id)}
+    product_ids = list(products)
     if not product_ids:
         return []
     reversible = select(ManagerEvent.target_id).where(
@@ -1277,10 +1374,12 @@ def producer_orders(
             )
         ).all()
     ) if rows else {}
+    settled = _refund_settled_map(db, rows)
     result = []
     for row in rows:
         view = producer_order_view(
-            db, row, undo[row.id], fans.get(row.consumer_id), notes.get(row.id)
+            db, row, undo[row.id], fans.get(row.consumer_id), notes.get(row.id),
+            item=products[row.product_id], refund_settled_at=settled.get(row.id),
         )
         # 돈 없이 끝난 취소는 실행 취소할 수 있는 동안만 보인다(R-15, DEV-455)
         if row.status == "CANCELED" and row.paid_at is None and view.undo_action is None:
