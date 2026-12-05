@@ -23,7 +23,7 @@ for (const width of [360, 390, 430]) {
     const note = page.getByTestId("stage-price-note");
     await expect(note).toHaveCount(1);
     await expect(note).toContainText(
-      "일찍 예약할수록 싸요. 농가가 기간마다 가격을 정하고, 지금 예약하면 지금 가격으로 받아요.",
+      "일찍 예약할수록 저렴해요. 예약한 때의 가격 그대로 받아요.",
     );
     const mark = note.getByTestId("stair-mark");
     await expect(mark.locator("rect")).toHaveCount(3);
@@ -63,6 +63,12 @@ for (const width of [360, 390, 430]) {
     // DEV-295: 판매 품목은 소비자도 한 줄로 접힌 채 시작한다(Figma 7:78)
     const shelf = page.getByRole("button", { name: "판매 품목", exact: true });
     await expect(shelf).toHaveAttribute("aria-expanded", "false");
+    // DEV-519: 소비자 줄 오른쪽 글자 알약 ‘상품 보기’(펼치면 ‘접기’), 360px에서도 줄 안에 보인다
+    const action = page.getByTestId("room-shelf-action");
+    await expect(action).toHaveText("상품 보기");
+    const shelfBox = await shelf.boundingBox();
+    const actionBox = await action.boundingBox();
+    expect(actionBox!.x + actionBox!.width).toBeLessThanOrEqual(shelfBox!.x + shelfBox!.width);
     await expect(
       page.getByRole("link", { name: "하우스 감귤 5kg / 10kg 상품 상세" }),
     ).toHaveCount(0);
@@ -71,6 +77,7 @@ for (const width of [360, 390, 430]) {
     ).toHaveCount(0);
     await shelf.click();
     await expect(shelf).toHaveAttribute("aria-expanded", "true");
+    await expect(action).toHaveText("접기");
     await expect(
       page.getByRole("link", { name: "하우스 감귤 5kg / 10kg 상품 상세" }),
     ).toBeVisible();
@@ -112,7 +119,7 @@ for (const width of [360, 390, 430]) {
     expect(Math.abs(label!.y + label!.height - (strike!.y + strike!.height))).toBeLessThan(3);
     // AC-07-9 가격 계단(시드 p-house 세 기간): 칸마다 날짜와 그 기간 가격, 차액 문구 없음
     const stair = page.getByTestId("price-stair");
-    await expect(stair.getByText("일찍 예약할수록 싸요 · 5kg 기준", { exact: true })).toBeVisible();
+    await expect(stair.getByText("일찍 예약할수록 저렴해요 · 5kg 기준", { exact: true })).toBeVisible();
     await expect(page.getByTestId("price-stair-step")).toHaveCount(2);
     await expect(stair.getByTestId("price-stair-label")).toHaveText([
       "지금 · 10월 12일까지29,000원",
@@ -123,10 +130,10 @@ for (const width of [360, 390, 430]) {
     await expect(page.getByText(/^\d+명이 예약했어요$/)).toBeVisible();
     await expect(page.getByText(/^지금 예약하면 \d+번째예요$/)).toBeVisible();
     await expect(page.getByText("농가 계좌로 직접 입금해요", { exact: true })).toBeVisible();
-    await expect(page.getByText("11월 30일까지 못 보내면 전액 환불", { exact: true })).toBeVisible();
+    await expect(page.getByText("최종 출하일 11월 30일", { exact: true })).toBeVisible();
     // 취소 규정 한 줄은 세 줄 아래에 그대로(지금 화면의 정보는 빼지 않는다)
     await expect(
-      page.getByText("출하 전 전액 환불 · 출하 후 단순 변심 반품 불가", { exact: true }),
+      page.getByText("출하 전 취소 시 입금액 모두 반환 · 출하 후 단순 변심 반품 불가", { exact: true }),
     ).toBeVisible();
     await expect(page.getByText(/^제주 서귀포 · 팬 \d+명$/)).toBeVisible();
     await page.screenshot({ path: info.outputPath(`product-${width}.png`) });
@@ -135,7 +142,7 @@ for (const width of [360, 390, 430]) {
     await page.getByRole("button", { name: "강씨네 귤밭 농가 보기" }).click();
     await expect(page).toHaveURL(/\/farms\/f-kang\/info$/);
     await expect(
-      page.getByRole("button", { name: "소식방으로" }),
+      page.getByRole("button", { name: "농가 신고" }),
     ).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -383,8 +390,8 @@ test("AC-12-14/16: producer deletes own news, or deletes and rewrites it", async
     .getByRole("button", { name: "삭제하고 다시 쓰기", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // Verify each temporary notification separately; an existing global timer race
-  // can otherwise let the first toast's queued hide erase the second one.
+  // Verify each temporary notification separately. The overlapping case (an older toast's
+  // timer vs. a newer toast) is the next test (DEV-257).
   const rewritten = page.getByText("소식을 삭제했어요 · 고쳐서 다시 보내 주세요", { exact: true });
   await expect(rewritten).toBeVisible();
   await expect(rewritten).toBeHidden({ timeout: 7000 });
@@ -411,6 +418,82 @@ test("AC-12-14/16: producer deletes own news, or deletes and rewrites it", async
   await expect(page.getByText("소식을 삭제했어요", { exact: true })).toBeVisible();
   await expect(bubble(wrong)).toHaveCount(0);
   await expect(input).toHaveValue("");
+});
+
+// DEV-257: 다시 쓰기 토스트(A)가 끝나기 직전에 다른 소식을 삭제해도, A의 타이머가 새 '소식을 삭제했어요'(B)를
+// 지우지 않는다. page.clock을 멈춰 두고 시간을 직접 넘겨 겹침 시점을 매번 같게 만든다.
+test("AC-12-14/16: an older news toast's timer does not hide a newer delete toast", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const token = await apiLogin(request, "u-kang", "producer");
+  const auth = { Authorization: `Bearer ${token}` };
+  const post = async (text: string) => {
+    const r = await request.post(`${apiUrl}/api/messaging/rooms/f-kang/messages`, {
+      headers: { ...auth, "Idempotency-Key": `dev257-${Date.now()}-${Math.random()}` },
+      data: { text },
+    });
+    expect(r.status()).toBe(200);
+    return (await r.json()).broadcastId as string;
+  };
+  const first = `DEV257 첫 소식 ${Date.now()}`;
+  const second = `DEV257 둘째 소식 ${Date.now()}`;
+  const firstId = await post(first);
+  const secondId = await post(second);
+  const deletes: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "DELETE" && r.url().includes("/api/messaging/news/")) deletes.push(r.url());
+  });
+
+  await page.clock.install();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginProducer(page, "강영수");
+  await page.getByRole("tab", { name: /^채팅(?:, 안 읽음 \d+)?$/ }).click();
+  const openMenu = async (text: string) => {
+    await page.getByText(text, { exact: true }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "삭제·다시 쓰기", exact: true }).click();
+  };
+  await expect(page.getByText(first, { exact: true })).toBeVisible();
+  await expect(page.getByText(second, { exact: true })).toBeVisible();
+  const rewritten = page.getByText("소식을 삭제했어요 · 고쳐서 다시 보내 주세요", { exact: true });
+  const deleted = page.getByText("소식을 삭제했어요", { exact: true });
+
+  await openMenu(first);
+  // 여기서부터 앱의 setTimeout은 runFor로만 흐른다
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  await page.getByRole("button", { name: "삭제하고 다시 쓰기", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(rewritten).toBeVisible();
+  await page.clock.runFor(1900); // A(2초)가 100ms 남았다
+
+  await openMenu(second);
+  await page.getByRole("button", { name: "삭제", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(deleted).toBeVisible();
+  await expect(rewritten).toHaveCount(0);
+  await page.clock.runFor(200); // A의 마감이 지났다
+  await expect(deleted).toBeVisible();
+  await page.clock.runFor(1700); // B 시작 뒤 1.9초: B는 자기 2초를 다 쓴다
+  await expect(deleted).toBeVisible();
+  await page.clock.runFor(200);
+  await expect(deleted).toBeHidden();
+
+  // 서버 상태: 두 소식 모두 빠졌고, 삭제 요청은 소식마다 한 번
+  expect(deletes.filter((u) => u.endsWith(`/news/${firstId}`))).toHaveLength(1);
+  expect(deletes.filter((u) => u.endsWith(`/news/${secondId}`))).toHaveLength(1);
+  const minji = await apiLogin(request, "u-minji", "consumer");
+  const room = await (
+    await request.get(`${apiUrl}/api/messaging/rooms/f-kang/messages`, {
+      headers: { Authorization: `Bearer ${minji}` },
+    })
+  ).json();
+  const ids = room.items.map((m: { messageId: string }) => m.messageId);
+  expect(ids).not.toContain(firstId);
+  expect(ids).not.toContain(secondId);
+  await expect(
+    page.getByRole("textbox", { name: "모두에게 보낼 소식", exact: true }),
+  ).toHaveValue(first);
 });
 
 test("AC-12-14: an open consumer room drops news the farm deleted", async ({
@@ -499,8 +582,10 @@ test("DEV-208 AC-13-9: direct-mode room shows who answers and a forwarded status
   // 시드 김민지–강씨네 방은 농가가 답한 대화라 HUMAN이다. 강씨네는 최근 답이 5건 미만이라 숫자 없는 문구가 나온다.
   await loginConsumer(page, "김민지");
   await page.goto(`${consumerUrl}/chats/f-kang`);
-  // DEV-295: 위 안내 띠 대신 대화 맨 위 시스템 문구 한 줄(Figma 1:38)
-  await expect(page.getByTestId("chat-system-line")).toHaveText("AI 안내가 꺼져 있어요 · 농가가 직접 답해요");
+  // DEV-518: 농가가 직접 답하는 방은 설명 문장도 ‘24시간 상담’ 칩도 없다. 1:1이라 ‘누가 봐요’ 한 줄도 없다
+  await expect(page.getByTestId("chat-system-line")).toHaveCount(0);
+  await expect(page.getByTestId("header-badge")).toHaveCount(0);
+  await expect(page.getByTestId("composer-audience")).toHaveCount(0);
   // 같은 DB에서 먼저 돈 spec(checkout-and-fulfillment의 o-07 문의, consumer-order-recovery의 DEV-318 문의)이
   // 이 방에 결제 주문을 둘 이상 연결해 두면, 방은 주문을 고르기 전까지 입력칸을 잠근다(주문이 하나면 자동 선택).
   // 그때는 사용자가 하듯 주문 하나를 골라 같은 질문을 보낸다. 주문이 하나일 때 자동 선택되는 것과 같은 경로이고,

@@ -99,10 +99,10 @@ test("DEV-356 AC-01-21: gates other than reserve keep their sheet body and show 
   assertClean();
 });
 
-test("DEV-356 AC-01-21: login opened directly keeps its title and still shows the logo", async ({ page }) => {
+test("DEV-356 AC-01-21: the ID login screen opened directly keeps its title and still shows the logo", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const assertClean = monitor(page);
-  await page.goto(`${consumerUrl}/login`);
+  await page.goto(`${consumerUrl}/login?id=0`);
   await expect(page.getByRole("heading", { name: /로그인하고\s*계속해요/ })).toBeVisible();
   await expect(page.getByText("예약을 이어 가요")).toHaveCount(0);
   await expect(page.getByTestId("brand-logo-full")).toBeVisible();

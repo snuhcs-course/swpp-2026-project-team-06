@@ -251,16 +251,48 @@ def _summary(f: Farm) -> dict:
     )
 
 
-# AC-07-3(DEV-327, PM 11/15): 홈 추천·농가 대표에는 예약 가능 상품과 품절 상품만 둔다.
+# AC-07-3(DEV-327, PM 11/15): 농가 대표에는 예약 가능 상품과 품절 상품만 둔다.
 # 판매 중지·예약 시작 전·예약 종료는 빠진다(상세·농가 판매 품목에는 남는다, R-27).
 LISTED_AVAILABILITY = ("AVAILABLE", "TOTAL_SOLD_OUT", "PERIOD_SOLD_OUT")
 
+# AC-07-3(DEV-541, 대표 12/02): 홈 '제철 상품'은 판매 중 → 예약 시작 전 → 품절 → 판매 완료
+# 순서로 모두 둔다. 판매 일시 중지는 계속 뺀다(DEV-215).
+HOME_GROUPS = {
+    "AVAILABLE": 0,
+    "NOT_OPEN": 1,
+    "TOTAL_SOLD_OUT": 2,
+    "PERIOD_SOLD_OUT": 2,
+    "ENDED": 3,
+}
+
 
 def listed_cards(cards: list[ProductCard]) -> list[ProductCard]:
-    """홈 추천·농가 대표 후보. 예약 가능 상품이 마감 임박순으로 먼저, 품절 상품은 그 뒤."""
+    """농가 대표 후보. 예약 가능 상품이 마감 임박순으로 먼저, 품절 상품은 그 뒤."""
     from app.catalog import service as catalog
 
     return [c for c in catalog.by_deadline(cards) if c.availability in LISTED_AVAILABILITY]
+
+
+def _home_sort_key(card: ProductCard) -> tuple:
+    group = HOME_GROUPS[card.availability]
+    if group == 0:
+        # 판매 중: 지금 기간이 가장 일찍 끝나는 것이 위(FEAT-06).
+        return (group, card.d_day if card.d_day is not None else 10**6)
+    if group == 1:
+        # 예약 시작 전: 예약이 가장 일찍 열리는 것이 위. 날짜가 없으면 아래.
+        starts = card.next_stage_starts_at
+        return (group, starts is None, starts.toordinal() if starts else 0)
+    if group == 2:
+        # 품절: DEV-327 때와 같은 순서(지금 기간이 일찍 끝나는 것이 위).
+        return (group, card.d_day if card.d_day is not None else 10**6)
+    # 판매 완료: 예약이 늦게 끝난(최근에 마감한) 것이 위. 날짜가 없으면 아래.
+    ended = card.sales_ended_at
+    return (group, ended is None, -ended.toordinal() if ended else 0)
+
+
+def home_cards(cards: list[ProductCard]) -> list[ProductCard]:
+    """홈 '제철 상품'(SCR-01). 개수 한도 없이 판매 일시 중지만 빼고 네 묶음 순서로 준다."""
+    return sorted((c for c in cards if c.availability in HOME_GROUPS), key=_home_sort_key)
 
 
 def _featured_sort_key(card: FarmCard) -> tuple[bool, bool, int]:
@@ -294,6 +326,57 @@ def farm_cards(db: Session, viewer: Viewer) -> list[FarmCard]:
         )
         cards.append(FarmCard(**_summary(f), featured=featured))
     return sorted(cards, key=_featured_sort_key)
+
+
+# AC-06-13(DEV-566, PM 12/04): 지금 제철 품목(감귤류)의 이름. 상품명이나 품종에 하나라도
+# 들어 있으면(공백 무시 부분 일치) 감귤 상품으로 본다. 상품 분류 칸이 없어 이름으로 정한다.
+# 제철이 바뀌면 바꾼다.
+SEASONAL_ITEM_WORDS = (
+    "귤",  # 감귤·하귤·영귤·금귤·귤로향
+    "밀감",
+    "만감",
+    "조생",
+    "한라봉",
+    "천혜향",
+    "레드향",
+    "황금향",
+    "카라향",
+    "청견",
+    "진지향",
+    "남진해",
+    "세토카",
+    "신예감",
+    "한라향",
+)
+
+
+def is_seasonal_item(text: str) -> bool:
+    compact = "".join(text.split())
+    return any(word in compact for word in SEASONAL_ITEM_WORDS)
+
+
+def home_farm_cards(db: Session, viewer: Viewer, published: list[ProductCard]) -> list[FarmCard]:
+    """홈 농가 둘러보기 순서(AC-06-13, DEV-566).
+
+    감귤 상품이 있는 농가 → 공개 상품이 없는 농가 → 감귤 아닌 상품만 있는 농가. 묶음 안은 팬 수
+    많은 순, 같으면 farm_cards 순서. `published`는 홈이 이미 읽은 공개 상품(판매 일시 중지·판매
+    완료 포함)이다. 농가 목록·검색(search_farms)은 이 순서를 쓰지 않는다.
+    """
+    from app.catalog import service as catalog
+
+    cards = farm_cards(db, viewer)
+    grouped = catalog.group_by_farm(published)
+    names = {farm_id: [c.name for c in items] for farm_id, items in grouped.items()}
+    for farm_id, varieties in catalog.published_varieties(db, list(names)).items():
+        names[farm_id] += varieties
+
+    def group(card: FarmCard) -> int:
+        texts = names.get(card.farm_id)
+        if not texts:
+            return 1
+        return 0 if any(is_seasonal_item(t) for t in texts) else 2
+
+    return sorted(cards, key=lambda c: (group(c), -c.follower_count))
 
 
 def search_farms(db: Session, q: str | None, viewer: Viewer) -> list[FarmCard]:
@@ -339,13 +422,14 @@ def following_farms(db: Session, consumer_id: str) -> list[FarmSummary]:
 
 
 def home(db: Session, viewer: Viewer) -> Home:
-    """홈·발견(SCR-01): 시즌 히어로, 추천 상품(마감 임박순 상위 N), 농가 둘러보기."""
+    """홈·발견(SCR-01): 시즌 히어로, 제철 상품(한도 없음, DEV-541), 농가 둘러보기(상위 N, 제철
+    품목 농가 먼저, DEV-566)."""
     from app.catalog import service as catalog
 
     settings = get_settings()
     limit = settings.home_recommend_limit
     published = catalog.published_cards(db, viewer=viewer)
-    cards = listed_cards(published)
+    cards = home_cards(published)
     hero_id = settings.home_hero_product_id
     # 히어로는 예약 가능한 상품만(품절이면 비운다, DEV-327).
     hero_product = (
@@ -360,8 +444,8 @@ def home(db: Session, viewer: Viewer) -> Home:
         hero["caption"] = ""
     return Home(
         hero=Hero(**hero, product_id=hero_product),
-        recommended=cards[:limit],
-        farms=farm_cards(db, viewer)[:limit],
+        recommended=cards,
+        farms=home_farm_cards(db, viewer, published)[:limit],
     )
 
 
@@ -457,10 +541,20 @@ def create_detail_draft(farm: Farm, body: DetailDraftInput) -> DetailDraft:
 
 def set_follow(db: Session, consumer_id: str, farm_id: str, on: bool) -> FollowState:
     """팔로우·해제(FEAT-06). 팔로워 수는 같은 트랜잭션에서 바꾼다."""
-    farm = db.scalar(select(Farm).where(Farm.id == farm_id).with_for_update())
+    farm = db.scalar(
+        select(Farm)
+        .where(Farm.id == farm_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if farm is None or public_farm(db, farm_id, consumer_id) is None:
         raise not_found("찾을 수 없는 농가예요.")
+    from app.engagement.service import follow_receipt
+
     existing = db.get(Follow, (consumer_id, farm_id))
+    receipt, first = follow_receipt(
+        db, consumer_id, farm_id, was_following=existing is not None, on=on
+    )
     if on and existing is None:
         db.add(Follow(consumer_id=consumer_id, farm_id=farm_id, created_at=now()))
         farm.follower_count += 1
@@ -468,7 +562,12 @@ def set_follow(db: Session, consumer_id: str, farm_id: str, on: bool) -> FollowS
         db.delete(existing)
         farm.follower_count = max(0, farm.follower_count - 1)
     db.flush()
-    return FollowState(following=on, follower_count=farm.follower_count)
+    return FollowState(
+        following=on,
+        follower_count=farm.follower_count,
+        first_follow=first,
+        fan_number=receipt.fan_number if receipt else None,
+    )
 
 
 def summary(farm: Farm) -> FarmSummary:

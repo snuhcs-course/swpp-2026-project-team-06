@@ -65,6 +65,7 @@
 - 브랜치 이름과 커밋 메시지, PR 제목에 **이슈 키(`DEV-12`, `SWPP-34`)를 반드시 넣는다** — PR이 Linear 이슈에 자동 연결된다. 개발은 `DEV-xx`, 기획·문서는 `SWPP-xx`.
 - 브랜치 이름은 `<github 아이디>/<이슈 키 소문자>-<영어 요약 2~5단어>`(소문자·숫자·하이픈만, 예: `nemodleo/swpp-119-ascii-branch-names`). **한글을 쓰지 않는다** — Linear "Copy git branch name"은 한글 제목을 넣으므로 쓰지 않는다. 이슈 키만 있으면 Linear가 PR을 연결한다.
 - PR을 연 뒤에는 브랜치 이름을 바꾸지 않는다(GitHub가 PR을 닫는다).
+- PR 제목·브랜치·본문·커밋 메시지에는 **그 PR의 이슈 키만** 쓴다. 다른 이슈 키(후속·관련 버그·백로그)를 적으면 Linear가 그 PR을 그 이슈에도 연결해 머지 때 Done으로 닫을 수 있다(SWPP-131). 다른 이슈는 키 없이 제목·링크로 쓰거나 Linear에서 Related로 잇는다. CI가 요구하는 `Figma: 후속 — <키>` 줄만 예외이고, 머지 뒤 그 이슈를 포함해 언급한 이슈가 닫히지 않았는지 확인한다.
 - PR은 기본적으로 `origin/main`에서 따고 base를 `main`으로 둔다. 선행 작업의 일부만 필요하면 그 부분을 작은 PR로 먼저 머지한다. 쌓기(base = 다른 작업 브랜치)는 한 단계까지만 하고 `pr-context` 스킬 "PR 쌓기" 절차를 따른다. **DEV-126(CI·spec-check 트리거 수정) 전까지는 쌓지 않는다.**
 - 마이그레이션을 추가한 PR은 머지 직전 `main`을 병합하고 `alembic heads`가 1개인지 확인한다. 리비전 번호가 겹치면 뒤에 머지하는 쪽이 번호를 올린다.
 - 커밋: `type(scope): 요약 (DEV-12)` — type은 `feat` `fix` `docs` `refactor` `test` `chore`. 한 커밋은 한 가지 변경.

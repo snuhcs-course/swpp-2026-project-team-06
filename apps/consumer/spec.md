@@ -1,5 +1,37 @@
 # apps/consumer spec
 
+## DEV-513 Android 뒤로 버튼(주문 상세·주문 완료·주문 문의·1:1 방·상품 상세·농가 소식방)
+- `lib/nav.ts` `useHardwareBack(fallback?)`: 화면이 보이는 동안(`useFocusEffect`) Android `hardwareBackPress`를 받아 `backTargets.ts` `handleHardwareBack`(헤더의 `goBackOr`와 같은 판단, 늘 `true`)을 부른다. fallback을 안 주면 `useGoBack`과 같은 `parentOf`. 웹·iOS는 아무것도 하지 않는다. 시트·메뉴(RN `Modal`)는 `onRequestClose`가, 키보드는 IME가 먼저 받는다. 건 화면: 주문 상세(`/orders`), 주문 완료·주문 문의(인자 없음 = parentOf), 1:1 방(`roomBackTarget(params) ?? "/chats"`), 상품 상세(`/farms/:farmId`, 못 불러왔으면 `/`), `FarmRoom`(농가·소식방 `/`). 입금 안내는 루트 스택에서 늘 탭 위라 걸지 않는다. 기록이 없어 다른 탭으로 fallback할 때는 헤더 `goBackOr`(호출 22곳)와 Android 뒤로 모두 replace 전에 탭 navigator를 `CommonActions.reset`으로 지금 탭이 빠진 기록(`withoutCurrentTab`)으로 바꾼다. 컨테이너 ref는 루트 `_layout`의 `useBackNavigationRef()`가 `nav.ts`에 넣고, 내부 상태 읽기·dispatch는 `leaveTabSafely`가 모양 검사와 try/catch로 감싸 모양이 다르면 정리 없이 replace만 한다. expo-router의 `replace`가 탭 사이에서는 JUMP_TO라 탭 기록에 떠난 탭이 남고, 그 탭으로 되돌아와 상품 ↔ 농가를 돌았다(에뮬레이터). 화면별 진입 길 점검은 `tasks/DEV-513.md`(AC-10-10).
+
+## DEV-531 환영은 소개, 로그인 요청은 시트
+- FEAT-01 AC-01-41(DEV-527을 대신함). `login.tsx`의 `/welcome` Redirect를 없앴다: `/login`은 다시 일반 로그인 화면. `welcome.tsx`의 진입 모드(next·from·닫기·이어 갈 일 줄·resume)를 없앴다 — 목적지는 늘 홈.
+- 관문 시트(`lib/session.tsx`)가 카카오 설정을 한 번 읽어(`useAsync(withTimeout(auth.kakaoConfig()))`) 켜졌으면 ‘카카오로 시작하기’(노랑)·‘아이디로 로그인’(outline, `/login?…&id=1`), 꺼졌거나 못 읽으면 ‘로그인’ 한 버튼(`/login?next&from`). 시트 카카오는 `startKakaoLogin(..., stay: !!resume)` — Mock은 로그인 뒤 화면을 옮기지 않고 보던 화면이 resume으로 잇는다(상품 상세 `resume.next === here`), 실서버는 `/auth/kakao` 복귀가 next·resume을 되살린다.
+- 홈 머리 ‘로그인’은 `/welcome`을 push(소개). 환영의 ‘먼저 둘러볼게요’는 `canGoBack ? back : push("/")` — 첫 화면에서는 홈을 쌓아 홈에서 뒤로 = 소개(PM 12/02, DEV-528의 replace를 바꿈). 홈 ‘농가 소식’ 전체는 `requireLogin("tab", "/news", …)`(DEV-518).
+- e2e: CI는 카카오가 꺼져 있어 시트에 ‘로그인’ 한 버튼 → 테스트 계정이 보이는 로그인 화면. DEV-527에서 더한 ‘아이디로 로그인’ 한 번 더 누르기를 뺐다.
+
+## DEV-529 환영 화면 움직임
+- `lib/welcomeMotion.tsx`: `useReduceMotion`(AccessibilityInfo), `Rise`(지연별 떠오르기, Animated.timing), `PhotoBackdrop`(사진 교차 + 고정 틀 안 사진만 확대). 웹은 네이티브 드라이버 없이. 값은 screens.md SCR-00 ‘움직임’. 카드 떠 있기는 PM이 빼라고 함.
+- 사진 `assets/welcome/harvest-hand.webp`·`orchard-crate.webp`는 `public/photos`(780px)에서 세로로 자른 사본. 300px 사진(`tangerine-box`·`tangerine-sky`)은 흐려서 쓰지 않음.
+
+## DEV-528 뒤로로 로그인 화면이 나오지 않게
+- PM 12/01: 뒤로로는 환영(로그인 버튼 화면)이 다시 나오지 않는다. 첫 화면 ‘먼저 둘러볼게요’는 `router.replace("/")`(DEV-527의 push를 되돌림). 진입 모드는 지금처럼 닫기(back).
+- 홈 머리: `ready && !user`일 때 검색 왼쪽에 ‘로그인’ 글 버튼(접근성 이름 ‘로그인 또는 가입’ — 관문 시트의 ‘로그인’ 버튼과 이름이 겹치지 않게). `/login?next=/` push → 환영 진입 모드 → 닫으면 홈.
+
+## DEV-527 환영 화면 = 로그인 입구 (DEV-531에서 대신함 — 아래는 기록)
+- FEAT-01 AC-01-41. 입구 판단은 `app/login.tsx`의 기본 내보내기 한 곳: `id`·`reason=signedout`가 없으면 `next`·`from`을 들고 `/welcome`으로 Redirect, 있으면 아이디·비밀번호 화면(LoginForm). 로그인을 부르는 13곳(세션 관문 시트, 탭, 내 정보, 주문서, 채팅방, 오류 화면, 카카오 복귀 오류, 계정 삭제 안내 등)은 그대로 `/login`을 연다.
+- `app/welcome.tsx` 진입 모드 = `next` 있음: 닫기·이어 갈 일 한 줄, 로그인 목적지 `next`, 관문 행동(resume)은 `from`이 있을 때만(로그인 화면과 같은 규칙). ‘아이디로 로그인’·카카오 꺼짐은 이 화면을 `/login?id=1`로 replace(로그인 뒤 뒤로가 환영에 걸리지 않게).
+- (DEV-528에서 바뀜) 첫 화면 모드의 ‘먼저 둘러볼게요’는 replace. 환영이 다시 포커스를 받을 때 토큰이 있으면 목적지로 replace(연 순간 판단은 DEV-525 그대로라 이 화면에서 시작한 카카오 로그인과 겹치지 않음).
+- e2e: `/login`을 바로 여는 스펙은 `/login?id=0`(접힌 아이디 칸, 예전과 같은 화면). 관문 ‘로그인’ 뒤에는 환영의 ‘아이디로 로그인’을 한 번 더 누른다.
+
+## DEV-525 환영 화면
+- FEAT-01 AC-01-39·40. `app/welcome.tsx`는 루트 Stack 화면(탭 밖)이라 하단 탭이 없다. 홈 `(tabs)/index.tsx`만 첫 렌더에서 `lib/welcome.ts`의 needsWelcome(토큰 없음 + 이번 방문 둘러보기 없음, 규칙은 의존성 없는 `lib/welcomeRule.ts`)을 한 번 읽어 `/welcome`으로 Redirect한다. 다른 주소(농가·상품 링크 등)는 건드리지 않는다. 바로 읽으므로 로딩 화면이 없다(DEV-481 결정 유지).
+- 둘러보기 기억은 방문 단위(PM 12/01: 로그아웃 상태로 새로 열면 매번 환영): 웹 sessionStorage `farmclub-consumer:welcome-browsed`(탭마다, 새로고침 유지) + 앱 실행 메모리. 기기 저장소(localStorage·SecureStore)에는 쓰지 않는다. 로그아웃이 지운다.
+- 로그아웃(`session.logout`, 탈퇴·비밀번호 변경·온보딩의 로그아웃 포함)은 dismissAll 뒤 `/welcome`으로 replace(아래 탭·화면이 남지 않게, DEV-222와 같은 방식). 쓰던 중 401·WRONG_APP은 지금처럼 `/login?reason=signedout`을 push하고, 그 로그인의 닫기는 dismissAll 뒤 `/welcome`. 앱을 열 때 이미 만료된 토큰(사용자 확인 전 토큰이 지워짐)은 onAuthChange에서 지금 주소가 홈이면 `/welcome`으로 replace.
+- 카카오 시작은 로그인 화면과 환영 화면이 `lib/kakaoStart.ts`의 startKakaoLogin을 같이 쓴다(Mock 바로 로그인, 웹 리다이렉트, 앱 인증 세션). 환영 화면은 카카오가 꺼졌거나 설정을 못 읽으면 `/login`으로 보낸다.
+- 사진·그림은 앱 자산 `assets/welcome/`(앱에서도 보이게 require). 사진은 `public/photos/farmer.jpg`(780×560)에서 농부 손이 가운데 오게 세로(약 2:3)로 자른 WebP 사본(가로 사진을 그대로 cover하면 손이 오른쪽 끝으로 밀린다). 웹 Image는 width를 주지 않으면 원본 폭으로 그려 넓은 화면 오른쪽이 비므로 `width: "100%"`. 그림은 `packages/ui/assets/source/headings/*.display.webp` 사본.
+- 제목 32/40은 토큰 표(최대 22) 밖의 히어로 크기다. 이 화면에서만 쓰고 토큰에는 넣지 않는다(PM 승인 보드 기준).
+- e2e: 기존 스펙은 홈에서 시작하므로 `playwright.config.ts`의 `use.storageState`가 모든 컨텍스트에 `test-skip-welcome`을 넣는다. 앱은 이 표시를 개발 빌드·Mock에서만 읽는다(release는 무시). `scripts/e2e/welcome.spec.ts`만 비운다.
+
 ## DEV-481 탭 레이아웃 key
 `(tabs)/_layout`의 Tabs `key`는 세션의 `tabsKey`(`lib/tabsKey.ts`의 `TabsKey`)다. 인증 이벤트(onAuthChange) 때만 바뀐다: 토큰이 생기거나 바뀌면 늘 바꾸고, 토큰이 지워지면 그 토큰으로 사용자를 확인(auth.me 성공)한 적이 있을 때만 바꾼다. 같은 사용자의 auth.me 답(첫 확인·실패 뒤 다시 확인)으로는 안 바뀌고, 지금 탭에서 확인한 사용자와 다른 사용자가 확인되면(웹에서 다른 브라우저 탭이 계정을 바꿔 토큰이 알림 없이 바뀜) 바뀐다. 전 key `user?.userId ?? "guest"`(DEV-3)는 저장된 토큰으로 연 첫 실행에서 답이 오는 순간 탭을 다시 만들어 그 사이 누른 동작을 지웠다. 저장된 토큰이 있을 때 탭을 auth.me까지 그리지 않는 방법(생산자 앱 DEV-56)은 소비자 앱에 없던 로딩 화면이 생겨 쓰지 않았다. `scripts/test-tabs-key.mjs`, e2e `scripts/e2e/session-restore-taps.spec.ts`.
 
@@ -15,6 +47,9 @@
 ## DEV-367 평가 진입 폐기
 - FEAT-01 AC-01-34: release 실서버는 시드 계정을 요청·표시하지 않는다. 개발 빌드 또는 명시적 앱 Mock만 목록을 쓴다. 개발 실서버는 카카오 비활성·오류 시, 앱 Mock은 카카오와 함께 보인다.
 - 평가 query/storage/buildflag 로직을 제거한다. 저장된 표시를 읽거나 새로 저장하지 않는다. 카카오·아이디 인증과 기존 세션/복귀는 유지한다.
+
+## DEV-532 홈 농가 둘러보기
+홈 `(tabs)/index.tsx`의 ‘농가 둘러보기’는 `farms.home()`의 `farms`를 그대로 쓴다(서버 변경 없음, 추가 요청 없음). 칸은 FarmDot: 폭은 상품 2열 그리드처럼 화면 폭에서 계산해 4칸이 꽉 차고(사이 12) 사진은 칸 폭만 한 원, `Photo kind="person"`(사진 없으면 농가명 첫 글자), 팬 줄은 `fansText`(0명이면 없음, M-24). 칸은 `/farms/:id/info`를 push하고(소식방 직접 진입 규칙의 예외), ‘전체’는 `/farms`. `farms`가 비거나 홈 조회가 실패하면 섹션째 그리지 않는다(오류 안내는 위 소식 자리 하나). FEAT-06 AC-06-12.
 
 ## DEV-348 가격 계단·알아 둘 세 줄·팬 호칭
 홈 카드 가격·취소선은 main 그대로(`productPrices`의 `referencePrice`), 상품 상세도 `referencePrice`를 넘겨 옵션 줄에 ‘지금 예약가 ~~비교 가격~~’(11/17 PM 결정으로 취소선 유지). 카드 메타는 ‘이 가격 D-n’ 한 줄 + ‘n명 예약’ 한 줄, 개념 상자는 추천 상품이 있을 때만. 상품 상세 판매자 줄의 ‘팬 n명’은 상품 응답에 없어 `farms.get(farmId)`를 한 번 더 읽고, 실패하면 수만 뺀다. 소식방 머리도 ‘팬 N명’(버튼·공개 범위 이름 ‘팔로워 전용’은 그대로). FEAT-06 AC-06-9, FEAT-07 AC-07-9·10.
@@ -42,7 +77,7 @@ chatViewState singleton은 메모리 geometry/ID만 가진다. consumer/user/ses
 
 ## 구조
 - `src/app/` — Expo Router 라우트. 파일 하나가 화면 하나다.
-- 하단 탭 4개(ia.md 4장): 발견(SCR-01) · 내 주문(SCR-13) · 채팅(SCR-15·18) · 내 정보(SCR-17). `src/app/(tabs)/_layout.tsx`. 주문 내역·상세·완료는 내 주문 탭 안.
+- 하단 탭 4개(ia.md 4장): 발견(SCR-01) · 내 주문(SCR-13) · 채팅(SCR-15) · 내 정보(SCR-17). `src/app/(tabs)/_layout.tsx`. 소식 목록 `/news`·소식방 `/news/:farmId`는 발견 탭을 강조한다(DEV-518). 주문 내역·상세·완료는 내 주문 탭 안.
 - 탭 밖 화면은 루트 Stack에 둔다: 로그인, 주문서, 결제. 상품 상세는 발견 탭 Stack 안에 둔다.
 - 현재 경로는 PR #39의 `docs/spec/navigation-1.3.md`를 따른다.
 
@@ -60,10 +95,11 @@ chatViewState singleton은 메모리 geometry/ID만 가진다. consumer/user/ses
 | SCR-12 | 주문 완료 | `/orders/:orderId/done` | `src/app/(tabs)/orders/[orderId]/done.tsx` | FEAT-09 |
 | SCR-13 | 주문 내역 | `/orders` | `src/app/(tabs)/orders/index.tsx` | FEAT-10 |
 | SCR-14 | 주문 상세 | `/orders/:orderId` | `src/app/(tabs)/orders/[orderId]/index.tsx` | FEAT-10, 11 |
-| SCR-15 | 채팅 목록 | `/chats` | `src/app/(tabs)/chats/index.tsx` | FEAT-12 |
+| SCR-15 | 채팅 목록 | `/chats` | `src/app/(tabs)/chats/index.tsx`, 상품 문의 시트 `src/lib/InquiryStartSheet.tsx` | FEAT-12 |
 | SCR-16 | 농가 채팅 | `/chats/:farmId` | `src/app/(tabs)/chats/[farmId].tsx` | FEAT-12, 13 |
 | SCR-17 | 내 정보 | `/me` | `src/app/(tabs)/me/index.tsx` | FEAT-01, 06, 08, 10 |
 | SCR-17 하위 | 배송지 관리 | `/me/addresses` | `src/app/(tabs)/me/addresses/index.tsx` | FEAT-08 |
+| SCR-18 | 소식 목록 | `/news` | `src/app/(tabs)/news/index.tsx` | FEAT-12, 15 |
 | SCR-18 | 소식방 | `/news/:farmId` | `src/app/(tabs)/news/[farmId].tsx` | FEAT-12, 15 |
 
 ## 계약
@@ -103,7 +139,7 @@ PR #38의 contracts-1.2.md와 디자인 README를 따른다. 판매 설정/날�
 
 ## DEV-3 화면 구조 1.3 (변경 이력)
 
-이전 탭/로컬 이식 기록은 변경 이력이다. PR #39의 navigation-1.3.md를 따른다. 소비자 발견/내 주문/채팅/내 정보, 생산자 현황/상품/채팅/환경설정. 주문은 `/orders`, 채팅 목록은 소식방/1:1 선택을 유지하며 활성 화면만 갱신한다. 앱 공통 메신저 행/헤더는 API를 직접 호출하지 않는다. 전체 cursor 수집은 취소·실패·반복 cursor를 처리한다. 새 API/DB 계약은 없다.
+이전 탭/로컬 이식 기록은 변경 이력이다. PR #39의 navigation-1.3.md를 따른다. 소비자 발견/내 주문/채팅/내 정보, 생산자 현황/상품/채팅/환경설정. 주문은 `/orders`, 채팅 목록은 1:1만이고(DEV-518, 옛 `?view=news`는 `/news`로) 활성 화면만 갱신한다. 앱 공통 메신저 행/헤더는 API를 직접 호출하지 않는다. 전체 cursor 수집은 취소·실패·반복 cursor를 처리한다. 새 API/DB 계약은 없다.
 
 
 ## DEV-3 공급 물량 승인 1.4 (현재 구현 기준)
@@ -207,6 +243,11 @@ DEV-112: `/auth/kakao`는 생산자 앱(DEV-108)과 같은 모양(닫기 + 가�
 - 농가 목록 줄은 `featured.availability`가 `TOTAL_SOLD_OUT`·`PERIOD_SOLD_OUT`일 때만(필드가 없으면 판매 중) 농가 사진에 덮개를 얹고, 가격·D-day 칩 대신 `unavailableLabel(availability)` 한 줄만 둔다(상품 다시 읽기 `FeaturedPrice`도 부르지 않음).
 
 
+## 홈 예약 시작 전·판매 완료 상품 (DEV-541, 2026-12-02)
+- 홈은 서버가 준 `recommended`를 그대로 그리되 `PAGE`(12)개씩 잘라 보이고, 남으면 ‘상품 더 보기 · n개’로 12개 더(화면 상태, 다시 읽어도 유지). 섹션 머리에 전체 개수.
+- 카드 사진 표시는 `photoStatus(availability, soldOut)`. `NOT_OPEN`·`ENDED` 카드는 가격 줄 대신 `WaitingLines`(‘○월 ○일 예약 시작’ / ‘○월 ○일 예약 마감’ + 예약 수). 그 밖은 기존 `PriceLines`.
+- 상품 상세는 `availability`가 `ENDED`·`NOT_OPEN`이면 하단 주요 버튼을 ‘팔로우’(비로그인은 `requireLogin("follow")`, 팔로우는 `useFollowWelcome`)·팔로우 중이면 ‘소식방 보기’로 바꾼다. 팔로우 여부는 이미 읽는 `farms.get`의 `isFollowing`(로그인이 바뀌면 다시 읽음).
+
 ## DEV-337 Consumer price freshness
 
 Home/product data use useFocusedAsync: useAsync loads initially and on resource changes; later focus events reload with its existing request-generation guard. Failed refreshes preserve content and expose retry; the product reservation CTA stays disabled during loading/error. Checkout retains its own reviewed snapshot and existing AC-08-8 conflict gate. Product entry carries the previously seen unit price for an informational notice when initial checkout loads a different price; it never replaces the server-authoritative amount.
@@ -219,8 +260,33 @@ Conversation headers use goBackOr with roomBackTarget as the direct-entry fallba
 ## DEV-356 로그인·주문서·입금 안내 (2026-11-17)
 로그인(SCR-05)은 제목 왼쪽 · 조합형 `BrandLogo variant="full"` 오른쪽(생산자 SCR-19 배치), 폭은 `min(150, max(96, 창 폭 − 236))`라 390에서 150, 좁은 폭에서도 제목 두 줄. 제목은 `from=reserve`만 ‘로그인하고 예약을 이어 가요’. 관문 시트(`lib/session.tsx`)는 예약 관문에서만 `lib/GateSummary.tsx`(next의 `/products/:id`·data의 optionId·quantity로 상품을 읽음, 순수 계산 `lib/reserveSummary.ts`)와 예약용 본문을 그리고, 닫히는 동안 마지막 관문 문구를 유지한다. 주문서는 `control.placed`(이 주문서로 만든 입금 대기 주문)가 있으면 화면이 다시 보일 때(useFocusEffect) ‘이미 만든 예약’ Notice를 띄우고 첫 줄을 `orders.get` + `placedLine`(lib/orderText.ts)으로 채운다. 강조색은 하단 버튼 하나(‘변경’·총 입금액은 글자색). 입금 안내는 `DepositCard hideAmount hideHint`로 ‘입금액’ 줄과 카드 아래 안내 한 줄을 빼고(완료·주문 상세는 그대로) 큰 금액 옆에 복사, 입금자명 안내는 Notice + `depositorNameTitle(depositCode ?? orderNo)`(끝 숫자 읽기로 로/으로, DEV-342 짧은 입금 코드), 상자는 `privateArea`로 녹화에서 가림. FEAT-01 AC-01-21, FEAT-08 AC-08-10, FEAT-09 AC-09-11·12.
 
+
+## DEV-465 고객 참여 (AC-ENG-1~5)
+
+- 명세는 `docs/spec/customer-engagement.md`. `FollowWelcome`은 명시적 팔로우 진입 세 곳(FarmRoom·농가 정보·주문 완료)이 공유하며 서버 firstFollow/fanNumber 성공 응답만 환영 시트를 연다. 확인·닫기·뒤로는 한 번만 농가 정보로 이동한다. 동기 잠금과 검증된 auth generation·farm 문맥을 확인해 중복/이전 세션 응답을 폐기한다.
+- 농가 정보 맨 위 `FarmTemperature`는 서버 정수 tenths를 소수 한 자리로 표시한다. 실제 기여와 정책을 설명하며 실패 시 재시도를 제공한다. 기존 강조색/중립 surface 토큰을 재사용한다.
+- `/me/achievements`는 서버 판정만 표시하고 focus마다 새로 읽는다. 검증된 세션 generation으로 화면을 분리한다. CTA는 관련 실제 화면만 열고 완료를 쓰지 않는다.
+- 2026-11-25 승인 디자인: `FollowWelcome`은 기존 `EmoticonImage`의 고마워요 감귤 일러스트와 실제 번호 카드(숫자44px)를 조합하고, 기존 `Sheet`·단일 CTA·한 번 이동 규칙은 유지한다. `/me/achievements`는 기존 브랜드 아이콘을 요약에 두고5개 독립 스탬프와 재사용 `ActivityRow`로 실제 서버 상태를 표시한다. 미달성 행은 기존 목적지로 이동하며 제목·상태·설명·행동을 접근성 이름으로 제공한다. 첫 공감의 화면용 설명만 좁은 폭에 맞춰 줄인다. 색·글꼴·반경은 공용 토큰을 쓰고 작은 강조 글자는 accentPressed로 구분한다. 제품 기준은 AC-ENG-1/4이며 판정·반전·세션 경계는 바꾸지 않는다.
+- 완료·미환불 주문의 `PurchaseReview`는 기존 별점을 조회하고 정수1~5 선택을 저장한 성공 응답만 반영한다. 농가 신고는 별도 인증 관문 action(report) 및 실제 저장 폼을 쓰며 성공 접수와 운영 검토 전 온도 미반영을 안내한다.
 ## DEV-454 UAT cycle 2
 The checkout uses a dedicated condition-change modal while preserving the existing submission and deposit-recovery path. Dismissal does not acknowledge a reservation; the footer reopens the prompt.
 
 ## DEV-476 정식 서비스 전환 문구 (2026-11-24)
 주문서·입금 안내 머리 아래 ‘테스트 서비스’ 띠는 지웠고(`TestBand`는 `packages/ui`에서 뺐다), 가입 동의 시트는 ‘버전 ○’만, 로그인 하단 안내는 ‘· 테스트 서비스’ 꼬리 없이 둔다. 약관 요지는 ‘입금은 농가 계좌로 직접 하고, farmclub은 거래를 중개해요.’로 끝난다. `app.config.js`는 app.json을 그대로 돌려주고, EAS 빌드 서버에서 `development`가 아닌 모든 프로필(이름·대소문자와 상관없이 제외 목록으로 본다)에서 사업자 정보 필수 값이 비면 던져서 빌드를 멈춘다. 생산자 앱과 글자까지 같은 파일이고, fingerprint가 바뀌지 않게 다른 파일을 require하지 않는다(`scripts/test-store-business-check.mjs`).
+
+## DEV-364 팬 카드·농부님의 쪽지 (2026-12-01)
+농가 정보의 `FanCard`(로그인 소비자만, key는 농가 온도와 겹치지 않게 `fan:` 접두어)와 배지 그림 `FanBadgeArt`(승인 A안 귤 스탬프, react-native-svg). 주문 상세의 `FarmerNote`는 SEALED 예고와 OPEN 쪽지 열기 시트, 답장은 기존 1:1 채팅 이동.
+
+## DEV-518 소식을 채팅 탭에서 떼기 (2026-12-02)
+- `/news`(news/index.tsx)는 `messaging.rooms` 목록, 탭 바는 발견 강조. `/chats`는 1:1만이고 `view=news`는 `<Redirect href="/news">`(hook 뒤 early return).
+- 상품 문의 시트 `lib/InquiryStartSheet.tsx`: 팔로우 목록 첫 페이지에서 최대 20곳만 상세를 읽어 상품을 모은다(시트가 느려지지 않게. 그 너머는 DEV-540·서버 검색). 상세를 하나도 못 읽으면 오류와 다시 시도, 팔로우 0곳과 상품 0개 안내를 나눈다. 고르면 `/chats/[farmId]?start=1&productId=`.
+- 1:1 방: AI 방만 `ConversationHeader` `badge` ‘24시간 상담’, 시스템 문구는 Mock 표시만. ‘누가 봐요’ 한 줄은 소식방에만(`FarmRoom` → `NewsRoom`).
+
+## 입금 대기 버튼 위계 (DEV-521, 2026-12-03)
+- 주문 상세 입금 대기(알리기 전): `lib/depositActions.ts` `reportInBar`면 하단 바(`Bar`)가 주 버튼 ‘입금을 마쳤어요’ 하나(요약 없음, 받는 시기 변경 응답이 있으면 그 바가 먼저), `cancelInBody`면 본문 끝에 `bottomSummary` 한 줄 + 글자 버튼 ‘예약 취소하기’(기존 확인 시트). 글자는 `tokens.color.error`(PM 12/03, ‘농가에 물어보기 ›’와 구분). 공용 `Button`에 글자색 옵션이 없어 화면에서 `Pressable` + `T`로 그린다(터치 48). 계좌 카드 아래 테두리 버튼은 없앴다. 알린 뒤·예약 완료 뒤 바는 그대로. FEAT-09 AC-09-15, 테스트 `scripts/test-deposit-actions.mjs`, `scripts/e2e/deposit-button-hierarchy.spec.ts`.
+- 입금 안내와 미신고 주문 상세만 공용 `DepositCard`에 복사 결과 알림을 연결한다. `canReportDeposit`와 계좌 정보가 모두 있어야 기한 아래 함께 복사 버튼이 나타난다. 은행명·계좌번호·표시 총액을 일반 텍스트 한 줄로 쓰며 브라우저 쓰기 실패는 오류 안내로 처리한다(AC-09-16).
+
+## 옵션 시트 상한 이유·배송비 포함 합계 (DEV-567, 2026-12-04)
+- 캡션·문의 줄·합계 줄 문구는 `lib/quantityLimit.ts`의 순수 함수(`quantityCaption`, `sheetTotal`, `ASK_FARM_LINE`)가 만들고 `OptionSheet`(`lib/views.tsx`)는 그리기만 한다. 상한 값은 `ORDER_MAX_BOXES`를 넘긴다.
+- 최대에 닿으면 캡션을 진하게(semibold, 흐림 해제) 바꾸고, 캡션을 감싼 `View`가 `accessibilityLiveRegion="polite"`라 바뀐 이유를 읽는다. 문의 줄은 상한(남은 박스 > 10)일 때만.
+- 시트 합계는 배송비 별도(금액 > 0)면 배송비를 더한다(주문서 `total`에서 도서산간 추가 운임만 뺀 값). 로그인 관문 요약 카드는 그대로 ‘상품 금액’(AC-01-21).

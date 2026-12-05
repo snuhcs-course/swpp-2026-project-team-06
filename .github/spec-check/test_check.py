@@ -802,6 +802,37 @@ class DiffOnlyContextTests(unittest.TestCase):
         with self.assertRaisesRegex(check.Incomplete, "all supplied context"):
             check.validate(partial, sample)
 
+    def test_validate_accepts_listed_wiki_and_reference_paths_in_reviewed_files(self):
+        # DEV-554: excluded (docs/wiki) and reference paths were listed to the model, so citing them is not "outside".
+        sample = context()
+        sample["excluded_paths"] = ["docs/wiki/Home.md"]
+        sample["reference_paths"] = {"docs/spec/prd.md": {"size": 10}}
+        report = result()
+        report["reviewed_files"] += ["docs/wiki/Home.md", "docs/spec/prd.md"]
+        self.assertEqual(check.validate(copy.deepcopy(report), sample)["status"], "PASS")
+        # Listed paths do not stand in for supplied ones: coverage still needs every document and diff path.
+        report["reviewed_files"] = ["spec.md", "docs/wiki/Home.md"]
+        with self.assertRaisesRegex(check.Incomplete, "all supplied context"):
+            check.validate(report, sample)
+        # Findings still cannot point at content that was not sent.
+        mismatch = result("MISMATCH")
+        mismatch["findings"][0]["code"]["path"] = "docs/wiki/Home.md"
+        with self.assertRaisesRegex(check.Incomplete, "outside declared scope"):
+            check.validate(mismatch, sample)
+
+    def test_validate_names_unknown_cited_paths(self):
+        report = result()
+        report["reviewed_files"] += ["server/app/unknown.py"]
+        with self.assertRaisesRegex(check.Incomplete, r"outside supplied context: server/app/unknown\.py\.$"):
+            check.validate(report, context())
+        report["reviewed_files"] += [f"x{i}.py" for i in range(6)] + ["a/" * 100 + "z\nfake"]
+        with self.assertRaises(check.Incomplete) as caught:
+            check.validate(report, context())
+        message = str(caught.exception)
+        self.assertIn("(+3 more)", message)
+        self.assertNotIn("\n", message)
+        self.assertIn("...", message)
+
 
 
 class UsageReportTests(unittest.TestCase):

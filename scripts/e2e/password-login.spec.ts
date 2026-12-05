@@ -169,7 +169,7 @@ test("AC_01_22 AC-01-34 retired evaluator link keeps password and Kakao login wi
       json: [{ userId: "fixture-consumer", name: "이서준", role: "CONSUMER", farmName: null, farmStatus: null }],
     }),
   );
-  await page.goto(`${consumerUrl}/login?evaluator=1`);
+  await page.goto(`${consumerUrl}/login?id=0&evaluator=1`);
   await expect(page.getByRole("button", { name: "카카오로 시작하기" })).toBeVisible();
   await expect(page.getByTestId("password-login-section")).toBeVisible();
   await page.waitForLoadState("networkidle", { timeout: 10_000 });
@@ -252,7 +252,7 @@ for (const { app, base } of [
     await page.setViewportSize({ width: 390, height: 844 });
     await kakaoConfig(page, "enabled");
     if (app === "producer") await skipHelpGuide(page);
-    await page.goto(`${base}/login`);
+    await page.goto(`${base}/login?id=0`);
     const toggle = page.getByTestId("id-login-toggle");
     await expect(page.getByRole("button", { name: "카카오로 시작하기" })).toBeVisible();
     await expect(toggle).toBeVisible();
@@ -303,7 +303,7 @@ for (const { app, base } of [
     test(`AC_01_35 ${app} login keeps the ID form open without the link when Kakao config is ${mode}`, async ({ page }) => {
       await kakaoConfig(page, mode);
       if (app === "producer") await skipHelpGuide(page);
-      await page.goto(`${base}/login`);
+      await page.goto(`${base}/login?id=0`);
       await expect(page.getByTestId("login-username")).toBeVisible();
       await expect(page.getByRole("button", { name: "로그인하기" })).toBeVisible();
       await expect(page.getByTestId("id-login-toggle")).toHaveCount(0);
@@ -316,7 +316,7 @@ for (const { app, base } of [
       route.fulfill({ status: 401, json: { code: "INVALID_CREDENTIALS", message: "아이디 또는 비밀번호가 맞지 않아요" } }),
     );
     if (app === "producer") await skipHelpGuide(page);
-    await page.goto(`${base}/login`);
+    await page.goto(`${base}/login?id=0`);
     const toggle = page.getByTestId("id-login-toggle");
     await toggle.click();
     await fillLogin(page, "nobody999", "wrong-pass-1");
@@ -336,7 +336,7 @@ for (const { app, base } of [
       route.fulfill({ status: 401, json: { code: "INVALID_CREDENTIALS", message: "아이디 또는 비밀번호가 맞지 않아요" } }),
     );
     if (app === "producer") await skipHelpGuide(page);
-    await page.goto(`${base}/login`);
+    await page.goto(`${base}/login?id=0`);
     const toggle = page.getByTestId("id-login-toggle");
     await toggle.click();
     await fillLogin(page, "nobody999", "wrong-pass-1");
@@ -357,7 +357,7 @@ for (const { app, base } of [
     // 설정 응답이 멈춰도 빈 화면으로 남지 않고, 시간 제한(5초) 뒤 "설정 못 읽음"처럼 칸을 펼친 채 링크 없이 그린다
     await page.route("**/api/auth/kakao/config", () => {});
     if (app === "producer") await skipHelpGuide(page);
-    await page.goto(`${base}/login`);
+    await page.goto(`${base}/login?id=0`);
     await expect(page.getByTestId("login-username")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: "로그인하기" })).toBeVisible();
     await expect(page.getByTestId("id-login-toggle")).toHaveCount(0);
@@ -377,7 +377,7 @@ test("AC_01_35 AC_01_31 a consumer opens the collapsed ID form and signs in with
   test.skip(!adminToken, "FARMCLUB_ADMIN_TOKEN 필요(scripts/run-integration.mjs)");
   const created = await createAccount(request, "consumer", "pwfold");
   await kakaoConfig(page, "enabled");
-  await page.goto(`${consumerUrl}/login`);
+  await page.goto(`${consumerUrl}/login?id=0`);
   await page.getByTestId("id-login-toggle").click();
   await fillLogin(page, created.username, created.temporaryPassword);
   await expect(page).toHaveURL(/\/password/);

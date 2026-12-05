@@ -62,7 +62,7 @@ test("AC-07-3: one availability → name table for consumer cards, detail and pr
       PERIOD_SOLD_OUT: "이번 기간 품절",
       TOTAL_SOLD_OUT: "전체 물량 품절",
       PAUSED: "판매 일시 중지",
-      ENDED: "예약 종료",
+      ENDED: "판매 완료", // DEV-541: 소비자 화면 이름(대표 12/02)
     },
   );
   // 상품은 예약 가능한데 이 옵션만 이번 기간에 다 팔린 경우

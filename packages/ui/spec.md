@@ -1,5 +1,12 @@
 # packages/ui spec
 
+## DEV-549 입력줄 Enter 전송 (FEAT-12 AC-12-25)
+- `Composer`의 `sendOnEnter`는 1:1 채팅(`ChatThread`)과 소식방(`NewsRoom`, 웹에서만 켬)이 같이 쓴다. 웹 Enter 전송은 마우스·실물 키보드가 있는 기기에서만 한다: `matchMedia("(hover: hover) and (pointer: fine)")`를 키를 누를 때마다 다시 본다(PM 12/2). 폰·태블릿 브라우저는 리턴 키가 줄바꿈, 보내기 버튼이 전송이고 `enterKeyHint`도 `enter`다. matchMedia가 없으면 데스크톱으로 본다. 앱(네이티브)은 그대로다(1:1은 보내기 키, 소식방은 줄바꿈).
+- 데스크톱에서 Shift+Enter는 브라우저 줄바꿈, Cmd/Ctrl+Enter는 keydown을 막고 `execCommand("insertText", "\n")`로 커서 자리에 넣는다(되돌리기·maxLength를 브라우저가 처리, 실패하면 값을 이어 붙이고 커서를 옮김). Safari는 이 삽입을 `insertParagraph` beforeinput으로 알리므로 넣는 동안 `allowNewline`을 켜 전송을 건너뛴다.
+- 빈 입력칸 안내 `· Enter로 전송`은 Enter가 보낼 때만 붙는다(데스크톱 1:1 채팅, 앱 1:1). 소식방은 `enterHint={false}`로 정해진 안내 문구를 그대로 둔다.
+- 생산자 소식방의 Enter는 보내기 버튼과 같은 `submit`이라 확인 시트를 연다.
+- 테스트: `scripts/e2e/chat-keyboard.spec.ts`(데스크톱·터치 컨텍스트, Chromium·WebKit).
+
 ## DEV-473 화면 오류 안내
 `ScreenError({error, retry, home, support, aboveTabs})`는 expo-router 오류 경계가 그리는 화면이다(screens.md 3장 ‘화면 오류’). 모양은 `EmptyState`·`LoadError`와 같은 결(아이콘 `alert` 32, 제목 18 굵게, 보조 14)이고 하단에 ‘다시 시도’(주요, 강조색 하나)·‘홈으로’(테두리 48), 본문 아래 글자 링크 ‘운영팀에 알리기’(`support`가 없으면 숨김). 문구와 개발 한 줄은 순수 모듈 `screenErrorText.ts`(`ScreenError.tsx`와 대소문자만 달라 이름을 달리함): `__DEV__`에서만 `error.message` 첫 줄 120자, 이름·스택은 그리지 않는다. `aboveTabs`면 하단 여백을 탭 바 높이만큼 올린다. 안내 묶음은 `accessibilityRole="alert"`·live region, 앱은 처음 그릴 때 `announceForAccessibility`로 제목을 읽히고, 본문은 ScrollView라 큰 글자에서도 버튼과 겹치지 않는다. 경로를 모르는 부품이라 이동은 앱의 `lib/ScreenBoundary.tsx`가 넘긴다. `scripts/test-screen-error.mjs`.
 
@@ -158,6 +165,8 @@ DEV-289 사용자 후속: 답장은 말풍선 옆 20px 인용 답장 아이콘(4
 
 DEV-289 최종 사용자 지시: 헤더 AI 아이콘+하단 AI 답변 ON/OFF, 메시지 답장·수정은 우클릭/길게 누르기 메뉴로만 제공. 본인 메시지 텍스트 수정, 하단 이탤릭 수정됨. Modal 키보드·외부 클릭은 web.ts 플랫폼 도우미로 처리한다.
 
+DEV-568(AC-12-26, 12/04 승인 안 C): 소비자 `ChatThread`(producer=false, replies)는 메뉴에 더해 농가·AI 글 말풍선 한 번 누르기로 `QuickReplyBar`(‘답장 | 복사’)를 연다. 대상·토글은 `chatReplyBar.ts`(canQuickReply·nextQuickReply). 웹 답장 아이콘(`ReplyHoverButton`)은 DOM mouseenter/leave·포커스로만 띄우고 `desktopPointer()`(composer, DEV-549 기준)일 때만 쓴다(RN Pressable hover는 안쪽 아이콘에 들어가면 바깥 hover를 끝내고, 휴대폰은 누르면 포커스가 남는다). 말풍선에 상시 노출하지 않는다.
+
 소식방 생산자 메뉴 답장은 익명 인용 방송 composer를 열고, 1:1 채팅은 별도 private route를 연다. 인용 대상+본문이 같은 실패 재시도는 같은 idempotency key를 쓴다. 전송 확인에서 인용과 전체 팔로워 범위를 함께 보여주며 취소 시 발송하지 않는다.
 
 ## 기준표 토큰·공통 머리 (DEV-293, 2026-11-09)
@@ -177,7 +186,7 @@ DEV-289 최종 사용자 지시: 헤더 AI 아이콘+하단 AI 답변 ON/OFF, �
 ## DEV-295 버블 채팅 구현 결정
 
 화면 기준은 `docs/spec/conversation-ui-1.6.md` ‘버블 채팅 모양’. 숫자는 토큰을 쓰고, 새 고정값은 Figma의 아바타 36·입력줄 40뿐이다.
-- 채팅 목록 탭은 `Messenger.tsx`의 `ChatTabs`(밑줄 탭 + 건수, 접근성 이름은 탭 이름만). `Storefront.tsx`의 `ChatChoices`·`ProductShelf`는 다른 화면이 쓸 수 있어 지우지 않고, 채팅·소식방은 `ChatTabs`·`NewsRoom.tsx`의 `RoomShelf`(한 줄 접힘, local state)를 쓴다.
+- 채팅 목록 탭은 `Messenger.tsx`의 `ChatTabs`(밑줄 탭 + 건수, 접근성 이름은 탭 이름만). DEV-518 뒤로는 생산자 채팅 탭만 쓴다(소비자 채팅 탭은 1:1만). `Storefront.tsx`의 `ChatChoices`·`ProductShelf`는 다른 화면이 쓸 수 있어 지우지 않고, 채팅·소식방은 `ChatTabs`·`NewsRoom.tsx`의 `RoomShelf`(한 줄 접힘, local state)를 쓴다.
 - 묶음 계산은 순수 함수 `chatGroups.ts`(같은 보낸 사람·한국 날짜·분). `ChatBubble`은 `first`/`last`/`avatar`/`side`/`footer`로 아바타·이름·시각·읽음·하트·확인 요청을 그린다.
 - 1:1 행은 위 간격(4/16)을 자기 높이에 담고 `chatRowGeometry(..., gap = 0)`로 보기 상태 복원 계산을 맞춘다. 시스템 문구도 첫 행 안에 둔다.
 - `composer.tsx`: 1:1·소식방 공용 입력줄(40/40/40, 터치 48), 떠 있는 알약, 도구 칩, `copyToClipboard`(앱이 넘긴 expo-clipboard 도우미 우선, 없으면 웹 클립보드). ui 패키지에 의존성을 더하지 않는다.
@@ -201,8 +210,9 @@ DEV-289 최종 사용자 지시: 헤더 AI 아이콘+하단 AI 답변 ON/OFF, �
 - 앱 코드가 `require`하는 장식·로고 PNG는 원본 대신 옆의 `<원본 이름>.display.webp`를 쓴다. 크기 = 코드에서 가장 크게 그리는 크기 × 3(소제목 아이콘 8종은 36px 표시라 ×4인 144px로 둔다), 원본보다 크면 원본 크기. `cwebp -q 82 -alpha_q 90 -m 6`(알파 유지). 원본 PNG는 출처 보존으로 그대로 둔다(로고 원본은 위 DEV-85 절대로 자르거나 변형하지 않고 사본만 더한다).
 - 새 장식·로고를 더하거나 표시 크기를 키우면 사본도 다시 만든다. 크기 표와 명령은 `assets/source/README.md`·`assets/brand/README.md`.
 
-## 품절 덮개 (DEV-327, 2026-11-15)
-- `SoldOutOverlay`(`SoldOutOverlay.tsx`)는 `Photo`를 감싸는 View다. `show`면 같은 모서리 반경의 흰색 62% 막과 가운데 굵은 ‘품절’(`rgba(74,74,74,0.85)`, 글자 `soldOutFontSize(height)` = clamp(20, round(height × 0.16), 28))을 얹는다. `testID="sold-out-overlay"`, `pointerEvents="none"`, 바깥 여백은 감싼 View의 `style`로. `Photo`는 바꾸지 않는다.
+## 사진 위 상태 표시 (DEV-327, 2026-11-15 → DEV-541, 2026-12-02)
+- `SoldOutOverlay`(`SoldOutOverlay.tsx`)는 `Photo`를 감싸는 View다. `status`(`photoStatus(availability, soldOut)`로 고름)가 `soldOut`·`ended`면 같은 모서리 반경의 `#111111` 60% 막과 가운데 흰 굵은 ‘품절’·‘판매 완료’(글자 `soldOutFontSize(height)` = clamp(16, round(height × 0.116), 20), 줄 높이 ×1.3)를 얹는다. 60%는 보드 (가)의 55%를 올린 값이다: 흰 글자와 막 아래가 순백일 때 대비 4.94:1(55%는 4.17:1). `notOpen`이면 막 없이 왼쪽 위 8에 흰 92% 알약 ‘예약 시작 전’(#111 13/18 굵게)이다. `testID`는 `sold-out-overlay`·`ended-overlay`·`not-open-badge`, `pointerEvents="none"`, 바깥 여백은 감싼 View의 `style`로. `Photo`는 바꾸지 않는다.
+- 판매 완료(`availability === "ENDED"`) 상세(`SaleRows`)는 받는 시기 `Fold`, `TrustRows`의 입금·최종 출하일 줄, 취소 규정 한 줄을 그리지 않는다. `TrustRows`는 줄이 없으면 `null`이라 부모 간격이 비지 않는다(FEAT-07 AC-07-3, DEV-541 12/03). 예약 시작 전은 그대로.
 - 쓰는 곳은 소비자 홈 ‘제철 상품’ 카드와 농가 목록 줄뿐이다(AC-07-3, PM 11/15). 상품 상세·판매 품목·소식 선반에는 넣지 않는다.
 
 ## DEV-378 아이디 로그인 접기
@@ -216,7 +226,7 @@ DEV-289 최종 사용자 지시: 헤더 AI 아이콘+하단 AI 답변 ON/OFF, �
 - 카드 폭·사진 배치는 순수 함수 `newsCard.ts`(`newsCardWidth` = min(창, 480) − 16×2, `newsPhotoRows`: 1장 4:3, 두 장씩 정사각형 줄(사이 2px), 홀수로 남은 마지막 한 장은 4:3, 2장 이상 ‘i/N’). 테스트 `scripts/test-news-cards.mjs`.
 - 반응 줄: 소비자 `ReactionHalf` 두 칸(‘좋아요’ 접근성 이름·`aria-pressed`는 예전 하트와 같음, ‘농가에 답장’은 입력칸 포커스 · 비로그인 `onLogin` · 답장할 수 없는 방은 비활성). 서버가 소비자 인용 답장을 막아 고른 소식을 인용하지 않는다. 생산자 `ProducerReactions`는 접근성 이름 ‘읽음 N, 좋아요 N’·‘답장 N 모아 보기’를 유지한다.
 - 그림자는 웹 `boxShadow`, 앱 `shadow*`·`elevation 1`. 아이콘은 새로 더하지 않았다(‘농가에 답장’은 `chat`).
-- (2단계) 소비자 ‘농가에 답장’은 `replyPost`로 그 소식을 고르고 입력칸 위 ‘소식에 답장 · 농가만 봐요’ 줄(testID `room-reply-post`, 취소 48)을 보인다. 보낼 때 `send`의 다섯째 인자 `{broadcastId, attachmentIds}`. 소비자 사진은 `Composer` `tool` ‘+’가 `usePhotoAttach`의 숨긴 파일 칸을 바로 열고 `AttachedPhotoRow`(72×72 한 줄, ×·‘1/3’)로 보인다(1:1 `PrivatePhotos`는 그대로), 말풍선·`FanReplySheet`은 `PrivatePhoto`(눌러 크게). 멱등 키는 글·고른 소식·사진 id가 같을 때만 다시 쓴다.
+- (2단계) 소비자 ‘농가에 답장’은 `replyPost`로 그 소식을 고르고 입력칸 위 ‘소식에 답장’ 줄(DEV-518에서 ‘농가만 봐요’를 뗌)(testID `room-reply-post`, 취소 48)을 보인다. 보낼 때 `send`의 다섯째 인자 `{broadcastId, attachmentIds}`. 소비자 사진은 `Composer` `tool` ‘+’가 `usePhotoAttach`의 숨긴 파일 칸을 바로 열고 `AttachedPhotoRow`(72×72 한 줄, ×·‘1/3’)로 보인다(1:1 `PrivatePhotos`는 그대로), 말풍선·`FanReplySheet`은 `PrivatePhoto`(눌러 크게). 멱등 키는 글·고른 소식·사진 id가 같을 때만 다시 쓴다.
 
 
 ## DEV-468 이모티콘
@@ -239,3 +249,12 @@ AC-12-21·22 / AC-15-14. optional emoticonId와 고정 캡션을 저장·전달�
 Preserve the validated source-guided renderer as an optional page design. Store its bounded sections, source media and caption/text links with the existing private page snapshot JSON (no migration). Workspace validation rejects dangling text/photo references and media outside the product's allowed photos. Publication retains design metadata and resolves only publicly referenced photos; authenticated private previews resolve the same owned media. Legacy pages without design keep the existing rendering. A saved-layout page uses a versioned workspace reference at final initial-sale submission; rebase sales-term version changes only when the underlying page still exactly matches its published baseline. Source-copy workspaces retain their existing source-completeness and owner-review gates.
 
 Local recovery editor uses the actual private workspace endpoints and inline editing in the same source-guided layout, with photo replace/remove and explicit private save; it is not an arbitrary-upload generation implementation. User-confirmed r006 fixture and source bytes remain local/ignored. No static fixture is presented as a fresh generation result.
+
+## DEV-518 이름표·아이콘 (2026-12-02)
+- `ConversationHeader` `badge`: 이름 옆 칩(testID `header-badge`, 높이 20, surface 바탕·테두리, 접근성 이름에 붙임). 소비자 AI 1:1 방의 ‘24시간 상담’.
+- `composer.tsx` `AudienceLine`·`AUDIENCE_FARM`(‘농가 운영자만 봐요’, 자물쇠 14 + 굵은 caption, testID `composer-audience`): 소비자 소식방 입력칸 위에만. 1:1·운영팀 방은 두지 않는다.
+- `NewsRoom` 소비자 반응은 `ReactionIcon`(48 터치, 아이콘 24, 빈/찬 하트·말풍선). 생산자 반응 줄은 그대로. `RoomShelf` `accent`(DEV-523): accentSoft 바탕 + accentPressed 굵은 머리. `accent`이고 상품이 있으면 화살표 대신 글자 알약 ‘상품 보기’/‘접기’(DEV-519, PM 승인 12/03). 판매 중 0개·품목만 있을 때도 같은 알약, 상품 0개·생산자 줄은 화살표. 접근성 이름 ‘판매 품목’ + `aria-expanded`는 그대로.
+- `ChatNotice`: 정보 아이콘 16 + 보조색 caption(DEV-523). `Icon`: `info`, `chatPlus`.
+
+## DEV-565 하단 고지의 한글 서비스명 (2026-12-03)
+- 사이트 하단·정적 HTML의 통신판매중개자 고지 `BROKER_NOTICE`는 ‘팜클럽(farmclub)은 …’으로 쓴다(카카오 채널명 확인). 이용약관 머리글의 같은 고지는 약관 본문이라 `TERMS_BROKER_INTRO`로 떼어 두고, 바꿀 때는 약관 제4조 고지·부칙 절차를 따른다.

@@ -74,6 +74,11 @@ export function productCard(d: DB, p: ProductRec): ProductCard {
     deliveryWindow: p.deliveryWindow ?? { start: TODAY, end: TODAY },
     soldOut,
     nextStageStartsAt: waitsForNext ? (nxt?.startsAt ?? null) : null,
+    // DEV-541: 판매 완료 카드의 '○월 ○일 예약 마감'(서버 card()와 같음)
+    salesEndedAt:
+      state.availability === "ENDED" && p.stages.length
+        ? p.stages.reduce((last, s) => (s.endsAt > last ? s.endsAt : last), "")
+        : null,
     reservedCount: p.reservedCount,
     expectedBrix: p.expectedBrix,
   };
@@ -82,7 +87,7 @@ export function productCard(d: DB, p: ProductRec): ProductCard {
 type Listed = "AVAILABLE" | "TOTAL_SOLD_OUT" | "PERIOD_SOLD_OUT";
 const LISTED: readonly string[] = ["AVAILABLE", "TOTAL_SOLD_OUT", "PERIOD_SOLD_OUT"];
 
-/** 홈 추천·농가 대표 후보(AC-07-3, DEV-327). 예약 가능 상품이 마감 임박순으로 먼저, 품절 상품은 그 뒤.
+/** 농가 대표 후보(AC-07-3, DEV-327). 예약 가능 상품이 마감 임박순으로 먼저, 품절 상품은 그 뒤.
  *  판매 중지·예약 시작 전·예약 종료는 뺀다(서버 farms.listed_cards와 같음). */
 export function listedCards(cards: ProductCard[]) {
   return cards
@@ -91,6 +96,37 @@ export function listedCards(cards: ProductCard[]) {
       (a, b) =>
         Number(a.soldOut) - Number(b.soldOut) || (a.dDay ?? 1e6) - (b.dDay ?? 1e6),
     ) as (ProductCard & { availability: Listed })[];
+}
+
+// AC-07-3(DEV-541): 홈 '제철 상품' 묶음. 판매 중 → 예약 시작 전 → 품절 → 판매 완료, 판매 일시 중지는 뺀다.
+const HOME_GROUP: Record<string, number> = {
+  AVAILABLE: 0,
+  NOT_OPEN: 1,
+  TOTAL_SOLD_OUT: 2,
+  PERIOD_SOLD_OUT: 2,
+  ENDED: 3,
+};
+
+/** 홈 '제철 상품'(서버 farms.home_cards와 같음). 개수 한도 없음. 묶음 안에서는
+ *  판매 중·품절은 지금 기간 끝이 이른 순, 예약 시작 전은 열리는 날이 이른 순, 판매 완료는 마감이 늦은 순. */
+export function homeCards(cards: ProductCard[]) {
+  const key = (c: ProductCard): [number, number, string] => {
+    const g = HOME_GROUP[c.availability];
+    if (g === 1) return [g, c.nextStageStartsAt ? 0 : 1, c.nextStageStartsAt ?? ""];
+    if (g === 3) return [g, c.salesEndedAt ? 0 : 1, c.salesEndedAt ?? ""];
+    return [g, c.dDay ?? 1e6, ""];
+  };
+  return cards
+    .filter((c) => c.availability in HOME_GROUP)
+    .map((c) => ({ c, k: key(c) }))
+    .sort(
+      (a, b) =>
+        a.k[0] - b.k[0] ||
+        a.k[1] - b.k[1] ||
+        // 판매 완료만 늦은 날짜가 위
+        (a.k[0] === 3 ? b.k[2].localeCompare(a.k[2]) : a.k[2].localeCompare(b.k[2])),
+    )
+    .map(({ c }) => c);
 }
 
 export function farmCard(d: DB, f: FarmRec): FarmCard {
@@ -263,7 +299,24 @@ export function order(d: DB, o: OrderRec): Order {
     address: o.address,
     addressDetail: o.addressDetail,
     actions: orderActions(o),
+    farmerNote: consumerFarmerNote(o),
   };
+}
+
+/** ★ 우리 팬(DEV-364 AC-FAN-2): 지금 팔로우 중 + 손님 번호 ≤ 10 → 번호, 아니면 null */
+export const TOP_FAN_LIMIT = 10;
+export function topFanNumber(d: DB, farmId: string, userId: string): number | null {
+  if (!d.follows.some((f) => f.userId === userId && f.farmId === farmId)) return null;
+  const receipt = (d.followReceipts ?? []).find((r) => r.userId === userId && r.farmId === farmId);
+  return receipt && receipt.fanNumber <= TOP_FAN_LIMIT ? receipt.fanNumber : null;
+}
+
+/** AC-FAN-3: 출하 뒤 있음만, 배송 완료·구매 확정 뒤 내용, 그 밖(환불 포함)은 없음 */
+export function consumerFarmerNote(o: OrderRec): Order["farmerNote"] {
+  if (!o.farmerNote || o.refundedAt) return null;
+  if (o.status === "SHIPPED") return { state: "SEALED" };
+  if (o.status === "DELIVERED" || o.status === "COMPLETED") return { state: "OPEN", body: o.farmerNote };
+  return null;
 }
 
 export function producerOrder(d: DB, o: OrderRec): ProducerOrder {
@@ -288,6 +341,7 @@ export function producerOrder(d: DB, o: OrderRec): ProducerOrder {
     carrier: o.carrier ?? null,
     trackingNumber: o.trackingNumber,
     createdAt: o.createdAt,
+    shippedAt: o.shippedAt,
     totalAmount: o.unitPrice * o.quantity + o.shippingFee + o.remoteAreaFee,
     depositDueAt: o.depositDueAt,
     depositReportedAt: o.depositReportedAt,
@@ -304,6 +358,10 @@ export function producerOrder(d: DB, o: OrderRec): ProducerOrder {
     postalCode: hide ? "" : o.postalCode,
     address: hide ? "" : o.address,
     addressDetail: hide ? "" : o.addressDetail,
+    ...((fan) => ({ topFan: fan !== null, fanNumber: fan }))(
+      p ? topFanNumber(d, p.farmId, o.consumerId) : null,
+    ),
+    farmerNote: o.farmerNote ?? null,
   };
 }
 

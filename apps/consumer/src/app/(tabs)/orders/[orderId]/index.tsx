@@ -32,6 +32,9 @@ import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { DepositCard } from "../../../../lib/DepositCard";
+import { cancelInBody, reportInBar } from "../../../../lib/depositActions";
+import { PurchaseReview } from "../../../../lib/PurchaseReview";
+import { FarmerNote } from "../../../../lib/FarmerNote";
 import {
   STEPS,
   bottomSummary,
@@ -49,7 +52,7 @@ import {
   isStatus,
   openExternal,
 } from "../../../../lib/views";
-import { goBackOr } from "../../../../lib/nav";
+import { goBackOr, useHardwareBack } from "../../../../lib/nav";
 import { orderChatTarget } from "../../../../lib/orderChat";
 import { useOrderDetail } from "../../../../lib/useOrderDetail";
 
@@ -57,6 +60,8 @@ const fmt = { md, deadline, time, won };
 
 export default function OrderDetail() {
   useHideTabBar();
+  // Android 뒤로 버튼도 헤더 뒤로와 같이: 앞 화면이 없으면 앱 종료 대신 주문 내역(DEV-513, AC-10-10)
+  useHardwareBack("/orders");
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const router = useRouter();
   const {
@@ -113,7 +118,7 @@ export default function OrderDetail() {
   const sentence = !o
     ? ""
     : changing && o.proposedDeliveryWindow
-      ? `농가 사정으로 받는 시기가 ${period(o.proposedDeliveryWindow.start, o.proposedDeliveryWindow.end)}로 바뀌었어요. 새 기간으로 받거나 전액 환불받을 수 있어요.`
+      ? `농가 사정으로 받는 시기가 ${period(o.proposedDeliveryWindow.start, o.proposedDeliveryWindow.end)}로 바뀌었어요. 새 기간으로 받을 수 있어요. 예약을 취소하면 농가가 입금액을 모두 돌려드려요.`
       : o.status === "PREPARING"
         ? `입금이 확인됐어요. ${period(o.deliveryWindow.start, o.deliveryWindow.end)} 사이에 받아요.`
         : o.status === "SHIPPED"
@@ -174,6 +179,11 @@ export default function OrderDetail() {
                 </T>
               </>
             ) : null}
+            {/* DEV-364 AC-FAN-3: 농부님의 쪽지(배송 중 예고, 배송 완료 뒤 열기) */}
+            <FarmerNote
+              order={o}
+              onReply={() => router.push(orderChatTarget(o.farmId, o.orderId, Boolean(o.paidAt)) as Href)}
+            />
             {changing ? (
               <T variant="sub" muted>
                 이전 {period(o.deliveryWindow.start, o.deliveryWindow.end)}
@@ -255,21 +265,8 @@ export default function OrderDetail() {
 
           {awaiting ? (
             <>
-              <DepositCard o={o} onCopy={copy} style={{ marginTop: 24 }} />
-              {o.actions.includes("reportDeposit") ? (
-                <Button
-                  label="입금을 마쳤어요"
-                  variant="outline"
-                  loading={busy}
-                  onPress={() =>
-                    act(
-                      () => orders.depositReported(o.orderId),
-                      "농가에 입금했다고 알렸어요",
-                    )
-                  }
-                  style={{ marginHorizontal: tokens.space.gutter, marginTop: 12 }}
-                />
-              ) : null}
+              <DepositCard o={o} onCopy={copy} onTransferCopyFeedback={toast.show} style={{ marginTop: 24 }} />
+              {/* ‘입금을 마쳤어요’는 하단 바 주 버튼(DEV-521, AC-09-15) */}
             </>
           ) : null}
 
@@ -336,6 +333,7 @@ export default function OrderDetail() {
             />
             <Row k="배송 메모" v={o.deliveryNote ?? "없음"} last masked />
           </View>
+          {o.status === "COMPLETED" && !o.refundedAt ? <PurchaseReview orderId={o.orderId} /> : null}
           {askInBar(o) ? null : (
             <Button
               label="농가에 물어보기 ›"
@@ -344,6 +342,32 @@ export default function OrderDetail() {
               style={{ marginHorizontal: tokens.space.gutter, marginTop: 16 }}
             />
           )}
+          {/* 입금 전 취소는 본문 끝 보조 글자 버튼(DEV-521, AC-09-15). 확인 시트는 그대로 */}
+          {cancelInBody(o) ? (
+            <View style={{ marginHorizontal: tokens.space.gutter, marginTop: tokens.space.lg }}>
+              <T variant="sub" muted>
+                {bottomSummary(o, fmt)}
+              </T>
+              {/* ‘농가에 물어보기 ›’와 구분되게 오류 글자색(tokens.color.error, PM 12/03). Button에는 글자색 옵션이 없어 글자 버튼을 직접 그린다 */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="예약 취소하기"
+                accessibilityState={{ disabled: busy }}
+                disabled={busy}
+                onPress={() => setCancelSheet(true)}
+                style={({ pressed }) => ({
+                  alignSelf: "flex-start",
+                  minHeight: tokens.touchTarget.min,
+                  justifyContent: "center",
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <T variant="body" weight="semibold" color={tokens.color.error}>
+                  예약 취소하기
+                </T>
+              </Pressable>
+            </View>
+          ) : null}
         </Scroll>
       )}
 
@@ -362,24 +386,34 @@ export default function OrderDetail() {
         <T variant="heading">예약을 취소할까요?</T>
         {awaiting ? (
           <>
-            <T variant="body">아직 입금 전이라 바로 취소돼요.</T>
+            <View style={{
+              backgroundColor: tokens.color.surface,
+              borderRadius: tokens.radius.md,
+              paddingVertical: 12,
+              paddingHorizontal: tokens.space.md,
+            }}>
+              <T variant="caption" muted>주문번호 {o.orderNo}</T>
+              <T weight="bold" style={{ marginTop: 4, marginBottom: 2 }}>{o.productName}</T>
+              <T>{o.optionLabel} × {o.quantity} · {won(o.totalAmount)}</T>
+            </View>
+            <T variant="sub">{"취소하면 이 수량을 다른 사람이 예약할 수 있어요.\n취소한 예약은 되돌릴 수 없어요."}</T>
             <T variant="sub" muted>
-              이미 입금했다면 취소하지 말고 「입금을 마쳤어요」를 눌러 주세요.
+              이미 입금했다면 ‘입금을 마쳤어요’를 눌러 주세요.
             </T>
           </>
         ) : (
           <>
             <T variant="body">
-              {won(o?.totalAmount)}을 수수료 없이 전부 돌려받아요.
+              예약을 취소하면 농가에 환불 요청이 전달돼요.
             </T>
             <T variant="sub" muted>
-              입금하신 계좌로 농가가 3영업일 안에 보내요.
+              농가가 3영업일 안에 입금하신 계좌로 {won(o?.totalAmount)} 전액을 보내요. 수수료는 없어요.
             </T>
           </>
         )}
         <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
           <Button
-            label="닫기"
+            label={awaiting ? "돌아가기" : "닫기"}
             variant="secondary"
             onPress={() => setCancelSheet(false)}
             style={{ flex: 1 }}
@@ -389,20 +423,20 @@ export default function OrderDetail() {
             loading={busy}
             onPress={() => {
               setCancelSheet(false);
-              void act(() => orders.cancel(orderId), "예약을 취소했어요");
+              void act(() => orders.cancel(orderId), awaiting ? "예약을 취소했어요" : "농가에 환불 요청을 전달했어요.");
             }}
             style={{ flex: 2 }}
           />
         </View>
       </Sheet>
       <Sheet visible={refundSheet} onClose={() => setRefundSheet(false)}>
-        <T variant="heading">전액 환불받을까요?</T>
+        <T variant="heading">예약을 취소할까요?</T>
         {/* DEV-293(Figma 11:133 ①): 본문 한 줄 + 보조 한 줄, 왼쪽 ‘닫기’ */}
         <T variant="body">
-          {won(o?.totalAmount)}을 수수료 없이 전부 돌려받아요. 예약은 취소돼요.
+          예약을 취소하면 농가에 환불 요청이 전달돼요.
         </T>
         <T variant="sub" muted>
-          입금하신 계좌로 농가가 3영업일 안에 보내요.
+          농가가 3영업일 안에 입금하신 계좌로 {won(o?.totalAmount)} 전액을 보내요. 수수료는 없어요.
         </T>
         <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
           <Button
@@ -412,11 +446,11 @@ export default function OrderDetail() {
             style={{ flex: 1 }}
           />
           <Button
-            label="전액 환불받기"
+            label="취소하고 환불 요청하기"
             loading={busy}
             onPress={() => {
               setRefundSheet(false);
-              void act(() => orders.respondDeliveryWindow(orderId, "refund"));
+              void act(() => orders.respondDeliveryWindow(orderId, "refund"), "농가에 환불 요청을 전달했어요.");
             }}
             style={{ flex: 2 }}
           />
@@ -445,14 +479,27 @@ function Bar({
   onCancel: () => void;
   onRefund: () => void;
   onAsk: () => void;
-  act: (fn: () => Promise<Order>) => Promise<void>;
+  act: (fn: () => Promise<Order>, success?: string) => Promise<void>;
 }) {
+  // 입금 대기·알리기 전: 할 일 하나만 주 버튼으로. 취소는 본문 끝(DEV-521, AC-09-15)
+  if (reportInBar(o))
+    return (
+      <BottomBar>
+        <Button
+          label="입금을 마쳤어요"
+          loading={busy}
+          onPress={() =>
+            act(() => orders.depositReported(o.orderId), "농가에 입금했다고 알렸어요")
+          }
+        />
+      </BottomBar>
+    );
   if (o.actions.includes("respondDeliveryWindow"))
     return (
       <BottomBar summary="고르기 전까지 주문은 그대로 있어요.">
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Button
-            label="전액 환불"
+            label="예약 취소"
             variant="secondary"
             disabled={busy}
             onPress={onRefund}
@@ -480,7 +527,7 @@ function Bar({
       <BottomBar
         summary={
           bottomSummary(o, fmt) ??
-          "보내기 전에는 언제든 취소할 수 있고 전액 환불돼요."
+          "출하 전에는 언제든 취소할 수 있어요. 농가가 입금액을 모두 돌려드려요."
         }
       >
         <Button

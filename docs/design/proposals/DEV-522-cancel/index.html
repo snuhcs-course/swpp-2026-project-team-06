@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>미입금 주문 취소 확인</title>
+  <style>
+    @font-face { font-family:Pretendard; src:url("../../sales-templates/assets/PretendardVariable.woff2") format("woff2"); font-weight:100 900 }
+    * { box-sizing:border-box }
+    body { margin:0; font:16px/1.5 Pretendard,-apple-system,sans-serif; color:#111; background:#f5f5f3 }
+    main { max-width:1080px; margin:auto; padding:44px clamp(16px,4vw,48px) }
+    h1,h2,h3,p { margin:0 }
+    h1 { font-size:clamp(28px,4vw,42px); letter-spacing:-.045em; line-height:1.2 }
+    header p { margin-top:10px; color:#555 }
+    .compare { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; margin:32px 0 }
+    h2 { font-size:20px; letter-spacing:-.025em; margin-bottom:12px }
+    figure { margin:0 }
+    img { width:100%; height:auto; display:block; border:1px solid #e8e8e6; border-radius:16px }
+    figcaption,.note { color:#626260; font-size:14px; margin:9px 0 }
+    .sheet,.outcome { border:1px solid #e8e8e6; border-radius:16px; background:#fff; padding:8px 16px 20px }
+    .handle { height:4px; width:36px; background:#e8e8e6; border-radius:2px; margin:0 auto 14px }
+    h3 { font-size:18px; line-height:26px }
+    .order { background:#f5f5f3; border-radius:16px; padding:12px 16px; margin:12px 0 }
+    .order small { font-size:12px; color:#6b6b6b }
+    .item { display:block; margin:4px 0 2px }
+    .notice { white-space:pre-line; font-size:14px; line-height:20px }
+    .muted { color:#6b6b6b; font-size:14px; margin-top:6px }
+    .actions { display:flex; gap:8px; margin-top:20px }
+    p { word-break:keep-all; overflow-wrap:anywhere }
+    button { font-family:inherit; font-size:16px; font-weight:600; line-height:24px; border:0; min-height:52px; border-radius:16px; cursor:pointer; background:#f5f5f3; color:#111; padding:0 12px }
+    button:focus-visible { outline:2px solid #c94f0c; outline-offset:2px }
+    .back { flex:1 }
+    .confirm { flex:2; background:#c94f0c; color:#fff }
+    .outcome { padding:24px 16px } .outcome button { width:100%; margin-top:16px }
+    [hidden] { display:none }
+    @media(max-width:720px) { .compare { grid-template-columns:1fr } main { padding-top:24px } }
+  </style>
+</head>
+<body>
+<main>
+  <header><h1>미입금 주문 취소 확인</h1><p>취소하기 전에 어떤 주문인지, 취소하면 수량이 어떻게 되는지 같은 시트에서 확인합니다.</p></header>
+  <section class="compare" aria-label="현재 화면과 제안 비교">
+    <div><h2>현재 확인 시트</h2>
+      <figure><img src="current-cancel.png" alt="실제 앱에서 예약을 취소할까요라는 제목 아래 입금 전 안내, 닫기와 예약 취소하기 버튼을 보여 주는 확인 시트"><figcaption>로컬 소비자 앱 · main f7540475 · 합성 미입금 주문</figcaption></figure>
+    </div>
+    <div><h2>주문 정보를 더한 시안</h2>
+      <div class="sheet" id="sheet">
+        <div class="handle" aria-hidden="true"></div><h3 tabindex="-1" id="title">예약을 취소할까요?</h3>
+        <div class="order"><small>주문번호 FC-0000-0000</small><b class="item">하우스 감귤</b><span>5kg × 1 · 29,000원</span></div>
+        <p class="notice">취소하면 이 수량을 다른 사람이 예약할 수 있어요.
+취소한 예약은 되돌릴 수 없어요.</p>
+        <p class="muted">이미 입금했다면 ‘입금을 마쳤어요’를 눌러 주세요.</p>
+        <div class="actions"><button class="back" type="button" id="stay">돌아가기</button><button class="confirm" type="button" id="cancel">예약 취소하기</button></div>
+      </div>
+      <div class="outcome" id="outcome" hidden><p id="state" role="status"></p><button type="button" id="reset">시안 다시 보기</button></div>
+      <p class="note">합성 주문으로 확인하는 시안입니다. 위 두 버튼을 눌러 각 결과를 볼 수 있습니다.</p>
+    </div>
+  </section>
+  <h2>검토 범위</h2>
+  <p>입금 신고 전 주문 상세에서만 주문번호·상품·옵션·수량·총액을 보여 줍니다. 주문번호를 입력하는 칸은 추가하지 않습니다. 입금 신고 이후의 환불 안내는 별도 상태입니다.</p>
+</main>
+<script>
+  const sheet = document.getElementById("sheet");
+  const outcome = document.getElementById("outcome");
+  const state = document.getElementById("state");
+  const reset = document.getElementById("reset");
+  function finish(text) {
+    sheet.hidden = true;
+    outcome.hidden = false;
+    state.textContent = text;
+    reset.focus();
+  }
+  document.getElementById("stay").onclick = () => finish("예약을 유지했어요. 주문 상태는 입금 대기예요.");
+  document.getElementById("cancel").onclick = () => finish("예약을 취소했어요. 주문 상태는 취소됨이에요.");
+  reset.onclick = () => { outcome.hidden = true; sheet.hidden = false; document.getElementById("title").focus(); };
+</script>
+</body>
+</html>

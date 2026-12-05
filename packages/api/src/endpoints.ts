@@ -131,6 +131,7 @@ export const farms = {
   list: (q: { q?: string } & A.PageQuery = {}) =>
     request<A.Paged<A.FarmCard>>("GET", "/api/farms", { query: q }),
   get: (farmId: string) => request<A.FarmDetail>("GET", `/api/farms/${farmId}`),
+  temperature: (farmId: string) => request<A.FarmTemperature>("GET", `/api/farms/${farmId}/temperature`),
   follow: (farmId: string) =>
     request<A.FollowState>("PUT", `/api/farms/${farmId}/follow`),
   unfollow: (farmId: string) =>
@@ -155,6 +156,21 @@ export const farms = {
 };
 
 /* ---------------- catalog (/api/products) ---------------- */
+
+export const engagement = {
+  achievements: () => request<A.Achievements>("GET", "/api/engagement/achievements"),
+  /** DEV-364 AC-FAN-1 */
+  fanCard: (farmId: string) => request<A.FanCard>("GET", `/api/engagement/farms/${farmId}/fan-card`),
+  getReview: (orderId: string) => request<A.ReviewState>("GET", `/api/engagement/reviews/${orderId}`),
+  review: (orderId: string, stars: number) =>
+    request<A.VerifiedReview>("PUT", `/api/engagement/reviews/${orderId}`, { body: { stars } }),
+  report: (farmId: string, reason: string) =>
+    request<A.FarmReport>("POST", `/api/engagement/farms/${farmId}/reports`, { body: { reason } }),
+  reports: (q: { status?: A.FarmReportStatus } & A.PageQuery = {}) =>
+    request<A.Paged<A.FarmReportRecord>>("GET", "/api/engagement/reports", { query: q }),
+  moderateReport: (reportId: string, status: Exclude<A.FarmReportStatus, "PENDING">, incidentKey?: string) =>
+    request<A.FarmReport>("PATCH", `/api/engagement/reports/${reportId}`, { body: { status, ...(incidentKey === undefined ? {} : { incidentKey }) } }),
+};
 
 export const catalog = {
   detailDraft: (productId: string, input: A.DetailDraftInput) =>
@@ -321,6 +337,11 @@ export const orders = {
         carrier: carrier ?? null,
       },
     }),
+  /** DEV-364 AC-FAN-3: ★ 우리 팬의 배송 대기 주문에만 */
+  saveFarmerNote: (orderId: string, body: string) =>
+    request<A.ProducerOrder>("PUT", `/api/orders/${orderId}/farmer-note`, { body: { body } }),
+  deleteFarmerNote: (orderId: string) =>
+    request<A.ProducerOrder>("DELETE", `/api/orders/${orderId}/farmer-note`),
 };
 
 /* ---------------- messaging (/api/messaging) ---------------- */
@@ -381,6 +402,18 @@ export const messaging = {
       `/api/messaging/rooms/${farmId}/broadcasts/${broadcastId}/replies/read`,
       { body: { lastReadMessageId } },
     ),
+  /** 소식 하나에 내가 보낸 답장(게시물의 '내 댓글', 소비자 본인, 오래된 순, DEV-538). 볼 수 없는 소식은 404 */
+  myBroadcastReplies: (farmId: string, broadcastId: string, q: A.PageQuery = {}) =>
+    request<A.Paged<A.NewsRoomMessage>>(
+      "GET",
+      `/api/messaging/rooms/${farmId}/broadcasts/${broadcastId}/my-replies`,
+      { query: q },
+    ),
+  /** 그 농가에 보낸 내 답장 중 연결된 소식이 없는 것(앱의 '예전 답장', 오래된 순, DEV-538) */
+  unlinkedRoomReplies: (farmId: string, q: A.PageQuery = {}) =>
+    request<A.Paged<A.NewsRoomMessage>>("GET", `/api/messaging/rooms/${farmId}/unlinked-replies`, {
+      query: q,
+    }),
   news: (q: A.PageQuery = {}) =>
     request<A.Paged<A.NewsItem>>("GET", "/api/messaging/news", { query: q }),
   farmNews: (farmId: string, q: A.PageQuery = {}) =>

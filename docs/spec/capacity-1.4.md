@@ -57,7 +57,7 @@
 - (DEV-361) 판매 중·승인 대기 상품의 상품 칸·가격·기간·박스 변경은 composer의 비공개 상품 초안에 두고 `POST /api/source-analysis/product-workspaces/{productId}/apply-all`로 한 번에 반영한다. PATCH·PUT stages와 같은 검증(R-18, PERIOD_LOCKED, 예약 박스 이상)을 쓰고 R-25대로 새 주문부터 적용된다. 승인 대기 상품도 이 경로로는 다시 승인받지 않고 운영자 변경 기록(`GET /admin/products/{productId}/changes`)에 남는다. 공급 물량 신청과 판매 설정은 바로 적용 그대로다. 자료 분석이 꺼진 서버(초안 API 404)에서는 앱(상품 수정)이 같은 확인 시트 뒤 PATCH·PUT stages로 바로 반영한다(DEV-361 PR C, 승인 대기 상품은 409). 상세는 [source-integration.md DEV-361 절](./source-integration.md).
 - PUT /api/products/{productId}/stages: 기존 입력 유지, 응답 {version,stages}. 기존 기간은 stageId로 대응하고 빠진 ID만 삭제한다. ID 없는 입력은 새 기간이며 다른 상품·모르는·중복 ID는 400이다. 날짜순 seq와 단계 이름을 다시 매기고, 주문 잠금·예약 박스 검사는 같은 stageId 기준으로 수행한다(AC-05-4, DEV-336). 승인 사본 없음.
 - 구형 POST publish-request 및 /admin/products/{productId}/approve|reject는 새 신청 API로 대체한다. 소비자/생산자 앱의 공개 경로는 변경하지 않는다.
-- 오류 409 reason 추가: APPROVED_CAP_EXCEEDED, CAP_BELOW_COMMITTED, CAPACITY_REQUEST_PENDING, INVALID_TRANSITION, PRODUCT_CHANGED·DELIVERY_CONSENT_REQUIRED·PHOTO_CHANGED(DEV-361 apply-all). STALE_VERSION·PERIOD_LOCKED·STAGE_CHANGED·TOTAL_LIMIT_REACHED·SOLD_OUT 유지. 초과 요청은 400 필드 오류 또는 해당 409로 실패하며 부분 저장하지 않는다.
+- 오류 409 reason 추가: APPROVED_CAP_EXCEEDED, CAP_BELOW_COMMITTED, CAPACITY_REQUEST_PENDING, INVALID_TRANSITION, PRODUCT_CHANGED·DELIVERY_CONSENT_REQUIRED·PHOTO_CHANGED(DEV-361 apply-all). STALE_VERSION·PERIOD_LOCKED·STAGE_CHANGED·TOTAL_LIMIT_REACHED·SOLD_OUT 유지. 주문에는 QUANTITY_LIMIT(한 주문 10박스 상한)·NOT_ENOUGH_LEFT(1박스 이상 남았지만 요청보다 적음, remainingQuantity) 추가(DEV-542, contracts-1.2 1장). 초과 요청은 400 필드 오류 또는 해당 409로 실패하며 부분 저장하지 않는다.
 
 ## 5. 화면
 

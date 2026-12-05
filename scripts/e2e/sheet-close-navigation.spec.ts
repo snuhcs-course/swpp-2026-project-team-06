@@ -3,7 +3,7 @@
 // 고치기 전에는 닫힘 애니메이션이 끝나지 않아 시트가 새 화면 위에 계속 남았다.
 import { expect, test, type Page } from "./fixtures";
 
-import { apiUrl, consumerUrl, loginConsumer, loginProducer, monitor, producerUrl } from "./helpers";
+import { apiUrl, closeInfo, consumerUrl, loginConsumer, loginProducer, monitor, openInfo, producerUrl } from "./helpers";
 
 /** 열린 시트의 여는 애니메이션이 끝날 때까지 기다린 뒤 페이지의 애니메이션을 멈춘다 */
 async function freezeAnimations(page: Page) {
@@ -39,6 +39,9 @@ test("DEV-225 FEAT-08: option sheet and address sheet are gone once checkout and
   await page.getByRole("button", { name: "받는 곳 변경" }).click();
   const addressSheet = page.getByRole("button", { name: "새 주소 입력" });
   await expect(addressSheet).toBeVisible();
+  // DEV-465: the modal can enter after getAnimations() briefly reports no running animation.
+  // Freeze only once the actual target is on screen; otherwise the test freezes it offscreen.
+  await expect(addressSheet).toBeInViewport({ ratio: 1 });
   resume = await freezeAnimations(page);
   await addressSheet.click();
   await expect(page.getByLabel("우편번호", { exact: true })).toBeVisible();
@@ -82,8 +85,9 @@ test("DEV-225 DEV-361: leaving 상품 수정 with edits asks, saves privately an
   await loginProducer(page, "강영수");
   await page.goto(`${producerUrl}/products/p-house/edit`);
   await expect(page).toHaveURL(/composer=1/);
-  await page.getByText("상품정보", { exact: true }).click();
-  await page.getByTestId("product-basic-info").getByLabel("보관", { exact: true }).fill("서늘한 곳에 두세요 (DEV-225)");
+  // DEV-543: 상품 칸은 '✎ 정보 고치기' 시트 안에 있다
+  await (await openInfo(page)).getByLabel("보관", { exact: true }).fill("서늘한 곳에 두세요 (DEV-225)");
+  await closeInfo(page);
   await page.getByRole("button", { name: "뒤로" }).first().click();
   // PM 11/18: 반영 안 한 수정이 있으면 나가기 전에 묻는다
   await page.getByTestId("leave-confirm").getByRole("button", { name: "임시 저장하고 나가기", exact: true }).click();

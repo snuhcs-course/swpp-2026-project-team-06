@@ -1,9 +1,10 @@
 import { validateDetail } from "./detailContent";
 // /api/home, /api/farms Mock (FEAT-02, 06, 19)
 import type { FollowState, Home, MyFarm } from "../types";
-import { farmCard, farmSummary, listedCards, productCard } from "./derive";
+import { farmCard, farmSummary, homeCards, productCard } from "./derive";
 import type { Ctx } from "./router";
 import { fail, notFound, paginate, register } from "./router";
+import { setFollow } from "./followState";
 
 // Mock에는 /s 미리보기 서버가 없으니 배포된 소비자 앱의 농가 주소로 공유한다
 declare const process: { env: { EXPO_PUBLIC_CONSUMER_URL?: string } };
@@ -26,6 +27,47 @@ function sortedFarmCards(ctx: Ctx) {
     );
 }
 
+/** 지금 제철 품목(감귤류) 이름. 서버 farms.SEASONAL_ITEM_WORDS와 같다(AC-06-13, DEV-566). */
+const SEASONAL_ITEM_WORDS = [
+  "귤",
+  "밀감",
+  "만감",
+  "조생",
+  "한라봉",
+  "천혜향",
+  "레드향",
+  "황금향",
+  "카라향",
+  "청견",
+  "진지향",
+  "남진해",
+  "세토카",
+  "신예감",
+  "한라향",
+];
+
+/** 홈 농가 둘러보기(AC-06-13, DEV-566, 서버 home_farm_cards와 같음): 감귤 상품이 있는 농가 →
+ *  공개 상품이 없는 농가 → 감귤 아닌 상품만 있는 농가, 묶음 안은 팬 수 많은 순, 같으면
+ *  sortedFarmCards 순서. 농가 목록·검색(GET /api/farms)은 쓰지 않는다. */
+function homeFarmCards(ctx: Ctx) {
+  const group = (farmId: string) => {
+    const texts = Object.values(ctx.db.products)
+      .filter((p) => p.farmId === farmId && p.status === "PUBLISHED")
+      .flatMap((p) => [p.name, p.variety]);
+    if (!texts.length) return 1;
+    const seasonal = texts.some((t) => {
+      const compact = t.replace(/\s+/g, "");
+      return SEASONAL_ITEM_WORDS.some((w) => compact.includes(w));
+    });
+    return seasonal ? 0 : 2;
+  };
+  // Array.prototype.sort는 안정 정렬이라 같으면 sortedFarmCards 순서가 남는다
+  return sortedFarmCards(ctx)
+    .map((c) => ({ c, g: group(c.farmId) }))
+    .sort((a, b) => a.g - b.g || b.c.followerCount - a.c.followerCount)
+    .map(({ c }) => c);
+}
+
 function myFarm(ctx: Ctx) {
   const u = ctx.me();
   const f = u.farmId ? ctx.db.farms[u.farmId] : null;
@@ -37,26 +79,13 @@ function follow(ctx: Ctx, on: boolean): FollowState {
   const u = ctx.me();
   const f = ctx.db.farms[ctx.params.farmId];
   if (!f || f.status !== "APPROVED") notFound("찾을 수 없는 농가예요.");
-  const has = ctx.db.follows.some(
-    (x) => x.userId === u.userId && x.farmId === f.farmId,
-  );
-  if (on && !has) {
-    ctx.db.follows.push({ userId: u.userId, farmId: f.farmId });
-    f.followerCount += 1;
-  }
-  if (!on && has) {
-    ctx.db.follows = ctx.db.follows.filter(
-      (x) => !(x.userId === u.userId && x.farmId === f.farmId),
-    );
-    f.followerCount -= 1;
-  }
-  return { following: on, followerCount: f.followerCount };
+  return setFollow(ctx.db, u.userId, f.farmId, on);
 }
 
 register({
   "GET /api/home": (ctx): Home => {
-    // AC-07-3(DEV-327): 예약 가능 먼저, 품절은 그 뒤. 중지·시작 전·종료는 뺀다. 히어로는 예약 가능할 때만.
-    const listed = listedCards(
+    // AC-07-3(DEV-541): 판매 중 → 예약 시작 전 → 품절 → 판매 완료, 한도 없음. 중지는 뺀다. 히어로는 예약 가능할 때만.
+    const listed = homeCards(
       Object.values(ctx.db.products)
         .filter(
           (p) =>
@@ -78,8 +107,8 @@ register({
           ? heroId
           : null,
       },
-      recommended: listed.slice(0, 6),
-      farms: sortedFarmCards(ctx).slice(0, 6),
+      recommended: listed,
+      farms: homeFarmCards(ctx).slice(0, 6),
     };
   },
 

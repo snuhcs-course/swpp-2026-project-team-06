@@ -214,13 +214,14 @@ export default function FarmList() {
                 borderTopColor: tokens.color.border,
               }}
             >
-              {/* 대표 상품이 품절이면 사진 위 '품절' 덮개(AC-07-3, DEV-327) */}
+              {/* 대표 상품이 품절이면 사진 위 '품절' 덮개(AC-07-3, DEV-327). 진한 회색 막 + 흰 글자(DEV-541) */}
               <SoldOutOverlay
-                show={featuredSoldOut(f.featured)}
+                status={featuredSoldOut(f.featured) ? "soldOut" : null}
                 height={tokens.thumb.browse}
               >
                 <Photo
                   uri={f.photo}
+                  resizeMode="contain"
                   width={tokens.thumb.browse}
                   height={tokens.thumb.browse}
                   alt={f.name}

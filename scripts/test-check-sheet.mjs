@@ -92,8 +92,8 @@ test('DEV-452: the section paragraph joins the shown text of its modules in page
     { module: 'taste', texts: [{ value: '맛 하나.' }, { value: '맛 둘.' }] },
     { module: 'farmStory', texts: [{ value: '농가.' }] },
   ] } };
-  assert.equal(sectionParagraph(data, ['taste']), '맛 하나. 맛 둘.');
-  assert.equal(sectionParagraph(data, ['taste', 'farmStory']), '맛 하나. 맛 둘. 농가.');
+  assert.equal(sectionParagraph(data, ['taste']), '맛 하나.\n\n맛 둘.');
+  assert.equal(sectionParagraph(data, ['taste', 'farmStory']), '맛 하나.\n\n맛 둘.\n\n농가.');
 });
 
 test('DEV-452: answered cards keep their place when they leave the open list', () => {

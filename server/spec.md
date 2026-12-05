@@ -97,6 +97,7 @@ server/
 | 2026-11-04 | 상품 카드 `sold_out`은 `availability != "AVAILABLE"`(PAUSED·TOTAL_SOLD_OUT·PERIOD_SOLD_OUT·NOT_OPEN·ENDED 모두 true, Mock과 같음). `next_stage_starts_at`은 NOT_OPEN·PERIOD_SOLD_OUT일 때만 | DEV-215. 중지·총 한도 소진 상품이 홈 추천·농가 대표에 남고 상세가 예약 가능처럼 보였다. 기다려도 열리지 않는 상태엔 다음 기간 날짜를 약속하지 않는다 | AC-07-1, AC-07-3, R-27 |
 | 2026-11-05 | 소식방 `_room_rows`는 팔로우하지 않은 소비자에게도 본인 답장(`consumer_id == user.id`)을 준다. 공개 방송만 함께 주고 `canReply`는 거짓, 비로그인은 답장 없음. `rooms()`는 팔로우한 농가만(변경 없음) | 팔로우를 끊어도 내 글이 사라지지 않게(DEV-230, PM 결정). 더 보이는 것은 본인 글뿐(M-02) | AC-15-8, AC-06-8 |
 | 2026-11-15 | 홈 추천·농가 대표 후보는 `farms.service.listed_cards`: `availability`가 `AVAILABLE`·`TOTAL_SOLD_OUT`·`PERIOD_SOLD_OUT`인 카드만 `catalog.by_deadline` 순(예약 가능 먼저, 품절 뒤)으로. 히어로는 `AVAILABLE`만. `FeaturedProduct.availability`를 싣고, 농가 정렬 키는 `(대표 없음, 대표 품절, d_day)` | DEV-327, 생산자 피드백 11/15·PM: 품절 상품이 홈·농가 목록에서 사라지지 않게. 중지·시작 전·종료는 계속 뺀다 | AC-07-3, AC-06-1, R-27 |
+| 2026-12-02 | 홈 ‘제철 상품’은 `farms.service.home_cards`: `PAUSED`만 빼고 `HOME_GROUPS` 순(판매 중 `d_day` → 예약 시작 전 `next_stage_starts_at` 이른 순 → 품절 `d_day` → 판매 완료 `sales_ended_at` 늦은 순), 자르지 않는다(`home_recommend_limit`은 농가 둘러보기에만). 농가 대표는 `listed_cards` 그대로. `ProductCard.sales_ended_at`은 `ENDED`일 때 마지막 기간 `ends_at`, 그 밖은 None | DEV-541, 대표 12/02: 홈이 비어 보이지 않게 예약 시작 전·판매 완료도 모두 보인다. 판매 중지는 계속 뺀다(DEV-215) | AC-07-3, AC-06-5, R-27 |
 | 2026-11-23 | DEV-439 기존 seed producer credentials는 `POST /admin/users/{userId}/id-credentials`로 해당 `User` 행만 수정한다. 계정·farm link 보존, one-time secret 감사, 멱등 저장 없음. credentialed seed producer는 password-change·producer-consent gate를 적용한다. Farm approval/status와 product/order 데이터는 이 경로에서 수정하지 않는다 | UAT producer가 기존 농가를 운영해야 하지만 DEV-363은 새 ID account만 만들 수 있다 | FEAT-01 AC-01-37 |
 
 - DEV-58: see docs/spec/source-editor.md for the approved two-box input, description-only placement, and in-page editor contract. Source assets retain their existing role flag; description revisions are independent of image revisions.
@@ -110,3 +111,7 @@ server/
 - DEV-58 / AC-SRC-11: 자료 텍스트는 첨부 카드 안에서 생성·수정하고 blur/분석 전 저장한다. 대표사진은 대상별 representativeAssetId와 비공개 스냅샷에 저장하며 첫 성공 상품사진 자동 선택/별 지정/삭제 시 다음 사진 대체를 지원한다. 분석 및 공개 반영 시 유효한 상품사진 필수. product workspace는 representativeUri를 저장하며 기존 상품 대표를 초기값으로 사용한다. 대표 커버는 숨긴 섹션과 독립적이며 공개 반영 시 product.photos 첫 사진과 동기화한다. 공용 Photo는 /api/source-media 상대 경로를 API 주소로 해석한다.
 
 DEV-58 PR113 최종 리뷰: PageSnapshot 대표 URI는 필수 키/nullable이고 누락 요청은 검증 오류다. 작업 생성에서만 현재 상품 대표사진을 초기화한다. 비공개 null 저장은 허용하되 공개 적용은 대표사진을 요구한다.
+
+## DEV-465 Customer engagement
+- AC-ENG-1~5 구현은 app/engagement가 담당한다. Farm 팔로우 행 잠금·Order 검증 행 잠금을 재사용하며 기존 주문 상태 전이를 바꾸지 않는다.
+- models/migration 0042: 실제 Follow 기반 번호 backfill, 주문당별점, 농가 신고. seed는 장식 follower_count 대신 실제 Follow 쌍만 receipt로 만든다.

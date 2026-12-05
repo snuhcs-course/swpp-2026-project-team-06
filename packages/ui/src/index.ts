@@ -5,7 +5,7 @@ export {
   type ChatViewSnapshot, type ChatViewScope, type ChatViewLease, type MessageAnchor,
 } from "./chatViewState";
 export { BrandLogo } from "./BrandLogo";
-export { SoldOutOverlay, soldOutFontSize } from "./SoldOutOverlay";
+export { SoldOutOverlay, photoStatus, soldOutFontSize, type PhotoStatus } from "./SoldOutOverlay";
 export {
   Price,
   ProductShelf,
@@ -93,6 +93,7 @@ export { NewsRoom, RoomMedia, RoomShelf } from "./NewsRoom";
 
 export { ChatThread } from "./ChatThread";
 export { ChatNotice, type ChatNoticeConfig } from "./ChatNotice";
+export { AudienceLine, AUDIENCE_FARM } from "./composer";
 export { PrivatePhoto, PrivatePhotos, PhotoViewer, ViewablePhoto } from "./PrivatePhotos";
 
 export {

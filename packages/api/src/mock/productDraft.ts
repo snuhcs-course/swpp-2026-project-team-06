@@ -2,6 +2,8 @@
 // 비공개다. 서버 app/source_analysis/product_draft.py와 같은 규칙(칸별 기준값 충돌, R-18·R-21·R-25)을
 // 따르되 판매페이지(composer batch) 초안은 Mock에 없어 page 반영은 받지 않는다. 서버와 다른 점: 초안 버전은
 // workspace version이 아니라 상품마다 1부터이고, workspace를 먼저 열지 않아도 된다.
+// DEV-576: workspace 열기(POST product-workspaces)는 서버처럼 그사이 상품 버전이 바뀌었으면(판매 요청·승인·칸만 반영)
+// 초안 버전을 올린다. 그래서 '초안을 읽은 뒤 열기'는 서버처럼 한 버전 뒤처진다(Mock에는 판매페이지가 없어 늘 '페이지 안 고침')
 import type {
   ApplyAllResult,
   DraftStage,
@@ -28,6 +30,8 @@ type DraftRec = {
   values: Values;
   base: Values;
   savedAt: string;
+  /** DEV-576: 마지막으로 연(또는 판매페이지를 반영한) 때의 상품 버전. 서버 base_product_version. 예전 Mock DB에는 없다 */
+  baseProductVersion?: number;
 };
 type ChangeRec = {
   eventId: string;
@@ -73,7 +77,7 @@ const LABELS: Record<string, string> = {
   shippingFeeType: "배송비 방식",
   shippingFee: "배송비",
   remoteAreaFee: "도서산간 추가 운임",
-  maxDelayUntil: "전액 환불 날짜",
+  maxDelayUntil: "최종 출하일",
   deliveryWindow: "받는 시기",
 };
 // 옵션 이름은 기존 주문도 지금 값을 읽어(중량은 잠김) 옵션은 '바로 보임'이다(서버와 같음)
@@ -344,6 +348,41 @@ function actor(ctx: Ctx) {
 }
 
 register({
+  // DEV-576: workspace 열기. 서버 workspace.open_workspace처럼 처음 열면 지금 상품 버전을 기준으로 두고, 그 뒤 상품 버전이
+  // 바뀌었으면 초안 버전을 올린다. Mock에는 자료 작업(batch)·판매페이지가 없어 그 칸은 비어 있다
+  "POST /api/source-analysis/product-workspaces": (ctx) => {
+    if (typeof ctx.body.productId !== "string")
+      invalid({ productId: "Mock에서는 상품을 골라 열어요" });
+    ctx.params.productId = ctx.body.productId;
+    const p = myProductRec(ctx);
+    const old = drafts()[p.productId];
+    if (!old)
+      drafts()[p.productId] = {
+        version: 1,
+        values: {},
+        base: {},
+        savedAt: nowIso(),
+        baseProductVersion: p.version,
+      };
+    else if (old.baseProductVersion === undefined) old.baseProductVersion = p.version;
+    else if (old.baseProductVersion !== p.version) {
+      old.version++;
+      old.baseProductVersion = p.version;
+    }
+    const rec = drafts()[p.productId];
+    return {
+      productId: p.productId,
+      batchId: "",
+      targetId: "",
+      version: rec.version,
+      baseProductVersion: p.version,
+      snapshot: {},
+      publishedSnapshot: {},
+      hasUnpublishedChanges: false,
+      hasProductDraft: Object.keys(rec.values).length > 0,
+    };
+  },
+
   "GET /api/source-analysis/product-workspaces/:productId/product-draft": (
     ctx,
   ) => view(myProductRec(ctx)),
@@ -379,6 +418,7 @@ register({
         values: next,
         base,
         savedAt: nowIso(),
+        baseProductVersion: old?.baseProductVersion,
       };
       return view(p);
     });
@@ -395,6 +435,7 @@ register({
       values: {},
       base: {},
       savedAt: nowIso(),
+      baseProductVersion: old?.baseProductVersion,
     };
     return view(p);
   },
@@ -517,11 +558,13 @@ register({
         createdAt: nowIso(),
       };
       if (entries.length) (d.productChanges ??= []).push(event); // 남는 변경이 없으면 기록하지 않는다
+      // 서버와 같다: 칸만 반영하면 상품 버전은 오르지만 기준 상품 버전은 그대로라 다음 열기가 초안 버전을 올린다
       drafts()[p.productId] = {
         version: rec.version + 1,
         values: {},
         base: {},
         savedAt: nowIso(),
+        baseProductVersion: rec.baseProductVersion,
       };
       const mine = ctx.db.products[p.productId];
       return {

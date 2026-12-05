@@ -36,7 +36,7 @@ test("AC-01-13: Kakao return goes back to the saved screen and a reload does not
   const assertClean = monitor(page);
   await fakeKakaoLogin(page, request, "u-minji");
   // 카카오 버튼이 하는 일(돌아갈 화면·state 저장) 뒤 카카오가 /auth/kakao?code&state로 돌려보낸 상황
-  await page.goto(`${consumerUrl}/login`);
+  await page.goto(`${consumerUrl}/login?id=0`);
   await page.evaluate(
     ([key, state]) =>
       sessionStorage.setItem(key, JSON.stringify({ nonce: state, next: "/", resume: null })),

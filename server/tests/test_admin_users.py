@@ -174,3 +174,16 @@ def test_DEV_107_ops_tester_does_not_open_mock_login(client, admin_headers):
     client.post(f"/admin/users/{uid}/mark-tester", headers=admin_headers | key())
     response = client.post("/api/auth/test-login", json={"userId": uid, "app": "consumer"})
     assert response.status_code == 404
+
+
+def test_DEV_504_me_shows_ops_tester_mark(client, admin_headers):
+    from app.core.security import issue_token
+
+    uid = add_kakao_consumer()
+    me = {"Authorization": f"Bearer {issue_token(uid, 'CONSUMER')}"}
+    assert client.get("/api/auth/me", headers=me).json()["opsTester"] is False
+
+    client.post(f"/admin/users/{uid}/mark-tester", headers=admin_headers | key())
+    body = client.get("/api/auth/me", headers=me).json()
+    assert body["opsTester"] is True
+    assert body["isTestAccount"] is False  # 시드 테스트 표시는 그대로

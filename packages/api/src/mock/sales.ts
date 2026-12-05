@@ -77,7 +77,8 @@ export type SaleExpected = {
 };
 /**
  * 예약 가능 검사. 순서는 서버 create_order와 같다(AC-08-9, DEV-216):
- * 수량 → 판매 중지 → 지금 기간 없음 → 전체 물량 → 기간 물량 → 본 값 비교.
+ * 수량 → 판매 중지 → 지금 기간 없음 → 남은 박스(전체 중량·기간 물량) → 본 값 비교.
+ * 한 주문 상한(QUANTITY_LIMIT)은 주문 생성에서만 이보다 먼저 본다(orders.ts, DEV-542).
  * expected는 주문서가 본 값(주문 생성) 또는 주문 스냅샷(입금 안내). 보낸 값만 비교한다.
  */
 export function assertSale(
@@ -118,20 +119,21 @@ export function assertSale(
       nextStageStartsAt: s ? null : (next?.startsAt ?? null),
     });
   }
-  if (!weight || state.remainingGrams < quantity * weight)
-    conflict(
-      "TOTAL_LIMIT_REACHED",
-      "상품의 전체 예약 물량이 소진됐어요.",
-      details,
-    );
-  if (
-    s.options[optionId].quantity - s.options[optionId].reservedCount <
-    quantity
-  )
-    conflict("SOLD_OUT", "이 기간의 선택 옵션이 품절됐어요.", {
-      ...details,
-      optionId,
-    });
+  // 남은 박스 = 총중량으로 살 수 있는 박스와 기간 옵션 남은 박스 중 작은 값. 1박스라도 남으면
+  // NOT_ENOUGH_LEFT로 그 수를 알리고, 0박스일 때만 품절 사유(서버 _shortage와 같다, DEV-542)
+  const byWeight = weight ? Math.floor(state.remainingGrams / weight) : 0;
+  const left = Math.max(0, Math.min(
+    byWeight,
+    s.options[optionId].quantity - s.options[optionId].reservedCount,
+  ));
+  if (left < quantity) {
+    const shortage = { ...details, optionId, remainingQuantity: left };
+    if (left > 0)
+      conflict("NOT_ENOUGH_LEFT", `지금 ${left}박스만 남았어요.`, shortage);
+    if (byWeight < 1)
+      conflict("TOTAL_LIMIT_REACHED", "상품의 전체 예약 물량이 소진됐어요.", shortage);
+    conflict("SOLD_OUT", "이 기간의 선택 옵션이 품절됐어요.", shortage);
+  }
   const now = {
     stageId: s.stageId,
     unitPrice: s.options[optionId].price,

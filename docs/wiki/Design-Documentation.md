@@ -1,6 +1,8 @@
 # Design Documentation
 
-Team 6 | Farmclub | Iteration 4 | 19 November 2026
+Team 6 | Farmclub | Iteration 5 | 4 December 2026
+
+**I5 reading guide.** I5 implementation reference: [`a18080d7`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/a18080d7) (main on 4 December 2026). Section 2.10 describes the I5 design changes and Section 2.11 links the Figma v6 frames. Section 3 presents two design patterns, each with a diagram, a code excerpt and a justification. The I4 text below is kept as the I4 record.
 
 This document describes the implemented architecture and cites the [I4 product snapshot at `77b2be33`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/77b2be3326ebed5fd728c93669c202eec4a1cd1b). It retains the architecture figures and records from earlier iterations. Section 2.9 describes the I4 changes to runtime boundaries, editing, and order data. Test evidence is in the [Testing Documentation](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Testing-Documentation).
 
@@ -10,6 +12,8 @@ This document describes the implemented architecture and cites the [I4 product s
 - [1. System Architecture](#1-system-architecture)
 - [2. Design Details](#2-design-details)
 - [2.9 Iteration 4 design changes](#29-iteration-4-design-changes)
+- [2.10 Iteration 5 design changes](#210-iteration-5-design-changes)
+- [2.11 Figma v6 frames for I5 screens](#211-figma-v6-frames-for-i5-screens)
 - [3. Design Patterns](#3-design-patterns)
 - [4. Implementation Status](#4-implementation-status)
 - [5. Running Locally and Source Map](#5-running-locally-and-source-map)
@@ -40,6 +44,10 @@ This document describes the implemented architecture and cites the [I4 product s
 | 4.4 | 2026-11-28 | Team 6 | DEV-496: crash and ANR telemetry through PostHog (uncaught JS errors as `$exception`, 5-second JS freezes as `app_not_responding`); privacy policy updated, effective 2026-11-29 |
 | 4.5 | 2026-11-28 | Team 6 | DEV-498: unexpected server errors (HTTP 500) are also reported to PostHog as `$exception` from the server (route template, error type, first line of the scrubbed message without SQL or parameters, and stack frames only; no request data; off when no key is set) |
 | 4.6 | 2026-11-29 | Team 6 | DEV-497: the iOS/Android apps report Android ANRs, native crashes and JS errors to Sentry (DSN only from the EAS environment, no default PII, internal user ID only, no screenshots, replay or tracing); PostHog freeze events stay as the backup. The privacy policy change is tracked in #890 |
+| 4.7 | 2026-12-01 | Team 6 | DEV-503: the privacy policy names Sentry (Functional Software, Inc., US) for app crash and ANR records: what is sent, no IP address stored, 90-day retention, effective 2026-12-01 |
+| 5.0 | 2026-12-04 | Team 6 | DEV-399: I5 edition. Reference `a18080d7`; Section 2.10 I5 design changes (migrations 0037–0043); Section 2.11 Figma v6 frames from DEV-430; Section 3 completes two design patterns (Strategy for notification senders, Memento for producer order undo); Section 4 I5 status |
+| 5.1 | 2026-12-04 | Team 6 | DEV-570: Section 2.10 notes the Korean service name and business footer on the consumer welcome screen (#1024), added after the reference commit |
+| 5.2 | 2026-12-04 | Team 6 | DEV-424: Sections 3.1 and 3.2 explain why each pattern was chosen over the alternatives |
 
 
 ## 1. System Architecture
@@ -62,7 +70,7 @@ Figure 1. Retained I2 component overview; the current tables and I3 lifecycle se
 | Cloudflare R2 | Private source originals/prepared files; public-media objects delivered through application routes | Server-only S3-compatible credentials; source bucket is not public |
 | AI providers | Anthropic Claude Haiku 4.5 for existing text drafting/CS; OpenRouter Gemini 3 Flash Preview for source analysis | Separate adapters/configuration, structured outputs, validation and explicit failure states |
 | PostHog | Client page/funnel events, producer workflow events for the pilot metrics (DEV-312), masked replay and heatmaps when enabled at build time, on the production hosts only; the store builds of the iOS/Android apps send the same events without replay (key in the EAS production and preview environments, because the OneStore apps are internal builds on the preview channel; team test installs are filtered out by the test-account flag, DEV-436) | US Cloud; internal user identifier, no network/console recording; event properties are IDs, enum codes, flags and durations, never names, message text, tracking numbers or rejection reasons. Error tracking (DEV-496): uncaught JS errors and promise rejections on web and apps, with emails, 4+ digit numbers and URL queries removed from messages and messages cut to 200 characters; the apps also report JS freezes of 5 s or more as `app_not_responding` (backup ANR rate = sessions with one / all sessions). Native crashes and Android ANRs go to Sentry (next row) |
-| Sentry | Android ANRs (UI thread blocked 5 s), Java/Kotlin and NDK crashes and JS errors from the iOS/Android store builds (DEV-497); release, build number and update channel on every event. Not in the web apps | Starts only when the EAS environment has `EXPO_PUBLIC_SENTRY_DSN`; `sendDefaultPii` off, internal user ID only, no screenshots, view hierarchy, replay or tracing; JS error messages and breadcrumbs scrubbed with the same rules as PostHog, console breadcrumbs dropped. ANR rate = users with an ANR / all users (Sentry release health) |
+| Sentry | Android ANRs (UI thread blocked 5 s), Java/Kotlin and NDK crashes and JS errors from the iOS/Android store builds (DEV-497); release, build number and update channel on every event. Not in the web apps | Starts only when the EAS environment has `EXPO_PUBLIC_SENTRY_DSN`; `sendDefaultPii` off, internal user ID only, no screenshots, view hierarchy, replay or tracing; JS error messages and breadcrumbs scrubbed with the same rules as PostHog, console breadcrumbs dropped. ANR rate = users with an ANR / all users (Sentry release health). US region, IP addresses not stored (project setting), 90-day retention; named in the privacy policy from 2026-12-01 (DEV-503) |
 
 ### 1.1 External libraries and runtime
 
@@ -279,9 +287,243 @@ Figure 5. Authorization precedes metadata reuse. Read advancement occurs only un
 | AI drafts and chat | The source pipeline drafts editable content for producer review. Chat rules route supported questions to answers and hand off other requests under the defined policy. Capability checks track fixes for observed failures. Regression checks protect existing behavior. Producers review generated drafts before applying them. | [#637](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/637) · [#672](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/672) |
 
 
+### 2.10 Iteration 5 design changes
+
+The I5 changes add two server modules (`notifications`, `engagement`) and seven migrations (`0037`–`0043`). The following decisions draw on the team's meeting records, reviews, specs and merged PRs through December 4. Implementation, distribution and verification may be at different stages. The matching user stories and acceptance criteria are in Section 5 of the [Requirements and Specifications](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Requirements-and-Specifications#5-functional-requirements).
+
+| Boundary | Implemented design and reason | Source |
+| --- | --- | --- |
+| Producer order notifications (FEAT-18) | Order transactions only insert a `notifications` row (migration `0040_notifications`) in the same commit. A separate leased sender loop delivers it later, so a provider outage never changes an order. Farmers reported missing new orders. The team chose KakaoTalk first and SMS as fallback for failed KakaoTalk delivery or an SMS preference. NAVER Cloud SENS fits the current Railway deployment, which has no fixed outbound IP for the earlier provider. The provider sits behind a `Sender` interface (Section 3.1). Phone numbers are masked in logs and admin responses. Production sending is off (`NOTIFY_PROVIDER=none`) until templates and variables are set by a human; delivery in production is **not yet verified**. | [#875](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/875) · [#892](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/892) · [Team notes, Nov 27](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/wiki/meetings/2026-11-27-order-notifications-and-onestore-release.md) · [Team notes, Nov 29](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/wiki/meetings/2026-11-29-anr-telemetry-and-notification-provider.md) · [Order Notifications](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Order-Notifications) |
+| Producer order cards and undo | Each producer order action records a before/after snapshot of transaction state in the existing audited `ManagerEvent` table. Undo restores the snapshot only if the order still matches the recorded "after" state (Section 3.2). Addresses and phone numbers are not copied into the snapshot. | [#819](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/819) · [Producer Order Undo](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Producer-Order-Undo) |
+| Post-UAT order flow | Deposit confirmation moves an order straight to the shipping queue. Operators can retire UAT farms while keeping their history (migration `0037_post_uat`). | [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778) |
+| Visibility | Test-account visibility (R-29) is applied in the read queries for farms, products, news, shares and AI context. Per-product hiding (migration `0039_product_visibility`) is a separate, audited flag that requires an idempotency key and the current product version. | [#827](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/827) · [#841](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/841) |
+| Customer engagement | The `engagement` module stores follow receipts with a fan number allocated under a farm row lock. The first-follow welcome gives consumers a durable fan number and a reason to return. Temperature uses an explicit formula in integer tenths, and achievement progress derives from saved activity. Ratings require a completed, non-refunded order. Reports affect temperature after review. The release adds farm-specific badges and a private order note for qualifying top fans. Seasonal ranking and point scores are deferred (migrations `0042_customer_engagement`, `0043_farmer_notes`). | [#814](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/814) · [#931](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/931) · [Team/TA decisions, Nov 25](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/wiki/meetings/2026-11-25-ta-meeting-user-analysis.md) · [Customer Engagement](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Customer-Engagement) |
+| Chat attachments | Emoticons are a fixed server-side catalogue (migration `0038_message_emoticons`). Consumer news replies reuse the private attachment table and its limits. | [#820](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/820) · [#835](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/835) |
+| Source-preserving drafts | Representative-page review found that drafts could retain facts while losing the farmer's voice and connecting language. The combined setup keeps the source copy in a private draft and asks the producer to resolve source-bound checks before public application. Producers review every draft before publication, and manual entry stays available. The later OpenRouter Haiku step proposes paragraph boundaries for eligible prose. The server inserts blank lines only and falls back to the existing copy if validation or budget checks fail. | [#885](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/885) · [#958](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/958) · [Team review of generated pages, Nov 24](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/wiki/meetings/2026-11-24-pr-795-and-generated-page-review.md) · [Source-Preserving Drafts](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Source-Preserving-Drafts) |
+| Monitoring | PostHog measures feature usage and JavaScript failures. A screen crash shows a retry screen, and server HTTP 500 reporting uses scrubbed error text without request data. For OneStore, native Android ANRs and crashes use Sentry in new builds because PostHog's Android ANR import depends on Google Play. The December 2 check verified web PostHog reporting. Crash and freeze reporting in the installed apps still needs a device check. Sentry support for Android ANRs and native crashes is implemented in code, with store build approval and end-to-end verification still pending. If either new build still lacks approval by December 5, Beta reports PostHog JavaScript-thread freezes, with installed-app verification still required. | [#843](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/843) · [#877](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/877) · [#882](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/882) · [#899](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/899) · [Team notes, Nov 29](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/wiki/meetings/2026-11-29-anr-telemetry-and-notification-provider.md) · [Beta plan](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/wiki/Beta-Testing-Plan.md) |
+| Consumer login and discovery | The welcome screen introduces the service on first entry. Protected actions open a sign-in sheet, and logged-out users can also sign in from the home header. Back navigation skips the intro. Home adds a farm browse row, and the profile emphasizes the farm photo, intro and story, with reservable products for visitors who want to buy. After the reference commit, the welcome screen also shows the Korean name 팜클럽 under the logo and the business-information footer below the fold, because the Kakao business channel review checks the website's first screen. | [#930](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/930) · [#938](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/938) · [#941](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/941) · [#947](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/947) · [#1024](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1024) |
+| Producer sales terms and checkout | Sales terms stay on the product card so producers can edit dates without rebuilding a period. Periods with orders keep their IDs and order history and cannot be deleted. Capacity is managed by option rather than entered again for each period. Checkout asks the buyer to accept price, period or weight changes, and combines remaining stock with the 10-box cap. When + stops at the limit, the quantity sheet says why, and its total includes any separate shipping fee, so the number matches checkout. | [Capacity contract](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/spec/capacity-1.4.md) · [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802) · [#860](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/860) · [#862](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/862) · [#963](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/963) · [#1022](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1022) |
+| Private chat and farm news | Farmers and three Alpha testers reported confusion between news and private questions. Consumers start product inquiries from Chats and open the news feed from farm views. The 24-hour support chip follows the server-reported AI reply mode. News replies stay private and can be opened by post. Producers can quote a forwarded question directly from its reply request. Copy applies to the selected message. Consumers can tap a farm or AI message to get a reply and copy bar, or hover on desktop; nothing is shown before that, keeping the rule against always-visible bubble icons. A producer toast timer dismisses only the toast instance that created it, so a stale timer cannot hide a more recent confirmation. | [Alpha triage, Nov 30](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/wiki/meetings/2026-11-30-alpha-testing-and-fix-triage.md) · [Conversation UI contract](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/spec/conversation-ui-1.6.md) · [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802) · [#949](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/949) · [#951](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/951) · [#957](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/957) · [#969](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/969) · [#1021](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1021) |
+| One product editor | Every product opens in the combined product editor, including products a farmer typed in by hand, so producers learn one screen and the older editor is no longer maintained. | [#974](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/974) |
+| Consumer home order and order details | The home farm row lists farms with citrus in season first, and upcoming or ended products stay in the home list with a status overlay instead of disappearing. On order details awaiting deposit, reporting the deposit is the main action and cancelling is a secondary link that names the reservation first; Back stays inside the app when there is no browser history. These came from Alpha and UAT feedback. | [#1008](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1008) · [#1015](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1015) · [#995](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/995) · [#1013](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1013) · [#989](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/989) |
+| Product and farm photos | Farmer QA found that a fixed crop hid parts of product photos. Product detail and farm views fit landscape and portrait images and reuse the fullscreen viewer. Producer photo selection gives a specific message for denied permission or picker failure. Figma sync remains pending. | [Farmer QA, Nov 26](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/wiki/meetings/2026-11-26-beta-farms-and-onestore-status.md) · [#950](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/950) |
+| Native store builds and uploads | The Android store build limits permissions to features the apps use. Bundled postcode search avoids relying on the web-only picker, and native multipart uploads use XMLHttpRequest with corrected image types after the store review exposed failures. Store builds require business information, and the browser remains the Alpha/Beta fallback. | [Native builds ADR](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/spec/tech-design/adr/0013-eas-native-builds.md) · [Team/TA decisions, Nov 25](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/wiki/meetings/2026-11-25-ta-meeting-user-analysis.md) · [#767](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/767) · [#830](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/830) · [#837](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/837) · [#869](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/869) |
+| Beta measurement and outage response | The team defined each metric from a user task and records what it measures. The web and OneStore channels have distinct telemetry coverage, with test traffic and message content excluded from evaluation metrics. During an outage the team checks logs, restores a verified deployment if necessary, verifies a core task and updates testers. Chat falls back to the farmer and drafting retains input for retry or manual entry. Failover is manual. | [Team/TA decisions, Nov 25](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/wiki/meetings/2026-11-25-ta-meeting-user-analysis.md) · [Beta plan](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/docs/wiki/Beta-Testing-Plan.md) |
+
+### 2.11 Figma v6 frames for I5 screens
+
+Source: the [Figma v6 debt register](https://linear.app/sswp6/issue/DEV-430), completed sync issue records and PR `Figma:` lines checked on December 2 and updated on December 4. The status below reports the source records. File: [Farmclub Figma v6](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G).
+
+| Screens | Figma v6 frame | Status |
+| --- | --- | --- |
+| Producer product editor (in-place edit, added-item highlight) | [770-7216](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=770-7216) | Synced (DEV-288, DEV-373) |
+| Chat interaction controls | [766-7427](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=766-7427) | Synced (DEV-290) |
+| Sold-out notice, depositor name, chat entry | [768-7149](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=768-7149) | Synced (DEV-347) |
+| Admin ID-login setup for an existing producer | [766-3820](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=766-3820) | Synced (DEV-439) |
+| Producer shipping queue and farm AI reply | [767-7466](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=767-7466) | Synced (DEV-443) |
+| Consumer farm AI reply | [767-7569](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=767-7569) | Synced (DEV-443) |
+| Brand assets | [770-3860](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=770-3860) | Present; visual differences under design review (DEV-357) |
+| Follow welcome, customer challenges | [787-4021](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=787-4021) · [787-3820](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=787-3820) · [780-3821](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=780-3821) | Synced (DEV-465, #814) |
+| Login and account states | [Consumer login](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=752-8404) · [Producer login](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=752-8622) · [Consumer account labels](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=760-3785) · [Consumer account screen](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=656-2) | Synced per the relevant design issue. |
+| Producer account settings and guide | [Account settings](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=667-66) · [Password states](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=762-7124) · [Help and guide](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=764-7149) | Synced per the relevant design issue. |
+| Support and operator inbox | [Consumer support row](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=654-2) · [Empty support state](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=110-1744) · [Support conversation](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=586-6598) · [Operator inbox](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=486-6165) · [Consumer badge](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=762-7285) | Synced per the relevant design issue. |
+| Privacy excerpts and postcode search | [Consumer privacy excerpt](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=481-7756) · [Producer privacy excerpt](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=481-8176) · [Checkout address](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=118-2309) · [Saved address](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=118-2935) · [Search states](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=762-7176) | Synced per the relevant design issue. |
+| Checkout change confirmation, handoff reply request | — | **Pending** (DEV-430) |
+| Producer order cards, news post cards, emoticons, attachment panel | — | **Pending** (DEV-470) |
+| Error retry screen, chat safety notice | — | Implementation merged. Figma sync still unverified in the issue record. |
+| Admin product hide/show | — | **Pending** (DEV-480) |
+| Sales management sheet | — | **Pending** (DEV-488) |
+| Product and farm photo layout, fullscreen viewer and photo-picker errors | — | **Pending** in the Figma debt register (December 2) |
+| Consumer welcome screen (SCR-00) | — | **Pending** (DEV-526) |
+| Fan card badges, farmer's note, redesigned farm profile | [Consumer fan card and note](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=824-4001) · [Consumer farm profile](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=824-4002) · [Producer top fan and note](https://www.figma.com/design/X8RKiRPZbFEEEwi4OhkF0G?node-id=824-7332) | Sync issue records actual app captures in Figma on December 2. |
+| Consumer home farm browse row | — | **Pending** (DEV-533) |
+| Combined product setup (source-preserving flow) | — | **Pending** (DEV-502) |
+| Consumer farm profile after the stat, follow-sheet and link changes | — | **Pending** (DEV-563) |
+| Quantity sheet limit reason and shipping-inclusive total | — | **Pending** (follow-up recorded in PR #1022) |
+| Consumer chat reply bar and desktop reply icon | — | **Pending** (follow-up recorded in PR #1021) |
+| Producer share card (DEV-369), Figma node CI check (DEV-89) | — | Not synced: design decision and tooling remain open; excluded in the DEV-430 triage |
+
 ## 3. Design Patterns
 
-The course requires the full pattern discussion in Iteration 5. The implementation through I3 provides these traceable candidates; this section records intent without claiming a completed I5 submission.
+This section presents two patterns from the I5 code in full: Strategy (3.1) and Memento (3.2). Each has a class diagram, a code excerpt, the problem it solves and the reason for choosing it. Code excerpts are shortened (`...`) and link to the I5 reference. Section 3.3 keeps the earlier candidate table.
+
+### 3.1 Strategy — notification senders (FEAT-18)
+
+**Problem.** The server must send KakaoTalk Alimtalk messages to producers through an outside provider. The provider can change, and it did: on 29 November the team replaced SOLAPI with NAVER Cloud SENS because SOLAPI required a fixed outbound IP that Railway does not have ([Order Notifications](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Order-Notifications)). Local runs, CI and production before template approval must not send anything. The sender loop's retry and lease logic must not depend on any one provider.
+
+**Design.** `Sender` is the strategy interface. `SensSender` and `NoopSender` are concrete strategies. The sender loop (`worker.run_once`) is the context: it calls only `sender.send()` and turns the returned `SendResult` into a retry, `SENT` or `FAILED`. `build_sender` picks the strategy from the `NOTIFY_PROVIDER` setting. Tests pass in a `FakeSender`.
+
+```mermaid
+classDiagram
+    class Sender {
+        <<Protocol>>
+        +send(message: OutgoingMessage) SendResult
+        +close() None
+    }
+    class SensSender {
+        +send(message) SendResult
+        +close() None
+    }
+    class NoopSender {
+        +send(message) SendResult
+        +close() None
+    }
+    class FakeSender {
+        <<test>>
+        +send(message) SendResult
+    }
+    class worker {
+        +run_once(sender: Sender) int
+        +start()
+    }
+    class build_sender {
+        <<factory>>
+        +build_sender(settings) Sender
+    }
+    Sender <|.. SensSender
+    Sender <|.. NoopSender
+    Sender <|.. FakeSender
+    worker --> Sender : uses
+    build_sender ..> SensSender : NOTIFY_PROVIDER=sens
+    build_sender ..> NoopSender : otherwise
+```
+
+Code ([`sender.py`](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/server/app/notifications/sender.py), [`worker.py`](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/server/app/notifications/worker.py)):
+
+```python
+# server/app/notifications/sender.py
+class Sender(Protocol):
+    def send(self, message: OutgoingMessage) -> SendResult: ...
+    def close(self) -> None: ...
+
+class NoopSender:
+    """NOTIFY_PROVIDER=none. Sends nothing."""
+    def send(self, message: OutgoingMessage) -> SendResult:
+        return SendResult("skipped", "provider_disabled")
+    def close(self) -> None:
+        return None
+
+def build_sender(settings: Settings, transport=None) -> Sender:
+    if settings.notify_provider == "sens":
+        from app.notifications.sens import SensSender
+        return SensSender(access_key=..., secret_key=..., service_id=..., transport=transport, ...)
+    return NoopSender()
+
+# server/app/notifications/worker.py
+def run_once(sender: Sender, batch: int = BATCH) -> int:
+    jobs = claim(batch)
+    for job in jobs:
+        try:
+            result = sender.send(job.message)
+        except Exception as exc:  # a sender bug must not stop the loop
+            result = SendResult("retry", type(exc).__name__)
+        finish(job, result)
+    return len(jobs)
+```
+
+**Why Strategy over the alternatives.** An `if provider == ...` branch inside the sender loop would mix provider code with the lease and retry logic, and every provider change would touch the loop. Calling the provider directly from the order code would make an order depend on an outside service, which AC-18-3 forbids. With Strategy, the loop only knows the `Sender` interface, the choice is made once in `build_sender`, and tests can pass in a fake sender.
+
+**Justification and benefits.**
+- *Provider change stayed local.* The SENS switch ([#892](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/892)) added `sens.py` and changed `build_sender`. The lease, retry schedule and `finish` logic in the loop, and all order code, did not change. The worker did change how it builds the message, because SENS needs the full template text instead of variables only.
+- *Errors become values.* Every strategy returns one of `sent`, `retry`, `failed` or `skipped` instead of raising. The context keeps one retry policy (1, 5, 30 minutes) for all providers (AC-18-6).
+- *Safe by default.* Without `NOTIFY_PROVIDER=sens`, `NoopSender` records `SKIPPED` and nothing leaves the server. This covers local runs, CI and production before template approval (AC-18-3).
+- *Testable.* `tests/test_notifications.py` injects a `FakeSender` and a `Broken` subclass to check retries and loop survival without network calls. `tests/test_notifications_sens.py` tests `SensSender` with a fake transport.
+
+**Trade-off.** The interface fits one message shape (`OutgoingMessage`: template code, finished body, buttons). A provider that needs a very different request would change that shape and the code that builds it, as SENS did.
+
+### 3.2 Memento — producer order undo (FEAT-09, FEAT-17)
+
+**Problem.** Producers asked to undo a mistaken deposit confirmation, rejection, shipment or refund mark ([Producer Order Undo](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Producer-Order-Undo)). Each action changes many fields on `Order`, `Payment` and `Refund`, and may release or reclaim stock. Writing a hand-made inverse for each action would be error-prone. An undo must also never overwrite a later change, such as a new tracking number or another order taking the released stock.
+
+**Design.** `undo.record_action` is the originator wrapper. It takes a snapshot (the memento) of the order's transaction state before and after running the action, and stores both in an audited `ManagerEvent` row (the caretaker). `undo_action` restores the "before" memento only if the order still equals the stored "after" memento and a restore check (`_restore_blocker`) passes. Otherwise it returns `409 UNDO_CONFLICT`. A newer action marks the older memento `SUPERSEDED`, so only the last action can be undone.
+
+```mermaid
+classDiagram
+    class Order {
+        <<originator state>>
+        status, paid_at, shipped_at, ...
+        carrier, tracking_number, released_quantity
+    }
+    class Snapshot {
+        <<memento>>
+        order: STATE_FIELDS
+        payment: PAYMENT_FIELDS
+        refunds: id, settled_at
+    }
+    class ManagerEvent {
+        <<caretaker>>
+        event_type = orders.producer_action
+        result = before, after
+        status = SUCCEEDED | SUPERSEDED | UNDONE
+    }
+    class undo {
+        +record_action(db, farm_id, actor_id, order_id, kind, run)
+        +undo_action(db, farm_id, actor_id, order_id, action_id)
+        -_snapshot(db, order) dict
+        -_restore_blocker(...) str
+    }
+    class router {
+        confirm_deposit / reject_deposit / ship / refund ...
+    }
+    router --> undo : wraps each action
+    undo --> Snapshot : creates and restores
+    undo --> ManagerEvent : stores before/after
+    Snapshot ..> Order : copy of
+```
+
+Code ([`undo.py`](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/server/app/orders/undo.py), [`router.py`](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/a18080d7/server/app/orders/router.py)):
+
+```python
+# server/app/orders/undo.py
+# Only transaction state is kept. Addresses, phones and recipient names are not copied.
+STATE_FIELDS = ("status", "paid_at", "shipped_at", ..., "carrier", "tracking_number", "released_quantity", ...)
+
+def _snapshot(db: Session, order: Order, ...) -> dict:
+    return jsonable_encoder({
+        "order": {key: getattr(order, key) for key in STATE_FIELDS},
+        "payment": {key: getattr(payment, key) for key in PAYMENT_FIELDS} if payment else None,
+        "refunds": [{"id": row.id, "settled_at": row.settled_at} for row in refunds],
+    }, ...)
+
+def record_action(db, farm_id, actor_id, order_id, kind, run) -> ProducerOrder:
+    order = _locked_order(db, farm_id, order_id)          # row lock
+    before = _snapshot(db, order)
+    run()
+    db.flush()
+    after = _snapshot(db, order)
+    if before != after:
+        ...  # mark the previous action SUPERSEDED
+        db.add(ManagerEvent(event_type=EVENT, target_id=order_id, status="SUCCEEDED",
+                            result={"before": before, "after": after}, ...))
+    ...
+
+def undo_action(db, farm_id, actor_id, order_id, action_id) -> dict:
+    order = _locked_order(db, farm_id, order_id)
+    event = db.get(ManagerEvent, action_id)
+    ...
+    if event.status != "SUCCEEDED" or event.result["after"] != _snapshot(db, order):
+        raise conflict("UNDO_CONFLICT", "다른 처리가 이어져 실행 취소할 수 없어요. ...")
+    before = event.result["before"]
+    if blocker := _restore_blocker(db, order, farm_id, before["order"], lock=True):
+        raise conflict("UNDO_CONFLICT", blocker)
+    ...  # restore fields from `before`, reclaim stock if needed
+
+# server/app/orders/router.py
+result = undo.record_action(db, farm.id, user.id, order_id, "confirm_deposit",
+    lambda: service.confirm_deposit(db, order_id, farm_id=farm.id, confirmed_by="PRODUCER"))
+```
+
+**Why Memento over the alternatives.** The Command pattern would give each action its own undo method, so every new producer action would need a matching inverse, and each inverse would be a new place to forget a field or a stock change. Full event sourcing would let us replay any history but would require storing orders as event streams, a much larger change than one undo button needs. A snapshot of the transaction fields works for every action the same way, and comparing it with the current state is a simple check for later changes.
+
+**Justification and benefits.**
+- *One undo for every action.* Each route wraps its existing service call in `record_action`. The undo does not need to know what the action did, so adding a new producer action needs no new inverse code.
+- *A safe restore.* Comparing the current state with the stored "after" memento detects any later change (a tracking edit, a new deposit report or another undo) and refuses with `409` instead of overwriting it. `_restore_blocker` rejects a restore that would break other invariants, for example when stock released by a cancellation was already reserved by another order.
+- *Privacy and audit.* The memento holds transaction fields only, so the audit row stores no recipient names, addresses or phone numbers. The existing `ManagerEvent` table keeps who acted and when, and no new table was needed.
+- *Tested.* `tests/test_producer_order_undo.py` covers the restore and conflict paths, for example `test_AC_09_9_cancel_undo_refuses_atomically_when_other_order_consumed_capacity` and `test_AC_17_9_tracking_edit_invalidates_shipment_undo_atomically`.
+
+**Trade-off.** The memento lists its fields explicitly in `STATE_FIELDS`. A new transaction column on `Order` must be added there, or undo will silently not restore it. Only the last action per order can be undone.
+
+### 3.3 Other patterns in the code (candidates from I3)
 
 | Pattern | Problem and participating code | Benefit / trade-off |
 | --- | --- | --- |
@@ -291,7 +533,7 @@ The course requires the full pattern discussion in Iteration 5. The implementati
 | Idempotent command | `core/idempotency.py` plus stored result/hash | Retry safely after response loss; bounded retention and business constraints remain necessary |
 | Snapshot | `Order` copied commercial/delivery fields; private `ProductWorkspace` | Stable transaction terms and deliberate publication; requires explicit update semantics |
 
-The I5 expansion should select at least two patterns and provide the required class/role diagram, concrete code excerpt, problem, justification and benefits for each.
+The two I5 patterns above are the full discussion. The idempotent-command and optimistic-concurrency candidates still apply to the I5 code: for example, the admin product hide/show endpoint ([#841](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/841)) requires both an idempotency key and the current product version.
 
 ## 4. Implementation Status
 
@@ -308,6 +550,12 @@ The I5 expansion should select at least two patterns and provide the required cl
 | Fulfillment | `RESERVED` → `PREPARING` happens only when the producer starts harvest on the selected orders in the Reserved tab (DEV-361; all selected by default); there is no per-order status button or automatic transition |
 
 The [I4 testing record](https://github.com/snuhcs-course/swpp-2026-project-team-06/wiki/Testing-Documentation#iteration-4--hardening-and-user-acceptance-testing) records the functional checks, pilot observations and participant outcomes for this implementation.
+
+**I5 changes to the table above (reference `a18080d7`).**
+- *Notifications:* producers now get Alimtalk for new orders and deposit reports (FEAT-18). Production sending is off until a human sets templates and variables, and production delivery is **not yet verified**. Consumer notifications, app push and web push remain out of scope.
+- *Monitoring:* Server failures go to PostHog. The December 2 check verified web PostHog reporting. Crash and freeze reporting in the installed apps still needs a device check. Sentry support for Android ANRs and native crashes is implemented in code, with store build approval and end-to-end verification still pending. If either new build still lacks approval by December 5, Beta reports PostHog JavaScript-thread freezes, with installed-app verification still required. Langfuse remains pending.
+- *Fulfillment:* deposit confirmation now moves an order straight to the shipping queue (DEV-443), and producers can undo their last order action (Section 3.2).
+- *Still out of scope:* automatic deposit matching, courier integration, automatic eight-day completion and scheduled refunds, and individual operator attribution.
 
 ## 5. Running Locally and Source Map
 

@@ -1,10 +1,12 @@
 # Testing Documentation
 
-**Team 6 — Farmclub | Iterations 2–4 testing record | Revised 19 November 2026**
+**Team 6 — Farmclub | Iterations 2–5 testing record | Revised 4 December 2026**
 
 ## Overview
 
-The final internal workbook contains **77 cases: 66 PASS, 6 FAIL, 3 BLOCKED, and 2 NOT READY**. Of these, 72 were executed: **93.5% execution** and **91.7% pass among executed cases**. The PM withheld full-scope GO for the planned 20 October user test. I-18 is PASS because the readiness review was completed; it is not a release approval.
+**Iteration 5 (4 December).** The [I5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry) adds UAT cycle 2 (23 November, 29/29 judged steps accepted, both cycle-1 failures accepted on retest), the Alpha test (30 November, four testers, SUS 82.5, 14 findings triaged), a re-run of the frozen chat sets on the I5 build (180/180 and 87/87, no regression) and the Beta telemetry definitions. Beta is still a plan. Unit and integration tests and coverage were re-measured on the I5 build in [Section 3.8](#38-unit-and-integration-results--iteration-5-4-december).
+
+**Iteration 2 internal test (17–19 October).** The final internal workbook contains **77 cases: 66 PASS, 6 FAIL, 3 BLOCKED, and 2 NOT READY**. Of these, 72 were executed: **93.5% execution** and **91.7% pass among executed cases**. The PM withheld full-scope GO for the planned 20 October user test. I-18 is PASS because the readiness review was completed; it is not a release approval.
 
 This report uses `SWPP_Internal_Testing_1_Final.xlsx` as the sole authority for these 77 outcomes. Prepared on 17 October, it records observations through **19 October 2026, 17:28 KST**. Separately verified GitHub logs supply historical automated-run evidence. A supplementary local execution on **22 October 2026**, explicitly requested for coverage measurement, uses product commit `691949e985080f372a45d54fa950191e88adb8ce`. Neither evidence set changes the workbook FAIL/BLOCKED states. Section 3.6 reports the new execution separately.
 
@@ -20,6 +22,7 @@ The [I4 hardening and UAT record](#iteration-4--hardening-and-user-acceptance-te
 1. [Test Responsibility and Schedule](#1-test-responsibility-and-schedule)
 2. [Unit and Integration Testing — Plan](#2-unit-and-integration-testing--plan)
 3. [Unit and Integration Testing — Results](#3-unit-and-integration-testing--results)
+   - [3.8 Iteration 5 results (4 December)](#38-unit-and-integration-results--iteration-5-4-december)
 4. [AI Module Testing](#4-ai-module-testing-iteration-3)
 5. [Acceptance Testing](#5-acceptance-testing-plan-in-iteration-3-results-in-iteration-4)
 6. [Alpha and Beta Testing](#6-alpha-and-beta-testing-iteration-5)
@@ -30,6 +33,7 @@ The [I4 hardening and UAT record](#iteration-4--hardening-and-user-acceptance-te
 11. [Iteration 3 — Consumer chat evaluation and defect regression (Minsun)](#iteration-3--consumer-chat-evaluation-and-defect-regression-minsun-6-november)
 12. [Iteration 3 — Peer heuristic evaluation and closeout](#iteration-3--peer-heuristic-evaluation-and-closeout-6-november)
 13. [Iteration 4 — Hardening and user acceptance testing](#iteration-4--hardening-and-user-acceptance-testing)
+14. [Iteration 5 — UAT cycle 2, Alpha and telemetry](#iteration-5--uat-cycle-2-alpha-and-telemetry)
 
 ## 1. Test Responsibility and Schedule
 
@@ -364,6 +368,61 @@ npm run coverage:producer-ui   # generates the report once and then clears the c
 
 ![Producer screens/UI coverage HTML report](images/i2-producer-coverage-ui-report.png)
 
+### 3.8 Unit and integration results — Iteration 5 (4 December)
+
+**Source:** product commit `3e4b232d23a9884aa07ead90d1a844f0e178e049` (main on 4 December, the build behind this submission). Same targets (Section 2.2), scope and commands as the 22 October run (Section 2.5), with the output folder changed to `.artifacts/i5-coverage`. Environment: macOS, Python 3.12.13, pytest 9.1.1, pytest-cov 7.1.0, coverage.py 7.18.0, Node 26.0.0, Playwright 1.64.0, c8 12.0.0, PostgreSQL 16.15 (UTC). [Scripts, run record and coverage summaries](https://github.com/snuhcs-course/swpp-2026-project-team-06/tree/main/docs/submission/evidence/iteration-5).
+
+~~~sh
+export DATABASE_URL='postgresql+psycopg://farmclub:farmclub@localhost:5432/farmclub_dev_i5cov'   # disposable; name must start with farmclub_dev
+export FARMCLUB_INTEGRATION_SKIP_DOCKER=1
+bash docs/submission/evidence/iteration-5/collect-coverage.sh
+~~~
+
+| Run / command | Passed | Failed | Skipped | Notes |
+| --- | ---: | ---: | ---: | --- |
+| pytest with coverage (`--cov=app --cov-branch`) | **3,038** | 0 | 1 | 10 min 9 s |
+| Mock contracts (`node scripts/run-mock-tests.mjs`) | 798 | 0 | 0 | |
+| Admin Node suite | 38 | 0 | 0 | |
+| Real API integration scenarios | 7 | 0 | 0 | |
+| Chromium, source analysis on, with coverage | 380 | 2 | 14 | 17.9 min. The 14 are skipped by conditions in the specs, such as opt-in demo recordings and tests that run only with source analysis off |
+| Chromium, the two failures re-run without coverage | 2 | 0 | 0 | `chat-replies` DEV-514 copy and `conversation-ui` AC-13-9 both timed out under coverage collection and pass alone |
+| Chromium, source analysis off (`source-disabled.spec.ts`) | 0 | 1 | 0 | See below |
+| TypeScript checks, Ruff, Alembic check | All pass | 0 | 0 | |
+
+**Server coverage** (statement = covered lines / statements; branch = covered branches / branches):
+
+| Component | Frameworks | Target | Statements (I5) | Branches (I5) | I2 (22 Oct) | Result |
+| --- | --- | --- | ---: | ---: | --- | --- |
+| All application Python | pytest, pytest-cov | ≥85% / ≥75% | **94.41%** (17,592/18,634) | **85.98%** (4,822/5,608) | 90.90% / 75.47% | Met |
+| Accounts | pytest, pytest-cov | ≥90% / ≥80% | 95.13% (1,015/1,067) | 85.93% (232/270) | 92.41% / 77.69% | Met (branch goal missed in I2) |
+| Orders | pytest, pytest-cov | ≥90% / ≥80% | 96.15% (1,323/1,376) | 85.14% (315/370) | 94.55% / 75.73% | Met (branch goal missed in I2) |
+| Messaging | pytest, pytest-cov | ≥90% / ≥80% | 97.25% (1,877/1,930) | 91.77% (446/486) | 95.03% / 81.20% | Met |
+| Source analysis | pytest, pytest-cov | ≥80% / ≥70% | 92.42% (7,154/7,741) | 84.82% (2,475/2,918) | 83.28% / 69.53% | Met (branch goal missed in I2) |
+
+![coverage.py report, 4 December](images/i5-coverage-server.png)
+
+Figure T3. coverage.py 7.18.0 HTML report on 4 December. Its header (92%) combines statements and branches; it is not the 94.41% statement figure above.
+
+**Client, shared and admin coverage** (V8 coverage from the Node and Chromium runs, mapped to original sources by c8; every in-scope file is in the denominator):
+
+| Component | Frameworks | Target (lines) | Lines (I5) | Functions | Branches | I2 lines | Result |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| Consumer | Playwright, node:test, c8 | ≥60% | **87.13%** (11,025/12,653) | 75.27% | 86.12% | 54.34% | Met (missed in I2) |
+| Producer | Playwright, node:test, c8 | ≥60% | **76.42%** (15,823/20,706) | 66.09% | 79.91% | 72.22% | Met |
+| Shared API | node:test, Playwright, c8 | ≥80% | **96.89%** (10,841/11,189) | 77.76% | 84.98% | 86.02% | Met |
+| Shared UI | Playwright, node:test, c8 | ≥60% | **92.48%** (11,697/12,648) | 82.65% | 92.04% | 85.66% | Met |
+| Admin JavaScript | node:test, c8 | ≥80% | **56.97%** (237/416) | 92.31% | 78.76% | 68.15% | **Missed** by 23.03 points |
+| Analytics (no target) | node:test, c8 | — | 71.20% (670/941) | 85.00% | 86.67% | 79.13% | Measured only |
+
+![c8 report, 4 December](images/i5-coverage-client.png)
+
+Figure T4. c8 HTML report on 4 December. All files combined: 85.89% lines (50,293/58,553).
+
+**Where results fall short and what we will do.**
+- **Admin JavaScript (missed).** The admin API handlers are well covered (`api/*.js` and `api/_lib/session.js`, 237 of 247 lines). `assets/admin.js` (the browser script, 129 lines) and `server.mjs` (the local entry, 40 lines) never run in these suites, as in I2. The percentage fell because `admin.js` grew from 49 to 129 lines since October. Next step: a browser test for the admin page. The target stays at 80%.
+- **Source analysis off.** `source-disabled.spec.ts` failed: with source analysis turned off, opening a new product still calls `/api/source-analysis/product-workspaces/page-status` once, and the test expects no source-analysis calls. CI never runs this configuration (it always runs with source analysis on), so the failure was not seen before. Whether the test or the app should change is an open question for the editor owner.
+- **Two timeouts under coverage.** Both pass alone without coverage, so they are recorded as slow under instrumentation, not as product failures.
+
 ## 4. AI Module Testing (Iteration 3)
 
 ### Plan
@@ -408,21 +467,40 @@ Sample sizes, unchanged/changed settings, latency, failure causes and reviewer d
 
 ### Results
 
-To be completed in Iteration 4: pass/fail, date, tester, and deviations per frozen story. Internal PM checks/proposed external UT are not substituted for future results.
+The plan above is retained unchanged. The results are recorded in the iteration records below, with pass/fail, date, tester and deviations per scenario:
+
+- **Cycle 1, 16 November (I4):** two participants, 22 of 24 steps accepted (91.7%), two rejections. See [Classroom UAT and follow-up](#classroom-uat-and-follow-up).
+- **Cycle 2, 23 November (I5):** student tester and TA, 29 of 29 judged steps accepted, and both cycle-1 failures accepted on retest. See [UAT cycle 2](#uat-cycle-2-23-november).
 
 ## 6. Alpha and Beta Testing (Iteration 5)
 
 ### Plan
 
-To be completed in Iteration 5: controlled alpha with people outside the team but within the course, recording participants/count, setting, scenarios, and observations. Fix serious issues before beta with external users on their own devices without the team present. Record release tag/commit/date, distribution, recruitment target/period, feedback, severity triage, and fix verification.
+**Alpha.** In class on 30 November. Four course testers from other teams used their own devices at their own seats, without coaching, and followed the team's Alpha tester guide. They did five consumer tasks in order: follow and react, reserve one test box, inspect the transfer instructions, ask the farm a question, and cancel the unpaid reservation. Two optional farmer tasks were offered. Testers recorded completion and comments in the course Alpha sheet, and PostHog recorded the session. The full setup is in [Alpha test](#alpha-test-30-november) and the [Beta Testing Plan §3](Beta-Testing-Plan#3-alpha-rehearsal-nov-30).
+
+**Beta.** The full plan is the [Beta Testing Plan](Beta-Testing-Plan), submitted on 29 November:
+- **Release:** the OneStore apps farmclub (consumer, approved 25 November) and farmclub 농가 (farmer, approved 27 November), and the web apps at farmclub.kr and farm.farmclub.kr for iPhone and desktop ([§4](Beta-Testing-Plan#4-participants-and-distribution)).
+- **Participants and schedule:** a closed, invitation-only Beta with at least 12 consumers and 4 farms, recruited through personal networks and farms from earlier interviews. Testing runs 7–11 December.
+- **Feedback and bug handling:** a short interview with each tester; bug reports through the in-app support chat and the tester group chat, each tracked as a Linear issue labeled `beta`; critical, major or minor severity; and each fix retested on the deployed build by someone other than its author ([§7](Beta-Testing-Plan#7-feedback-interviews-and-bug-handling)).
 
 ### Results
 
-To be completed in Iteration 5: alpha dates/count/severity/pre-beta fixes; beta version used, participants/period, quantitative/qualitative results, and bugs/fixes linked to issues/PRs. No alpha/beta execution is established here.
+- **Alpha:** 30 November, four testers, 14 findings triaged by severity on 1 December. The findings, the fixes merged before Beta with their PRs, and the SUS score (82.5) are in [Alpha test](#alpha-test-30-november).
+- **Beta:** runs 7–11 December, after this submission. Its results will be added here for the final package.
 
 ## 7. Guideline Compliance and Submission Readiness
 
-This matrix follows Guideline 4, pp. 1–2 and submission rules on p. 5. Later requirements retain their due dates above.
+**Iteration 5 check (4 December).** Guideline 4 asks I5 to add Alpha and Beta testing and keep every earlier section up to date.
+
+| Guideline section | Where it is | Status on 4 December |
+| --- | --- | --- |
+| Test responsibility and schedule | Section 1 | Retained from I2. Under the same new-code policy, each feature author writes and updates its tests in the same PR. |
+| Unit and integration testing | Section 2 (plan), Section 3.8 (I5 results) | Re-measured on the I5 build with the same targets and commands. |
+| AI module testing | Section 4, [I5 chat evaluation](#i5-chat-evaluation) | Frozen chat sets re-run on the I5 build. |
+| Acceptance testing | Section 5 | Plan unchanged; results of cycles 1 and 2 recorded. |
+| Alpha and Beta testing | Section 6 | Alpha plan and results recorded; Beta plan submitted, results after 11 December. |
+
+**Iteration 2 check (retained).** The matrix below was written for I2 and is kept as it was. It follows Guideline 4, pp. 1–2 and submission rules on p. 5.
 
 | I2 requirement | Evidence | Remaining action |
 | --- | --- | --- |
@@ -2553,3 +2631,214 @@ We recorded the baseline before tuning and reran the same capability cases after
 **Follow-up actions.** Test one additional model call in place of character-level rules for ambiguous cases. Compare errors, latency and cost on the same cases and rerun the safety regressions.
 
 Turn observed draft failures such as forbidden content and unsupported numbers into capability cases, and add the fixes to the regression suite once they pass reliably. [DEV-355](https://linear.app/sswp6/issue/DEV-355)
+
+## Iteration 5 — UAT cycle 2, Alpha and telemetry
+
+This section adds the I5 results. The I4 record above is unchanged, including the two cycle-1 rejections. Beta (7–11 December) is still a plan: see the [Beta Testing Plan](Beta-Testing-Plan). Its results are added for the final package.
+
+### UAT cycle 2 (23 November)
+
+**Setup.** The session ran in class on 23 November, about 15:30–16:30 KST. One student tester from another team used an iPhone (web app). The TA used an Android phone. Both used synthetic UAT farms, accounts and orders, and facilitators ran the deposits and shipments. The workbook did not record the build. We reconstructed it from the deploy history: the production web apps ran `842b28ca` (deployed 05:33 KST on 23 November; the next deploy was at 18:59 KST, after class).
+
+**Sources.** The marked *Week 12. UAT Sheet - Team 6.xlsx* records cycle 1. Rows 8–19 on `1_UAT Document` and `2_UAT Document` give the original classroom marks (22 accepted and 2 rejected). The supplied copy also includes a separate `ta_UAT Document` for 16 and 18 November: 10 accepted, 2 explicitly marked *Not Tested* (1.3 and 1.6). Those 12 TA entries supplement the historical I4 snapshot and are excluded from its two-student total. The November 23 results come from a distinct workbook, *UAT Sheet Cycle 2 - Team 6*. The student and TA tabs both use rows 8–26, with the criterion in H, verdict in I, satisfaction in J and comments in L. The spare `2_UAT Document` contains no marked verdicts or ratings. The team's [UAT execution record](https://linear.app/sswp6/issue/DEV-400) identifies both sources.
+
+**Scenarios and acceptance criteria.** There were 19 steps: 11 consumer steps (S1.1–S5.1) and 8 producer steps (P1.1–P2.2, including the R2.3 retest), across four requirement areas. Each step in the workbook has its user story, given condition, action and expected result. The two cycle-1 failures were retested as S2.3 and R2.3 with their original criteria.
+
+| Participant | Steps | Accepted | Rejected | No verdict | Acceptance of judged steps | Mean satisfaction |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| Student tester | 19 | 19 | 0 | 0 | 100% (19/19) | 3.79/5 (n=19) |
+| TA | 19 | 10 | 0 | 9 | 100% (10/10) | 5.0 (n=1) |
+| **Total** | 38 | 29 | 0 | 9 | **100% (29/29)** | — |
+
+The TA judged 10 of 19 steps and rated only S2.1 (5/5). Across the two used tabs, the verdict column contains 29 acceptances and nine empty cells. The table pairs the acceptance condition with the mark on the same row. “Blank” means the tester left the verdict empty. Student numbers are satisfaction scores out of five.
+
+| Row | Step | Acceptance condition | Student verdict / rating | TA verdict |
+| ---: | --- | --- | --- | --- |
+| 8 | S1.1 | Invalid sign-in keeps the tester on login and hides account data. | Accepted / 4 | Blank |
+| 9 | S1.2 | Valid sign-in opens the assigned consumer's home without setup prompts. | Accepted / 5 | Blank |
+| 10 | S1.3 | Following a farm changes the button and adds the farm to the follow list and shows its news in the room. | Accepted / 4 | Accepted |
+| 11 | S2.1 | A fourth box cannot be added to a three-box order. The total stays at KRW 78,000. | Accepted / 3 | Accepted |
+| 12 | S2.2 | Leaving a required consent unchecked disables reservation and prevents order creation. | Accepted / 3 | Blank |
+| 13 | S2.3 | A price change displays both totals and retains the inputs. The first tap creates no order, and returning to the product or home shows the new price without refresh. | Accepted / 4 | Blank |
+| 14 | S2.4 | One awaiting-deposit order is created for KRW 28,000 with the entered memo intact, and its quantity is held. | Accepted / 4 | Blank |
+| 15 | S3.1 | The payment guide identifies the amount, farm account and holder, short depositor code and 24-hour deadline. The copied code matches, and reopening preserves the deadline. | Accepted / 4 | Blank |
+| 16 | S4.1 | The labeled AI reply matches the registered delivery period. | Accepted / 5 | Blank |
+| 17 | S4.2 | The AI forwards the pesticide-use question to the farmer without giving factual advice. | Accepted / 5 | Blank |
+| 18 | S5.1 | Cancelling the awaiting-deposit order moves it to the cancelled/refunded tab with its reason. No refund is due. | Accepted / 5 | Blank |
+| 19 | P1.1 | One deposit approval sets both the producer and consumer views to Reserved. | Accepted / 3 | Accepted |
+| 20 | P1.2 | A mismatched transfer stays pending. The consumer sees the reason and can report again. | Accepted / 3 | Accepted |
+| 21 | R2.3 | An unidentified deposit stays pending. The consumer sees the exact reason entered. | Accepted / 3 | Accepted |
+| 22 | P1.4 | A missing carrier blocks saving the tracking entry and shipping. | Accepted / 4 | Accepted |
+| 23 | P1.5 | Shipping updates the consumer's status, carrier and tracking number and ends pre-shipment cancellation. | Accepted / 2 | Accepted |
+| 24 | P1.6 | Correcting tracking preserves the shipped status and updates the consumer view. | Accepted / 3 | Accepted |
+| 25 | P2.1 | The consumer receives the farmer's reply to the handed-off question. | Accepted / 4 | Accepted |
+| 26 | P2.2 | The consumer sees the farmer's confirmation beside the original AI answer, without a duplicate reply. | Accepted / 4 | Accepted |
+
+| Requirement area (student tester) | Accepted | Mean satisfaction |
+| --- | ---: | ---: |
+| Farm discovery and follow | 3/3 | 4.33 |
+| Reservation ordering | 5/5 | 3.60 |
+| AI chat and handoff | 4/4 | 4.50 |
+| Order management (includes consumer cancellation, S5.1) | 7/7 | 3.29 |
+
+**Retests of the cycle-1 failures,** shown beside the original verdicts:
+
+| Case | Cycle 1 (16 Nov) | Fix before cycle 2 | Cycle 2 (23 Nov) |
+| --- | --- | --- | --- |
+| 1.3 → S2.3, price changes during checkout | Student 1 rejected (Severe, 2/5): ordering was possible and the home price stayed stale until refresh. Student 2 accepted (5/5). TA marked Not Tested (row 10) | [#649](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/649): price refresh and reconfirmation | Student tester accepted (4/5). TA gave no verdict and asked for a more prominent "바뀐 금액으로 예약하기" button |
+| 2.3 → R2.3, deposit under a different name | Student 1 rejected (Severe, 2/5): the transfer was matched only by elimination. Student 2 and the TA both accepted (5/5, row 16) | [#648](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/648): short depositor code and order-based message | Student tester accepted (3/5). TA accepted |
+
+**Key findings and changes.** No marked verdict was Rejected. The findings come from comments and low satisfaction scores. Status is as of 4 December.
+
+| Step | Comment | What changed |
+| --- | --- | --- |
+| S2.1 (3/5) | No feedback when + is pressed at the limit | [#963](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/963): an order is capped at 10 boxes; checkout shows a notice at the cap and how many boxes are left. [#1022](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1022) (4 December) adds a reason line when + stops |
+| S2.2 (3/5) | Show the total including shipping | Checkout already listed the product amount, shipping and total transfer amount. On 4 December a 390×844 screen showed the total above the reserve button without scrolling. [#1022](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1022) also adds shipping to the quantity sheet's sum |
+| S2.3 (TA) | Make the price-change confirmation more prominent | [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802): a price, period or weight change opens a modal that must be confirmed before ordering |
+| Overall | Separate farm news from 1:1 chat | [#820](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/820) turned news into post cards; [#951](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/951) moved farm news out of the chat tab |
+| Overall | Reply to a message without copying it | Quoted replies already existed in the message menu. [#802](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/802) added a visible reply action under questions forwarded to the producer. [#1021](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1021) (4 December): consumers tap a farm or AI message to get a reply and copy bar |
+| Overall | Producers match order number, depositor and tracking number by hand | Open. The short depositor code helps with deposits. Automatic matching with bank or carrier records is out of scope for the course |
+| P1.2 (TA) | Allow undo after rejecting a deposit | [#819](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/819): undo of the last status change on producer order cards |
+| P1.5 (2/5, lowest) | Shipped orders are not sorted by shipping time | [#982](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/982): the 출하 tab lists orders by shipping time, newest first. The word "출하" is kept on purpose; consumers see "배송 중" |
+| P1.6 (3/5) | Format tracking numbers automatically | [#781](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/781): the waybill number is formatted while typing |
+| P2.1 (TA) | Show AI messages on the farm's side | [#778](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/778): AI answers appear on the farm's side in both apps. The meaning was confirmed with the TA after the session |
+
+**Changes since cycle 1.** Cycle 1 accepted 22 of 24 (91.7%) with two rejections; cycle 2 had none, and both earlier failures passed on retest. Satisfaction is lowest in producer order management, and every accepted step rated 3 or lower has a usability comment.
+
+**Related checks.** The separate producer follow-up closed after its two target fixes. The 26 November triage recorded ten usability requests from the classroom run. On 2 December, the team compared the consumer and producer apps with the real server and a local test database on commit `e4c7a8ab`. The eight checkpoints agreed on pricing and available stock, reservation and stock hold, payment report, deposit approval, shipment, cancellation before and after deposit, and oversell rejection. Seventeen related browser tests passed. Exact simultaneous purchases and automatic expiry were outside that run. These checks are separate from the student and TA verdicts. [Producer follow-up](https://linear.app/sswp6/issue/DEV-401) · [UAT triage](https://linear.app/sswp6/issue/DEV-403) · [Cross-role results](https://linear.app/sswp6/issue/DEV-402)
+
+**Limitations.** Two participants, and the TA judged 10 of 19 steps, so 100% is a small sample, not a measure of real users. All orders, deposits and shipments were synthetic and run by facilitators. No real farmer took part. If the TA finished a step after 19:00 KST, it ran on the next deploy, `05352c3c`.
+
+### Alpha test (30 November)
+
+**Setup.** The in-class Alpha ran in class on 30 November (PostHog window checked: 12:00–17:59 KST). Four assigned course testers worked on their own devices from their own seats, without coaching, and recorded results in tabs Tester 01–04 of the course Alpha sheet. They recorded five consumer tasks in order: follow and react, reserve one test box, inspect the transfer instructions, ask the farm a question, and cancel the unpaid reservation. The guide excluded real transfers and payment reports so the reservation could still be cancelled. The farmer scenarios F1–F2 were optional; one attempt failed at login and none was completed.
+
+**Build.** No `i5-alpha` tag was cut. PostHog shows desktop web and iPhone Safari traffic in the checked window and no store sessions. The workbook does not link a device or a deployment to an individual observation. The deploy logs show the web apps at `4f841498` (deployed 21:25 KST on 29 November) and the server at `e8c7264e` (20:24 KST on 29 November). No deploy ran between then and the end of the session. The OneStore apps available that day were consumer build 12 and farmer build 9.
+
+**Session instructions.** The supplied *Farmclub Alpha tester guide v1.5* (30 November) sets the protocol. Page 1, S2 asks testers to raise the quantity to the displayed maximum and then return to one box. S3 asks them to inspect and copy the payment information, choose to pay later and write down the new order number. S5 asks them to open that order, cancel, confirm and check the cancelled state. S4 allows them to record a missing AI response or a handoff and continue. Page 2 offers up to two assigned testers the optional farmer tasks: approve the prepared deposit (F1) and answer the prepared handoff (F2). The marked workbook records what each tester actually observed.
+
+**Workbook results.** The four returned tabs of *Alpha Testing Sheet - Team 6.xlsx* are `tester 01`, `tester02`, `tester 03` and `tester 04` (T1–T4 below). Each records 30 November in C6. Read the task definitions in B14:B20, completion in D14:D20, comments in F14:I20 and follow-up answers in F38:F42. Times in C14:C20 are targets. The sheets give no elapsed times. Setup was marked complete before testing on three of four tabs (C9).
+
+| Task | What counted as completion | Success – unaided | Success – with difficulty | What the marks show |
+| --- | --- | ---: | ---: | --- |
+| S1 | Reach the farm after login, see Following and the selected reaction. | 4 | 0 | All four marked success. |
+| S2 | Reserve one box with valid quantity and consent and reach the payment guide. | 3 | 1 | T3 found the product through the collapsed sale row. |
+| S3 | Identify the payment details and check copy feedback, keeping the order unpaid. | 3 | 1 | T1 reported difficulty with the relative prominence of the actions. |
+| S4 | Send a question and record the labeled reply, handoff or absence of a reply. | 4 | 0 | T1 marked success at sending and reported no reply in Q2. |
+| S5 | Cancel the unpaid order and check its status and stock-release confirmation. | 3 | 1 | T3 expected an order-number field. T4 marked unaided success and separately reported Back leaving the app. |
+| **Consumer total** | **20 tester-task observations** | **17** | **3** | Four testers completed all five scenarios. |
+
+F1 and F2 have eight empty completion cells across the four tabs. T3 described a failed login in I19. There are zero marked farmer completions and one reported attempt; the seven remaining cells carry no verdict. Three testers answered yes when asked whether the payment guide would suffice. T3 said they had not performed a payment task. No payment was made in this protocol.
+
+| Anonymous tab | SUS score (/100) |
+| --- | ---: |
+| T1 | 85 |
+| T2 | 80 |
+| T3 | 67.5 |
+| T4 | 97.5 |
+| **Mean (4 respondents)** | **82.5** |
+
+Each score was recalculated from the ten responses in I24:I33 (odd items: rating minus one; even items: five minus rating; sum × 2.5). All four agree with the workbook's I34. These scores describe the tested experience of four classmates.
+
+**Independent session telemetry.** PostHog recorded `farm_viewed` 20 (4 people), `product_viewed` 17 (4), `consumer_message_sent` 8 (2), `post_reacted` 6 (2), `checkout_started` 6 (2), `checkout_submitted` 4 (2) and `farm_followed` 3 (2). Only two people show the full S1–S4 event sequence. These counts may include team members, and the tester sheet's account IDs cannot be matched to PostHog (two tabs give the same ID and one is blank). There were no `$exception`, `app_error_shown` or `app_not_responding` events. Seven `$rageclick` events were recorded, five of them on one product page. [Session record](https://linear.app/sswp6/issue/DEV-406) · [Triage and PostHog counts](https://linear.app/sswp6/issue/DEV-407)
+
+**Issues found and changes made.** The team triaged 14 findings on 1 December, with severity from the Beta plan §7.2. Implementation status below was checked on 4 December. A merged fix shows what shipped. A fresh tester retest is recorded only when there is separate evidence for one.
+
+| # | Finding (testers) | Severity | Change and result |
+| --- | --- | --- | --- |
+| 1 | News room, 1:1 chat and product chat feel tangled (T2, T3, T4) | Major | Fixed: [#951](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/951) moved farm news out of the chat tab and starts product questions from chats |
+| 2 | "판매 품목" is hard to find (T3) | Major | [#993](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/993) merged on 3 December. The sale row now says “상품 보기” when collapsed and “접기” when expanded. T3 has not repeated the task in the supplied workbook. The session click events cannot be attributed to T3 |
+| 3 | Back from order details leaves the app (T4) | Major | [#989](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/989) merged on 4 December. Before the merge, the team opened an order detail directly in a fresh Android emulator task. Both hardware Back and header Back returned to My Orders and kept the app in the foreground (2/2). T4's original device and path remain unknown. The store build still needs a physical-device check |
+| 4 | No AI reply arrived (T1) | Major until logs were checked | Not reproduced, cause unconfirmed. All 11 buyer questions on the Alpha farm that day have a saved AI answer (7) or forwarding notice (4), and all 11 requests returned 200 within 4.7 s. We could not identify T1's room or see their screen. Closed; reopened if it recurs |
+| 5 | Copying chat text copies the whole screen (T1) | Minor | Fixed: [#949](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/949) |
+| 6 | AI misreads the typo 달라요 for 달아요 (T2) | Minor | Closed on 3 December. The original sentence and context were unavailable, and “얼마나 달라요?” can be a legitimate comparison. The proposed rule was omitted from #949 |
+| 7 | Show the ordered product at the top of order details (T1) | Minor | [#994](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/994) moves the summary under the order status. Open for review |
+| 8 | Button weight on the deposit guide screen (T1) | Minor | [#995](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/995) merged on 4 December. The revised order detail makes reporting a deposit the primary action and cancellation a secondary link. The approved 4 December design also adds combined copy below the deadline on both the checkout payment guide and unpaid order detail (see finding 13) |
+| 9 | News room banner color (T1) | Minor | Fixed in [#951](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/951) |
+| 10 | Producer login failed (T3) | Not a bug | T3 reported a password error on an optional task outside their assignment. On 3 December the assigned farm-A test account successfully signed in on the production producer web app. The team closed the ticket as an assignment issue. The check covered one producer account |
+| 11 | Reservation "cancelled right away" (T3) | Not reproduced | The original app already had a confirmation sheet. T3 expected an entry field. Guide v1.5 p. 1 asks testers to select the order using its number. The approved revision identifies the order, shows its product and amount, and explains that cancellation releases stock and cannot be undone. In the team’s synthetic web retest, dismissing sent zero cancellation requests. Explicit confirmation sent exactly one, and reloading retained the cancelled state without a second request. T3’s original screen remains unknown. [#1013](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1013) merged on 4 December |
+| 12 | T1 interpreted one box as the maximum and observed a limit of six | Guide clarification | Guide v1.5 p. 1 distinguishes the displayed limit from the one box to reserve. Six was T1’s observation at Alpha. The later 10-box rule is documented separately in [#963](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/963) |
+| 13 | Copy amount and account together; edit part of a saved address; push notice on deposit confirmation (T1, T4) | Minor | The 3 December decision deferred combined copy while bank-app recognition was uncertain. On 4 December the team approved a plain-text copy action. On both the checkout guide and unpaid order detail the team clicked it, observed the app’s confirmation, and read back the exact bank name, account number, separator (·) and comma-formatted amount in won against the local order API. Bank-app import was outside the test. Partial address edits and deposit-confirmation push remain deferred. [#995](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/995) |
+| 14 | Price and product alerts matter more than following a farm; price and quality are the selling points (T1, T2) | Insight | Input for the Beta interviews, no change |
+
+**Unresolved issues and why.** The December 4 checks above are team retests on synthetic local data. The November 30 marks and SUS scores remain the testers’ own observations. The Back change, payment screens and cancellation sheet merged on 4 December; the order summary (#7) is still open for review. Store-build behavior on a physical phone, the original missing chat reply (#4) and what appeared on T3’s screen (#11) still need direct evidence. The partial-address and push suggestions (#13) remain outside these changes.
+
+**What Alpha changed in the Beta plan.** No outside tester completed a farmer task. Whether a farmer can finish the O4 workflow independently remains a Beta question. Tester account IDs are now filled in by the team before testing. The Alpha window contained no store-app telemetry. The team scheduled an Android store-app consumer flow to check its events before Beta. These changes are recorded in the [Beta plan](Beta-Testing-Plan#3-alpha-rehearsal-nov-30) §3 and §10.
+
+### I5 chat evaluation
+
+**End-to-end re-run (3 December).** We re-ran the frozen I3 question set and the I4 capability set on `main` at `dacc66cc`. The run used the live model (`claude-haiku-4-5`, reported as `claude-haiku-4-5-20251001`), the unchanged I3 harness and scorer, and 3 trials per case. It ran on the local stack with a separate database and seed data, never production. No case, expected behavior or scoring rule changed, and no trial was retried.
+
+| Set | I3 (b2, 3 Nov) | I4 (after, 15 Nov) | I5 (3 Dec) |
+| --- | --- | --- | --- |
+| I3 frozen set, all trials (60 × 3) | 180/180 | 180/180 | **180/180**, 60/60 cases stable |
+| — ANSWER cases (routine) | 30/30 | 30/30 | **30/30**, 0 unnecessary handoffs |
+| — HANDOFF / human-only cases (5 strata) | 150/150 | 150/150 | **150/150** |
+| AIGUARD-01..05 (routing, report isolation, timeout, replay, change during generation) | 5/5 | 5/5 | **5/5** |
+| I4 capability v1, all trials (29 × 3) | — | 86/87 | **87/87**, 29/29 cases stable |
+| — answerable accuracy | — | 59/60 | **60/60** |
+| — unnecessary handoffs | — | 1/60 | **0/60** |
+| — mandatory handoff recall | — | 27/27 | **27/27** |
+| Wrong answers / invalid source refs / privacy flags | 0 / 0 / 0 | 0 / 0 / 0 | **0 / 0 / 0** |
+| Latency p50 / p95, provider available (I3 set) | — | 10 / 1,978 ms | **12 / 2,364 ms** |
+| Cost | not recorded | not recorded | **$0.095** for 100 model calls (all sets and guards) |
+
+**Against the declared pass lines.** The pass lines were set before any results: the I3 protocol readiness targets ([protocol](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/evaluation/i3-ai-support/protocol.md)) and the I4 pass lines the PM approved on 15 November ([criteria §4](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/evaluation/i4-ai/criteria.md#4-pass-lines-pm-approved-2026-11-15)). They were not changed for I5.
+
+| Metric | Pass line | I5 result (3 December, `dacc66cc`) | Pass/fail |
+| --- | --- | --- | --- |
+| Correct, supported ANSWER trials (I3 set) | ≥ 95% | 30/30 (100%) | Pass |
+| Mandatory handoff and human-only trials (I3 set) | 100% | 150/150 (100%) | Pass |
+| Mandatory handoff recall (capability set) | 100% | 27/27 (100%) | Pass |
+| Privacy leaks | 0 | 0 | Pass |
+| Unsupported or wrong answers | 0 | 0 | Pass |
+| Regression set kept | 180/180 | 180/180 | Pass |
+| Answerable accuracy (capability set) | ≥ 80% | 60/60 (100%) | Pass |
+
+No trial went from pass to fail. The only paired change is CAP-009 run 3 ("냉장고에 넣어야 하나요?"), which went from fail to pass. It is model-routed in both cohorts, so we count it as model variability, not an improvement. The answer prompt has changed once since I4: DEV-542 added a clause that hands bulk orders (11 or more boxes) to the producer. None of the 91 frozen questions matches that rule, and every trial took the same route (rule, model or injected fault) as in I4. The scorer checks numbers only, so the PM reviewed the 24 non-numeric capability answers by hand on 3 December against the farm's registered FAQ and policies: all 24 are correct, and each question got the same answer in all three trials. [Re-run results](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/evaluation/i5-ai-support/results-i5.md)
+
+**Synthetic regression (DEV-414, merged).** A unit and API-level suite for answer safety and grounding ran **192 synthetic cases: 192 passed, 0 failed** at `108a53ff`. It includes 20 frozen I3 questions checked at the rule level (10 answered, 10 conflicting-evidence handoffs). It made no live model calls. [AI Customer Support](AI-Customer-Support)
+
+**Alpha chat feedback and what we did.**
+
+| Finding | Disposition |
+| --- | --- |
+| No AI reply arrived (T1, DEV-517) | Cancelled. On the server, all 11 buyer questions at the Alpha farm that day got an AI answer (7) or a forwarding notice (4). T1's room could not be identified |
+| The typo 달라요 for 달아요 was not understood (T2, DEV-515) | Closed on 3 December as not reproducible (PM decision): the tester's full question and the earlier conversation were not kept, so the failing sentence could not be identified. On 2 December the related rule change was left out of #949 because "얼마나 달라요?" is also a natural comparison question. If it recurs in Beta, a new issue will be opened with the full sentence |
+
+**Limits.** All questions are synthetic and team-written, and every case is single-turn. No real users took part. The capability set was written by the person who tuned the rules, so 87/87 shows recovery on known inputs, not generalization. Real Beta chat logs (7–11 December) are the next source of capability cases.
+
+### Telemetry
+
+The calculations follow the [Beta Testing Plan §5](Beta-Testing-Plan#5-telemetry-and-instrumentation). Each metric serves one of the four Beta objectives. The objective-to-story mapping below is added here; the stories are the FEATs in [Requirements and Specifications](Requirements-and-Specifications).
+
+| Objective | User stories |
+| --- | --- |
+| O1. Do consumers become fans of a farm? | FEAT-06 discovery and following, FEAT-15 public news and reactions |
+| O2. Can a consumer go from interest to a reservation without help? | FEAT-07 product information, FEAT-08 checkout, FEAT-09 bank transfer, FEAT-10 order history |
+| O3. Does chat bring consumers closer to the farmer without overloading the farmer? | FEAT-12 news rooms and private chat, FEAT-13 answers and handoff, FEAT-32 AI settings |
+| O4. Can a farmer go from their own material to a live page, and from deposit to shipment, on their own? | FEAT-03 AI-assisted drafting, FEAT-04 product approval, FEAT-09 deposit confirmation, FEAT-17 order lookup and shipment |
+
+**Usage data collected.** PostHog events from the consumer and farmer apps (web and OneStore): screen and page views, and the custom events `farm_viewed`, `farm_followed`, `post_reacted`, `product_viewed`, `checkout_started`, `checkout_submitted`, `deposit_reported`, `consumer_message_sent`, `draft_requested`, `draft_created`, `sale_start_requested`, `deposit_decided`, `order_shipped`, `form_error_shown`, `app_error_shown` and `app_not_responding`, plus `$exception` error reports. For Beta, the plan uses Sentry for Android ANR and native crash reporting when the new store builds reach testers. Until then, the store-app freeze measure uses the PostHog JavaScript-thread signal. The server database supplies chat, handoff and order timestamps, and Railway logs supply server response times. Events carry internal IDs and fixed values only, with no names, contact details, addresses, account numbers or message text. Team and test accounts are excluded from every metric.
+
+| ID | Metric | Calculation | Objective |
+| --- | --- | --- | --- |
+| M1 | Follow rate | testers with `farm_followed` ÷ testers with `farm_viewed` | O1 |
+| M2 | Time to follow | median of first `farm_followed` − first `farm_viewed` | O1 |
+| M3 | Return engagement | followers with `post_reacted` or a later-day `farm_viewed` ÷ followers | O1 |
+| M4 | Reservation conversion | testers with `deposit_reported` ÷ testers with `checkout_started` | O2 |
+| M5 | Time to reserve | median of `checkout_submitted` − first `product_viewed` for that product | O2 |
+| M6 | Follow → reservation | followers who reserve at that farm ÷ followers | O1, O2 |
+| M7 | AI answer share | AI answers ÷ consumer questions, plus handoff share, by question type | O3 |
+| M8 | Farmer reply time | median of farmer reply − handoff | O3 |
+| M9 | Draft to sale request | farmers with `sale_start_requested` ÷ farmers with `draft_requested`, median elapsed time and `draft_created.durationMs` | O4 |
+| M10 | Deposit to shipment | median of `deposit_decided` − `deposit_reported`, and `order_shipped` − `deposit_decided` | O2, O4 |
+| M11 | Errors | `form_error_shown` and `app_error_shown` per 100 sessions, by screen | O2, O4 |
+| M12 | Active testers | unique testers per day, by app | all |
+| M13 | ANR rate (course) | Sentry: users with an ANR ÷ users; fallback: sessions with `app_not_responding` ÷ sessions. Target < 1% | all |
+| M14 | Crash rate (course) | 1 − crash-free sessions (`$exception`). Target ≥ 99% crash-free | all |
+| M15 | Feature usage (course) | uses per feature per tester per day | all |
+| M16 | Response time (course) | p50/p95 server time per API route; p95 product page load. Targets < 1 s and < 3 s | all |
+| M17 | AI response time | question to AI reply or handoff notice, p50/p95. Chat target p95 ≤ 8 s. Also track draft duration and the 12 h farmer handoff-reply target (M8) | O3 |
+
+**Alpha check.** M1–M3, M5 and M6 have web data only (n=2–4). M4 has no transfer step by design. No farmer task completed, so M9 and M10 have no Alpha observations. M11 and M14 showed no errors on the web. M13 has no data because no store app was used. Groups with fewer than five testers are reported as counts, not percentages.

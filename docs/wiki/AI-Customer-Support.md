@@ -18,7 +18,7 @@ Every consumer text message in a thread goes through these steps in order. The f
 | Step | Check | Result |
 | -- | -- | -- |
 | 0. Gate | The farm's AI is on (FEAT-32), the thread is `AUTO`, and the message has text. Photo-only messages are never judged by the AI (M-21). | Otherwise no AI reply; the message is marked as needing the producer |
-| 1. Mandatory handoff | The question matches a fixed topic list (pesticide and growing methods, organic, refunds, compensation, complaints, haggling and discounts including asking to waive the shipping fee, damage or spoilage, taste, guarantees, delivery date changes and promises) or one of the farm's own extra handoff topics | `HANDOFF` |
+| 1. Mandatory handoff | The question matches a fixed topic list (pesticide and growing methods, organic, refunds, compensation, complaints, haggling and discounts including asking to waive the shipping fee, bulk orders above the 10-box order cap (11+ boxes, bulk, group or wholesale orders, DEV-542), damage or spoilage, taste, guarantees, delivery date changes and promises) or one of the farm's own extra handoff topics | `HANDOFF` |
 | 2. Rule answer | The question asks for a registered fact: shipping fee (including the remote-area surcharge), delivery window (the order's window first, then the product's; everyday phrasings like "언제 와요?" or "며칠 걸려요?" count, but "언제 오픈해요?" or "입금 언제 보내면 돼요?" do not), measured or expected sweetness ("얼마나 달아요?" gets the registered Brix, never a taste judgement), an exact FAQ match, the small-order policy or the reservation shipping policy (a reservation question gets the policy, not the delivery window) | `ANSWER` with a fixed sentence and its `sourceRef`. No model call |
 | 3. Model answer | An API key is set. Claude gets the evidence JSON (section 3) and must return `{"action", "answer", "reason", "sourceRefs"}` | `ANSWER` only if it passes every check in section 4; otherwise `HANDOFF` |
 | 4. Fallback | No key, a model or network error, the 8-second timeout, or unparsable output | `HANDOFF` |
@@ -96,10 +96,33 @@ The model's `ANSWER` is not trusted as is. It is stored only if all of these pas
 
 **Defect found and fixed (DEV-47):** internal test A-10 found that, for a question with no evidence, live Claude sometimes returned `ANSWER` with "no information, ask the seller". The consumer saw a non-answer and the producer never saw the question. #140 added non-answer detection and a prompt line; three regression tests failed before the fix and pass after it.
 
+### I5 synthetic safety and grounding regression (December 2)
+
+**Tested snapshot:** [`cd5b3bdb0e5b46235c99bcfda79eb0681dcca0c3`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/cd5b3bdb0e5b46235c99bcfda79eb0681dcca0c3), the December 2 main snapshot. The configured model is `claude-haiku-4-5`. The pinned prompt is `_ANSWER_SYSTEM` in `server/app/ai/service.py`, SHA-256 `7d2cd09548faeafb5f6fe36469e561737d72e867042f2bc1e57b8b8cbbae5b5a`.
+
+**Original run:** 184 synthetic unit and API-integration pytest cases passed, 0 failed (19.01 s). The count includes parameterized assertions and related messaging and order-context tests. Tests used an isolated local PostgreSQL database, synthetic seed accounts, and stubs for provider behavior. A separate focused run in the producer-settings test module passed 8 cases (11 deselected, 1.99 s), for 192 passing cases across both runs. No live model calls were made.
+
+| Check | Observed in the synthetic suite |
+| --- | --- |
+| Answerable and grounded | Registered delivery windows, shipping fees, and measured or expected sweetness drove rule answers. Expected sweetness stayed labeled. Model-answer validation checked numeric and date grounding, known source references, and farmer impersonation. |
+| Unsupported or conflicting | Missing facts, conflicting delivery information, and stubbed model non-answers routed to the farm. |
+| Sensitive questions and privacy | The mandatory topic gate handled haggling, taste, delivery guarantees, and seven phrasings of bulk or over-10-box orders. The payload test checked masking of synthetic contact and address data. |
+| Handoff and producer control | API tests verified forwarding after model non-answers, producer takeover, AI-off behavior, and rejection of stale AI replies after mode or settings changes. |
+| Producer settings and preview | An unsafe refund FAQ was withheld. Preview answered supported questions without writing messages or escalations, and saved AI-off settings suppressed later AI replies. |
+
+```sh
+python -m pytest -q tests/test_ai_answer_variants.py tests/test_ai_service.py tests/test_messaging.py tests/test_ai_answer_flag.py tests/test_order_chat_context.py
+python -m pytest -q tests/test_settings_inquiries.py -k 'AC_32 or preview or saved_disabled'
+```
+
+**Review rerun (December 2):** the same selection ran in a fresh local worktree and test database at [`108a53ff0847775f843c59d1a975d1ed7283299a`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/108a53ff0847775f843c59d1a975d1ed7283299a). It returned **192 passed, 11 deselected, 0 failed in 27.53 s**. The JUnit report counted 40 answer-variant cases, 40 AI-service cases, 71 messaging cases, 24 order-context cases, 9 answer-check cases, and 8 settings cases. The original run and rerun use the same model configuration and prompt.
+
+The 192 cases measure unit and API-integration behavior. They include broader messaging tests and 20 questions from the frozen I3 set at the rule component level: 10 consistent-evidence questions answered and 10 conflicting-evidence questions handed off. The full 60-question end-to-end evaluation with its original trial plan remains separate. Both runs made zero live provider calls. These results provide no participant or real-user quality estimate.
+
 ## 8. Known limitations and next steps
 
 - **Product context outside the product page.** Fixed for chats opened from a product page: the consumer app now sends the product with each message (DEV-97, [#197](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/197)). Before the fix, f-kang (two products on sale) handed off the 2026-10-19 sweetness question with the model's reason "no measured sweetness in the evidence". Two gaps remain. A chat reopened from the chat list has no product, so in a multi-product farm product questions are still handed off unless they are about an order. And a handed-off question does not tell the producer which product it was about.
 - **Keyword-based topic gate.** The mandatory handoff list is a Korean regular expression. It is predictable and testable but blunt: any question containing "맛" (taste) is handed off, and a paraphrase it does not list relies on the model and the answer checks instead.
 - **Single-turn.** The model sees only the current question, not the earlier conversation, so follow-ups like "그럼 10kg는요?" usually hand off.
 - **Synchronous call under a lock.** The model call runs inside the request while the thread row is locked (up to 8 seconds). This keeps ordering simple; moving it to a background worker is a candidate for a later iteration (see [[Design Documentation|Design-Documentation]] 2.6).
-- **No answer-quality benchmark yet.** The checks above guarantee *safety* (no unsupported number, date or promise), not *helpfulness*. There is no measured answer rate or handoff rate on real questions yet; provider tracing with Langfuse (N-08) is not wired up. User test 2 is the first source of real questions.
+- **Measured coverage is synthetic.** The regression covers known rules and validator behavior with fixed or stubbed inputs. It provides no estimate of helpfulness, answer rate, or handoff rate for real users.

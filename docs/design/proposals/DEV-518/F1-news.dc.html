@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>농가 소식 화면</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F5F3; font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, sans-serif; color: #111111; display: flex; flex-direction: column">
+  <header style="height: 56px; padding: 0 8px; display: flex; align-items: center; gap: 4px; background: #FFFFFF; flex-shrink: 0">
+    <a href="F1-home.dc.html" aria-label="뒤로" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 700">농가 소식</h1>
+  </header>
+  <div style="background: #FFFFFF; padding: 4px 16px 12px; flex-shrink: 0; border-bottom: 1px solid #E8E8E6">
+    <div style="display: flex; gap: 12px; overflow: hidden">
+      <a href="F1-farm.dc.html" aria-label="강씨네 귤밭, 새 소식" style="width: 68px; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0">
+        <span style="width: 64px; height: 64px; border-radius: 999px; padding: 2px; box-sizing: border-box; background: linear-gradient(135deg, #C94F0C, #F2A472); display: flex"><img src="/_blob/a9dbeefd4c9dd5775a5cb3f17de2d968" alt="" style="width: 100%; height: 100%; border-radius: 999px; border: 2px solid #FFFFFF; box-sizing: border-box; object-fit: cover"></span>
+        <span style="width: 68px; font-size: 12px; line-height: 16px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">강씨네 귤밭</span>
+      </a>
+      <a href="F1-farm.dc.html" aria-label="효돈 하우스농원, 새 소식" style="width: 68px; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0">
+        <span style="width: 64px; height: 64px; border-radius: 999px; padding: 2px; box-sizing: border-box; background: linear-gradient(135deg, #C94F0C, #F2A472); display: flex"><img src="/_blob/78d34d87899ebbfd66d3db298f1fe95e" alt="" style="width: 100%; height: 100%; border-radius: 999px; border: 2px solid #FFFFFF; box-sizing: border-box; object-fit: cover"></span>
+        <span style="width: 68px; font-size: 12px; line-height: 16px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">효돈 하우스농원</span>
+      </a>
+      <a href="F1-farm.dc.html" aria-label="한라네 과수원" style="width: 68px; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0">
+        <span style="width: 64px; height: 64px; border-radius: 999px; padding: 2px; box-sizing: border-box; background: #E8E8E6; display: flex"><img src="/_blob/dd2e91470567efc45dea550715851b28" alt="" style="width: 100%; height: 100%; border-radius: 999px; border: 2px solid #FFFFFF; box-sizing: border-box; object-fit: cover"></span>
+        <span style="width: 68px; font-size: 12px; line-height: 16px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">한라네 과수원</span>
+      </a>
+    </div>
+  </div>
+
+  <div style="flex-grow: 1; overflow: hidden; padding: 12px 16px 96px; display: flex; flex-direction: column; gap: 12px">
+    <article style="background: #FFFFFF; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; flex-shrink: 0">
+      <div style="padding: 14px 16px 10px; display: flex; align-items: center; gap: 10px">
+        <img src="/_blob/a9dbeefd4c9dd5775a5cb3f17de2d968" alt="" style="width: 40px; height: 40px; border-radius: 999px; object-fit: cover">
+        <div style="flex-grow: 1; min-width: 0">
+          <div style="font-size: 16px; font-weight: 700">강씨네 귤밭</div>
+          <div style="font-size: 12px; line-height: 16px; color: #6B6B6B">오늘 오전 8:30</div>
+        </div>
+        <span role="img" aria-label="팔로워 전용" title="팔로워 전용" style="width: 22px; height: 22px; border-radius: 999px; background: #C94F0C; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="14" height="14" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"></path></svg></span>
+      </div>
+      <a href="F1-post.dc.html" style="display: block">
+        <img src="/_blob/f61a0a5a46a1c4785517539d382e85fb" alt="감귤 바구니" style="width: 358px; height: 200px; object-fit: cover; display: block">
+        <div style="padding: 12px 16px 4px; font-size: 16px; line-height: 24px">첫 바구니 따봤어요. 아직 신맛이 조금 남아서 일주일 더 기다립니다.</div>
+      </a>
+      <div style="display: flex; align-items: center; padding: 0 4px 4px">
+        <button aria-label="좋아요 취소" aria-pressed="true" style="width: 48px; height: 48px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="#C94F0C" stroke="#C94F0C" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg></button>
+        <a href="F1-post.dc.html" aria-label="내 댓글 1개" style="height: 48px; padding-right: 8px; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>1</a>
+      </div>
+    </article>
+
+    <article style="background: #FFFFFF; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; flex-shrink: 0">
+      <div style="padding: 14px 16px 10px; display: flex; align-items: center; gap: 10px">
+        <img src="/_blob/78d34d87899ebbfd66d3db298f1fe95e" alt="" style="width: 40px; height: 40px; border-radius: 999px; object-fit: cover">
+        <div style="flex-grow: 1; min-width: 0">
+          <div style="font-size: 16px; font-weight: 700">효돈 하우스농원</div>
+          <div style="font-size: 12px; line-height: 16px; color: #6B6B6B">어제</div>
+        </div>
+        <span role="img" aria-label="팔로워 전용" title="팔로워 전용" style="width: 22px; height: 22px; border-radius: 999px; background: #C94F0C; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="14" height="14" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"></path></svg></span>
+      </div>
+      <div style="padding: 0 16px 4px; font-size: 16px; line-height: 24px">하우스 통로 정리 끝. 이제 한 그루씩 열매 솎기 들어갑니다.</div>
+      <div style="display: flex; align-items: center; padding: 0 4px 4px">
+        <button aria-label="좋아요" aria-pressed="false" style="width: 48px; height: 48px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg></button>
+        <button aria-label="댓글 달기" style="width: 48px; height: 48px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg></button>
+      </div>
+    </article>
+
+  </div>
+
+  <nav aria-label="탭" style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 64px; border-radius: 20px; background: #FFFFFF; border: 1px solid #E8E8E6; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; padding: 0 6px">
+    <div style="height: 52px; border-radius: 16px; background: #F5F5F3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-size: 12px; font-weight: 700">발견</span></div>
+    <div style="display: flex; justify-content: center; font-size: 12px; color: #6B6B6B">내 주문</div>
+    <div style="display: flex; justify-content: center; font-size: 12px; color: #6B6B6B">채팅</div>
+    <div style="display: flex; justify-content: center; font-size: 12px; color: #6B6B6B">내 정보</div>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

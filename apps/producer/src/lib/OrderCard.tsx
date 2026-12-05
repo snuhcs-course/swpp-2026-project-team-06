@@ -112,6 +112,18 @@ export function OrderCard({
             <T variant="caption" muted numberOfLines={1}>
               {order.orderNo} · {orderTime(order.createdAt)}
             </T>
+            {/* DEV-364 AC-FAN-2: ★ 우리 팬(지금 팔로우 중 + 손님 번호 ≤ 10) */}
+            {order.topFan && order.fanNumber ? (
+              <View
+                testID={`top-fan-${order.orderNo}`}
+                style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: tokens.radius.full, backgroundColor: tokens.color.accentSoft }}
+              >
+                <Icon name="starFill" size={12} color={tokens.color.accentPressed} />
+                <T variant="caption" weight="semibold" color={tokens.color.accentPressed}>
+                  우리 팬 · {order.fanNumber}번째
+                </T>
+              </View>
+            ) : null}
           </View>
         </View>
         {onStatus ? (

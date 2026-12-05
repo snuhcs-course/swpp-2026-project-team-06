@@ -1,3 +1,4 @@
+import { setFollow } from "./followState";
 import { emoticonMessage } from "./emoticons";
 import type {
   AiCheckState,
@@ -141,6 +142,8 @@ function supportSummary(d: DB, userId: string): ChatSummary[] {
       lastSenderType: m.senderType,
       lastAt: m.createdAt,
       unreadCount: supportUnread(room),
+      // farmclub 문의는 AI가 답하지 않는다(서버와 같음, DEV-538)
+      farmReplyMode: "FARM",
       isSupport: true,
     },
   ];
@@ -350,12 +353,13 @@ export function typicalReplyHours(d: DB, farmId: string, now = Date.now()) {
 function effectiveMode(t: Thread) {
   return t.humanReplyUntil ? (Date.parse(nowIso()) < Date.parse(t.humanReplyUntil) ? "HUMAN" : "AUTO") : t.aiMode;
 }
-function farmReply(d: DB, t: Thread) {
+/** 소비자에게 보이는 응답 주체(AC-13-9). 대화 조회 farmReply.mode와 1:1 목록 farmReplyMode(DEV-538)가 같이 쓴다 */
+function replyMode(d: DB, t: Thread): "AI" | "FARM" {
   const settings = d.aiSettings[t.farmId] ?? defaultSettings();
-  return {
-    mode: effectiveMode(t) === "AUTO" && settings.enabled ? ("AI" as const) : ("FARM" as const),
-    typicalReplyHours: typicalReplyHours(d, t.farmId),
-  };
+  return effectiveMode(t) === "AUTO" && settings.enabled ? "AI" : "FARM";
+}
+function farmReply(d: DB, t: Thread) {
+  return { mode: replyMode(d, t), typicalReplyHours: typicalReplyHours(d, t.farmId) };
 }
 function page(ctx: Ctx, t: Thread) {
   const d = ctx.db,
@@ -743,6 +747,7 @@ register({
             lastSenderType: m?.senderType ?? "PRODUCER",
             lastAt: m?.createdAt ?? "",
             unreadCount: unread(ctx.db, t, false),
+            farmReplyMode: replyMode(ctx.db, t),
           };
         })
         // farmclub 문의 대화방(DEV-150). 고정하지 않고 최근 순으로 섞인다
@@ -806,8 +811,7 @@ register({
       }
       const autoFollowed = !following(ctx.db, f, u.userId);
       if (autoFollowed) {
-        ctx.db.follows.push({ farmId: f, userId: u.userId });
-        ctx.db.farms[f].followerCount++;
+        setFollow(ctx.db, u.userId, f, true);
       }
       ensureThread(ctx.db, f, u.userId);
       return { farmId: f, autoFollowed };

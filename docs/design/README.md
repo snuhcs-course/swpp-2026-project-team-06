@@ -80,7 +80,7 @@ Pretendard / 주황 #C94F0C. 화면 제목 22/30, 섹션 18/26, 본문 16/24, �
 
 screens.md 1.0과 다르게 정한 것이다. SWPP-81에서 스펙 1.1에 반영한다.
 
-1. **SCR-01 홈**: ‘농가 소식’ 사진 카드 가로 목록 다음 ‘제철 상품’ 2열 그리드(DEV-293). 프로필 나열 없음. 헤더 오른쪽 검색 아이콘 → SCR-02 검색칸.
+1. **SCR-01 홈**: ‘농가 소식’ 사진 카드 가로 목록 → ‘농가 둘러보기’ 동그란 사진 가로 목록(누르면 농가 정보, DEV-532) → ‘제철 상품’ 2열 그리드(DEV-293). 헤더 오른쪽 검색 아이콘 → SCR-02 검색칸.
 2. **상품 필드 추가**: `reservedCount`(n명 예약, 상품 행·카드)와 `brixRecordCount`(당도 기록 n회, 상품 상세 농가 줄)를 API 응답에 추가한다.
 3. **비로그인 관문**: 로그인 화면으로 바로 가지 않고 안내 시트를 먼저 띄운다. 예약은 옵션 시트의 "주문서로"에서 띄우고, 로그인 뒤 고른 옵션·수량 그대로 주문서. 팔로우·채팅은 누른 자리에서 띄우고 로그인 뒤 그 행동을 이어서 한다.
 4. **SCR-04 상품 상세**: 사진이 화면 맨 위까지 차고 사진 위에 뒤로·공유(농가 링크) 버튼. 사진 아래 "11월 10일~20일 도착 예정 ›" 띠. 하단 고정 바에 채팅하기(보조) + 예약하기(주요). 예약하기를 누르면 옵션·수량 시트가 먼저 뜬다. 배송비는 가격 아래 한 줄로 펼침. "최신 소식" 칸은 없다.
@@ -254,6 +254,8 @@ screens.md 1.0과 다르게 정한 것이다. SWPP-81에서 스펙 1.1에 반영
 | 협업 지도 v2: 진단 · 방향 · 디자인 무브 · 결정 / 시안 캡처 · 전후 / 시안 페이지 (DEV-437) | [proposals/DEV-437/redesign-v2.html](proposals/DEV-437/redesign-v2.html) · [proposals/DEV-437/redesign-v2-compare.html](proposals/DEV-437/redesign-v2-compare.html) · [proposals/DEV-437/redesign-v2-page.html](proposals/DEV-437/redesign-v2-page.html)(한국어판 사본, 원본 `docs/collaboration/ko/index.html`) | 1400×12890 · 1400×15100 · 1280×10200 |
 | 협업 지도 영어판(기본) 사본 (DEV-437, 2026-11-27, 원본 `docs/collaboration/index.html`, 공개 `/collaboration/`) | [proposals/DEV-437/redesign-v2-page-en.html](proposals/DEV-437/redesign-v2-page-en.html) | 1280×12280 |
 | 협업 지도 단계 이동·EN \| 한국어, 넓은 화면은 아래 가운데 조작부 (DEV-437, 2026-11-27 오너 요청·피드백) | [proposals/DEV-437/nav-and-switch.html](proposals/DEV-437/nav-and-switch.html) | 1400×22420 |
+| 소비자 환영 화면(`/welcome`): 지금 \| 시안 A 주황 + 아치 사진(추천) · B 사진 전면 · C 크림 + 일러스트, 흐름·규칙 (DEV-525) | [proposals/dev-525-welcome-screen.html](proposals/dev-525-welcome-screen.html) | 1440×4504 |
+| 소비자 홈 ‘농가 둘러보기’ 가로 목록: 지금 \| 시안 A 사진 카드 · B 동그란 사진(결정 12/2), 구현 캡처 (DEV-532) | [proposals/dev-532-home-farm-row.html](proposals/dev-532-home-farm-row.html) | 1440×3300 |
 
 ## 스펙 1.2~1.5 반영 (SWPP-83)
 

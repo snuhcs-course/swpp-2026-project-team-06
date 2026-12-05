@@ -174,6 +174,8 @@ export type RoomReadRec = {
   at: string;
 };
 export type OrderRec = Recipient & {
+  /** 농부님의 쪽지(DEV-364 AC-FAN-3). 주문당 하나 */
+  farmerNote?: string | null;
   producerActionHistory?: ProducerOrderActionRec[];
   trackingVersion?: number;
   unitWeightGrams: number;
@@ -199,6 +201,7 @@ export type OrderRec = Recipient & {
   trackingNumber: string | null;
   createdAt: string;
   paidAt: string | null;
+  completedAt?: string | null;
   shippedAt: string | null;
   deliveredAt: string | null;
   refundedAt: string | null;
@@ -252,14 +255,22 @@ export type DB = {
   /** 아이디 로그인 실패 수와 잠금(DEV-363, 서버 auth_throttles를 단순하게) */
   loginFailures?: Record<string, { count: number; lockedUntil: number | null }>;
   farms: Record<string, FarmRec>;
-  follows: { userId: string; farmId: string }[];
+  follows: { userId: string; farmId: string; createdAt?: string }[];
+  /** DEV-465 additive persistence: receipts survive unfollow; no synthetic followers. */
+  followReceipts?: { userId: string; farmId: string; fanNumber: number; createdAt: string }[];
+  verifiedReviews?: Record<string, { orderId: string; consumerId: string; stars: number }>;
+  farmReports?: {
+    reportId: string; consumerId: string; farmId: string; reason: string;
+    status: import("../types").FarmReportStatus; incidentKey: string | null;
+    createdAt: string; reviewedAt: string | null;
+  }[];
   products: Record<string, ProductRec>;
   news: NewsRec[];
   /** 생산자가 지운 소식(M-23, DEV-210). 서버의 소프트 삭제처럼 모든 조회에서 빠지고 다시 지워도 204 */
   deletedNews?: NewsRec[];
   roomReplies: RoomReplyRec[];
   roomReads?: RoomReadRec[];
-  reactions: { broadcastId: string; userId: string }[];
+  reactions: { broadcastId: string; userId: string; createdAt?: string }[];
   /** key = `${farmId}:${consumerId}` */
   threads: Record<string, ChatMessage[]>;
   unread: Record<string, number>;
@@ -326,10 +337,12 @@ export function db(): DB {
       throw new Error(
         "Mock schema changed: back up and explicitly migrate/reset local data before starting.",
       );
+    initializeEngagement(parsed);
     cache = parsed;
     return cache;
   }
   cache = seed();
+  initializeEngagement(cache);
   save();
   return cache;
 }
@@ -338,7 +351,19 @@ export function save() {
 }
 export function reset() {
   cache = seed();
+  initializeEngagement(cache);
   save();
+}
+/** Backfill only observable saved follows; fixture followerCount is never an ordinal. */
+function initializeEngagement(d: DB) {
+  if (d.followReceipts === undefined) {
+    const next: Record<string, number> = {};
+    d.followReceipts = [...d.follows]
+      .sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.userId.localeCompare(b.userId))
+      .map(f => ({ ...f, createdAt: f.createdAt ?? "1970-01-01T00:00:00.000Z", fanNumber: next[f.farmId] = (next[f.farmId] ?? 0) + 1 }));
+  }
+  d.verifiedReviews ??= {};
+  d.farmReports ??= [];
 }
 export function nextId(prefix: string) {
   const d = db();
@@ -573,6 +598,15 @@ export function seed(): DB {
         status: "APPROVED",
         intro:
           "3대째 효돈 하우스 감귤. 밭 소식은 일주일에 두 번, 당도는 잴 때마다 올려요.",
+        // DEV-534: 농가 정보 '우리 밭 이야기'(농가 상세 페이지) 미리보기용
+        detailContent: {
+          blocks: [
+            { id: "kang-story-1", type: "image", uri: P("greenhouse.jpg"), alt: "강씨네 귤밭 하우스" },
+            { id: "kang-story-2", type: "text", title: "3대째 지켜 온 효돈 하우스", body: "할아버지가 심은 나무에서 아직도 귤을 땁니다. 하우스 안은 낮 25도, 밤 10도를 넘지 않게 맞춰 천천히 익혀요." },
+            { id: "kang-story-3", type: "image", uri: P("basket.jpg"), alt: "수확한 하우스 감귤" },
+            { id: "kang-story-4", type: "text", title: "당도는 잴 때마다 올려요", body: "수확 전 매주 같은 나무 열 그루의 당도를 재서 소식방에 올립니다." },
+          ],
+        },
         mainItems: "하우스 감귤, 레드향",
         phone: "010-2222-3333",
         bankName: "제주은행",

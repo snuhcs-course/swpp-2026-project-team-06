@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useHideTabBar, useSession } from "../../../lib/session";
 import { roomBackTarget } from "../../../lib/backTargets";
-import { goBackOr } from "../../../lib/nav";
+import { goBackOr, useHardwareBack } from "../../../lib/nav";
 import { chatEntry, chatRequest, initialOrderId } from "../../../lib/orderChat";
 import { chatViewState } from "../../../lib/chatViewState";
 import { matchesChatIdentity } from "../../../lib/chatSession";
@@ -30,6 +30,8 @@ export default function Chat() {
   }>();
   const { farmId, productId, requestedOrderId, shouldStart, generalOrderEntry } = chatEntry(params);
   const router = useRouter(), { user, chatViewScope } = useSession();
+  // Android 뒤로도 헤더 뒤로와 같은 곳(연 화면, 없으면 채팅 목록). 스택 바닥이면 앱 종료 대신 그리로(DEV-513)
+  useHardwareBack(roomBackTarget(params) ?? "/chats");
   const farm = useAsync(() => farms.get(farmId), [farmId]);
   const [active, setActive] = useState(false);
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
@@ -180,22 +182,21 @@ export default function Chat() {
   const sendScope = JSON.stringify({ farmId, orderId: selected?.orderId, productId });
   const farmName = farm.data?.farmId === farmId ? farm.data.name : "농가";
   const farmPhoto = farm.data?.farmId === farmId ? farm.data.photo : undefined;
-  // 위 안내 띠 2줄 → 대화 맨 위 가운데 시스템 문구 1줄(DEV-295, Figma 1:38). 개발 용어(Mock)는 Mock 환경에서만
-  const systemLine = [
-    replyMode === "FARM" ? "AI 안내가 꺼져 있어요 · 농가가 직접 답해요" : "AI가 등록된 정보로 먼저 안내해요 · 확인이 필요하면 농가에 전달해요",
-    replyMode === "FARM" && replyTime ? `보통 ${replyTime} 안에 답해요` : "",
-    isMock ? "Mock AI" : "",
-  ].filter(Boolean).join(" · ");
+  // AI가 답하는 방은 머리 이름 옆 ‘24시간 상담’ 칩 하나(DEV-518 보드, DEV-350 합침). 설명 문장은 두지 않는다.
+  // 대화를 불러오기 전에는 칩을 그리지 않는다(AI 방으로 잘못 보이지 않게). 개발 용어(Mock)는 Mock 환경에서만 맨 위 줄
+  const aiBadge = page && replyMode === "AI" ? "24시간 상담" : undefined;
+  const systemLine = isMock ? "Mock AI" : "";
   return (
     <Screen>
       <ConversationHeader
         name={farmName}
         photo={farmPhoto}
+        badge={aiBadge}
+        // 사진·이름을 누르면 농가(‘농가 보기’ 글자 버튼은 없앰, DEV-518)
         onProfile={() => router.push(`/farms/${farmId}` as Href)}
-        right={<Button label="농가 보기" variant="text" onPress={() => router.push(`/farms/${farmId}` as Href)} />}
         onBack={() => {
           const target = roomBackTarget(params);
-          goBackOr(router, target ?? "/chats?view=private");
+          goBackOr(router, target ?? "/chats");
         }}
       />
       <View style={{ paddingHorizontal: 12, gap: 8 }}>

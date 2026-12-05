@@ -25,8 +25,14 @@ export type ConflictReason =
   | "WITHDRAW_BLOCKED"
   | "STAGE_CHANGED"
   | "SOLD_OUT"
+  /** 한 주문 상한(10박스, DEV-542)을 넘음(details.maxQuantity) */
   | "QUANTITY_LIMIT"
+  /** 요청보다 남은 박스가 적음. 1박스 이상 남았을 때만(details.remainingQuantity, DEV-542). 0이면 SOLD_OUT·TOTAL_LIMIT_REACHED */
+  | "NOT_ENOUGH_LEFT"
   | "INVALID_TRANSITION"
+  | "REVIEW_NOT_AVAILABLE"
+  /** DEV-364: 쪽지는 ★ 우리 팬 주문에만 */
+  | "NOT_TOP_FAN"
   | "UNDO_CONFLICT"
   | "IDEMPOTENCY_MISMATCH"
   | "SALES_PAUSED"
@@ -90,6 +96,10 @@ export type ErrorBody = {
     /** 지금 예약 기간이 없으면 null */
     current?: CurrentStageSnapshot | null;
     nextStageStartsAt?: string | null;
+    /** NOT_ENOUGH_LEFT·SOLD_OUT·TOTAL_LIMIT_REACHED: 지금 그 옵션으로 살 수 있는 박스 수(DEV-542) */
+    remainingQuantity?: number;
+    /** QUANTITY_LIMIT: 한 주문 상한 */
+    maxQuantity?: number;
     [k: string]: unknown;
   };
 };
@@ -113,6 +123,8 @@ export type User = {
   name: string;
   role: Role;
   isTestAccount: boolean;
+  /** 관리자 「테스트로 표시」(DEV-107). 화면에는 쓰지 않고 PostHog isTester로만 보낸다(DEV-504) */
+  opsTester?: boolean;
   farmId: string | null;
   farmStatus: FarmStatus;
   /** 정지 사유(farmStatus=SUSPENDED) */
@@ -262,6 +274,8 @@ export type ProductCard = SalesState & {
   deliveryWindow: { start: ISODate; end: ISODate };
   soldOut: boolean;
   nextStageStartsAt: ISODate | null;
+  /** 판매 완료(ENDED)면 마지막 예약 마감일, 아니면 null(DEV-541) */
+  salesEndedAt?: ISODate | null;
   /** n명 예약 (디자인 추가 필드) */
   reservedCount: number;
   expectedBrix: number | null;
@@ -376,7 +390,42 @@ export type MyFarm = FarmSummary & {
   shareUrl: string | null;
 };
 
-export type FollowState = { following: boolean; followerCount: number };
+export type FollowState = {
+  following: boolean;
+  followerCount: number;
+  firstFollow: boolean;
+  fanNumber: number | null;
+};
+
+/** DEV-465: server-derived engagement; no client completion or temperature setters. */
+export type FarmTemperature = {
+  temperatureTenths: number;
+  contributions: { F: number; P: number; L: number; H: number; R: number; M: number };
+  calculatedAt: ISODate;
+  policyVersion: 1;
+};
+export type AchievementId = "first_follow" | "first_reaction" | "first_message" | "first_purchase" | "first_review";
+export type Achievement = {
+  id: AchievementId;
+  title: string;
+  description: string;
+  completed: boolean;
+  progress: 0 | 1;
+  target: 1;
+  action: string;
+};
+export type Achievements = { tasks: Achievement[]; completedCount: number; total: 5 };
+export type VerifiedReview = { orderId: string; stars: number };
+export type ReviewState = { orderId: string; stars: number | null };
+export type FarmReportStatus = "PENDING" | "CONFIRMED" | "REJECTED" | "OVERTURNED";
+export type FarmReport = { reportId: string; status: FarmReportStatus };
+export type FarmReportRecord = FarmReport & {
+  farmId: string;
+  reason: string;
+  incidentKey: string | null;
+  createdAt: ISODate;
+  reviewedAt: ISODate | null;
+};
 
 /* ---------------- catalog ---------------- */
 
@@ -509,6 +558,7 @@ export type MyProduct = Omit<
   | "nextPrice"
   | "stageEndsAt"
   | "nextStageStartsAt"
+  | "salesEndedAt"
   | "brixRecordCount"
   | "farmerNote"
   | "reservedCount"
@@ -682,6 +732,24 @@ export type Order = Recipient & {
   depositIssue: string | null;
   refundIssue: string | null;
   actions: OrderAction[];
+  /** 농부님의 쪽지(DEV-364 AC-FAN-3): 출하 뒤 SEALED(내용 없음), 배송 완료·구매 확정 뒤 OPEN. 옛 서버는 없음 */
+  farmerNote?: FarmerNoteView | null;
+};
+
+export type FarmerNoteView = { state: "SEALED"; body?: null } | { state: "OPEN"; body: string };
+
+/** 팬 카드(DEV-364 AC-FAN-1): 이 농가에서의 내 손님 번호·★·배지·받은 쪽지 */
+export type FanBadgeId = "first_reservation" | "early_bird" | "first_review" | "regular";
+export type FanBadge = { id: FanBadgeId; title: string; description: string; earned: boolean };
+export type FanNote = { orderId: string; productName: string; body: string; deliveredAt: ISODate | null };
+export type FanCard = {
+  farmId: string;
+  /** 이 농가를 팔로우한 적이 없으면 null → 앱은 카드를 그리지 않는다 */
+  fanNumber: number | null;
+  following: boolean;
+  topFan: boolean;
+  badges: FanBadge[];
+  notes: FanNote[];
 };
 
 
@@ -764,12 +832,19 @@ export type ProducerOrder = Recipient & {
   carrier: Carrier | null;
   trackingNumber: string | null;
   createdAt: ISODate;
+  /** 출하 시각(DEV-551 AC-17-14, 출하 탭 정렬). 출하 전·출하 실행 취소 뒤 null. 옛 서버는 없음 */
+  shippedAt?: ISODate | null;
   totalAmount: number;
   depositDueAt: ISODate | null;
   depositReportedAt: ISODate | null;
   refundSettledAt: ISODate | null;
   depositIssue: string | null;
   refundIssue: string | null;
+  /** ★ 우리 팬(DEV-364 AC-FAN-2): 지금 팔로우 중 + 손님 번호 ≤ 10. 아니면 false·null. 옛 서버는 없음 */
+  topFan?: boolean;
+  fanNumber?: number | null;
+  /** 이 주문에 쓴 농부님의 쪽지(AC-FAN-3) */
+  farmerNote?: string | null;
 };
 
 export type HarvestProduct = {
@@ -798,6 +873,8 @@ export type ChatSummary = {
   lastSenderType: SenderType;
   lastAt: ISODate;
   unreadCount: number;
+  /** 그 방의 응답 주체(DEV-538). 대화 조회 farmReply.mode와 같은 규칙: 방 AUTO + 농가 AI ON일 때만 AI(AC-13-9). farmclub 문의 행은 FARM */
+  farmReplyMode: "AI" | "FARM";
   /** farmclub 문의 대화방(DEV-150). farmId는 SUPPORT_ID, 대화는 messaging.supportMessages로 연다 */
   isSupport?: boolean;
 };

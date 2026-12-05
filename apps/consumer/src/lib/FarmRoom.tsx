@@ -28,26 +28,29 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession, useHideTabBar } from "./session";
 import { useToast } from "./toast";
 import { LoadError, copyText, isStatus } from "./views";
-import { goBackOr } from "./nav";
+import { goBackOr, useHardwareBack } from "./nav";
+import { useFollowWelcome } from "./FollowWelcome";
 
 /** Canonical farm URLs and the existing news URL share one room, not a redirect loop. */
 export default function FarmRoom() {
   const { farmId } = useLocalSearchParams<{ farmId: string }>();
   const router = useRouter();
+  // 상품의 Android 뒤로가 이 화면으로 오면 스택 바닥이다. Android 뒤로도 헤더처럼 홈, 앱 종료 대신(DEV-513, AC-10-10)
+  useHardwareBack("/");
   const { user, ready, requireLogin, resume, clearResume } = useSession();
   const [active, setActive] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // 팔로우를 끊었지만 내 답장이 남은 방(NewsRoom이 알려 줌): 헤더 ‘팔로우’를 테두리로 낮춘다(DEV-230)
   const [lapsed, setLapsed] = useState(false);
   const toast = useToast(88);
+  const welcome = useFollowWelcome(farmId);
+  const busy = welcome.busy;
   const identity = `${farmId}:${user?.userId ?? "public"}`;
   const currentIdentity = useRef(identity);
   currentIdentity.current = identity;
   const alive = useRef(true);
   useEffect(() => {
-    setBusy(false);
     setError("");
     setLapsed(false);
   }, [identity]);
@@ -102,13 +105,11 @@ export default function FarmRoom() {
     const requestIdentity = identity;
     const valid = () =>
       alive.current && currentIdentity.current === requestIdentity;
-    setBusy(true);
     setError("");
     try {
-      const result = target
-        ? await farms.follow(farmId)
-        : await farms.unfollow(farmId);
-      if (!valid()) return;
+      if (!farm.data) return;
+      const result = await welcome.change(farm.data, target);
+      if (!result || !valid()) return;
       if (target)
         track("farm_followed", { farmId, via, followerCount: result.followerCount });
       else track("farm_unfollowed", { farmId, via });
@@ -128,8 +129,6 @@ export default function FarmRoom() {
     } catch (e) {
       if (valid())
         setError(e instanceof Error ? e.message : "팔로우를 변경하지 못했어요");
-    } finally {
-      if (valid()) setBusy(false);
     }
   }
   useEffect(() => {
@@ -183,8 +182,10 @@ export default function FarmRoom() {
         </T>
       ) : null}
       {/* 판매 품목은 한 줄로 접힌 채 시작한다(DEV-295, Figma 7:78 · PM 승인) */}
+      {/* 소비자 판매 줄은 연한 강조 바탕(상품으로 가는 길)이라 아래 회색 주의 띠와 구분된다(DEV-523) */}
       <RoomShelf
         key={farmId}
+        accent
         products={products.data ?? farm.data?.products ?? []}
         onProduct={(id) => router.push(`/products/${id}`)}
       />
@@ -245,6 +246,7 @@ export default function FarmRoom() {
         />
       ) : null}
       {toast.node}
+      {welcome.node}
     </Screen>
   );
 }

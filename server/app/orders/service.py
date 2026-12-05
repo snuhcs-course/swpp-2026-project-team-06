@@ -15,13 +15,14 @@ from app.core.errors import conflict, invalid, not_found
 from app.core.ids import new_id
 from app.notifications import service as notifications
 from app.orders.deposit_code import code_name, pick_code
-from app.orders.models import Order, Payment, Refund
+from app.orders.models import FarmerNote, Order, Payment, Refund
 from app.orders.schemas import (
     Dashboard,
     DashboardProduct,
     DashboardStage,
     DashboardStageOption,
     DashboardTodo,
+    FarmerNoteView,
     HarvestedOrders,
     HarvestStarted,
     HarvestTarget,
@@ -42,6 +43,22 @@ PRODUCER_VISIBLE = VISIBLE & ~((Order.status == "CANCELED") & Order.paid_at.is_(
 DEPOSIT_EXPIRED = "입금 기한 초과"
 # 돈 없이 취소된 주문의 입금자명을 다시 쓰지 않는 기간(입금 기한 끝부터, DEV-342)
 DEPOSIT_CODE_HOLD_DAYS = 3
+# 한 주문에 담을 수 있는 한 옵션의 최대 박스 수(R-23, DEV-542 PM 12/2). 모든 상품 고정,
+# 농가 설정 없음. 입금 안내부터 물량을 잡으므로(R-28) 한 사람이 남은 물량을 다 잡고
+# 입금하지 않으면 기한까지 다른 사람이 못 산다
+ORDER_MAX_BOXES = 10
+
+
+def _shortage(product_id: str, option_id: str, left: int, grams_left: int, unit_weight: int):
+    """요청보다 남은 박스가 적을 때의 409(DEV-542). 1박스라도 남으면 NOT_ENOUGH_LEFT로
+    남은 수를 알리고, 0박스면 예전 사유(중량으로 1박스도 못 사면 TOTAL_LIMIT_REACHED,
+    기간 옵션 소진이면 SOLD_OUT)."""
+    details = {"productId": product_id, "optionId": option_id, "remainingQuantity": left}
+    if left > 0:
+        return conflict("NOT_ENOUGH_LEFT", f"지금 {left}박스만 남았어요.", **details)
+    if grams_left < unit_weight:
+        return conflict("TOTAL_LIMIT_REACHED", "상품의 전체 예약 물량이 소진됐어요.", **details)
+    return conflict("SOLD_OUT", "이 단계 물량이 다 팔렸어요.", **details)
 
 
 def holds_stock(order: Order) -> bool:
@@ -190,6 +207,7 @@ def order_view(db: Session, o: Order) -> OrderView:
         address=o.address,
         address_detail=o.address_detail,
         actions=_actions(o),
+        farmer_note=consumer_farmer_note(db, o),
     )
 
 
@@ -297,6 +315,15 @@ def create_order(db: Session, consumer, body: OrderInput) -> OrderView:
         raise invalid(fields)
     if body.quantity < 1:
         raise invalid({"quantity": "1 이상의 정수로 입력해 주세요"})
+    # 상한은 상품 상태와 무관한 요청 검사라 판매 중지보다 먼저 본다(DEV-542)
+    if body.quantity > ORDER_MAX_BOXES:
+        raise conflict(
+            "QUANTITY_LIMIT",
+            f"한 주문은 {ORDER_MAX_BOXES}박스까지예요. 더 필요하면 농가에 문의해 주세요.",
+            productId=p.id,
+            optionId=option.id,
+            maxQuantity=ORDER_MAX_BOXES,
+        )
     stage = catalog.current_stage(item)
     expected = {
         "stageId": body.expected_stage_id,
@@ -310,13 +337,11 @@ def create_order(db: Session, consumer, body: OrderInput) -> OrderView:
     if stage is None:
         raise _stage_changed(item, option, None, expected, "예약 기간이 바뀌었어요.")
     unit_weight = catalog.weight_grams(option.weight_kg)
-    requested_grams = body.quantity * unit_weight
-    if catalog.sales_state(db, item).remaining_grams < requested_grams:
-        raise conflict("TOTAL_LIMIT_REACHED", "상품의 전체 예약 물량이 소진됐어요.", productId=p.id)
-    if item.remaining(stage, option.id) < body.quantity:
-        raise conflict(
-            "SOLD_OUT", "이 단계 물량이 다 팔렸어요.", productId=p.id, optionId=option.id
-        )
+    grams_left = catalog.sales_state(db, item).remaining_grams
+    # 남은 박스 = 남은 총중량으로 살 수 있는 박스와 지금 기간 옵션 남은 박스 중 작은 값(AC-08-6)
+    left = min(grams_left // unit_weight, item.remaining(stage, option.id))
+    if left < body.quantity:
+        raise _shortage(p.id, option.id, left, grams_left, unit_weight)
 
     unit_price = item.prices[(stage.id, option.id)]
     # 주문서가 본 값과 비교(AC-08-8, R-17). 보낸 값만 비교하고, 안 보내면 예전처럼 지금 값으로
@@ -565,7 +590,7 @@ def admin_refund(
 
     order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
     if order.status not in ("RESERVED", "PREPARING", "SHIPPED", "DELIVERED"):
-        raise conflict("INVALID_TRANSITION", "전액 환불할 수 없는 주문 상태예요.")
+        raise conflict("INVALID_TRANSITION", "입금액을 모두 돌려드릴 수 없는 주문 상태예요.")
     _refund(
         db,
         order,
@@ -600,7 +625,7 @@ def respond_delivery_window(
         _refund(
             db,
             order,
-            "받는 시기 변경에 동의하지 않아 전액 환불",
+            "받는 시기 변경에 동의하지 않아 예약 취소",
             actor="CONSUMER",
             actor_user_id=consumer_id,
         )
@@ -741,15 +766,18 @@ def request_deposit(db: Session, consumer_id: str, order_id: str) -> OrderView:
     ):
         raise _stage_changed(item, option, current, snapshot, "가격이나 옵션이 바뀌었어요.")
     allocation = catalog.lock_allocation(db, order.stage_id, order.option_id)
-    if allocation.quantity - allocation.reserved_count < order.quantity:
-        raise conflict("SOLD_OUT", "이 단계 물량이 다 팔렸어요.", productId=order.product_id)
-    state = catalog.sales_state(db, item)
-    requested_grams = order.quantity * order.unit_weight_grams
-    if state.remaining_grams < requested_grams:
-        raise conflict(
-            "TOTAL_LIMIT_REACHED",
-            "추가 예약 가능한 공급 물량이 부족해요.",
-            productId=order.product_id,
+    grams_left = catalog.sales_state(db, item).remaining_grams
+    # 그사이 다른 사람이 잡았으면 남은 박스를 알려 그 수로 다시 예약하게 한다(DEV-542)
+    left = max(
+        0,
+        min(
+            allocation.quantity - allocation.reserved_count,
+            grams_left // order.unit_weight_grams,
+        ),
+    )
+    if left < order.quantity:
+        raise _shortage(
+            order.product_id, order.option_id, left, grams_left, order.unit_weight_grams
         )
     allocation.reserved_count += order.quantity
     order.deposit_code = _deposit_code(db, order, farm.id)
@@ -1067,8 +1095,14 @@ def dashboard(db: Session, farm) -> Dashboard:
 _UNDO_UNREAD = object()
 
 
-def producer_order_view(db: Session, order: Order, undo_action=_UNDO_UNREAD) -> ProducerOrder:
-    """undo_action을 넘기면(목록의 묶음 조회) 주문마다 다시 읽지 않는다."""
+def producer_order_view(
+    db: Session,
+    order: Order,
+    undo_action=_UNDO_UNREAD,
+    fan_number=_UNDO_UNREAD,
+    farmer_note=_UNDO_UNREAD,
+) -> ProducerOrder:
+    """undo_action·fan_number·farmer_note를 넘기면(목록의 묶음 조회) 주문마다 다시 읽지 않는다."""
     from app.catalog import service as catalog
     from app.orders.undo import current_action
 
@@ -1078,6 +1112,13 @@ def producer_order_view(db: Session, order: Order, undo_action=_UNDO_UNREAD) -> 
     # 배송 완료 뒤 환불돼 상태가 바뀌어도 배송 정보는 다시 노출하지 않는다(R-15).
     delivered = order.delivered_at is not None or order.status in ("DELIVERED", "COMPLETED")
     hide = delivered or order.paid_at is None
+    if fan_number is _UNDO_UNREAD:
+        fan_number = top_fan_numbers(db, item.product.farm_id, [order.consumer_id]).get(
+            order.consumer_id
+        )
+    if farmer_note is _UNDO_UNREAD:
+        note = db.get(FarmerNote, order.id)
+        farmer_note = note.body if note else None
     return ProducerOrder(
         undo_action=current_action(db, order) if undo_action is _UNDO_UNREAD else undo_action,
         order_id=order.id,
@@ -1095,6 +1136,7 @@ def producer_order_view(db: Session, order: Order, undo_action=_UNDO_UNREAD) -> 
         tracking_number=order.tracking_number,
         tracking_version=order.tracking_version,
         created_at=order.created_at,
+        shipped_at=order.shipped_at,
         total_amount=order.total_amount,
         deposit_due_at=order.deposit_due_at,
         deposit_reported_at=order.deposit_reported_at,
@@ -1107,7 +1149,83 @@ def producer_order_view(db: Session, order: Order, undo_action=_UNDO_UNREAD) -> 
         postal_code="" if hide else order.postal_code,
         address="" if hide else order.address,
         address_detail="" if hide else order.address_detail,
+        top_fan=fan_number is not None,
+        fan_number=fan_number,
+        farmer_note=farmer_note,
     )
+
+
+NOTE_OPEN = ("DELIVERED", "COMPLETED")
+
+
+def top_fan_numbers(db: Session, farm_id: str, consumer_ids) -> dict[str, int]:
+    """AC-FAN-2: 지금 팔로우 중이고 손님 번호가 10 이하인 소비자 → 번호. 나머지는 빠진다."""
+    from app.engagement.models import TOP_FAN_LIMIT, FollowReceipt
+    from app.farms.models import Follow
+
+    ids = sorted(set(consumer_ids))
+    if not ids:
+        return {}
+    rows = db.execute(
+        select(FollowReceipt.consumer_id, FollowReceipt.fan_number)
+        .join(
+            Follow,
+            (Follow.consumer_id == FollowReceipt.consumer_id)
+            & (Follow.farm_id == FollowReceipt.farm_id),
+        )
+        .where(
+            FollowReceipt.farm_id == farm_id,
+            FollowReceipt.consumer_id.in_(ids),
+            FollowReceipt.fan_number <= TOP_FAN_LIMIT,
+        )
+    )
+    return {consumer_id: number for consumer_id, number in rows}
+
+
+def consumer_farmer_note(db: Session, order: Order) -> FarmerNoteView | None:
+    """AC-FAN-3: 출하 뒤 있음만, 배송 완료·구매 확정 뒤 내용. 그 밖(환불 포함)은 없음."""
+    if order.refunded_at is not None or order.status not in ("SHIPPED", *NOTE_OPEN):
+        return None
+    note = db.get(FarmerNote, order.id)
+    if note is None:
+        return None
+    if order.status == "SHIPPED":
+        return FarmerNoteView(state="SEALED")
+    return FarmerNoteView(state="OPEN", body=note.body)
+
+
+def _note_target(db: Session, farm_id: str, order_id: str) -> Order:
+    existing = db.get(Order, order_id)
+    if existing is None or not order_belongs_to_farm(db, existing, farm_id):
+        raise not_found("주문을 찾을 수 없어요.")
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order.status != "PREPARING":
+        raise conflict("INVALID_TRANSITION", "쪽지는 출하 전(배송 대기) 주문에만 쓸 수 있어요.")
+    if order.consumer_id not in top_fan_numbers(db, farm_id, [order.consumer_id]):
+        raise conflict("NOT_TOP_FAN", "쪽지는 ★ 우리 팬 주문에만 쓸 수 있어요.")
+    return order
+
+
+def save_farmer_note(db: Session, farm_id: str, order_id: str, body: str) -> Order:
+    order = _note_target(db, farm_id, order_id)
+    note = db.get(FarmerNote, order.id)
+    at = now()
+    if note is None:
+        db.add(FarmerNote(order_id=order.id, body=body, created_at=at, updated_at=at))
+    else:
+        note.body = body
+        note.updated_at = at
+    db.flush()
+    return order
+
+
+def delete_farmer_note(db: Session, farm_id: str, order_id: str) -> Order:
+    order = _note_target(db, farm_id, order_id)
+    note = db.get(FarmerNote, order.id)
+    if note is not None:
+        db.delete(note)
+        db.flush()
+    return order
 
 
 def producer_tracking_response(db: Session, farm_id: str, order_id: str, response: dict) -> dict:
@@ -1151,9 +1269,19 @@ def producer_orders(
         query = query.where(Order.product_id == product_id)
     rows = list(db.scalars(query.order_by(Order.created_at.desc(), Order.id.desc())))
     undo = current_actions(db, rows)
+    fans = top_fan_numbers(db, farm_id, [row.consumer_id for row in rows])
+    notes = dict(
+        db.execute(
+            select(FarmerNote.order_id, FarmerNote.body).where(
+                FarmerNote.order_id.in_([row.id for row in rows])
+            )
+        ).all()
+    ) if rows else {}
     result = []
     for row in rows:
-        view = producer_order_view(db, row, undo[row.id])
+        view = producer_order_view(
+            db, row, undo[row.id], fans.get(row.consumer_id), notes.get(row.id)
+        )
         # 돈 없이 끝난 취소는 실행 취소할 수 있는 동안만 보인다(R-15, DEV-455)
         if row.status == "CANCELED" and row.paid_at is None and view.undo_action is None:
             continue
@@ -1317,9 +1445,12 @@ def ship_order(
         raise not_found("주문을 찾을 수 없어요.")
     if order.status != "PREPARING":
         raise conflict("INVALID_TRANSITION", "출하 준비인 주문만 출하로 바꿀 수 있어요.")
+    tracking_number = (tracking_number or "").strip() or None
+    if tracking_number and not carrier:
+        raise invalid({"carrier": "택배사를 골라 주세요"})
     order.status = "SHIPPED"
     order.shipped_at = now()
-    order.tracking_number = (tracking_number or "").strip() or None
+    order.tracking_number = tracking_number
     order.carrier = carrier
     db.flush()
     return producer_order_view(db, order)

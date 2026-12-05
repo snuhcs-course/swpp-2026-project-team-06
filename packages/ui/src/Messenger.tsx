@@ -154,8 +154,11 @@ export function ConversationHeader({
   right,
   height = tokens.height.header,
   avatar,
+  badge,
 }: {
   name: string;
+  /** 이름 옆 작은 칩(예: AI가 답하는 1:1 방의 ‘24시간 상담’, DEV-518). 없으면 이름만 */
+  badge?: string;
   photo?: string | null;
   avatar?: ReactNode;
   /** 이름 아래 한 줄(예: '팔로워 128명'). 없으면 이름만 */
@@ -169,9 +172,30 @@ export function ConversationHeader({
     <>
       {avatar ?? <ProfileAvatar name={name} uri={photo} size={40} />}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <T weight="bold" numberOfLines={1}>
-          {name}
-        </T>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <T weight="bold" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>
+            {name}
+          </T>
+          {badge ? (
+            <View
+              testID="header-badge"
+              style={{
+                height: 20,
+                paddingHorizontal: 6,
+                borderRadius: 6,
+                backgroundColor: tokens.color.surface,
+                borderWidth: 1,
+                borderColor: tokens.color.border,
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <T variant="caption" weight="bold">
+                {badge}
+              </T>
+            </View>
+          ) : null}
+        </View>
         {subtitle ? (
           <T variant="caption" muted numberOfLines={1}>
             {subtitle}
@@ -202,7 +226,7 @@ export function ConversationHeader({
       {onProfile ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${name} 농가 보기`}
+          accessibilityLabel={`${name}${badge ? `, ${badge}` : ""} 농가 보기`}
           onPress={onProfile}
           style={{
             flex: 1,

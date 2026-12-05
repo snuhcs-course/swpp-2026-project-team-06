@@ -1,6 +1,7 @@
 import { BrandLogo, RoomMedia } from "@farmclub/ui";
 // 소비자 앱 화면에서 여러 번 쓰는 조각
-import { ApiError, type NewsItem, type ProductDetail } from "@farmclub/api";
+import { ApiError, ORDER_MAX_BOXES, orderableQuantity, type NewsItem, type ProductDetail } from "@farmclub/api";
+import { ASK_FARM_LINE, quantityCaption, sheetTotal } from "./quantityLimit";
 import {
   Button,
   EmptyState,
@@ -199,6 +200,7 @@ export function OptionSheet({
   onSubmit,
   submitLabel = "주문서로",
   instant,
+  onAskFarm,
 }: {
   visible: boolean;
   product: ProductDetail | null;
@@ -210,6 +212,8 @@ export function OptionSheet({
   submitLabel?: string;
   /** 주문서로 가며 닫을 때 애니메이션 없이 닫는다(DEV-225, `useSheetLeave`) */
   instant?: boolean;
+  /** 한 주문 상한(10박스)까지 고르고 더 필요할 때 '농가에 문의하기' → 농가 1:1 채팅(DEV-542) */
+  onAskFarm?: () => void;
 }) {
   if (!product) return null;
   const stage = product.stages.find(
@@ -217,7 +221,7 @@ export function OptionSheet({
   );
   const price = stage?.options[optionId]?.price ?? 0;
   const selected = stage?.options[optionId];
-  const max = Math.min(
+  const left = Math.min(
     Math.floor(
       product.remainingGrams /
         ((product.options.find((o) => o.optionId === optionId)?.weightKg ??
@@ -225,6 +229,18 @@ export function OptionSheet({
           1000),
     ),
     selected ? selected.quantity - selected.reservedCount : 0,
+  );
+  // 한 주문은 10박스까지(R-23, DEV-542). 남은 박스가 더 많아도 상한까지만 고른다
+  const max = orderableQuantity(left);
+  // 최대에 닿으면 캡션이 + 가 멈춘 이유로 바뀌고, 상한(10)인데 더 남아 있으면 농가 문의 줄을 보인다(DEV-567)
+  const caption = quantityCaption(left, quantity, ORDER_MAX_BOXES);
+  const sum = sheetTotal(
+    product.options.find((o) => o.optionId === optionId)?.label ?? "",
+    price,
+    quantity,
+    product.shippingFeeType,
+    product.shippingFee,
+    won,
   );
   return (
     <Sheet
@@ -313,12 +329,16 @@ export function OptionSheet({
           paddingTop: 12,
         }}
       >
-        <View>
+        <View style={{ flexShrink: 1 }} accessibilityLiveRegion="polite">
           <T variant="body" weight="semibold">
             수량
           </T>
-          <T variant="caption" muted>
-            한 번에 최대 {max}개
+          <T
+            variant="caption"
+            muted={!caption.reached}
+            weight={caption.reached ? "semibold" : "regular"}
+          >
+            {caption.text}
           </T>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -343,6 +363,19 @@ export function OptionSheet({
           />
         </View>
       </View>
+      {caption.askFarm ? (
+        <View
+          accessibilityRole="summary"
+          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}
+        >
+          <T variant="sub" style={{ flex: 1 }}>
+            {ASK_FARM_LINE}
+          </T>
+          {onAskFarm ? (
+            <Button label="농가에 문의하기" variant="text" compact onPress={onAskFarm} />
+          ) : null}
+        </View>
+      ) : null}
       <View
         style={{
           flexDirection: "row",
@@ -350,15 +383,12 @@ export function OptionSheet({
           alignItems: "baseline",
         }}
       >
+        {/* 배송비 별도면 배송비를 더한 금액(= 주문서 총 입금액, DEV-567) */}
         <T variant="sub" muted>
-          {product.options.find((o) => o.optionId === optionId)?.label} ×{" "}
-          {quantity} ·{" "}
-          {product.shippingFeeType === "FREE"
-            ? "무료배송"
-            : `배송비 ${won(product.shippingFee)}`}
+          {sum.label}
         </T>
         <T variant="body" weight="bold">
-          {won(price * quantity)}
+          {won(sum.amount)}
         </T>
       </View>
       <Button
@@ -468,9 +498,15 @@ export const isStatus = (e: unknown, status: number) =>
 export const errMsg = (e: unknown, fallback = "잠시 뒤 다시 시도해 주세요.") =>
   e instanceof ApiError ? e.message : fallback;
 
-/** 클립보드 복사. 웹·앱 모두 expo-clipboard(DEV-33) */
-export async function copyText(text: string) {
+/** Expo의 구형 웹 대체 경로는 execCommand의 실패 반환값도 성공으로 보고한다.
+ * 성공·실패를 확실히 구분할 때는 브라우저의 Clipboard API 쓰기 결과를 사용한다. */
+export async function copyText(text: string, options?: { requireConfirmedWrite: boolean }) {
   try {
+    if (Platform.OS === "web" && options?.requireConfirmedWrite) {
+      if (!navigator.clipboard?.writeText) return false;
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
     return await Clipboard.setStringAsync(text);
   } catch {
     return false;

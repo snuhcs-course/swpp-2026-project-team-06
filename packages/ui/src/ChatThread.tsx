@@ -4,7 +4,8 @@ import { useComposerTools } from "./ComposerTools";
 import { MessageEditSheet } from "./MessageEditSheet";
 import { MessageMenu, type MenuPoint } from "./MessageMenu";
 import { mergeChatMessages } from "./chatOrder";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { canQuickReply, nextQuickReply } from "./chatReplyBar";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { Icon } from "./Icon";
 import { Button } from "./Button";
@@ -18,7 +19,7 @@ import { chatGroups, lastReadMine } from "./chatGroups";
 import { ProfileAvatar } from "./Messenger";
 import { AiCheckCard, AiCheckChip } from "./AiCheckCard";
 import { aiCheckFollowUp, aiCheckLabel, aiCheckState, correctionQuoteLabel, type AiCheckState } from "./aiCheck";
-import { Composer, copyToClipboard, FloatingPill } from "./composer";
+import { Composer, copyToClipboard, desktopPointer, FloatingPill } from "./composer";
 import { inBackground } from "./foreground";
 import { ChatNotice, type ChatNoticeConfig } from "./ChatNotice";
 import { useKeyboardShown } from "./keyboard";
@@ -99,6 +100,7 @@ type Props = {
   notice: ChatNoticeConfig;
   children?: ReactNode;
 };
+
 export function ChatThread({
   viewState,
   initialPage,
@@ -185,8 +187,11 @@ export function ChatThread({
   const [menuMessage, setMenuMessage] = useState<Message | null>(null);
   const [menuPoint, setMenuPoint] = useState<MenuPoint | null>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  // 소비자가 눌러 고른 농가·AI 말풍선(‘답장 | 복사’ 줄)과 웹에서 마우스·포커스가 있는 말풍선(DEV-568)
+  const [quickFor, setQuickFor] = useState<string | null>(null);
+  const [hoverFor, setHoverFor] = useState<string | null>(null);
   const composerInput = useRef<TextInput>(null);
-  useEffect(() => { if (!active) { setMenuMessage(null); setEditTarget(null); } }, [active]);
+  useEffect(() => { if (!active) { setMenuMessage(null); setEditTarget(null); setQuickFor(null); } }, [active]);
   const [reporting, setReporting] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -211,6 +216,7 @@ export function ChatThread({
     setReplyTo(null);
     setMenuMessage(null);
     setEditTarget(null);
+    setQuickFor(null);
     pending.current = null;
     lock.current = false;
     setBusy(false);
@@ -577,8 +583,16 @@ export function ChatThread({
   const readMine = lastReadMine(messages, peerReadMessageId, mineType);
   const peerAvatar = peer ? peer.avatar ?? <ProfileAvatar uri={peer.photo} name={peer.name} size={BUBBLE_AVATAR} /> : undefined;
   // 답장 없는 방(문의 대화방)도 글이 있으면 복사 메뉴는 연다(DEV-295)
+  const copyMessage = async (body: string) => {
+    if (await copyToClipboard(body, copy) && alive.current) setCopied(true);
+  };
   const hasMenu = (m: Message) => replies || !!m.body;
-  const menuFor = (m: Message) => { if (!hasMenu(m)) return; setMenuPoint(null); setMenuMessage(m); };
+  const menuFor = (m: Message) => { if (!hasMenu(m)) return; setQuickFor(null); setMenuPoint(null); setMenuMessage(m); };
+  // 바로 답장(DEV-568): 메뉴 ‘답장’과 같이 인용을 붙이고 입력칸에 포커스
+  const quickReply = (m: Message) => {
+    setQuickFor(null); setHoverFor(null); setReplyTo(m);
+    composerInput.current?.focus();
+  };
   return (
     // 메시지 본문·보낸 사람은 세션 녹화에서 가린다(N-05, DEV-71). react-native-web이 data-ph-private로 내보낸다
     <View
@@ -615,10 +629,10 @@ export function ChatThread({
           positionAnchor();
           capture();
         }}
-        onScrollBeginDrag={interruptRestore}
+        onScrollBeginDrag={() => { interruptRestore(); setQuickFor(null); }}
         onTouchMove={interruptRestore}
         {...(Platform.OS === "web" ? {
-          onWheel: interruptRestore,
+          onWheel: () => { interruptRestore(); setQuickFor(null); },
           onKeyDown: (event: { key: string }) => {
             if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key))
               interruptRestore();
@@ -698,6 +712,7 @@ export function ChatThread({
           const checkLabel = aiCheckLabel(check, producer);
           const checkChip = checkLabel ? <AiCheckChip label={checkLabel} testID={`ai-check-${m.messageId}`} /> : null;
           const chipBeside = producer || check === "CORRECTED";
+          const quick = canQuickReply(m, { producer, replies: !!replies });
           return (
           <View key={m.messageId} testID={`chat-message-${m.messageId}`}
             style={{ paddingTop: i === 0 ? 0 : days[i] || first ? 16 : 4, gap: 8 }}
@@ -708,17 +723,42 @@ export function ChatThread({
             }}>
             {top ? <SystemLine text={systemLine} testID="chat-system-line" /> : null}
             {days[i] ? <DayPill label={days[i]!} /> : null}
-            {/* 길게 누르기(앱 500ms)·우클릭(웹)·ContextMenu 키로 메뉴. 답장 없는 방도 복사는 열린다(DEV-295) */}
+            {/* 길게 누르기(앱 500ms)·우클릭(웹)·ContextMenu 키로 메뉴. 답장 없는 방도 복사는 열린다(DEV-295).
+                소비자 농가·AI 말풍선은 한 번 누르면 ‘답장 | 복사’, 웹은 마우스·포커스에 답장 아이콘(DEV-568) */}
             <Pressable accessible={false} disabled={busy} delayLongPress={500}
               onLongPress={() => menuFor(m)}
+              onPress={() => setQuickFor(open => nextQuickReply(open, { id: m.messageId, eligible: quick }))}
               {...(Platform.OS === "web" ? {
+                style: { userSelect: "none" },
+                // Pressable hover는 안쪽 아이콘에 들어가면 끝나 버려 DOM mouseenter/leave를 쓴다.
+                // 터치 뒤 따라오는 가짜 마우스 이벤트는 무시한다(마우스·트랙패드 기기만, DEV-549와 같은 기준)
+                onMouseEnter: () => { if (quick && desktopPointer()) setHoverFor(m.messageId); },
+                onMouseLeave: () => setHoverFor(h => h === m.messageId ? null : h),
+                // 휴대폰 웹은 누르면 말풍선에 포커스가 가므로 포커스 아이콘도 마우스·트랙패드 기기에서만
+                onFocus: () => { if (quick && desktopPointer()) setHoverFor(m.messageId); },
+                onBlur: (e: { currentTarget: unknown; relatedTarget?: unknown }) => {
+                  const row = e.currentTarget as { contains?: (n: unknown) => boolean };
+                  if (row.contains?.(e.relatedTarget)) return;
+                  setHoverFor(h => h === m.messageId ? null : h);
+                },
                 onContextMenu: (e: {preventDefault: () => void; clientX: number; clientY: number}) => {
                   if (!hasMenu(m)) return;
                   e.preventDefault(); if (busy) return;
+                  setQuickFor(null);
                   setMenuPoint({x: e.clientX, y: e.clientY}); setMenuMessage(m);
                 },
                 tabIndex: hasMenu(m) ? 0 : -1,
-                onKeyDown: (e: {key: string; shiftKey: boolean; preventDefault: () => void}) => {
+                onKeyDown: (e: KeyboardEvent) => {
+                  // Enter·Space는 Pressable이 onPress로 보낸다(웹 키보드 누르기) → 위와 같이 줄을 연다(DEV-568)
+                  if (e.key === "Escape" && quickFor === m.messageId) { setQuickFor(null); return; }
+                  if (e.target === e.currentTarget && m.body && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+                    const key = e.key.toLowerCase();
+                    if (key === "a" || key === "c") {
+                      e.preventDefault();
+                      if (key === "c") void copyMessage(m.body);
+                      return;
+                    }
+                  }
                   if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); menuFor(m); }
                 },
               } as object : {})}>
@@ -739,6 +779,13 @@ export function ChatThread({
               time={time(m.createdAt)}
               side={mine && i === readMine ? (
                 <T variant="caption" color={tokens.color.accent}>읽음</T>
+              ) : quick && hoverFor === m.messageId && quickFor !== m.messageId && !busy ? (
+                <ReplyHoverButton testID={`reply-hover-${m.messageId}`} onPress={() => quickReply(m)} />
+              ) : undefined}
+              selected={quickFor === m.messageId}
+              actions={quickFor === m.messageId && !busy ? (
+                <QuickReplyBar messageId={m.messageId} onReply={() => quickReply(m)}
+                  onCopy={() => { setQuickFor(null); void copyMessage(m.body); }} />
               ) : undefined}
               basis={m.handoffStatus === "FORWARDED" ? undefined : m.sourceSummary ?? undefined}
               status={i === waiting ? forwardStatus : undefined}
@@ -853,8 +900,7 @@ export function ChatThread({
         actions={[
           ...(replies ? [{ label: "답장", onPress: () => { if (menuMessage) setReplyTo(menuMessage); } }] : []),
           ...(menuMessage?.body ? [{ label: "복사", onPress: () => {
-            const body = menuMessage.body;
-            void copyToClipboard(body, copy).then(ok => { if (ok && alive.current) setCopied(true); });
+            void copyMessage(menuMessage.body);
           } }] : []),
           ...(edit && !menuMessage?.emoticonId && menuMessage?.senderType === mineType ? [{label: "수정", onPress: () => setEditTarget(menuMessage)}] : [])]} />
       {editTarget && edit ? <MessageEditSheet key={editTarget.messageId} body={editTarget.body} limit={1000} makeKey={makeKey}
@@ -958,4 +1004,56 @@ export function waitingIndex(
   if (found < 0) return -1;
   // The timeline is ordered by persisted sequence, including equal timestamps.
   return messages.slice(found + 1).some(m => m.senderType === "PRODUCER") ? -1 : found;
+}
+
+/** 고른 말풍선 바로 아래 ‘↩ 답장 | 복사’ 줄(DEV-568). 각 칸 높이 44, 화면 읽기 이름은 ‘답장’·‘복사’ */
+function QuickReplyBar({ messageId, onReply, onCopy }: { messageId: string; onReply: () => void; onCopy: () => void }) {
+  const cell = ({ pressed }: { pressed: boolean }) => ({
+    flexDirection: "row" as const, alignItems: "center" as const, gap: 6, minHeight: 44, paddingHorizontal: 16,
+    opacity: pressed ? 0.7 : 1,
+  });
+  return (
+    <View testID={`quick-reply-bar-${messageId}`} style={{
+      flexDirection: "row", alignSelf: "flex-start", backgroundColor: tokens.color.background, borderRadius: 22,
+      borderWidth: 1, borderColor: tokens.color.border, overflow: "hidden",
+      shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3,
+    }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="답장" testID={`quick-reply-${messageId}`} onPress={onReply} style={cell}>
+        <Icon name="reply" size={18} color={tokens.color.accent} />
+        <T variant="sub" weight="semibold" color={tokens.color.accent}>답장</T>
+      </Pressable>
+      <View style={{ width: 1, alignSelf: "stretch", backgroundColor: tokens.color.border }} />
+      <Pressable accessibilityRole="button" accessibilityLabel="복사" testID={`quick-copy-${messageId}`} onPress={onCopy} style={cell}>
+        <T variant="sub" weight="semibold">복사</T>
+      </Pressable>
+    </View>
+  );
+}
+
+/** 웹에서 농가·AI 말풍선에 마우스나 포커스가 있을 때만 시각 위에 뜨는 답장 아이콘과 ‘답장’ 툴팁(DEV-568) */
+function ReplyHoverButton({ testID, onPress }: { testID: string; onPress: () => void }) {
+  const [tip, setTip] = useState(false);
+  return (
+    <View style={{ position: "relative" }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="답장" testID={testID} onPress={onPress}
+        onFocus={() => setTip(true)} onBlur={() => setTip(false)}
+        {...{ onMouseEnter: () => setTip(true), onMouseLeave: () => setTip(false) } as object}
+        style={({ pressed }) => ({
+          width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center",
+          backgroundColor: tokens.color.background, borderWidth: 1, borderColor: tokens.color.border,
+          opacity: pressed ? 0.7 : 1,
+        })}>
+        <Icon name="reply" size={16} color={tokens.color.accent} />
+      </Pressable>
+      {tip ? (
+        <View pointerEvents="none" style={{
+          // 절대 위치 칸은 폭이 줄어 글자가 세로로 꺾이므로 폭을 고정한다
+          position: "absolute", bottom: 32, left: -8, width: 44, alignItems: "center", paddingVertical: 4,
+          borderRadius: 6, backgroundColor: "#2B2B2B",
+        }}>
+          <T variant="caption" color="#FFFFFF">답장</T>
+        </View>
+      ) : null}
+    </View>
+  );
 }

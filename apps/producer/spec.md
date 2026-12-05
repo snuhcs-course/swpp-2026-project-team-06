@@ -147,6 +147,7 @@ DEV-84 자료 분석이 꺼진 환경의 복구 경로(운영은 DEV-90에서 �
 - 구매자에게 보이는 상품의 상품 칸·판매 조건은 서버 상품 초안(PR B)에 둔다. `draftMode`: `draft`(초안 API 있음, Mock 포함) / `direct`(`productDraft` 조회가 404이거나 400 `fields.productId` — 초안 API가 없는 서버). `direct`는 ‘임시 저장’을 숨기고 ‘상품에 반영’이 `catalog.update`(바뀐 칸만) → `catalog.putStages`(기간이 바뀐 경우)를 차례로 부른다. 서버는 바꾸지 않았다.
 - 초안 본문(`draftBody`)은 상품과 다른 칸만 보내고, ‘상품에 반영 (N)’의 N은 `changedKeys`(상품 칸·판매 조건 칸) + 판매페이지 1(저장 안 한 상세 수정, 처음 연 뒤 새로 저장한 판매페이지 초안, 바꾼 대표사진). 다시 열면 `withDraft`로 초안 값을 상품 값에 덮어 화면 값으로 쓴다. 반영 확인 시트 표는 앱이 `diffRows`(화면 값 ↔ 지금 상품, 바뀐 칸 하나에 한 줄)로 만들고 못 만든 묶음만 서버 `changes`로 채운다(PM 11/18, 예전: `draft`면 서버 `changes`, `direct`면 화면에서 만든 `localChanges`.
 - `apply-all`의 `page`는 이 화면이 아직 반영하지 않은 최신 판매페이지 초안(`pendingPage`)이 있을 때만. 반영 뒤 ‘이미 반영한 초안’ 세션 기억(DEV-184)에 그 초안을 적는다.
+- 상품 다시 읽기(`reloadProduct`)는 합친 편집기면 workspace를 먼저 열고(`productWorkspace.open`) 상품 초안을 그 뒤에 읽는다. 여는 요청이 workspace 버전을 올릴 수 있어서다(판매 시작 요청·승인·칸만 반영 뒤 상품 버전이 기준과 다름, 카드는 `/detail`을 거치지 않고 composer를 바로 연다). 고친 칸이 있으면(`force` 아님) 화면 값은 두고 `draftView`·`conflicts`만 바꾼다. 409 `VERSION_MISMATCH`도 같은 방식으로 한 번 다시 읽어 다음 저장·반영이 지금 버전을 보낸다. 서버 `base_product_version`은 칸만 반영할 때 맞추지 않는다(다음 open이 버전을 올려도 앱이 그 뒤에 읽음). DEV-576.
 - 판매 조건 편집부는 `lib/SalesTermsEditor.tsx`(`Terms` 모델, `termsFrom`·`termsKey`·`termsStages`·`checkTerms`, `SalesTermsEditor` `mode="new"|"live"`, 읽기 요약 `TermsSummary`, 단계 표시 `PreSaleSteps`)로 빼서 `/sell`과 composer 판매 조건 시트가 같이 쓴다. `mode="live"`는 예약 있는 기간의 날짜 고정·삭제 불가·확보 박스(예전 `stages.tsx`), 받는 시기 변경 R-21 안내. 총 물량·한 주문 최대는 `/sell`에만 둔다.
 - 위쪽 줄(판매 전 단계 표시, 판매 종료 안내)은 공용 `lib/CollapsingTop.tsx`(`useCollapsingTop`·`CollapsingTop`·`CollapsingFrame`·`CollapsingSpacer`)로 composer와 `/sell`에 같은 동작을 준다: `packages/ui` `Scroll`의 `onScroll(y)`로 방향을 보고 아래로 6px 넘게 움직이면 숨김, 위로 6px 넘게 또는 맨 위(4px 이하)면 보임. 180ms 투명도·위로 밀기(동작 줄이기면 0ms, `reduceMotionChanged` 구독), 내용이 지나가면 아래쪽 그림자, 숨었을 때만 눌림을 뒤로 넘김. 틀(`CollapsingFrame`)이 `overflow: hidden`이라 줄이 머리 위로 겹쳐 올라가지 않는다. 내용 맨 위에 줄 높이만큼 자리(`CollapsingSpacer`). PM 11/18, DEV-361 C-32.
 - 예전 `SourceWorkspace`에서 composer가 쓰던 도우미(`panel`·`ACTIVE`·`states`·`canEditBatch`)는 `lib/sourceBatch.ts`로 옮겼다. `PageCanvas`·`SourceDetailsEditor`·`DetailEditor`는 남긴다.
@@ -338,3 +339,12 @@ Local recovery editor uses the actual private workspace endpoints and inline edi
 
 ### DEV-452 unified setup, user-directed local candidate
 New source-enabled products enter `/product-setup`: sources/pasted text and SalesTermsEditor with total quantity on one screen. Partial private save is explicit; generate flushes pasted material and posts current workspace/batch versions with all entered inputs. Generated composer receives `from=setup`, shows the saved sale summary, supports review/edit, then final preview/request without the old separate sale step. Product detail reopening restores this route mode from saved setupInputs. Existing live-product and disabled-source flows remain. Figma follow-up DEV-430.
+
+## DEV-364 ★ 우리 팬·농부님의 쪽지 (2026-12-01)
+배송 현황 `OrderCard`에 ★ 우리 팬 · N번째 칩, 배송 대기 ★ 카드에 `FarmerNoteRow`·`FarmerNoteSheet`(1~200자, 저장 뒤 목록 다시 읽기). 출하 뒤에는 '쪽지 담김'만.
+
+## DEV-257 토스트 닫기는 자기 알림만 (2026-12-02)
+`session.toast()`는 알림마다 새 id(`src/lib/toastIdentity.ts` `withToastId`)를 붙이고, `Toast`의 타이머·버튼이 부르는 `onHide`는 그 id일 때만 닫는다(`dismissToast`). 예전 알림의 이미 줄 선 콜백이 새 알림을 지우지 않고, 같은 문구를 다시 띄우면 타이머가 처음부터 돈다. 공개 `session.hideToast()`는 명시적 닫기라 떠 있는 알림을 닫는다.
+
+## DEV-543 상품 수정은 합친 편집기 하나 (2026-12-02)
+`products/[id]/detail.tsx`는 자료 분석이 켜진 서버에서 모든 상품을 `from=setup`으로 합친 편집기에 보낸다(설정 답 없는 직접 입력·예전 상품도). '상품만 열기'는 없다. 서버가 composer로 열지 못하면 오류와 '다시 열기'만 보인다. `NewProductComposer`의 `combinedSetup`은 batch composer 전부(`!fixedProductId`)이고, 상품만 여는 composer는 Mock·자료 분석이 꺼진 서버(로컬·CI)에서만 쓴다. 합친 편집기는 예전 'AI 시트'를 저절로 열지 않고 자료는 설정 화면에서 넣는다. 판매 종료 상품은 사진·섹션·내용 추가 버튼을 숨기고 '✎ 정보 보기'(읽기 전용 시트)만 둔다(C-11). 판매 중·승인 대기 상품의 다 마친 안내는 '상품에 반영', 판매 전은 '판매 시작 요청'.

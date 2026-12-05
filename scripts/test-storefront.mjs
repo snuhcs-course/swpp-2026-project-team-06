@@ -277,24 +277,45 @@ test("AC-07-3: paused or total-sold-out products stay visible and unreservable o
   assert.ok(redhyang.nextStageStartsAt);
 });
 
-test("AC-07-3 DEV-327: paused, not-open and ended products still leave home and farm featured", async () => {
+test("AC-07-3 DEV-541: home keeps not-open and ended products, drops paused; farm featured still leaves all three", async () => {
   const future = (p) =>
     p.stages.forEach((s) => ((s.startsAt = "2026-12-01"), (s.endsAt = "2026-12-31")));
   const past = (p) =>
     p.stages.forEach((s) => ((s.startsAt = "2026-09-01"), (s.endsAt = "2026-09-30")));
-  for (const [change, availability] of [
-    [(p) => (p.salesPaused = true), "PAUSED"],
-    [future, "NOT_OPEN"],
-    [past, "ENDED"],
+  for (const [change, availability, onHome] of [
+    [(p) => (p.salesPaused = true), "PAUSED", false],
+    [future, "NOT_OPEN", true],
+    [past, "ENDED", true],
   ]) {
     reset();
     change(db().products["p-hyodon"]);
     assert.equal((await ok("GET", "/api/products/p-hyodon")).availability, availability);
     const home = await ok("GET", "/api/home");
-    assert.ok(!home.recommended.some((c) => c.productId === "p-hyodon"), availability);
+    assert.equal(home.recommended.some((c) => c.productId === "p-hyodon"), onHome, availability);
     const hyodon = (await ok("GET", "/api/farms")).items.find((f) => f.farmId === "f-hyodon");
     assert.equal(hyodon.featured, null, availability);
   }
+  // 판매 중 → 예약 시작 전 → 품절 → 판매 완료. 판매 완료에는 마지막 예약 마감일이 실린다
+  reset();
+  future(db().products["p-hyodon"]);
+  past(db().products["p-noji"]);
+  const home = await ok("GET", "/api/home");
+  assert.deepEqual(
+    home.recommended.map((c) => [c.productId, c.availability]),
+    [
+      ["p-house", "AVAILABLE"],
+      ["p-hyodon", "NOT_OPEN"],
+      ["p-redhyang", "PERIOD_SOLD_OUT"],
+      ["p-noji", "ENDED"],
+    ],
+  );
+  assert.equal(home.recommended[1].nextStageStartsAt, "2026-12-01");
+  assert.equal(home.recommended[3].salesEndedAt, "2026-09-30");
+  assert.equal(home.recommended[0].salesEndedAt, null);
+  // 판매 완료 상세도 같은 마감일을 실어 '○월 ○일 예약 마감'을 그린다(예약 안내 줄을 빼는 기준은 availability)
+  const nojiDetail = await ok("GET", "/api/products/p-noji");
+  assert.equal(nojiDetail.availability, "ENDED");
+  assert.equal(nojiDetail.salesEndedAt, "2026-09-30");
   // 판매 중지된 히어로 상품은 히어로 링크도 비운다
   reset();
   db().products["p-house"].salesPaused = true;

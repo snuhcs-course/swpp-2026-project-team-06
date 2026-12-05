@@ -12,7 +12,6 @@ import {
   ProductPageBody,
   Screen,
   Scroll,
-  Sheet,
   useSheetLeave,
   Skeleton,
   T,
@@ -25,9 +24,12 @@ import { Platform, Share, View } from "react-native";
 
 import { useHideTabBar, useSession } from "../../../lib/session";
 import { useToast } from "../../../lib/toast";
+import { useFarmChat } from "../../../lib/farmChat";
 import { LoadError, OptionSheet, copyText, isStatus } from "../../../lib/views";
-import { goBackOr } from "../../../lib/nav";
+import { goBackOr, useHardwareBack } from "../../../lib/nav";
 import { useFocusedAsync } from "../../../lib/useFocusedAsync";
+import { useFollowWelcome } from "../../../lib/FollowWelcome";
+import { useEngagementSession } from "../../../lib/engagementSession";
 import {
   MyReservationError,
   myReservationHref,
@@ -81,12 +83,15 @@ export default function ProductPage() {
     reload,
     loading,
   } = useFocusedAsync(() => catalog.product(productId), [productId]);
-  // 판매자 줄 ‘팬 n명’(DEV-348): 상품 응답에 팔로워 수가 없어 공개 농가 API를 한 번 더 읽는다. 실패하면 수만 뺀다
+  // 판매자 줄 ‘팬 n명’(DEV-348): 상품 응답에 팔로워 수가 없어 공개 농가 API를 한 번 더 읽는다. 실패하면 수만 뺀다.
+  // 판매 완료·예약 시작 전의 ‘팔로우’/‘소식방 보기’도 이 값(isFollowing)을 쓰므로 로그인이 바뀌면 다시 읽는다(DEV-541)
   const farmId = p?.farmId;
   const farm = useAsync(
     async () => (farmId ? farms.get(farmId) : null),
-    [farmId],
+    [farmId, user?.userId],
   );
+  const welcome = useFollowWelcome(`product:${productId}`);
+  const session = useEngagementSession();
   // 이미 예약한 사람이면 'n번째' 대신 '이미 예약했어요 · 내 예약 보기 ›'(SCR-04, DEV-379).
   // 로그인했을 때만 이 상품 주문을 읽는다(로그인 안 하면 요청 없음). 상품과 함께 읽고, 화면에 돌아오면 다시 읽는다(취소 반영).
   // 답·실패에 누구·어느 상품 것인지(key) 붙여 옛 답으로 그리지 않고, 화면을 벗어나거나 키가 바뀌면 남은 페이지를 읽지 않는다.
@@ -125,9 +130,11 @@ export default function ProductPage() {
   const [optionId, setOptionId] = useState<string>("");
   const [qty, setQty] = useState(1);
   const toast = useToast();
-  const [chatConfirm, setChatConfirm] = useState(false);
   // 시트에서 주문서·채팅으로 갈 때 시트를 바로 닫고 이동한다(DEV-225)
   const sheetLeave = useSheetLeave();
+  // 채팅하기: 팔로우한 농가면 바로 채팅, 아니면 ‘팔로우하고 대화를 시작해요’ 확인(SCR-03과 같다)
+  const farmChat = useFarmChat(productId, sheetLeave, (e, retry) => toast.fail(e, retry));
+  const chatNow = farmChat.open;
   const here = `/products/${productId}`;
 
   useEffect(() => {
@@ -153,24 +160,36 @@ export default function ProductPage() {
     });
   }
 
-  // 채팅하기: 팔로우한 농가면 바로 채팅, 아니면 ‘팔로우하고 대화를 시작해요’ 확인(SCR-03과 같다)
-  async function chatNow(farmId: string) {
+  // 판매 완료·예약 시작 전의 하단 ‘팔로우’(DEV-541). 이미 팔로우 중이면 값만 맞춘다
+  async function followFarm(id: string) {
     try {
-      const f = await farms.get(farmId);
-      if (f.isFollowing)
-        router.push({
-          pathname: "/chats/[farmId]",
-          params: { farmId, start: "1", productId },
-        });
-      else setChatConfirm(true);
+      const f = await farms.get(id);
+      const result = f.isFollowing
+        ? { following: true, followerCount: f.followerCount }
+        : await welcome.change(f, true);
+      if (result)
+        farm.setData((prev) =>
+          prev
+            ? { ...prev, isFollowing: result.following, followerCount: result.followerCount }
+            : prev,
+        );
     } catch (e) {
-      toast.fail(e, () => void chatNow(farmId));
+      toast.fail(e, () => void followFarm(id));
     }
   }
 
+  // 로그인 뒤 ‘팔로우’를 잇는다. 세션이 확인된 뒤에만(농가 정보와 같다)
+  useEffect(() => {
+    if (!user || !p || !session.valid() || resume?.next !== here || resume.action !== "follow") return;
+    clearResume();
+    void followFarm(p.farmId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.userId, session.key, resume, p?.productId]);
+
   // 로그인 뒤 돌아오면 누른 행동을 잇는다(결정 25, D-17): 예약은 고른 옵션·수량 그대로 주문서, 채팅은 채팅 시작
   useEffect(() => {
-    if (!user || !resume || resume.next !== here || !p) return;
+    // ‘팔로우’는 위 효과가 세션 확인 뒤에 잇는다. 여기서 먼저 지우면 확인 전에 사라진다(DEV-541)
+    if (!user || !resume || resume.next !== here || !p || resume.action === "follow") return;
     clearResume();
     if (resume.action === "reserve") {
       const o = resume.data?.optionId ?? defaultOptionId(p);
@@ -184,6 +203,8 @@ export default function ProductPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.userId, resume, p?.productId]);
 
+  // 결제 흐름 뒤(주문 완료 → 뒤로) 상품이 스택 바닥에 남는다. Android 뒤로도 헤더처럼 그 농가(못 불러왔으면 홈), 앱 종료 대신(DEV-513, AC-10-10)
+  useHardwareBack(p ? `/farms/${p.farmId}` : "/");
   if (error && isStatus(error, 404)) return <Ended />;
   if (!p)
     return (
@@ -206,6 +227,9 @@ export default function ProductPage() {
     );
 
   const opt = p.options.find((o) => o.optionId === optionId) ?? p.options[0];
+  // 판매 완료·예약 시작 전은 예약하기 대신 ‘팔로우’, 팔로우 중이면 ‘소식방 보기’(DEV-541, AC-07-3)
+  const waiting = p.availability === "ENDED" || p.availability === "NOT_OPEN";
+  const following = !!farm.data?.isFollowing;
 
   // 예약하기 → 옵션·수량 시트. 로그인 관문은 시트의 ‘주문서로’에서 띄운다(D-17)
   function reserve() {
@@ -255,12 +279,25 @@ export default function ProductPage() {
             }
             style={{ flex: 1 }}
           />
-          <Button
-            label="예약하기"
-            disabled={p.soldOut || loading || !!error}
-            onPress={reserve}
-            style={{ flex: 2 }}
-          />
+          {waiting ? (
+            <Button
+              label={following ? "소식방 보기" : "팔로우"}
+              disabled={farm.loading || welcome.busy}
+              onPress={() =>
+                following
+                  ? router.push(`/farms/${p.farmId}`)
+                  : requireLogin("follow", here, () => void followFarm(p.farmId))
+              }
+              style={{ flex: 2 }}
+            />
+          ) : (
+            <Button
+              label="예약하기"
+              disabled={p.soldOut || loading || !!error}
+              onPress={reserve}
+              style={{ flex: 2 }}
+            />
+          )}
         </View>
       </BottomBar>
 
@@ -275,6 +312,13 @@ export default function ProductPage() {
         }}
         onClose={() => setSheetOpen(false)}
         instant={sheetLeave.instant}
+        // 10박스 넘게 필요하면 농가 1:1 채팅(상품 문맥 유지, DEV-542)
+        onAskFarm={() =>
+          sheetLeave.leave(
+            () => setSheetOpen(false),
+            () => requireLogin("chat", here, () => void chatNow(p.farmId)),
+          )
+        }
         onSubmit={() =>
           sheetLeave.leave(
             () => setSheetOpen(false),
@@ -289,36 +333,8 @@ export default function ProductPage() {
           )
         }
       />
-      <Sheet
-        visible={chatConfirm}
-        onClose={() => setChatConfirm(false)}
-        instant={sheetLeave.instant}
-      >
-        <T variant="heading">팔로우하고 대화를 시작해요</T>
-        <T variant="body">채팅은 팔로우한 농가와만 할 수 있어요.</T>
-        <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-          <Button
-            label="닫기"
-            variant="secondary"
-            onPress={() => setChatConfirm(false)}
-            style={{ flex: 1 }}
-          />
-          <Button
-            label="시작하기"
-            onPress={() =>
-              sheetLeave.leave(
-                () => setChatConfirm(false),
-                () =>
-                  router.push({
-                    pathname: "/chats/[farmId]",
-                    params: { farmId: p.farmId, start: "1", productId },
-                  }),
-              )
-            }
-            style={{ flex: 2 }}
-          />
-        </View>
-      </Sheet>
+      {farmChat.confirm}
+      {welcome.node}
       {toast.node}
     </Screen>
   );

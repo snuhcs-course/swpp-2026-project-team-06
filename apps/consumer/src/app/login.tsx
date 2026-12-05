@@ -23,8 +23,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 
-import { beginKakaoLogin, kakaoRedirectUri } from "../lib/kakao";
-import { openKakaoAuth } from "../lib/kakaoAuth";
+import { startKakaoLogin } from "../lib/kakaoStart";
 import { accountGatePath, useSession } from "../lib/session";
 import { isStatus } from "../lib/views";
 
@@ -35,6 +34,7 @@ const consumerOnly = (list: TestAccount[] | null) =>
 // 시드 계정은 개발 빌드·명시적 Mock에서만 쓴다(AC-01-34). release 실서버 앱은 목록도 요청하지 않는다.
 const testLoginAvailable = __DEV__ || isMock;
 
+// DEV-531: 로그인 화면은 다시 하나뿐인 일반 로그인 화면이다(환영으로 보내지 않음). 쓰는 중 로그인 요청은 관문 시트가 받는다
 export default function Login() {
   const { next, reason, from, id } = useLocalSearchParams<{
     next?: string;
@@ -106,7 +106,7 @@ export default function Login() {
       await refresh();
       // 관문에서 왔으면 누른 화면으로 돌아가 그 화면이 행동을 잇는다(resume). 아니면 next로
       if (resume && router.canGoBack()) router.back();
-      else router.replace((next && next.startsWith("/") ? next : "/") as never);
+      else router.replace((next && next.startsWith("/") && !next.startsWith("//") ? next : "/") as never);
     } catch {
       setFailed("로그인하지 못했어요. 다시 시도해 주세요.");
     } finally {
@@ -114,7 +114,8 @@ export default function Login() {
     }
   }
 
-  const target = next && next.startsWith("/") ? next : "/";
+  // 앱 안 경로만(`//다른-사이트`는 막는다)
+  const target = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
 
   // 아이디·비밀번호 로그인(DEV-363). 임시 비밀번호면 비밀번호 변경, 약관 동의 전이면 온보딩(SCR-06)으로.
   // 실패는 폼이 보인다(틀리면 한 문구, 잠기면 남은 분)
@@ -128,38 +129,18 @@ export default function Login() {
     else router.replace(target as never);
   }
 
-  // 카카오로 시작하기(FEAT-01 I2). 돌아갈 화면·행동을 저장하고 카카오 인가 화면으로 나간다. 복귀는 /auth/kakao
+  // 카카오로 시작하기(FEAT-01 I2). 환영 화면(DEV-525)과 같은 함수(lib/kakaoStart.ts)
   async function kakaoLogin() {
     const cfg = kakao.data;
     if (!cfg?.enabled || busy) return;
     setFailed(null);
-    if (isMock) {
-      // Mock: 리다이렉트 없이 바로 로그인(카카오 계정 u-kakao). 처음이면 가입 동의(DEV-132) → 온보딩
-      setBusy(true);
-      try {
-        const res = await auth.kakaoLogin("mock", kakaoRedirectUri(cfg));
-        await refresh();
-        if (!res.user || res.user.needsOnboarding)
-          router.replace({ pathname: "/onboarding", params: { next: target } });
-        else if (resume && router.canGoBack()) router.back();
-        else router.replace(target as never);
-      } catch {
-        setFailed("카카오 로그인에 실패했어요. 다시 시도해 주세요.");
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
-    const url = beginKakaoLogin(cfg, target, resume);
-    if (!url) {
-      setFailed("이 브라우저에서는 카카오 로그인을 쓸 수 없어요. 아이디로 로그인해 주세요.");
-      return;
-    }
-    // 웹: 페이지째 카카오로 이동(돌아오지 않음). 앱: 인증 세션이 닫히면 받은 코드로 복귀 화면을 연다(DEV-33)
     setBusy(true);
     try {
-      const result = await openKakaoAuth(url);
-      if (result) router.replace({ pathname: "/auth/kakao", params: result });
+      const started = await startKakaoLogin({ config: cfg, target, resume, refresh, router });
+      if (started === "unsupported")
+        setFailed("이 브라우저에서는 카카오 로그인을 쓸 수 없어요. 아이디로 로그인해 주세요.");
+    } catch {
+      setFailed("카카오 로그인에 실패했어요. 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }
@@ -172,7 +153,11 @@ export default function Login() {
         onBack={() => {
           // 닫기: 원래 화면으로, 행동은 실행하지 않는다
           clearResume();
-          if (router.canGoBack()) router.back();
+          // 서버가 로그인을 풀어 온 로그인(401·WRONG_APP)을 닫으면 로그아웃처럼 환영 화면(DEV-525)
+          if (reason === "signedout") {
+            if (router.canDismiss()) router.dismissAll();
+            router.replace("/welcome");
+          } else if (router.canGoBack()) router.back();
           else router.replace("/");
         }}
       />

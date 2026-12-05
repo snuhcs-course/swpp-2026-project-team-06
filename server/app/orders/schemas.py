@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from app.catalog.schemas import DateRange, SalesState
 from app.core.schemas import CamelModel
@@ -119,6 +119,8 @@ class OrderView(CamelModel):
     address: str
     address_detail: str
     actions: list[OrderAction]
+    # DEV-364 AC-FAN-3: 출하 뒤에는 있다는 것만(SEALED), 배송 완료 뒤 내용(OPEN)
+    farmer_note: "FarmerNoteView | None" = None
 
 
 class DeliveryWindowResponse(CamelModel):
@@ -210,6 +212,8 @@ class ProducerOrder(CamelModel):
     carrier: str | None
     tracking_number: str | None
     created_at: datetime
+    # DEV-551 AC-17-14: 출하 탭을 출하 시각 최신순으로 보인다. 출하 전·출하 실행 취소 뒤는 null
+    shipped_at: datetime | None = None
     total_amount: int
     deposit_due_at: datetime | None
     deposit_reported_at: datetime | None
@@ -221,6 +225,10 @@ class ProducerOrder(CamelModel):
     postal_code: str
     address: str
     address_detail: str
+    # DEV-364 AC-FAN-2·3: ★ 우리 팬(지금 팔로우 중 + 손님 번호 ≤ 10)일 때만 번호를 보낸다
+    top_fan: bool = False
+    fan_number: int | None = None
+    farmer_note: str | None = None
 
 
 class HarvestTarget(CamelModel):
@@ -288,3 +296,17 @@ class Dashboard(CamelModel):
     product: DashboardProduct | None
     stages: list[DashboardStage]
     recent_orders: list[RecentOrder]
+
+
+class FarmerNoteView(CamelModel):
+    """DEV-364 AC-FAN-3: 소비자에게 보이는 쪽지. SEALED면 body 없음."""
+
+    state: Literal["SEALED", "OPEN"]
+    body: str | None = None
+
+
+class FarmerNoteInput(CamelModel):
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+OrderView.model_rebuild()

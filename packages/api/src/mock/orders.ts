@@ -12,7 +12,7 @@ import type {
 
 const CARRIERS: Carrier[] = ["CJ", "EPOST", "HANJIN", "LOTTE", "LOGEN", "ETC"];
 import { nextId, nowIso, TODAY, type OrderRec, type ProductRec } from "./db";
-import { currentStage, order, producerOrder, remaining } from "./derive";
+import { currentStage, order, producerOrder, remaining, topFanNumber } from "./derive";
 import type { Ctx } from "./router";
 import {
   conflict,
@@ -25,6 +25,7 @@ import {
 } from "./router";
 import { ADDRESS_LIMIT, publicName } from "./auth";
 import { ORDER_CONSENT_KEYS, allOrderConsents } from "../orderConsents";
+import { ORDER_MAX_BOXES } from "../orderLimits";
 import { depositCodeName, pickDepositCode } from "../depositCode";
 import { DEPOSIT_CODE_HOLD_DAYS, availableOrderUndo, latestOrderAction, orderRestoreBlocker, producerOrderState, recordOrderAction } from "./orderUndo";
 
@@ -57,6 +58,15 @@ function farmOrder(ctx: Ctx): OrderRec {
   const o = ctx.db.orders[ctx.params.orderId];
   if (!o || ctx.db.products[o.productId]?.farmId !== u.farmId)
     notFound("주문을 찾을 수 없어요.");
+  return o;
+}
+
+function noteTarget(ctx: Ctx): OrderRec {
+  const o = farmOrder(ctx);
+  if (o.status !== "PREPARING")
+    conflict("INVALID_TRANSITION", "쪽지는 출하 전(배송 대기) 주문에만 쓸 수 있어요.");
+  if (topFanNumber(ctx.db, ctx.db.products[o.productId].farmId, o.consumerId) === null)
+    conflict("NOT_TOP_FAN", "쪽지는 ★ 우리 팬 주문에만 쓸 수 있어요.");
   return o;
 }
 
@@ -155,6 +165,13 @@ register({
       if (!allOrderConsents(b.consents))
         fields.consents = `예약 전 확인 ${ORDER_CONSENT_KEYS.length}개에 모두 동의해 주세요`;
       if (Object.keys(fields).length) invalid(fields);
+      // 한 주문 상한(DEV-542). 상품 상태와 무관한 요청 검사라 판매 중지보다 먼저(서버와 같다)
+      if (Number.isSafeInteger(b.quantity) && b.quantity > ORDER_MAX_BOXES)
+        conflict(
+          "QUANTITY_LIMIT",
+          `한 주문은 ${ORDER_MAX_BOXES}박스까지예요. 더 필요하면 농가에 문의해 주세요.`,
+          { productId: p.productId, optionId: b.optionId, maxQuantity: ORDER_MAX_BOXES },
+        );
       // 주문서가 본 기간·단가·중량(AC-08-8). 안 보내면 지금 값으로 만든다(서버와 같다)
       const s = assertSale(ctx.db, p, b.optionId, b.quantity, {
         stageId: b.expectedStageId,
@@ -578,6 +595,20 @@ register({
     });
   },
 
+  // DEV-364 AC-FAN-3: ★ 우리 팬의 배송 대기 주문에만 쪽지를 쓴다(서버 farmer-note와 같은 규칙)
+  "PUT /api/orders/:orderId/farmer-note": (ctx) => {
+    const o = noteTarget(ctx);
+    const body = typeof ctx.body.body === "string" ? ctx.body.body.trim() : "";
+    if (!body || [...body].length > 200) invalid({ body: "쪽지는 1~200자로 써 주세요" });
+    o.farmerNote = body;
+    return producerOrder(ctx.db, o);
+  },
+  "DELETE /api/orders/:orderId/farmer-note": (ctx) => {
+    const o = noteTarget(ctx);
+    o.farmerNote = null;
+    return producerOrder(ctx.db, o);
+  },
+
   "POST /api/orders/:orderId/ship": (ctx) => {
     const o = farmOrder(ctx);
     if (o.status !== "PREPARING")
@@ -674,6 +705,7 @@ register({
         order: order(ctx.db, o),
       });
     o.status = "COMPLETED";
+    o.completedAt = nowIso();
     return order(ctx.db, o);
   },
 
@@ -689,12 +721,12 @@ register({
       o.proposedDeliveryWindow = null;
     } else if (ctx.body.choice === "refund") {
       o.proposedDeliveryWindow = null;
-      refund(ctx, o, "받는 시기 변경에 동의하지 않아 전액 환불");
+      refund(ctx, o, "받는 시기 변경에 동의하지 않아 예약 취소");
     } else
       fail(
         400,
         "VALIDATION_ERROR",
-        "새 기간 동의나 전액 환불 중에 골라 주세요.",
+        "새 기간으로 받거나 예약을 취소해 주세요.",
       );
     return order(ctx.db, o);
   },

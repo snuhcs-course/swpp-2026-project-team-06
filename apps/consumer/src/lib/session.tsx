@@ -11,8 +11,9 @@ import {
   type User,
 } from "@farmclub/api";
 import { useAnalytics } from "@farmclub/analytics";
-import { Button, Sheet, T, useSheetLeave, type ChatViewScope } from "@farmclub/ui";
+import { Button, Sheet, T, tokens, useAsync, useSheetLeave, withTimeout, type ChatViewScope } from "@farmclub/ui";
 import { useFocusEffect, usePathname, useRouter } from "expo-router";
+import { Pressable } from "react-native";
 import {
   createContext,
   useCallback,
@@ -25,18 +26,21 @@ import {
 } from "react";
 import { chatViewState } from "./chatViewState";
 import { GateSummary } from "./GateSummary";
+import { startKakaoLogin } from "./kakaoStart";
 import { ChatSessionController } from "./chatSession";
 import { TabsKey } from "./tabsKey";
+import { clearBrowsed, needsWelcome } from "./welcome";
 
 configureApi({ namespace: "consumer" });
 
-export type GateAction = "follow" | "reserve" | "chat" | "like" | "tab";
+export type GateAction = "follow" | "reserve" | "chat" | "like" | "tab" | "report";
 const GATE_TITLE: Record<GateAction, string> = {
   follow: "로그인하고 팔로우해요",
   reserve: "로그인하고 예약해요",
   chat: "로그인하고 물어봐요",
   like: "로그인하고 좋아요를 눌러요",
   tab: "로그인이 필요해요",
+  report: "로그인하고 신고해요",
 };
 /** 관문 시트 본문. 예약만 ‘고른 것이 그대로 이어진다’는 문장(DEV-268 UX ⑤, DEV-356), 나머지는 지금 문장 그대로 */
 const GATE_BODY_DEFAULT =
@@ -78,7 +82,7 @@ type Session = {
   clearResume: () => void;
   /** 카카오 리다이렉트처럼 페이지가 새로 뜬 뒤 저장해 둔 행동을 되살린다(/auth/kakao) */
   restoreResume: (r: Resume) => void;
-  /** 사용자가 직접 로그아웃(토큰 삭제 후 첫 화면). before는 토큰을 지우기 전에 실행(데모 초기화 등) */
+  /** 사용자가 직접 로그아웃(토큰 삭제 후 환영 화면, DEV-525). before는 토큰을 지우기 전에 실행(데모 초기화 등) */
   logout: (before?: () => void) => void;
   tabBarHidden: boolean;
   setTabBarHidden: (v: boolean) => void;
@@ -168,6 +172,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           pathname: "/login",
           params: { next: here.current, reason: "signedout" },
         });
+      } else if (!getToken() && here.current === "/" && needsWelcome()) {
+        // 저장된 토큰이 앱을 열 때부터 만료돼 있었다(확인 전 401): 홈에 있으면 새로 연 것과 같게 환영 화면(DEV-525)
+        router.replace("/welcome");
       }
       void refresh();
     });
@@ -249,6 +256,47 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const clearResume = useCallback(() => setResume(null), []);
 
+  // DEV-531: 관문 시트 안에서 바로 로그인한다(환영 화면은 소개만). 카카오가 켜졌으면 ‘카카오로 시작하기’가 주 버튼,
+  // 아이디는 그 아래. 꺼졌거나 설정을 못 읽으면(개발·테스트) ‘로그인’ 한 버튼이 로그인 화면을 연다
+  const kakao = useAsync(() => withTimeout(auth.kakaoConfig()), []);
+  const kakaoOn = !!kakao.data?.enabled;
+  const gateKakao = () => {
+    const g = gate;
+    const config = kakao.data;
+    if (!g || !config?.enabled) return setGate(null);
+    const r = g.action === "tab" ? null : g;
+    gateLeave.leave(
+      () => setGate(null),
+      () => {
+        setResume(r);
+        // 관문에서 고른 행동은 보던 화면이 잇는다(stay). 탭이면 그 탭으로
+        startKakaoLogin({ config, target: g.next, resume: r, refresh, router, stay: !!r })
+          .then((started) => {
+            if (started === "unsupported")
+              router.push({ pathname: "/login", params: { next: g.next, from: g.action, id: "1" } });
+          })
+          .catch(() =>
+            router.push({ pathname: "/login", params: { next: g.next, from: g.action, id: "1" } }),
+          );
+      },
+    );
+  };
+  const gateIdLogin = () => {
+    const g = gate;
+    if (!g) return setGate(null);
+    gateLeave.leave(
+      () => setGate(null),
+      () => {
+        setResume(g.action === "tab" ? null : g);
+        router.push({
+          pathname: "/login",
+          // 카카오가 켜졌으면 아이디 칸을 펼친 채로(이 버튼이 ‘아이디로 로그인’이다)
+          params: { next: g.next, from: g.action, ...(kakaoOn ? { id: "1" } : {}) },
+        });
+      },
+    );
+  };
+
   const logout = useCallback(
     (before?: () => void) => {
       hadUser.current = false;
@@ -256,7 +304,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       before?.();
       auth.logout();
       setResume(null);
-      router.replace("/");
+      // 로그아웃·탈퇴 뒤에는 환영 화면(DEV-525). 이번 방문의 둘러보기 기억도 지운다
+      clearBrowsed();
+      // 아래에 남은 화면(탭·비밀번호 변경·온보딩)을 걷어 낸다. 남기면 뒤로가 로그인 화면으로 돌아간다(DEV-222와 같은 방식)
+      if (router.canDismiss()) router.dismissAll();
+      router.replace("/welcome");
     },
     [router, invalidateSession],
   );
@@ -320,23 +372,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           />
         ) : null}
         <T variant="body">{gateBody(shownGate?.action ?? "tab")}</T>
+        {kakaoOn ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="카카오로 시작하기"
+            onPress={gateKakao}
+            style={({ pressed }) => ({
+              marginTop: 8,
+              minHeight: tokens.height.button,
+              borderRadius: 12,
+              backgroundColor: pressed ? "#F2D900" : "#FEE500",
+              alignItems: "center",
+              justifyContent: "center",
+            })}
+          >
+            <T variant="body" weight="semibold" color="#191919">
+              카카오로 시작하기
+            </T>
+          </Pressable>
+        ) : null}
         <Button
-          label="로그인"
-          onPress={() => {
-            const g = gate;
-            if (!g) return setGate(null);
-            gateLeave.leave(
-              () => setGate(null),
-              () => {
-                setResume(g.action === "tab" ? null : g);
-                router.push({
-                  pathname: "/login",
-                  params: { next: g.next, from: g.action },
-                });
-              },
-            );
-          }}
-          style={{ marginTop: 8 }}
+          label={kakaoOn ? "아이디로 로그인" : "로그인"}
+          variant={kakaoOn ? "outline" : undefined}
+          onPress={gateIdLogin}
+          style={kakaoOn ? undefined : { marginTop: 8 }}
         />
         <Button
           label="나중에"

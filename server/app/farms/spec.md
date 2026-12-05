@@ -1,6 +1,6 @@
 # server/app/farms spec
 
-> 구현하는 기능: FEAT-02, FEAT-06(홈 포함), FEAT-12(자동 팔로우), FEAT-19 · 지키는 규칙: R-22, R-24, N-06 · 인수 조건: AC-02-1~2, AC-06-1~5, AC-12-4, AC-19-1~3
+> 구현하는 기능: FEAT-02, FEAT-06(홈 포함), FEAT-12(자동 팔로우), FEAT-19 · 지키는 규칙: R-22, R-24, N-06 · 인수 조건: AC-02-1~2, AC-06-1~5, AC-06-13, AC-12-4, AC-19-1~3
 > API 원본: docs/spec/screens.md 7.2 farms
 > 동작·규칙·인수 조건 원본: docs/spec/functional/FEAT-02·06·19, rules.md (여기에 다시 쓰지 않는다)
 > 흐름: docs/spec/tech-design/stack.md 5장 "공유 링크", ADR 0006
@@ -42,6 +42,7 @@
 DEV-38: `share.py`의 `/s/farms/{farm_id}`는 Jinja2 자동 이스케이프 HTML로 승인 농가의 OG 태그와 소비자 앱 이동을 제공한다. 농가 조회/내 농가/프로필 수정 응답의 shareUrl은 요청 서버 기준 절대 URL이다. 비승인·없는 농가는 no-store 404이며 농가 정보 없이 목록 링크만 표시한다. 상대 사진은 소비자 앱 기준 HTTP(S) URL로 만든다.
 | 2026-10-17 | `GET /api/farms`(공개, `q`·`cursor`·`limit`)와 `GET /api/farms/following`(소비자)을 `/{farm_id}` 앞에 추가. 목록 정렬은 `farm_cards`와 같고 `q`는 농가명·지역·주 품목·판매 중 상품명 부분 일치. 팔로우 목록은 최근 팔로우가 위, 승인 취소 농가 제외. 페이지는 orders와 같은 offset cursor | Mock에만 있던 두 경로가 서버에 없어 소비자 검색·내 정보가 실서버에서 404(DEV-60) | AC-06-1, AC-06-3 |
 | 2026-11-05 | 검색할 품종(대상은 FEAT-06 정상 흐름 3)은 `ProductCard`에 넣지 않고 `catalog.published_varieties`로 따로 읽어 `search_farms`에서 상품명과 함께 비교한다. 정규화 없이 부분 일치 | 카드 응답 모양을 바꾸지 않으려고. 품종으로 찾으면 실서버만 빈 결과였다(DEV-217) | AC-06-2 |
+| 2026-12-04 | 홈 농가 둘러보기는 `home_farm_cards`가 `farm_cards` 결과를 다시 정렬한다: 감귤 상품 있음(0) → 공개 상품 없음(1) → 감귤 아닌 상품만(2), 묶음 안 팬 수 내림차순, 안정 정렬이라 같으면 `farm_cards` 순서. 감귤 판정은 공개 상품(`published_cards`, 중지·판매 완료 포함)의 상품명과 `published_varieties`의 품종에 `SEASONAL_ITEM_WORDS`가 공백 무시로 들어 있는지. 홈이 이미 읽은 `published`를 넘겨 상품을 다시 읽지 않는다. `search_farms`(SCR-02)는 그대로 | 상품 분류 칸이 없고 DB 칸을 늘리지 않으려고. `source_analysis`의 `cultivars`는 문구 안전 검사용이고 '감귤'·'조생' 같은 일반 이름이 없어 쓰지 않았다. 상품 없는 농가는 서비스 대상(감귤 산지)으로 보고 감귤 아닌 농가 앞에 둔다(DEV-566) | AC-06-13 |
 
 ## DEV-68 입금 계좌
 - `Farm.bank_name`·`account_number`·`account_holder`·`account_updated_at`. `PATCH /api/farms/me`는 세 칸을 함께 받고(하나만 오면 400) 계좌번호는 숫자·하이픈 6~32자. `GET /api/farms/me`에만 내려주고 공개 `FarmDetail`에는 없다.
@@ -51,6 +52,12 @@ DEV-38: `share.py`의 `/s/farms/{farm_id}`는 Jinja2 자동 이스케이프 HTML
 - `get_farm_shared`(FOR SHARE)는 orders 입금 안내가 쓴다. 운영자 정지(`admin/farm_status.py`)의 FOR UPDATE와 겹치면 기다린다.
 - `decision_history`(`GET /admin/producers/{id}/decisions`)는 승인·반려 행만 돌려준다. 정지·풀기·되돌림(`SUSPENDED`·`UNSUSPENDED`·`REVERTED`)은 같은 `producer_decisions`에 쌓이고 `GET /admin/farms/{id}/history`에서 본다.
 
+## DEV-465 참여 계약
+- AC-ENG-1: set_follow는 Farm 행 잠금 안에서 engagement FollowReceipt를 생성/조회하고 firstFollow·fanNumber를 반환한다. 언팔은 receipt를 지우지 않는다. 기존 팔로워 수 계약은 유지한다.
+- AC-ENG-2: /farms/{id}/temperature는 engagement 공개 라우터에서 승인 농가의 집계만 제공한다. 전체 기준은 docs/spec/customer-engagement.md.
+
+- AC-ENG-2: Follow.farm_id has a dedicated index in 0042 so real-follow temperature aggregation does not scan all consumers.
+- AC-ENG-1: the locking follow read refreshes any existing ORM Farm object before counting, preventing a cached earlier read from overwriting another committed follow.
 ## DEV-472 테스트 농가 공개 범위 (R-29)
 - 공개 경로와 주문 생성은 `public_farm_clause(db, viewer)` 하나로 거른다. 조건은 `APPROVED`이고, 보는 사람이 테스트 계정(`accounts.account_kind`가 REAL이 아님)이 아니면 생산자가 테스트 계정(`accounts.test_account_clause`)인 농가를 뺀다. 한 농가는 `public_farm`, 여러 농가는 `public_farms`·`public_farm_names`로 같은 조건을 다시 조회한다. 승인 상태만 보던 `get_approved_farm`·`approved_farm_names`는 지웠다(호출부가 모두 옮겨 갔다). 주문 생성(`orders.create_order`)도 `public_farm(db, farm_id, consumer)`를 쓴다. 기존 주문의 입금 안내는 승인 상태만 본다(`get_farm_shared`).
 - `viewer`(타입 `Viewer`)는 사용자 객체, 사용자 ID(messaging의 `consumer_id` — 이미 인증한 요청이라 세션에 있는 행을 다시 쓴다), `None`(비로그인), `ANY_VIEWER`(인증 헤더 없는 공개 사진 `/api/source-media/{id}`) 중 하나다. 공개 GET(`/api/home`, `/api/farms`, `/api/products/{id}`)은 `OptionalUser`로 보는 사람을 받는다. 공유 페이지 `/s/farms/{id}`는 로그인이 없어 늘 비로그인으로 본다.

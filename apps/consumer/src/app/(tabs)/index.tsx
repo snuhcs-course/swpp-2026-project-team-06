@@ -1,5 +1,6 @@
-// SCR-01 / AC-06-4: independent horizontal news and product feeds.
-import { farms, messaging, productPrices } from "@farmclub/api";
+// SCR-01 / AC-06-4: independent horizontal news, farm and product feeds (DEV-532).
+// AC-07-3(DEV-541): '제철 상품'은 판매 중·예약 시작 전·품절·판매 완료를 모두 받아 12개씩 펼친다.
+import { farms, messaging, productPrices, type FarmCard } from "@farmclub/api";
 import {
   BrandHeader,
   Button,
@@ -14,21 +15,36 @@ import {
   Skeleton,
   SoldOutOverlay,
   StairMark,
+  photoStatus,
   T,
   tokens,
   useAsync,
   closesText,
+  fansText,
   md,
   reservedText,
 } from "@farmclub/ui";
-import { useRouter } from "expo-router";
-import { Pressable, View, useWindowDimensions } from "react-native";
+import { Redirect, useRouter } from "expo-router";
+import { useState } from "react";
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSession } from "../../lib/session";
 import { useFocusedAsync } from "../../lib/useFocusedAsync";
+import { needsWelcome } from "../../lib/welcome";
 
+// DEV-525: 로그인하지 않은 첫 방문자는 홈 대신 환영 화면(/welcome)을 먼저 본다. 처음 그릴 때 한 번만 정한다
 export default function Home() {
+  const [welcome] = useState(needsWelcome);
+  if (welcome) return <Redirect href="/welcome" />;
+  return <HomeFeed />;
+}
+
+/** '제철 상품'을 처음에 보이는 개수이자 '상품 더 보기' 한 번에 더 펼치는 개수(DEV-541) */
+const PAGE = 12;
+
+function HomeFeed() {
   const router = useRouter();
-  const { user } = useSession();
+  const [shown, setShown] = useState(PAGE);
+  const { user, ready, requireLogin } = useSession();
   const home = useFocusedAsync(() => farms.home(), []);
   const news = useAsync(async () => {
     if (!home.data) return [];
@@ -50,24 +66,44 @@ export default function Home() {
     (Math.min(windowWidth, tokens.maxWidth) - tokens.space.gutter * 2 - 12) / 2,
   );
   const gutter = tokens.space.gutter;
+  // 농가 둘러보기: 한 화면에 4칸이 꽉 차게, 사이 12(DEV-532)
+  const farmWidth = Math.floor(
+    (Math.min(windowWidth, tokens.maxWidth) - gutter * 2 - 12 * 3) / 4,
+  );
   return (
     <Screen>
       <BrandHeader
         title="farmclub"
         logo="wordmark"
         right={
-          <IconButton
-            icon="search"
-            label="농가·상품 검색"
-            onPress={() => router.push("/farms?focus=search")}
-          />
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            {/* DEV-528·531: 로그인하지 않았으면 가입·로그인 입구(환영 소개 화면). 뒤로로는 환영이 나오지 않으므로 여기서 찾게 한다 */}
+            {ready && !user ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="로그인 또는 가입"
+                onPress={() => router.push("/welcome")}
+                style={{ minHeight: 48, minWidth: 48, paddingHorizontal: 8, justifyContent: "center" }}
+              >
+                <T variant="sub" weight="semibold" color={tokens.color.accent}>
+                  로그인
+                </T>
+              </Pressable>
+            ) : null}
+            <IconButton
+              icon="search"
+              label="농가·상품 검색"
+              onPress={() => router.push("/farms?focus=search")}
+            />
+          </View>
         }
       />
       <Scroll bottom={tokens.height.tabBarClearance} footer={<LegalFooter onOpen={(path) => router.push(path)} />}>
         <SectionHead
           title="농가 소식"
           link="전체"
-          onLink={() => router.push("/chats?view=news")}
+          // DEV-531: 소식방 목록은 로그인이 필요하다. 탭처럼 관문 시트를 먼저(바로 넘어가면 로그인 화면이 갑자기 뜬다)
+          onLink={() => requireLogin("tab", "/news", () => router.push("/news"))}
         />
         {home.error || news.error ? (
           <View style={{ paddingHorizontal: gutter, gap: 8 }}>
@@ -104,9 +140,38 @@ export default function Home() {
             )}
           </FeedCarousel>
         )}
-        <SectionHead title="제철 상품" />
-        {/* 단계 가격 개념 상자: 홈에 하나, 상품이 없으면 숨김(AC-06-9, DEV-348 UX ②) */}
-        {home.data?.recommended.length ? <StagePriceNote /> : null}
+        {/* DEV-532: 농가 둘러보기. 동그란 사진·농가명·팬 N명, 누르면 농가 정보. 보일 농가가 없으면 섹션째 숨김 */}
+        {home.data?.farms.length ? (
+          <>
+            <SectionHead
+              title="농가 둘러보기"
+              link="전체"
+              onLink={() => router.push("/farms")}
+            />
+            <ScrollView
+              horizontal
+              accessibilityLabel="농가 둘러보기 가로 목록"
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: gutter, gap: 12 }}
+            >
+              {home.data.farms.map((f) => (
+                <FarmDot
+                  key={f.farmId}
+                  farm={f}
+                  width={farmWidth}
+                  onPress={() => router.push(`/farms/${f.farmId}/info`)}
+                />
+              ))}
+            </ScrollView>
+          </>
+        ) : null}
+        {/* DEV-541: 머리 오른쪽에 전체 개수 */}
+        <SectionHead
+          title="제철 상품"
+          count={home.data?.recommended.length || undefined}
+        />
+        {/* 단계 가격 개념 상자: 홈에 하나, 지금 예약할 수 있는 상품이 없으면 숨김(AC-06-9, DEV-348 UX ②) */}
+        {home.data?.recommended.some((p) => !p.soldOut) ? <StagePriceNote /> : null}
         <View
           accessibilityLabel="제철 상품 목록"
           style={{
@@ -126,7 +191,7 @@ export default function Home() {
                   radius={tokens.radius.md}
                 />
               ))
-            : (products.data ?? home.data?.recommended ?? []).map((p) => (
+            : (products.data ?? home.data?.recommended ?? []).slice(0, shown).map((p) => (
                 <ProductCard
                   key={p.productId}
                   width={cardWidth}
@@ -135,6 +200,15 @@ export default function Home() {
                 />
               ))}
         </View>
+        {home.data && home.data.recommended.length > shown ? (
+          <View style={{ paddingHorizontal: gutter, paddingTop: 24 }}>
+            <Button
+              label={`상품 더 보기 · ${home.data.recommended.length - shown}개`}
+              variant="outline"
+              onPress={() => setShown((n) => n + PAGE)}
+            />
+          </View>
+        ) : null}
         {home.data?.recommended.length === 0 ? (
           <T muted style={{ paddingHorizontal: gutter }}>
             현재 예약 가능한 상품이 없어요
@@ -145,15 +219,59 @@ export default function Home() {
   );
 }
 
+/** 농가 둘러보기 한 칸(DEV-532 시안 B): 화면에 4칸이 꽉 차는 폭, 칸 폭만 한 동그란 사진(없으면 농가명 첫 글자), 농가명 12 semibold 한 줄, 팬 N명 12 보조(0명은 숨김, M-24) */
+function FarmDot({
+  farm,
+  width,
+  onPress,
+}: {
+  farm: FarmCard;
+  width: number;
+  onPress: () => void;
+}) {
+  const fans = fansText(farm.followerCount);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={[farm.name, fans].filter(Boolean).join(", ")}
+      onPress={onPress}
+      style={{ width, alignItems: "center", gap: 6 }}
+    >
+      <Photo
+        uri={farm.photo}
+        width={width}
+        height={width}
+        radius={width / 2}
+        kind="person"
+        name={farm.name}
+        alt={farm.name}
+      />
+      <View style={{ width, alignItems: "center" }}>
+        <T variant="caption" weight="semibold" numberOfLines={1} center>
+          {farm.name}
+        </T>
+        {fans ? (
+          <T variant="caption" muted numberOfLines={1} center>
+            {fans}
+          </T>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
 /** 섹션 제목 18 굵게 + 오른쪽 '전체'(14 보조색), 베이스라인 맞춤 */
 function SectionHead({
   title,
   link,
   onLink,
+  count,
 }: {
   title: string;
   link?: string;
   onLink?: () => void;
+  /** 제목 오른쪽 ‘n개’(14 보조, DEV-541) */
+  count?: number;
 }) {
   return (
     <View
@@ -171,6 +289,11 @@ function SectionHead({
       <T variant="heading" accessibilityRole="header">
         {title}
       </T>
+      {count ? (
+        <T variant="sub" muted>
+          {count}개
+        </T>
+      ) : null}
       {link && onLink ? (
         <Pressable
           accessibilityRole="link"
@@ -208,8 +331,10 @@ type HomeProduct = {
   availability?: string;
   reservedCount: number;
   dDay: number | null;
-  /** 품절이면 다음 예약 시작일(ProductCard.nextStageStartsAt, DEV-327) */
+  /** 품절이면 다음 예약 시작일(ProductCard.nextStageStartsAt, DEV-327). 예약 시작 전이면 여는 날(DEV-541) */
   nextStageStartsAt?: string | null;
+  /** 판매 완료면 마지막 예약 마감일(DEV-541) */
+  salesEndedAt?: string | null;
 };
 
 /** 2열 상품 카드: 사진 정사각 → 농가(14 보조) → 상품명 16 semibold → 가격 18 굵게(옵션이 여럿이면 ‘~’) + 취소선 14(DEV-293·DEV-348) → 이 가격 D-day → 예약 수(DEV-348).
@@ -230,14 +355,15 @@ function ProductCard({
       onPress={onPress}
       style={{ width, gap: 4 }}
     >
-      {/* 품절이면 사진 위 '품절' 덮개(AC-07-3, DEV-327). 홈 추천에는 서버가 품절 두 가지만 남긴다 */}
+      {/* 사진 위 상태(AC-07-3): 품절·판매 완료는 진한 회색 막 + 가운데 글자, 예약 시작 전은 흰 알약(DEV-541). 판매 중은 없음 */}
       <SoldOutOverlay
-        show={p.soldOut}
+        status={photoStatus(p.availability, p.soldOut)}
         height={width}
         style={{ marginBottom: 8 }}
       >
         <Photo
           uri={p.photo}
+          resizeMode="contain"
           width={width}
           height={width}
           alt={p.name}
@@ -250,6 +376,42 @@ function ProductCard({
       <T weight="semibold" numberOfLines={2}>
         {p.name}
       </T>
+      {p.availability === "NOT_OPEN" || p.availability === "ENDED" ? (
+        <WaitingLines product={p} />
+      ) : (
+        <PriceLines product={p} />
+      )}
+    </Pressable>
+  );
+}
+
+/** 예약 시작 전·판매 완료 카드: 가격 자리에 날짜, 판매 완료는 그 아래 예약 수(0명이면 숨김). 가격은 보이지 않는다(AC-07-7, DEV-541) */
+function WaitingLines({ product: p }: { product: HomeProduct }) {
+  const ended = p.availability === "ENDED";
+  const date = ended ? p.salesEndedAt : p.nextStageStartsAt;
+  const count = ended ? reservedText(p.reservedCount) : "";
+  return (
+    <>
+      <T weight="semibold" numberOfLines={1}>
+        {date
+          ? `${md(date)} ${ended ? "예약 마감" : "예약 시작"}`
+          : ended
+            ? "판매 완료"
+            : "예약 시작 전"}
+      </T>
+      {count ? (
+        <T variant="caption" muted numberOfLines={1}>
+          {count}
+        </T>
+      ) : null}
+    </>
+  );
+}
+
+/** 판매 중·품절 카드의 가격 자리(DEV-327·DEV-348 그대로) */
+function PriceLines({ product: p }: { product: HomeProduct }) {
+  return (
+    <>
       {/* 가격 18 굵게(옵션이 여럿이면 ‘~’) + 취소선 14 보조(DEV-348 디자인 값) */}
       <Price
         inline
@@ -267,7 +429,7 @@ function ProductCard({
         dDay={p.soldOut ? null : (p.priceDDay ?? p.dDay)}
         next={p.soldOut ? p.nextStageStartsAt : null}
       />
-    </Pressable>
+    </>
   );
 }
 
@@ -331,9 +493,9 @@ function StagePriceNote() {
       <StairMark width={28} />
       <T variant="sub" style={{ flex: 1, minWidth: 0 }}>
         <T variant="sub" weight="bold">
-          일찍 예약할수록 싸요.
+          일찍 예약할수록 저렴해요.
         </T>{" "}
-        농가가 기간마다 가격을 정하고, 지금 예약하면 지금 가격으로 받아요.
+        예약한 때의 가격 그대로 받아요.
       </T>
     </View>
   );

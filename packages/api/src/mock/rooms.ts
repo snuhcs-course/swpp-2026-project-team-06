@@ -365,7 +365,35 @@ register({
         r.producerReadAt = stamp;
     return { unreadCount: linked.filter((r) => !r.producerReadAt).length };
   },
+  // 게시물의 '내 댓글'(DEV-538): 본인이 그 소식에 연결해 보낸 답장. 소식방 권한 그대로(AC-15-1·8)
+  "GET /api/messaging/rooms/:farmId/broadcasts/:broadcastId/my-replies": (ctx) => {
+    const { user, farmId, canReply } = myRepliesAccess(ctx);
+    const n = ctx.db.news.find((x) => x.broadcastId === ctx.params.broadcastId && x.farmId === farmId);
+    // 다른 농가·지운·없는 소식, 팔로우하지 않은 소비자의 팔로워 전용 소식은 404(서버와 같음)
+    if (!n || (n.visibility !== "PUBLIC" && !canReply)) notFound("볼 수 없는 소식이에요.");
+    return paginate(myReplies(ctx, farmId, user.userId, (r) => r.answersBroadcastId === n.broadcastId), ctx.query);
+  },
+  // 예전 답장(DEV-538): 그 농가에 보낸 본인 답장 중 연결된 소식이 없는 것. 팔로우와 무관(AC-15-8)
+  "GET /api/messaging/rooms/:farmId/unlinked-replies": (ctx) => {
+    const { user, farmId } = myRepliesAccess(ctx);
+    return paginate(myReplies(ctx, farmId, user.userId, (r) => !r.answersBroadcastId), ctx.query);
+  },
 });
+
+function myRepliesAccess(ctx: Ctx) {
+  const user = ctx.me();
+  if (user.role !== "CONSUMER") fail(403, "FORBIDDEN", "소비자 계정만 쓸 수 있어요.");
+  const farmId = ctx.params.farmId;
+  return { user, farmId, canReply: access(ctx, farmId).canReply };
+}
+
+/** 본인 답장만, 오래된 순. 소식방 말풍선과 같은 행(본인 이름) */
+function myReplies(ctx: Ctx, farmId: string, userId: string, match: (r: RoomReplyRec) => boolean) {
+  return ctx.db.roomReplies
+    .filter((r) => r.farmId === farmId && r.senderId === userId && match(r))
+    .sort((a, b) => byTime({ createdAt: a.createdAt, id: a.messageId }, { createdAt: b.createdAt, id: b.messageId }))
+    .map((r): NewsRoomMessage => ({ ...publicReply(r), readCount: null, replyCount: null }));
+}
 
 const PAID = new Set(["RESERVED", "PREPARING", "SHIPPED", "DELIVERED", "COMPLETED"]);
 

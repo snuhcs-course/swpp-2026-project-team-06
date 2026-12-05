@@ -15,6 +15,7 @@ import {
   isAllowedHost,
   isPrivatePath,
   parseHosts,
+  personProps,
   maskText,
   scrubCrashBreadcrumb,
   scrubCrashEvent,
@@ -203,6 +204,10 @@ const FAN_EVENTS = {
   consumer_message_sent: ["farmId", "room", "contentKind", "aboutOrder"],
   post_reacted: ["farmId"],
   app_error_shown: ["area", "boundary"],
+  // DEV-364 농부님의 쪽지: 글자 없이 길이·ID만
+  farmer_note_saved: ["orderId", "length"],
+  farmer_note_deleted: ["orderId"],
+  farmer_note_opened: ["orderId", "farmId"],
 };
 
 test("DEV-312: app event names and allowed keys match the tracking plan", () => {
@@ -394,6 +399,7 @@ test("DEV-492: follow and view events keep the farm, the entry point and the fol
   );
   assert.deepEqual(cleanProps("farm_viewed", { farmId: "f1", via: "feed" }), { farmId: "f1" });
   assert.deepEqual(cleanProps("post_reacted", { farmId: "f1", broadcastText: "소식" }), { farmId: "f1" });
+  assert.deepEqual(cleanProps("farmer_note_saved", { orderId: "o1", length: 5, body: "쪽지 내용" }), { orderId: "o1", length: 5 });
 });
 
 test("DEV-492: error notices report only the screen group, never the full address", () => {
@@ -509,3 +515,16 @@ test("DEV-497: the SDK is called only from the native file, with the DSN from EX
   assert.doesNotMatch(web, /from\s+["']@sentry|require\(["']@sentry|import\(["']@sentry/, "웹 파일은 Sentry를 불러오지 않는다");
 });
 
+
+test("DEV-504: isTester is true for seeded test accounts and admin-marked accounts, and identify sends only these four", () => {
+  assert.deepEqual(personProps("consumer", { role: "CONSUMER", isTestAccount: false, opsTester: false }), {
+    app: "consumer", role: "CONSUMER", isTestAccount: false, isTester: false,
+  });
+  assert.equal(personProps("consumer", { role: "CONSUMER", isTestAccount: false, opsTester: true }).isTester, true);
+  assert.equal(personProps("producer", { role: "PRODUCER", isTestAccount: true }).isTester, true);
+  assert.equal(personProps("producer", {}).isTester, false); // 이전 서버 응답(opsTester 없음)
+  for (const file of ["client.ts", "client.native.ts"]) {
+    const src = readFileSync(new URL(`../packages/analytics/src/${file}`, import.meta.url), "utf8");
+    assert.match(src, /identify\(userId, personProps\(app, \{ role, isTestAccount, opsTester \}\)\)/, file);
+  }
+});

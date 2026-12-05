@@ -582,3 +582,41 @@ def test_AC_SRC_11_integration_keep_ack_of_presented_price_placement_preserves_c
         assert decision.module == "delivery"
         assert len(jobs) == len(generated) == 1
         assert jobs[0].refinement["raw"] == generated[0]
+
+
+@pytest.mark.parametrize("point, success", [(3, True), (1, False), (4, False)])
+def test_AC_SRC_10_openrouter_format_only_preserves_source(context, monkeypatch, point, success):
+    from app.ai import draft_paragraphs as paragraphs
+    from app.ai.source_analysis import ExtractionResponse
+
+    context.cfg.source_presentation_enabled = False
+    context.cfg.source_analysis_provider = "openrouter"
+    context.run.mode = "openrouter"
+    context.item.refinement["model"] = paragraphs.MODEL
+    original = "제주에서 자랐어요. 당도는 12.4브릭스예요. 서늘한 곳에 보관해 주세요."
+    context.base["modules"][0]["texts"][0]["value"] = original
+    context.base["planHash"] = "baseline"
+    context.item.refinement["contentHash"] = context.policy.content_hash(context.base, {})
+    context.item.refinement["input"] = context.policy.prepare(context.base, {"id": "target"})
+    calls = []
+
+    def respond(mode, model, chunk, targets, images, **kwargs):
+        calls.append((mode, model))
+        assert chunk["blocks"]["summary/0"][1] == "당도는 12.4브릭스예요."
+        return ExtractionResponse(
+            paragraphs.ParagraphBreaks(breaks=[{"id": "summary/0", "before": [point]}]), {}, "test"
+        )
+
+    monkeypatch.setattr(presentation, "extract", respond)
+    monkeypatch.setattr(worker, "paid_vision_call", lambda *a, **k: a[7]())
+    # This fixture isolates the assembly policy. Use real paragraph hashing.
+    presentation_plan = sys.modules["app.source_analysis.presentation_plan"]
+
+    monkeypatch.setattr(presentation_plan, "_hash", presentation.digest, raising=False)
+    presentation.process("item", "token")
+    assert calls == [("openrouter", paragraphs.MODEL)]
+    result = presentation.resolve(context.db, context.batch, context.batch.targets[0], context.base)
+    assert result["modules"][0]["texts"][0]["value"] == (
+        original.replace(" 서늘한", "\n\n서늘한") if success else original
+    )
+    assert (context.item.status == "SUCCEEDED") == success
