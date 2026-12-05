@@ -822,6 +822,7 @@ I1 열: Must 화면(4장)이 쓰는 API는 Must, 나머지는 Should다. 단 Mus
 | GET /api/messaging/rooms/{farmId}/broadcasts/{broadcastId}/my-replies | 소비자 본인. 그 소식에 연결된 본인 답장만, 오래된 순 `Paged<NewsRoomMessage>`. 볼 수 없는 소식(다른 농가·지움·없음·비팔로워의 팔로워 전용)은 404, 생산자 403(DEV-538, AC-15-16) | SCR-18 · Should |
 | GET /api/messaging/rooms/{farmId}/unlinked-replies | 소비자 본인. 그 농가에 보낸 본인 답장 중 연결된 소식이 없는 것('예전 답장'), 오래된 순, 팔로우와 무관(DEV-538, AC-15-17) | SCR-18 · Should |
 | GET/POST /api/messaging/producer/chats | 해당 생산자. POST `{consumerId?, roomReplyId?, orderId?}`: 기존 대화·소식방 답장한 팔로워·자기 농가 입금 대기 주문의 소비자만(DEV-342, M-04). 다른 농가·입금 대기가 아닌·없는 주문은 404. 목록에 farmclub 문의 대화방(`isSupport: true`, `consumerId = u-farmclub`)이 최근 순으로 함께 온다(FEAT-34). 줄마다 열린 AI 답변 확인 요청 수 `aiCheckRequests`(DEV-296) | SCR-28 · Should |
+| GET /api/messaging/producer/chats/summary | 해당 생산자(승인 농가, 목록과 같은 권한). 탭 배지용 합계 `{unreadCount, aiCheckRequests, needsReplyCount}` — 목록 모든 페이지의 합과 같다. 배지 수 = `unreadCount + aiCheckRequests`(DEV-577). 앱이 이 API로 바꾸는 일은 생산자 앱 이슈에서 한다 | 생산자 탭 배지 · Should |
 | GET/POST /api/messaging/producer/chats/{consumerId}/messages | 해당 생산자. GET의 AI 답변 행에는 서버가 계산한 확인 요청 여부 `reported`와 `checkState`(DEV-296). POST가 확인 요청된 AI 답변을 인용(`replyToMessageId`)하면 그 요청을 바로잡기로 닫는다 | SCR-28 · Should |
 | POST /api/messaging/producer/chats/{consumerId}/messages/{messageId}/confirm | 그 농가 주인. ‘답이 맞아요’(DEV-296) | SCR-28 · Should |
 | PUT /api/messaging/producer/chats/{consumerId}/ai-mode | 해당 생산자. farmclub 문의 대화방은 400(AI를 쓰지 않음, M-22) | SCR-28 · Should |
@@ -852,6 +853,7 @@ I1 열: Must 화면(4장)이 쓰는 API는 Must, 나머지는 Should다. 단 Mus
 
 | 날짜 | 버전 | 내용 |
 | --- | --- | --- |
+| 2026-12-05 | (1.7.6 뒤) | DEV-577: API 표에 `GET /api/messaging/producer/chats/summary`(생산자 탭 배지용 합계, 화면 변경 없음). `producer/chats` 목록·현황 openQuestions는 응답·순서·페이지 그대로 두고 대화 수와 상관없는 묶음 조회로 바꿈 |
 | 2026-12-04 | (1.7.6 뒤) | DEV-570: 카카오 채널 심사(채널명 ‘팜클럽’)를 위해 SCR-00 로고 카드 아래 ‘팜클럽’과 첫 화면 아래 하단 사업자 정보, 소비자 탭 제목·og:title·og:site_name 앞에 ‘팜클럽(farmclub)’. SCR-01 로고 머리에는 넣지 않음(사용자 결정, 심사자가 여는 주소는 SCR-00) |
 | 2026-12-02 | (1.7.6 뒤) | DEV-541(대표 12/02, 보드 `soldout-on-home-b.html` 표시 (가)): SCR-01 제철 상품에 예약 시작 전·판매 완료(`ENDED`)를 더하고 개수 한도 없이 12개씩 ‘상품 더 보기’, 제목 옆 전체 개수. 사진 위 표시를 진한 회색 막(60%) + 흰 글자(품절·판매 완료), 예약 시작 전은 흰 알약으로. 가격 자리 ‘○월 ○일 예약 시작’·‘○월 ○일 예약 마감’. SCR-02 품절 덮개 같은 방식(글자 16). SCR-04 판매 완료·예약 시작 전 하단 주요 버튼 ‘팔로우’/‘소식방 보기’. 3장 이름 ‘예약 종료’ → ‘판매 완료’. API `ProductCard.salesEndedAt` 추가 |
 | 2026-12-02 | (1.7.6 뒤) | DEV-532: SCR-01 ‘농가 둘러보기’ 섹션(4칸이 화면 폭을 채우는 동그란 사진, 농가명·팬 N명, 농가 정보로), ‘프로필 나열 없음’ 삭제. API 표 `GET /api/home` farms는 그대로(PM 12/1·12/2, 시안 B) |
