@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Identity,
+    Index,
     Integer,
     LargeBinary,
     String,
@@ -139,6 +140,9 @@ class ThreadMessage(Base):
     """
 
     __tablename__ = "thread_messages"
+    # 대화마다 최근 메시지(seq 큰 순) 조회용(DEV-581): 소비자 목록 마지막 메시지(LIMIT 1),
+    # 생산자 목록 DISTINCT ON, 안 읽음 수(seq >), 메시지 페이지(seq <)
+    __table_args__ = (Index("ix_thread_messages_thread_id_seq", "thread_id", "seq"),)
 
     emoticon_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
