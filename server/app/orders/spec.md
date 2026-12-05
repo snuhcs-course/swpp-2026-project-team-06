@@ -38,6 +38,7 @@
 ## 구현 결정
 | 날짜 | 결정 | 이유 | 관련 AC |
 | --- | --- | --- | --- |
+| 2026-12-06 | DEV-585: 잠그기 전에 주문을 읽고 상품·주문을 잠근 뒤 다시 SELECT하는 경로는 그 재조회에 `populate_existing=True`를 붙인다(`_my_order(lock=True)`, `admin_refund`, `confirm_deposit`, `_note_target`; 생산자 경로는 이미 `undo._locked_order`가 한다). 잠금 순서·검사·응답은 그대로 | 없으면 세션의 옛 주문 객체가 돌아와 그사이 끝난 전이를 못 본다. 동시 요청 테스트로 물량 이중 반환·선점, 결제된 주문의 환불 없는 취소, 취소된 주문의 입금 확인, 출하된 주문의 소비자 환불을 재현했다(R-06, R-28) | AC-09-2, AC-09-3, AC-09-8, AC-09-9, AC-11-3, AC-17-5 |
 | 2026-12-02 | 생산자 주문 응답(`ProducerOrder`)에 `shipped_at`(nullable)을 싣는다. 목록 정렬은 `created_at desc, id desc` 그대로 두고, 출하 탭의 출하 시각순 정렬은 앱이 cursor 전 페이지를 받은 뒤 한다. 출하 실행 취소는 상태 스냅숏(`undo.STATE_FIELDS`)으로 `shipped_at`을 None으로 되돌린다 | 서버 정렬을 바꾸면 전체 탭 순서와 페이지 경계가 함께 바뀜(DEV-551) | AC-17-14 |
 | 2026-12-02 | 한 주문 상한 `ORDER_MAX_BOXES=10`(모든 상품 고정). 주문 생성에서 수량 형식 검사 바로 뒤, 판매 중지보다 먼저 409 `QUANTITY_LIMIT`(`maxQuantity`). 남은 박스 = min(남은 총중량 // 옵션 중량, 지금 기간 옵션 남은 박스)를 주문 생성·입금 안내 둘 다 같은 `_shortage`로 판정: 1 이상이면 409 `NOT_ENOUGH_LEFT`(`remainingQuantity`), 0이면 `TOTAL_LIMIT_REACHED`(중량으로 1박스도 못 삼) 또는 `SOLD_OUT`(둘 다 `remainingQuantity: 0`). 입금 안내는 상한을 다시 보지 않는다. 상품의 `max_quantity_per_order` 열은 쓰지 않는다(UAT 뒤 입력 칸 없음, 열 삭제는 마이그레이션이라 따로) | 입금 대기 선점(R-28)으로 한 사람이 물량을 다 잡는 일 방지, 1박스라도 남으면 품절로 보이지 않게(DEV-542 PM 12/2) | AC-08-11, AC-08-12 |
 | 2026-11-23 | ship_order는 농가·상태 검사 뒤 송장 번호를 trim하고, 번호가 있는데 carrier가 없으면 상태·출하일 변경 전에 invalid carrier 오류를 낸다. 빈 번호는 None으로 정규화하고 carrier 선택 입력을 유지한다. | UI 검증을 우회한 직접 API 호출도 같은 조건을 지킴(DEV-442) | AC-17-5, R-19 |
