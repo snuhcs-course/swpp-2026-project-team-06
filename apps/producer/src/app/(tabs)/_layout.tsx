@@ -1,10 +1,11 @@
-import { accountGated, allPages, messaging } from "@farmclub/api";
+import { accountGated, messaging } from "@farmclub/api";
 import { TabBar, inBackground, type IconName } from "@farmclub/ui";
 import { Tabs } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState } from "react-native";
 
+import { chatBadgeCount } from "../../lib/chatBadge";
 import { useSession } from "../../lib/session";
 import { TabScreenBoundary } from "../../lib/ScreenBoundary";
 
@@ -67,21 +68,10 @@ export default function TabsLayout() {
     // DEV-325: 탭이 숨겨졌거나 앱이 백그라운드면 배지 요청을 쉬고, 돌아오면 바로 한 번 읽는다(useLiveList와 같은 규칙).
     const load = () => {
       if (inBackground()) return;
-      void allPages(
-        (cursor) => messaging.producerChats({ limit: 50, cursor }),
-        () => !alive,
-      )
-        .then(
-          (r) =>
-            alive &&
-            // 안 읽은 메시지 + 열린 AI 답변 확인 요청(DEV-296)
-            setOpen(
-              r.reduce(
-                (sum, item) => sum + item.unreadCount + (item.aiCheckRequests ?? 0),
-                0,
-              ),
-            ),
-        )
+      // DEV-579: 목록을 모든 페이지 받아 더하지 않고 합계 API 한 번으로 읽는다(값은 목록 합과 같다). 실패하면 이전 값을 둔다
+      void messaging
+        .producerChatsSummary()
+        .then((s) => alive && setOpen(chatBadgeCount(s)))
         .catch(() => undefined);
     };
     load();
