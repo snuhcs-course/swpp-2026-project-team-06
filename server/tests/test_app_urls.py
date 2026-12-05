@@ -103,3 +103,11 @@ def test_alt_urls_reject_non_origins(value):
         _settings(consumer_app_alt_urls=value)
     with pytest.raises(ValidationError):
         _settings(producer_app_alt_urls=value)
+
+
+def test_preflight_is_cached_for_two_hours():
+    """DEV-578: 사전 확인 답을 2시간 기억하게 한다(Starlette 기본 600초)."""
+    response = _preflight(_cors_client(_settings()), PRODUCER)
+
+    assert response.status_code == 200
+    assert response.headers["access-control-max-age"] == "7200"
