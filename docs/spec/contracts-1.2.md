@@ -48,7 +48,7 @@
 - DEV-245/246: POST /api/messaging/chats {farmId,orderId?}는 명시적 시작이다. orderId가 없으면 일반 자동 팔로우 규칙, 있으면 서버가 본인 결제 이력·해당 농가를 확인하고 팔로우 없이 대화를 만든다/재사용한다(autoFollowed=false). 결과 {farmId,autoFollowed}는 유지한다. 대화·주문 연결은 thread_order_contexts에 중복 없이 기록하며 메시지·문제 문의·전달 질문·AI 호출·모드/버전 변경은 만들지 않는다. GET은 대화를 만들지 않는다.
 - 명시적으로 연결한 결제 주문 또는 기존 문제 문의가 있는 대화는 매 요청에서 실제 소유·paidAt·농가를 재확인해 목록/빈 대화/읽음/사진 접근을 허용한다. 연결 행만으로 권한을 부여하지 않는다. 여러 주문을 한 대화에 연결할 수 있고 orders 요약은 검증된 연결 주문을 포함한다. 미팔로우 전송은 여전히 유효한 본인 orderId를 명시해야 한다. 현재 상태가 환불/취소여도 결제 이력이 있으면 문의할 수 있다.
 - Thread.version은 AI 모드 또는 직접 응대 종료시각이 바뀔 때 증가한다. 생산자 성공 발송마다 humanReplyUntil을 발송+10분으로 갱신하고 버전을 증가시킨다. 읽음과 멱등 재시도는 갱신하지 않는다(DEV-289).
-- 소비자 기존 /api/messaging/chats 경로 유지. 주문 문의가 있는 대화는 팔로우 해제 후에도 목록에 남는다.
+- 소비자 기존 /api/messaging/chats 경로 유지. 주문 문의가 있는 대화는 팔로우 해제 후에도 목록에 남는다. 목록은 대화 수와 상관없이 같은 조회 수로 계산한다(DEV-580, 응답·순서·페이지는 그대로).
 - 소비자 GET /api/messaging/chats/{farmId}/messages → {thread,items,nextCursor,inquiries,orders}; inquiries는 해당 대화의 문의, orders는 연결 주문 요약이며 본인 소유 범위만 포함한다.
 - GET /api/messaging/producer/chats?needsReply=&cursor=&limit= → Paged<{threadId,consumerId,consumerName,lastMessage,lastAt,unreadCount,needsReply,aiCheckRequests,aiMode}>. 승인된 자기 농가의 모든 기존 대화/전달 질문을 소비자별로 묶는다. aiCheckRequests는 그 대화의 열린 AI 답변 확인 요청 수(DEV-296).
 - GET /api/messaging/producer/chats/summary → {unreadCount,aiCheckRequests,needsReplyCount}(DEV-577). 생산자 탭 배지용 합계로, 위 목록의 모든 페이지에서 unreadCount·aiCheckRequests를 더한 값과 needsReply가 true인 대화 수와 같다(farmclub 문의 대화방 포함). 배지 수 = unreadCount + aiCheckRequests. 생산자 앱 채팅 탭 배지는 이 합계만 읽는다(DEV-579). 권한은 목록과 같다(승인된 자기 농가). 목록과 이 합계, 현황 openQuestions는 대화 수와 상관없이 같은 조회 수로 계산한다.

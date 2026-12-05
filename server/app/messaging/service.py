@@ -10,8 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import and_, delete, false, func, or_, select
-from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy import and_, delete, false, func, or_, select, true
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
@@ -36,6 +35,8 @@ from app.messaging.models import (
     ThreadOrderContext,
 )
 from app.messaging.order_context import (
+    PRODUCER,
+    context_sources,
     eligible_order_ids,
     has_order_context,
     has_producer_context,
@@ -1255,16 +1256,31 @@ def _offset_page(items: list, cursor: str | None, limit: int) -> Paged:
     return Paged(items=page, next_cursor=encode_cursor([start + limit]) if more else None)
 
 
-def _listed_without_follow(db: Session, thread: Thread, has_messages: bool) -> bool:
-    """팔로우하지 않은 농가 대화를 소비자 목록에 올릴지. 연결 주문(소비자 쪽 문맥·문의)이 있으면
-    올린다. 생산자 쪽 문맥(PRODUCER)만 있으면 메시지가 하나라도 있을 때만 올린다: 생산자가
-    '채팅하기'만 누르고 보내지 않은 빈 대화는 구매자 목록에 보이지 않는다(DEV-362, AC-12-18)."""
-    if eligible_order_ids(db, thread):
-        return True
-    return has_messages and has_producer_context(db, thread)
+def _consumer_unread_counts(db: Session, consumer_id: str) -> dict[str, int]:
+    """소비자의 모든 대화 안 읽음 수(조회 1번, DEV-580). `_unread(producer=False)`와 같다:
+    소비자 읽음 위치(메시지 id로 찾은 seq, 없거나 못 찾으면 0) 뒤의 소비자 아닌 메시지 수."""
+    read_message = aliased(ThreadMessage)
+    message = aliased(ThreadMessage)
+    last_read = func.coalesce(read_message.seq, 0)
+    rows = db.execute(
+        select(
+            Thread.id,
+            func.count(message.id).filter(
+                message.sender_type != "CONSUMER", message.seq > last_read
+            ),
+        )
+        .select_from(Thread)
+        .outerjoin(read_message, read_message.id == Thread.consumer_last_read_message_id)
+        .outerjoin(message, message.thread_id == Thread.id)
+        .where(Thread.consumer_id == consumer_id)
+        .group_by(Thread.id, read_message.seq)
+    )
+    return dict(rows.all())
 
 
 def consumer_chats(db: Session, consumer, cursor: str | None, limit: int) -> Paged[ChatSummary]:
+    """대화 수와 상관없이 조회 수가 같다(DEV-580): 대화·농가·팔로우·AI 설정·마지막 메시지·
+    안 읽음·주문 문맥(팔로우하지 않은 대화가 있을 때) 묶음 조회와 farmclub 문의 대화방."""
     from app.farms import service as farms
 
     threads = list(db.scalars(select(Thread).where(Thread.consumer_id == consumer.id)))
@@ -1273,19 +1289,21 @@ def consumer_chats(db: Session, consumer, cursor: str | None, limit: int) -> Pag
     followed = set(farms.followed_farm_ids(db, consumer.id))
     # 응답 주체(DEV-538)용 농가 AI 설정은 대화마다 묻지 않고 한 번에 읽는다
     ai_enabled = _farm_ai_enabled(db, list(found))
+    visible = [t for t in threads if t.farm_id in found]
+    last_messages = _last_messages(db, [t.id for t in visible])
+    unread = _consumer_unread_counts(db, consumer.id)
+    # 팔로우하지 않은 농가 대화는 연결 주문(소비자 쪽 문맥·문의)이 있으면 올린다. 생산자 쪽
+    # 문맥(PRODUCER)만 있으면 메시지가 하나라도 있을 때만 올린다: 생산자가 '채팅하기'만 누르고
+    # 보내지 않은 빈 대화는 구매자 목록에 보이지 않는다(DEV-362, AC-12-18)
+    sources = context_sources(db, [t for t in visible if t.farm_id not in followed])
     summaries = []
-    for t in threads:
-        farm = found.get(t.farm_id)
-        if farm is None:
-            continue
-        last = db.scalar(
-            select(ThreadMessage)
-            .where(ThreadMessage.thread_id == t.id)
-            .order_by(ThreadMessage.seq.desc())
-            .limit(1)
-        )
-        if t.farm_id not in followed and not _listed_without_follow(db, t, last is not None):
-            continue
+    for t in visible:
+        farm = found[t.farm_id]
+        last = last_messages.get(t.id)
+        if t.farm_id not in followed:
+            kinds = sources.get(t.id, set())
+            if "CONSUMER" not in kinds and not (last is not None and PRODUCER in kinds):
+                continue
         summaries.append(
             ChatSummary(
                 farm_id=farm.id,
@@ -1294,7 +1312,8 @@ def consumer_chats(db: Session, consumer, cursor: str | None, limit: int) -> Pag
                 last_message=last.body if last else "대화를 시작해 보세요",
                 last_sender_type=last.sender_type if last else "PRODUCER",
                 last_at=last.created_at if last else None,
-                unread_count=_unread(db, t, producer=False),
+                # 조회 사이에 새로 생긴 대화는 아직 값이 없으니 0으로 본다
+                unread_count=unread.get(t.id, 0),
                 farm_reply_mode=reply_mode(t, ai_enabled.get(t.farm_id, False)),
             )
         )
@@ -1805,14 +1824,25 @@ def producer_chats(
 
 
 def _last_messages(db: Session, thread_ids: list[str]) -> dict[str, ThreadMessage]:
-    """대화마다 seq가 가장 큰 메시지 하나(PostgreSQL DISTINCT ON, 조회 1번)."""
+    """대화마다 seq가 가장 큰 메시지 하나(조회 1번).
+
+    대화마다 `LATERAL (… ORDER BY seq DESC LIMIT 1)`로 읽는다(DEV-586). DISTINCT ON은 대화의
+    메시지를 모두 읽어 정렬했지만, 이 모양은 (thread_id, seq) 인덱스가 있으면 대화마다
+    마지막 한 줄만 거꾸로 읽는다. 인덱스가 없으면 대화마다 thread_id 인덱스로 읽고 상위 1개만
+    고른다(로컬 측정, `tasks/DEV-586.md`). 메시지 없는 대화는 결과에 없다.
+    """
     if not thread_ids:
         return {}
-    found = db.scalars(
+    last = (
         select(ThreadMessage)
-        .where(ThreadMessage.thread_id.in_(thread_ids))
-        .order_by(ThreadMessage.thread_id, ThreadMessage.seq.desc())
-        .ext(distinct_on(ThreadMessage.thread_id))
+        .where(ThreadMessage.thread_id == Thread.id)
+        .order_by(ThreadMessage.seq.desc())
+        .limit(1)
+        .lateral()
+    )
+    message = aliased(ThreadMessage, last)
+    found = db.scalars(
+        select(message).select_from(Thread).join(last, true()).where(Thread.id.in_(thread_ids))
     )
     return {m.thread_id: m for m in found}
 

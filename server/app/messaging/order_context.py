@@ -10,7 +10,7 @@ history, or awaiting a deposit. Contexts have an origin (`source`):
 Consumers still start order chats and file problem inquiries from paid orders only.
 """
 
-from sqlalchemy import select, union
+from sqlalchemy import literal, or_, select, union
 from sqlalchemy.orm import Session
 
 from app.core.errors import not_found
@@ -65,6 +65,49 @@ def eligible_order_ids(
 def has_order_context(db: Session, thread: Thread) -> bool:
     """Visibility without following: any current context, consumer- or producer-origin."""
     return bool(eligible_order_ids(db, thread, sources=("CONSUMER", PRODUCER)))
+
+
+def context_sources(db: Session, threads: list[Thread]) -> dict[str, set[str]]:
+    """여러 대화의 지금 유효한 주문 문맥 출처(CONSUMER·PRODUCER)를 조회 한 번으로(DEV-580).
+
+    대화마다 `eligible_order_ids`(기본값 = CONSUMER, 문의 포함)와 `has_producer_context`를
+    부르는 것과 같은 판정이다: 저장된 문맥·문의의 주문이 그 대화 소비자 본인 주문이고 결제
+    이력이 있거나 입금 대기이며(`orders.get_chat_order_of`), 상품이 그 대화 농가 것
+    (`orders.order_belongs_to_farm`)일 때만 센다. 유효한 문맥이 없는 대화는 결과에 없다.
+    """
+    from app.catalog.models import Product
+    from app.orders.models import Order
+
+    ids = [t.id for t in threads]
+    if not ids:
+        return {}
+    recorded = union(
+        select(
+            ThreadOrderContext.thread_id, ThreadOrderContext.order_id, ThreadOrderContext.source
+        ).where(
+            ThreadOrderContext.thread_id.in_(ids),
+            ThreadOrderContext.source.in_(("CONSUMER", PRODUCER)),
+        ),
+        select(OrderInquiry.thread_id, OrderInquiry.order_id, literal("CONSUMER")).where(
+            OrderInquiry.thread_id.in_(ids)
+        ),
+    ).subquery()
+    rows = db.execute(
+        select(recorded.c.thread_id, recorded.c.source)
+        .join(Thread, Thread.id == recorded.c.thread_id)
+        .join(Order, Order.id == recorded.c.order_id)
+        .join(Product, Product.id == Order.product_id)
+        .where(
+            Order.consumer_id == Thread.consumer_id,
+            or_(Order.paid_at.is_not(None), Order.status == "AWAITING_DEPOSIT"),
+            Product.farm_id == Thread.farm_id,
+        )
+        .distinct()
+    )
+    result: dict[str, set[str]] = {}
+    for thread_id, source in rows:
+        result.setdefault(thread_id, set()).add(source)
+    return result
 
 
 def has_producer_context(db: Session, thread: Thread, *, fresh: bool = False) -> bool:

@@ -352,6 +352,27 @@ def test_open_question_count_matches_legacy(branches):
         assert service.open_question_count(db, "f-kang") < len(flagged)
 
 
+def test_last_messages_picks_highest_seq_per_thread():
+    """DEV-586: 대화마다 LATERAL LIMIT 1로 읽어도 seq가 가장 큰 메시지 하나다. 다른 대화의 더 늦은
+    메시지가 끼어도, 시각이 seq와 거꾸로여도 seq로 고르고, 메시지 없는 대화·없는 id는 빠진다."""
+    with get_sessionmaker()() as session, session.begin():
+        d = _Seeder(session, "f-hyodon")
+        a, b, empty = d.thread(), d.thread(), d.thread()
+        d.msg(a, "CONSUMER", 10)
+        d.msg(b, "CONSUMER", 11)
+        d.msg(a, "AI", 12)
+        d.msg(b, "PRODUCER", 13)
+        a_last = d.msg(a, "CONSUMER", 5)  # 시각은 더 이르지만 seq가 가장 크다
+        b_last = d.msg(b, "OPERATOR", 14)
+        ids = (a.id, b.id, empty.id, a_last.id, b_last.id)
+    a_id, b_id, empty_id, a_last_id, b_last_id = ids
+    with get_sessionmaker()() as db:
+        found = service._last_messages(db, [a_id, b_id, empty_id, "t-missing"])
+        assert {k: v.id for k, v in found.items()} == {a_id: a_last_id, b_id: b_last_id}
+        assert service._last_messages(db, [b_id]).keys() == {b_id}
+        assert service._last_messages(db, []) == {}
+
+
 # ---------------- 조회 수 ----------------
 
 
