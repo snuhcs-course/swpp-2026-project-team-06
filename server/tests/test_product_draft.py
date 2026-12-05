@@ -927,3 +927,48 @@ def test_AC_SRC_1_DEV_452_applying_the_page_keeps_the_setup_answers(client, logi
         ws = db.get(ProductWorkspace, "p-house")
         assert ws.snapshot["setupInputs"] == info
         assert ws.published_snapshot["setupInputs"] == info
+
+
+def test_AC_04_DEV_576_approved_product_applies_twice_with_the_version_read_after_opening(
+    client, login, admin_headers
+):
+    """DEV-576: a product made public by sale request -> admin approval is opened straight from its
+    card. Opening the workspace bumps its version (the product changed since it was last opened), so
+    the draft must be read after opening (the composer's call order) and every apply on the same
+    screen re-opens before reading."""
+    from tests.test_source_sale import setup_page, submit
+
+    preview = setup_page(client, login)
+    requested = submit(client, login, preview)
+    assert requested.status_code == 200, requested.text
+    approved = client.post(
+        f"/admin/products/p-house/capacity-requests/{requested.json()['requestId']}/approve",
+        headers=admin_headers | {"Idempotency-Key": str(uuid4())},
+        json={"version": requested.json()["version"]},
+    )
+    assert approved.status_code == 200, approved.text
+    assert mine(client, login)["status"] == "PUBLISHED"
+
+    # The order before the fix: a draft read before opening is one version behind.
+    read = draft_view(client, login)
+    opened = open_composer(client, login, "p-house", composer=False)
+    assert opened["version"] == read["version"] + 1
+    stale = put_draft(client, login, "p-house", read["version"], {"name": "하우스 감귤 새 이름"})
+    assert stale.status_code == 409
+    assert stale.json()["details"] == {"reason": "VERSION_MISMATCH", "version": opened["version"]}
+
+    def apply_once(fields):
+        open_composer(client, login, "p-house", composer=False)  # open first ...
+        view = draft_view(client, login)  # ... then read the draft
+        saved = put_draft(client, login, "p-house", view["version"], fields)
+        assert saved.status_code == 200, saved.text
+        applied = apply_all(client, login, "p-house", saved.json()["version"])
+        assert applied.status_code == 200, applied.text
+        return applied.json()
+
+    first = apply_once({"name": "하우스 감귤 새 이름", "info": {"storage": "서늘한 곳에 두세요"}})
+    assert first["product"]["name"] == "하우스 감귤 새 이름"
+    # A field-only apply bumps the product version; the same screen re-reads and applies again.
+    second = apply_once({"name": "하우스 감귤 두 번째 이름"})
+    assert second["product"]["name"] == "하우스 감귤 두 번째 이름"
+    assert mine(client, login)["info"]["storage"] == "서늘한 곳에 두세요"
