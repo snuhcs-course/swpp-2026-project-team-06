@@ -256,6 +256,7 @@ screens.md 1.0과 다르게 정한 것이다. SWPP-81에서 스펙 1.1에 반영
 | 협업 지도 단계 이동·EN \| 한국어, 넓은 화면은 아래 가운데 조작부 (DEV-437, 2026-11-27 오너 요청·피드백) | [proposals/DEV-437/nav-and-switch.html](proposals/DEV-437/nav-and-switch.html) | 1400×22420 |
 | 소비자 환영 화면(`/welcome`): 지금 \| 시안 A 주황 + 아치 사진(추천) · B 사진 전면 · C 크림 + 일러스트, 흐름·규칙 (DEV-525) | [proposals/dev-525-welcome-screen.html](proposals/dev-525-welcome-screen.html) | 1440×4504 |
 | 소비자 홈 ‘농가 둘러보기’ 가로 목록: 지금 \| 시안 A 사진 카드 · B 동그란 사진(결정 12/2), 구현 캡처 (DEV-532) | [proposals/dev-532-home-farm-row.html](proposals/dev-532-home-farm-row.html) | 1440×3300 |
+| 생산자 앱 기다리는 화면(첫 실행·현황·주문 목록·채팅): 지금 캡처 \| 안 A 모양 먼저(추천) · B 마지막 값 먼저 · C 틀 + 한 줄 (DEV-583) | [proposals/DEV-583/dev-583-producer-loading.html](proposals/DEV-583/dev-583-producer-loading.html) | 1724×7990 |
 
 ## 스펙 1.2~1.5 반영 (SWPP-83)
 
