@@ -656,7 +656,14 @@ def _expire_if_overdue(db: Session, order: Order) -> bool:
     from app.catalog import service as catalog
 
     catalog.lock_product(db, order.product_id)
-    locked = db.scalar(select(Order).where(Order.id == order.id).with_for_update())
+    # 잠근 뒤 행을 다시 읽는다. populate_existing이 없으면 세션에 이미 있는 주문 객체(잠그기 전
+    # 값)를 그대로 돌려줘서, 동시에 들어온 조회가 이미 만료된 주문의 물량을 또 돌려줬다(DEV-582)
+    locked = db.scalar(
+        select(Order)
+        .where(Order.id == order.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if (
         locked is None
         or locked.status != "AWAITING_DEPOSIT"
