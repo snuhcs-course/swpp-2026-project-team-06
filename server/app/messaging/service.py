@@ -61,6 +61,7 @@ from app.messaging.schemas import (
     NewsRoomMessage,
     NewsRoomPage,
     NewsRoomSummary,
+    ProducerChatsSummary,
     ProducerChatSummary,
     ProducerSendInput,
     ProducerSendResult,
@@ -1814,6 +1815,16 @@ def _last_messages(db: Session, thread_ids: list[str]) -> dict[str, ThreadMessag
         .ext(distinct_on(ThreadMessage.thread_id))
     )
     return {m.thread_id: m for m in found}
+
+
+def producer_chats_summary(db: Session, farm) -> ProducerChatsSummary:
+    """생산자 탭 배지용 합계(DEV-577). 목록 전체(모든 페이지)를 더한 값과 같다."""
+    states = _producer_thread_states(db, farm.id).values()
+    return ProducerChatsSummary(
+        unread_count=sum(s.unread_count for s in states),
+        ai_check_requests=sum(s.ai_check_requests for s in states),
+        needs_reply_count=sum(1 for s in states if s.needs_reply),
+    )
 
 
 def producer_start(

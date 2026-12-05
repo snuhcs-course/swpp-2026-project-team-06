@@ -21,6 +21,10 @@ from app.messaging.models import Escalation, OrderInquiry, Thread, ThreadMessage
 from app.messaging.schemas import ProducerChatSummary
 from app.messaging.support import SUPPORT_USER_ID
 
+CHATS = "/api/messaging/producer/chats"
+SUMMARY = "/api/messaging/producer/chats/summary"
+
+
 # ---------------- 옛 구현(DEV-577 전 service.py 그대로) ----------------
 
 
@@ -396,6 +400,7 @@ def _measure():
             lambda db, f: service.producer_chats(db, f, True, None, 50)
         ),
         "open_questions": _count_queries(lambda db, f: service.open_question_count(db, f.id)),
+        "summary": _count_queries(lambda db, f: service.producer_chats_summary(db, f)),
         "legacy_list": _count_queries(lambda db, f: _legacy_producer_chats(db, f, False, None, 50)),
     }
 
@@ -406,10 +411,74 @@ def test_query_count_does_not_grow_with_threads():
     _pad_threads("f-namwon", 50)
     large = _measure()
 
-    for key in ("list", "list_needs_reply", "open_questions"):
+    for key in ("list", "list_needs_reply", "open_questions", "summary"):
         assert small[key] == large[key], (key, small, large)
     # 목록: 대화·소비자·대화별 값 3번·마지막 메시지
     assert large["list"] == 6
     assert large["open_questions"] == 3
+    assert large["summary"] == 3
     # 옛 구현은 대화마다 늘었다(비교 기준이 실제로 N+1이었는지)
     assert large["legacy_list"] > small["legacy_list"] + 47 * 4
+
+
+# ---------------- 배지용 합계 API ----------------
+
+
+def _sum_list(client, headers):
+    items, cursor = [], None
+    while True:
+        params = {"limit": 2} | ({"cursor": cursor} if cursor else {})
+        body = client.get(CHATS, headers=headers, params=params).json()
+        items += body["items"]
+        cursor = body["nextCursor"]
+        if not cursor:
+            break
+    return {
+        "unreadCount": sum(i["unreadCount"] for i in items),
+        "aiCheckRequests": sum(i["aiCheckRequests"] for i in items),
+        "needsReplyCount": sum(1 for i in items if i["needsReply"]),
+    }
+
+
+def test_summary_equals_sum_of_every_list_page(client, login, branches):
+    headers = login("u-kang")
+    response = client.get(SUMMARY, headers=headers)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body == _sum_list(client, headers)
+    assert body["unreadCount"] > 0 and body["aiCheckRequests"] > 0 and body["needsReplyCount"] > 0
+
+
+def test_summary_only_counts_own_farm(client, login, branches, other_farm_headers):
+    mine = client.get(SUMMARY, headers=login("u-kang")).json()
+    other = client.get(SUMMARY, headers=other_farm_headers)
+
+    assert other.status_code == 200, other.text
+    assert other.json() == _sum_list(client, other_farm_headers)
+    assert other.json() != mine
+
+
+def test_summary_follows_read_marker(client, login):
+    headers = login("u-kang")
+    before = client.get(SUMMARY, headers=headers).json()
+    chats = client.get(CHATS, headers=headers, params={"limit": 50}).json()["items"]
+    target = next(c for c in chats if c["unreadCount"] > 0 and not c.get("isSupport"))
+    page = client.get(f"{CHATS}/{target['consumerId']}/messages", headers=headers).json()
+    read = client.put(
+        f"{CHATS}/{target['consumerId']}/read",
+        headers=headers,
+        json={"lastReadMessageId": page["items"][-1]["messageId"]},
+    )
+    assert read.status_code == 200, read.text
+
+    after = client.get(SUMMARY, headers=headers).json()
+    assert after["unreadCount"] == before["unreadCount"] - target["unreadCount"]
+
+
+def test_summary_permission_same_as_list(client, login):
+    for headers in ({}, login("u-minji"), login("u-misook")):
+        summary = client.get(SUMMARY, headers=headers)
+        listed = client.get(CHATS, headers=headers)
+        assert summary.status_code == listed.status_code, headers
+        assert summary.status_code in (401, 403)

@@ -300,6 +300,18 @@ class ProducerChatSummary(CamelModel):
     is_support: bool = False
 
 
+class ProducerChatsSummary(CamelModel):
+    """생산자 탭 배지용 합계(DEV-577). `GET /producer/chats` 모든 페이지를 더한 값과 같다.
+
+    배지 수 = unread_count + ai_check_requests.
+    """
+
+    unread_count: int
+    ai_check_requests: int
+    # needsReply가 true인 대화 수
+    needs_reply_count: int
+
+
 class StartChatInput(CamelModel):
     farm_id: str
     order_id: str | None = None
