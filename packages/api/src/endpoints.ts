@@ -530,6 +530,12 @@ export const messaging = {
       "/api/messaging/producer/chats",
       { query: q },
     ),
+  /** 탭 배지용 합계(DEV-577). 목록을 모든 페이지 받아 더하지 않아도 된다 */
+  producerChatsSummary: () =>
+    request<A.ProducerChatsSummary>(
+      "GET",
+      "/api/messaging/producer/chats/summary",
+    ),
   producerStart: (consumerId: string, roomReplyId?: string) =>
     request<A.Thread>("POST", "/api/messaging/producer/chats", {
       body: { consumerId, roomReplyId },

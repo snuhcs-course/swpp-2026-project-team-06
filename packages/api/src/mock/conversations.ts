@@ -897,6 +897,16 @@ register({
       .sort((a, b) => b.lastAt.localeCompare(a.lastAt));
     return paginate(rows, ctx.query);
   },
+  // 탭 배지용 합계(DEV-577). 목록 모든 페이지를 더한 값과 같다
+  "GET /api/messaging/producer/chats/summary": (ctx) => {
+    const f = ctx.me().farmId!;
+    const threads = Object.values(ctx.db.threadMeta).filter((t) => t.farmId === f);
+    return {
+      unreadCount: threads.reduce((n, t) => n + unread(ctx.db, t, true), 0),
+      aiCheckRequests: threads.reduce((n, t) => n + aiCheckRequests(ctx.db, t), 0),
+      needsReplyCount: threads.filter((t) => needsReply(ctx.db, t)).length,
+    };
+  },
   // 확인 요청된 AI 답변에 '답이 맞아요'(DEV-296). 답장 없이 닫고, 다시 눌러도 같은 결과
   "POST /api/messaging/producer/chats/:consumerId/messages/:messageId/confirm": (ctx) => {
     const f = ctx.me().farmId!,
