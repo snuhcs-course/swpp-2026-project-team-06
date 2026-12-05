@@ -71,10 +71,13 @@ test("P02 AC-03-1: empty extraction strings and option arrays remain missing", a
     await route.continue();
   });
   await page.goto(`${producerUrl}/products/manual`);
-  await expect(page.getByLabel("화면을 준비하고 있어요")).toBeVisible();
-  await expect(page.getByLabel("카톡·밴드에 쓰던 문구")).toHaveCount(0);
-  releaseSession();
+  // DEV-578: 로그인한 기기는 마지막으로 확인한 사용자로 탭을 바로 그린다(전에는 auth/me까지 로딩 표시).
+  // DEV-58의 뜻은 그대로 잰다: 확인 전에 쓴 문구가 auth/me 답이 온 뒤(탭 key가 그대로)에도 남는다
+  await expect(page.getByLabel("화면을 준비하고 있어요")).toHaveCount(0);
   await page.getByLabel("카톡·밴드에 쓰던 문구").fill("감귤");
+  const me = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/auth/me");
+  releaseSession();
+  await me;
   await expect(page.getByLabel("카톡·밴드에 쓰던 문구")).toHaveValue("감귤");
   await page.getByRole("button", { name: "초안 만들기" }).click();
   for (const field of ["품종", "중량 옵션", "측정 당도", "등급", "받는 시기", "설명"]) {
