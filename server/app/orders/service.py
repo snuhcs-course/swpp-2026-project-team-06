@@ -413,7 +413,9 @@ def create_order(db: Session, consumer, body: OrderInput) -> OrderView:
 def _my_order(db: Session, consumer_id: str, order_id: str, lock: bool = False) -> Order:
     query = select(Order).where(Order.id == order_id)
     if lock:
-        query = query.with_for_update()
+        # 잠근 뒤 DB 값으로 다시 채운다. 잠그기 전에 같은 세션에서 읽은 주문 객체가 있으면
+        # populate_existing 없이는 그 옛 값을 그대로 받아, 그사이 끝난 다른 전이를 못 본다(DEV-585)
+        query = query.with_for_update().execution_options(populate_existing=True)
     order = db.scalar(query)
     if order is None or order.consumer_id != consumer_id:
         raise not_found("주문을 찾을 수 없어요.")
@@ -588,7 +590,12 @@ def admin_refund(
     if existing.status in ("RESERVED", "PREPARING"):
         catalog.lock_product(db, existing.product_id)
 
-    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    order = db.scalar(
+        select(Order)
+        .where(Order.id == order_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)  # 잠근 뒤 DB 값으로(DEV-585)
+    )
     if order.status not in ("RESERVED", "PREPARING", "SHIPPED", "DELIVERED"):
         raise conflict("INVALID_TRANSITION", "입금액을 모두 돌려드릴 수 없는 주문 상태예요.")
     _refund(
@@ -920,7 +927,12 @@ def confirm_deposit(
     if existing is None or (farm_id and not order_belongs_to_farm(db, existing, farm_id)):
         raise not_found("주문을 찾을 수 없어요.")
     catalog.lock_product(db, existing.product_id)
-    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    order = db.scalar(
+        select(Order)
+        .where(Order.id == order_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)  # 잠근 뒤 DB 값으로(DEV-585)
+    )
     if order.paid_at is not None and order.status in ACTIVE:
         return order
     if _expire_if_overdue(db, order):
@@ -1198,7 +1210,12 @@ def _note_target(db: Session, farm_id: str, order_id: str) -> Order:
     existing = db.get(Order, order_id)
     if existing is None or not order_belongs_to_farm(db, existing, farm_id):
         raise not_found("주문을 찾을 수 없어요.")
-    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    order = db.scalar(
+        select(Order)
+        .where(Order.id == order_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)  # 잠근 뒤 DB 값으로(DEV-585)
+    )
     if order.status != "PREPARING":
         raise conflict("INVALID_TRANSITION", "쪽지는 출하 전(배송 대기) 주문에만 쓸 수 있어요.")
     if order.consumer_id not in top_fan_numbers(db, farm_id, [order.consumer_id]):
