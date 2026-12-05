@@ -16,7 +16,7 @@ import {
   useLiveList,
 } from "@farmclub/ui";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { ConsumerShareBar } from "../../lib/ConsumerShareBar";
 import { OptionBoxRow } from "../../lib/OptionBoxRow";
@@ -163,12 +163,18 @@ export default function Home() {
       ),
     [],
   );
-  const list = useLiveList(load, user?.userId ?? "", active && !!user);
+  // DEV-578: 주문 목록은 8초마다(전에는 기본 2초로 전체 cursor를 다시 읽었다). 상품 목록·소비자 내 주문과 같은 간격
+  const list = useLiveList(load, user?.userId ?? "", active && !!user, 8000);
+  // DEV-578: 첫 포커스는 마운트 때 읽은 것과 같아 다시 읽지 않는다. 다른 화면에서 돌아올 때만 다시 읽는다
+  const focusedOnce = useRef(false);
   useFocusEffect(
     useCallback(() => {
       setActive(true);
-      void dash.reload();
-      void farm.reload();
+      if (focusedOnce.current) {
+        void dash.reload();
+        void farm.reload();
+      }
+      focusedOnce.current = true;
       return () => setActive(false);
     }, [dash.reload, farm.reload]),
   );

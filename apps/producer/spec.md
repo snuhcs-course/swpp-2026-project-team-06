@@ -3,6 +3,12 @@
 ## DEV-473 화면 오류 경계
 `lib/ScreenBoundary.tsx`. 화면 한 장 경계는 레이아웃 prop `unstable_screenErrorBoundary`(루트 Stack = 탭 밖 화면 `StackScreenBoundary`, `(tabs)/_layout`의 Tabs와 탭 폴더 Stack = `TabScreenBoundary`). Tabs prop이 레이아웃 없는 탭 화면과 앞으로 `(tabs)` 바로 아래에 더할 화면을 받으므로 화면 파일에 경계를 따로 내보내지 않는다(배치는 `scripts/test-screen-error.mjs`가 검사). 받는 것은 그리기·effect 중 예외뿐이고 이벤트 핸들러·비동기 콜백 예외는 못 받는다. expo-router가 죽은 화면만 장면 안에서 감싸 스택·탭 바가 남고 ‘다시 시도’는 그 화면만 다시 그린다. 탭 폴더 `_layout`의 `export ErrorBoundary`는 Stack째 갈려 하위 상태가 지워지므로 쓰지 않는다. 루트 `_layout`의 `export ErrorBoundary`(`RootBoundary`)는 세션·탭 레이아웃이 죽을 때의 마지막 그물이라 세션·내비게이터 없이 움직인다(웹은 `location.replace`). ‘홈으로’는 죽은 화면이 든 스택을 첫 화면으로 되돌리고, 웹은 그 주소 변화를 본 다음(최대 1초) `router.replace`(뒤로 가기로 돌아오지 않음). 죽은 화면이 운영팀 방이면 ‘운영팀에 알리기’를 숨긴다. 홈은 관문의 상태별 첫 화면, 운영팀은 승인 농가 `/chats/u-farmclub`·정지·반려 `/support`, 로그인 전·심사 중은 링크 없음. `scripts/e2e/screen-error-boundary.spec.ts`.
 
+## DEV-578 다시 열 때 바로 그리기·현황 요청 줄이기
+- `lib/lastUser.ts`(순수, `scripts/test-producer-last-user.mjs`): 마지막으로 확인한 사용자를 토큰과 같은 저장소 `last-user`에 토큰 지문과 함께 둔다. 탭을 여는 사용자(`homeFor(u).home === "/"`)만 두고, 연락처·정지 사유는 뺀다. 다른 토큰·탭을 열지 않는 상태·깨진 값은 null.
+- `lib/session.tsx`: 시작할 때 저장값이 있으면 `user`·`ready`를 그 값으로 시작한다(탭 바로 그림). `auth.me()`는 뒤에서 확인하고 답을 저장(탭을 열지 않는 상태면 지움). 토큰 없음·확인 실패면 지운다. `checked`(확인 한 번 끝남) 전에는 관문이 옮기지 않고 PostHog identify도 기다린다. 저장값이 없으면 예전처럼 `(tabs)/_layout.tsx`가 확인까지 로딩 표시.
+- 현황(`(tabs)/index.tsx`): 첫 포커스는 다시 읽지 않고(마운트 때 읽음) 돌아올 때만 다시 읽는다. 주문 목록 `useLiveList` 8000ms. 채팅 탭 배지는 경로가 바뀔 때 다시 읽지 않는다(8초 간격·앱 복귀만).
+- e2e `scripts/e2e/producer-first-load.spec.ts`. 작업 기록 `tasks/DEV-578.md`.
+
 ## DEV-367 평가 진입 폐기
 - FEAT-01 AC-01-34: release 실서버는 시드 계정을 요청·표시하지 않는다. 개발 빌드 또는 명시적 앱 Mock만 목록을 쓴다. 개발 실서버는 카카오 비활성·오류 시, 앱 Mock은 카카오와 함께 보인다.
 - 평가 query/storage/buildflag 로직을 제거한다. 저장된 표시를 읽거나 새로 저장하지 않는다. 카카오·아이디 인증과 기존 세션/복귀는 유지한다.
@@ -112,7 +118,7 @@ Current contract: docs/spec/source-integration.md, AC-SRC-1~10. SourceWorkspace 
 
 ## DEV-58 초기 입력 보존
 
-세션 확인이 완료된 뒤에 Tabs를 표시한다. 사용자 식별 전 입력 화면을 열면 userId key 변경으로 화면이 다시 만들어져 초기 문구가 사라질 수 있다. 기존 사용자 변경 시 상태 초기화는 유지한다(AC-03-3, AC-SRC-5).
+세션 확인이 완료된 뒤에 Tabs를 표시한다(DEV-578부터: 이 토큰으로 마지막에 확인한 사용자가 있으면 그 값으로 바로 표시, 아래 DEV-578 절). 사용자 식별 전 입력 화면을 열면 userId key 변경으로 화면이 다시 만들어져 초기 문구가 사라질 수 있다. 기존 사용자 변경 시 상태 초기화는 유지한다(AC-03-3, AC-SRC-5).
 
 DEV-58 현재 계약: 개인정보는 업로드 전에 직접 제거한다. 새 자료는 가림 승인 대기 없이 기본 OCR/Gemini 문자 인식으로 분석하며, 비공개 원본/버전과 기존 가림본 보존을 유지한다. 상품사진 원본은 분석하지 않고 설명만 분류한다. 저장·상품 적용·공개 계약은 유지한다.
 
@@ -147,6 +153,7 @@ DEV-84 자료 분석이 꺼진 환경의 복구 경로(운영은 DEV-90에서 �
 - 구매자에게 보이는 상품의 상품 칸·판매 조건은 서버 상품 초안(PR B)에 둔다. `draftMode`: `draft`(초안 API 있음, Mock 포함) / `direct`(`productDraft` 조회가 404이거나 400 `fields.productId` — 초안 API가 없는 서버). `direct`는 ‘임시 저장’을 숨기고 ‘상품에 반영’이 `catalog.update`(바뀐 칸만) → `catalog.putStages`(기간이 바뀐 경우)를 차례로 부른다. 서버는 바꾸지 않았다.
 - 초안 본문(`draftBody`)은 상품과 다른 칸만 보내고, ‘상품에 반영 (N)’의 N은 `changedKeys`(상품 칸·판매 조건 칸) + 판매페이지 1(저장 안 한 상세 수정, 처음 연 뒤 새로 저장한 판매페이지 초안, 바꾼 대표사진). 다시 열면 `withDraft`로 초안 값을 상품 값에 덮어 화면 값으로 쓴다. 반영 확인 시트 표는 앱이 `diffRows`(화면 값 ↔ 지금 상품, 바뀐 칸 하나에 한 줄)로 만들고 못 만든 묶음만 서버 `changes`로 채운다(PM 11/18, 예전: `draft`면 서버 `changes`, `direct`면 화면에서 만든 `localChanges`.
 - `apply-all`의 `page`는 이 화면이 아직 반영하지 않은 최신 판매페이지 초안(`pendingPage`)이 있을 때만. 반영 뒤 ‘이미 반영한 초안’ 세션 기억(DEV-184)에 그 초안을 적는다.
+- 상품 다시 읽기(`reloadProduct`)는 합친 편집기면 workspace를 먼저 열고(`productWorkspace.open`) 상품 초안을 그 뒤에 읽는다. 여는 요청이 workspace 버전을 올릴 수 있어서다(판매 시작 요청·승인·칸만 반영 뒤 상품 버전이 기준과 다름, 카드는 `/detail`을 거치지 않고 composer를 바로 연다). 고친 칸이 있으면(`force` 아님) 화면 값은 두고 `draftView`·`conflicts`만 바꾼다. 409 `VERSION_MISMATCH`도 같은 방식으로 한 번 다시 읽어 다음 저장·반영이 지금 버전을 보낸다. 서버 `base_product_version`은 칸만 반영할 때 맞추지 않는다(다음 open이 버전을 올려도 앱이 그 뒤에 읽음). DEV-576.
 - 판매 조건 편집부는 `lib/SalesTermsEditor.tsx`(`Terms` 모델, `termsFrom`·`termsKey`·`termsStages`·`checkTerms`, `SalesTermsEditor` `mode="new"|"live"`, 읽기 요약 `TermsSummary`, 단계 표시 `PreSaleSteps`)로 빼서 `/sell`과 composer 판매 조건 시트가 같이 쓴다. `mode="live"`는 예약 있는 기간의 날짜 고정·삭제 불가·확보 박스(예전 `stages.tsx`), 받는 시기 변경 R-21 안내. 총 물량·한 주문 최대는 `/sell`에만 둔다.
 - 위쪽 줄(판매 전 단계 표시, 판매 종료 안내)은 공용 `lib/CollapsingTop.tsx`(`useCollapsingTop`·`CollapsingTop`·`CollapsingFrame`·`CollapsingSpacer`)로 composer와 `/sell`에 같은 동작을 준다: `packages/ui` `Scroll`의 `onScroll(y)`로 방향을 보고 아래로 6px 넘게 움직이면 숨김, 위로 6px 넘게 또는 맨 위(4px 이하)면 보임. 180ms 투명도·위로 밀기(동작 줄이기면 0ms, `reduceMotionChanged` 구독), 내용이 지나가면 아래쪽 그림자, 숨었을 때만 눌림을 뒤로 넘김. 틀(`CollapsingFrame`)이 `overflow: hidden`이라 줄이 머리 위로 겹쳐 올라가지 않는다. 내용 맨 위에 줄 높이만큼 자리(`CollapsingSpacer`). PM 11/18, DEV-361 C-32.
 - 예전 `SourceWorkspace`에서 composer가 쓰던 도우미(`panel`·`ACTIVE`·`states`·`canEditBatch`)는 `lib/sourceBatch.ts`로 옮겼다. `PageCanvas`·`SourceDetailsEditor`·`DetailEditor`는 남긴다.

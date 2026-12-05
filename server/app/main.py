@@ -55,6 +55,10 @@ def install_cors(target: FastAPI, settings: Settings) -> None:
         allow_headers=["*"],
         # 다른 주소의 웹 앱이 읽을 수 있게 노출한다(DEV-229)
         expose_headers=[SERVER_TIME_HEADER],
+        # 사전 확인(OPTIONS) 답을 브라우저가 2시간 기억한다(DEV-578, 크롬 상한).
+        # Authorization 헤더 때문에 주소마다 사전 확인이 따로 나가고 운영 왕복이 약 0.45초다.
+        # 기본값 600초면 10분마다 같은 사전 확인을 다시 보냈다.
+        max_age=7200,
     )
 
 

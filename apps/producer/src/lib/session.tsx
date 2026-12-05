@@ -1,4 +1,5 @@
 // 로그인 상태, 승인 상태에 따른 화면 관문(AC-01-3), 탭 바 숨김, 공통 토스트.
+// DEV-578: 마지막으로 확인한 사용자(lastUser.ts)가 있으면 탭을 바로 그리고 auth.me()는 뒤에서 다시 확인한다. 관문은 확인이 끝난 뒤에만 옮긴다.
 // 403 WRONG_APP(다른 앱 계정의 토큰)은 client가 토큰을 지우고 onAuthChange → refresh → user null → 관문이 /login(SCR-19)으로 보낸다(screens.md 7.1). 화면은 @farmclub/api 클라이언트만 쓴다.
 import {
   ApiError,
@@ -9,6 +10,8 @@ import {
   onAccountGate,
   onAuthChange,
   onConsentRequired,
+  readStore,
+  writeStore,
   type User,
 } from "@farmclub/api";
 import { useAnalytics } from "@farmclub/analytics";
@@ -25,6 +28,7 @@ import {
 } from "react";
 
 import { PUBLIC_PATHS, homeFor } from "./gate";
+import { forgetUser, lastUserFor, rememberUser, type UserStore } from "./lastUser";
 import { dismissToast, withToastId, type Identified } from "./toastIdentity";
 
 configureApi({ namespace: "producer" });
@@ -65,11 +69,19 @@ export const isConnectionError = (e: unknown) =>
 
 const Ctx = createContext<Session | null>(null);
 
+const userStore: UserStore = { read: readStore, write: writeStore };
+/** 탭(현황)을 여는 사용자만 마지막 사용자로 두고 바로 그린다(DEV-578). 승인 전·정지·관문은 예전처럼 확인을 기다린다 */
+const opensTabs = (u: User) => homeFor(u).home === "/";
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<User | null>(null);
-  const [ready, setReady] = useState(false);
+  // DEV-578: 이 토큰으로 마지막에 확인한 사용자가 있으면 그 값으로 시작해 탭을 바로 그린다(ready). 없으면(첫 실행) 예전처럼 확인을 기다린다
+  const [cached] = useState(() => lastUserFor(userStore, getToken(), opensTabs));
+  const [user, setUser] = useState<User | null>(cached);
+  const [ready, setReady] = useState(cached !== null);
+  // 서버 확인(auth.me)이 한 번이라도 끝났는가. 관문·분석 identify는 확인한 값으로만 움직인다(낡은 저장값으로 다른 화면에 보내지 않게)
+  const [checked, setChecked] = useState(false);
   const [tabBarHidden, setTabBarHidden] = useState(false);
   const [toastState, setToastState] = useState<ToastState>(null);
 
@@ -106,21 +118,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const token = getToken();
     if (!token) {
+      forgetUser(userStore);
       setUser(null);
       setReady(true);
+      setChecked(true);
       return null;
     }
     try {
       const u = await auth.me();
       if (getToken() !== token) return null;
+      // 승인·관문 상태가 바뀌어 탭을 열지 않는 사용자가 되면 rememberUser가 지운다
+      rememberUser(userStore, token, u, opensTabs);
       // 내용이 같으면 같은 객체(DEV-494: 403마다 다시 읽어도 [user] effect가 요청을 되풀이하지 않게)
       setUser((old) => keepUser(old, u));
       return u;
     } catch {
-      if (getToken() === token) setUser(null);
+      if (getToken() === token) {
+        forgetUser(userStore);
+        setUser(null);
+      }
       return null;
     } finally {
-      if (getToken() === token) setReady(true);
+      if (getToken() === token) {
+        setReady(true);
+        setChecked(true);
+      }
     }
   }, []);
 
@@ -141,15 +163,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // 관문: 승인 전에는 다른 생산자 화면 주소로 가도 대기 화면으로(AC-01-3)
   // 약관·처리방침(DEV-113)은 로그인·승인 상태와 상관없이 열린다
   useEffect(() => {
-    if (!ready || PUBLIC_PATHS.includes(pathname)) return;
+    // DEV-578: 저장값으로 먼저 그린 동안에는 옮기지 않는다. 확인한 답이 오면 그 상태로 옮긴다
+    if (!ready || !checked || PUBLIC_PATHS.includes(pathname)) return;
     // 카카오 새 사용자(가입 토큰만, DEV-132)는 계정 없이 약관 동의 화면에 머문다
     if (!user && pathname === "/consent" && auth.pendingSignup()) return;
     const g = homeFor(user);
     if (!g.allowed(pathname)) router.replace(g.home as never);
-  }, [ready, user, pathname, router]);
+  }, [ready, checked, user, pathname, router]);
 
   // 화면 전환 pageview, 로그인 identify(내부 userId만), 로그아웃 reset (DEV-71)
-  useAnalytics("producer", user, ready);
+  // identify는 확인한 사용자로만(DEV-578: 저장값으로 먼저 그린 동안은 기다린다)
+  useAnalytics("producer", user, checked);
 
   const value = useMemo<Session>(
     () => ({
