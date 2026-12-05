@@ -1,6 +1,6 @@
 import { accountGated, allPages, messaging } from "@farmclub/api";
 import { TabBar, inBackground, type IconName } from "@farmclub/ui";
-import { Tabs, usePathname } from "expo-router";
+import { Tabs } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState } from "react-native";
@@ -54,7 +54,6 @@ function openTabRoot(
 
 export default function TabsLayout() {
   const { user, ready, tabBarHidden } = useSession();
-  const pathname = usePathname();
   const [open, setOpen] = useState(0);
   // DEV-494: 재동의·비밀번호 변경 관문 중에는 서버가 403으로 막는다. 의존값을 원시값으로 두어
   // 403 → 내 정보 다시 읽기 → effect 다시 실행 → 또 403의 고리를 끊는다
@@ -64,6 +63,7 @@ export default function TabsLayout() {
   useEffect(() => {
     if (!uid || !badgeOn) return;
     let alive = true;
+    // DEV-578: 화면을 옮길 때마다 다시 읽지 않는다(경로 의존 뺌). 8초 간격과 앱 복귀 때만 읽는다.
     // DEV-325: 탭이 숨겨졌거나 앱이 백그라운드면 배지 요청을 쉬고, 돌아오면 바로 한 번 읽는다(useLiveList와 같은 규칙).
     const load = () => {
       if (inBackground()) return;
@@ -94,8 +94,9 @@ export default function TabsLayout() {
       clearInterval(t);
       resumed?.remove();
     };
-  }, [uid, badgeOn, pathname]);
+  }, [uid, badgeOn]);
 
+  // 첫 실행(저장된 사용자 없음)만 확인을 기다린다. 마지막 사용자가 있으면 ready로 시작해 바로 그린다(DEV-578, lib/session.tsx)
   if (!ready) return <ActivityIndicator accessibilityLabel="화면을 준비하고 있어요" />;
 
   return (
