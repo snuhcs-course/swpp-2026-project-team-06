@@ -3,6 +3,7 @@
 import calendar
 import re
 from collections.abc import Iterable
+from datetime import date, timedelta
 from typing import Any
 
 from app.ai.schemas import DraftExtraction, Evidence
@@ -101,6 +102,18 @@ PAGE_MODULES = {
 PAGE_TEXT_LIMIT = 800
 # 중량이 그 상품의 구성을 뜻하는 섹션. 포장재·아이스팩 무게가 나오는 배송·보관 글은 견주지 않는다
 _PAGE_WEIGHT_MODULES = {"composition", "pieceCount", "specification"}
+# 페이지 글의 중량은 "3kg입니다"·"2.5kg씩"처럼 한글이 붙어도 읽는다. "1kg당"은 단가라 뺀다
+_PAGE_WEIGHT = re.compile(
+    r"(?P<value>\d+(?:\.\d+)?)\s*(?:kg|키로그램|킬로그램|키로|킬로)(?![a-z]|당|미터)", re.IGNORECASE
+)
+# "3만원"·"3천원"·"2천5백원" 같은 한글 금액
+_KOREAN_AMOUNT = re.compile(
+    r"(?:(?P<man>\d+(?:\.\d+)?)\s*만)?\s*(?:(?P<cheon>\d+)\s*천)?\s*(?:(?P<baek>\d+)\s*백)?\s*원"
+)
+_NOT_FREE = r"(?!\s*(?:이|은|는|가)?\s*(?:아니|아님|안\s*[돼됩]|불가))"
+_FREE_SHIPPING = re.compile(rf"무료\s*배송{_NOT_FREE}|배송비\s*(?:는|가)?\s*(?:없|무료{_NOT_FREE})")
+# 배송 기간과 견줄 날짜는 보내는·받는 때를 말하는 구절의 날짜뿐이다(주문 마감일 등은 아님)
+_PAGE_DELIVERY_CONTEXT = re.compile(r"배송|발송|출고|출하|도착|수령|받|보내|보냅|보낼|보낸")
 _PAGE_KEYWORDS = {
     "composition": re.compile(r"구성|들어|중량|무게|용량|박스|상자|세트|몇\s*(?:kg|키로|킬로)"),
     "pieceCount": re.compile(r"몇\s*(?:개|과|알)|개수|갯수|수량|과수|들어"),
@@ -330,8 +343,17 @@ def page_module_texts(module_detail: dict | None) -> dict[str, str]:
     """공개 판매 페이지(`Product.module_detail`)에서 채팅 답에 쓸 섹션 글만 꺼낸다(DEV-510).
 
     허용 섹션(PAGE_MODULES)의 글만, 숨긴 섹션과 사진은 빼고, 섹션마다 PAGE_TEXT_LIMIT까지
-    문단 단위로 담는다(문단 중간에서 자르지 않는다).
+    문단 단위로 담는다(문단 중간에서 자르지 않는다. 넘치는 문단부터는 담지 않는다).
+    저장된 모양이 틀리면 아무 글도 쓰지 않는다: 이 함수는 AI 실패 처리 밖에서 불려서, 예외가 나면
+    채팅 전송이 실패한다.
     """
+    try:
+        return _page_module_texts(module_detail)
+    except (AttributeError, KeyError, TypeError):
+        return {}
+
+
+def _page_module_texts(module_detail: dict | None) -> dict[str, str]:
     from app.source_analysis.schemas import hidden_modules
 
     detail = module_detail or {}
@@ -358,14 +380,49 @@ def page_ref(product_id: str, module: str) -> str:
     return f"product:{product_id}:page:{module}"
 
 
-def relevant_page_modules(question: str, ev: Evidence) -> dict[str, str]:
-    """질문과 관련 있는 페이지 섹션만 고른다. 어느 낱말에도 안 걸리면 전부 보낸다."""
+def relevant_page_modules(question: str, ev: Evidence) -> dict[str, str] | None:
+    """질문과 관련 있는 페이지 섹션만 고른다. 그 섹션이 등록 값과 어긋나면 None(전달, M-05).
+
+    어느 낱말에도 안 걸리면 등록 값과 어긋나지 않는 섹션을 전부 보낸다. 어긋나는 글은 어느
+    경우에도 모델에 가지 않는다.
+    """
     matched = {
         key: text
         for key, text in ev.page_modules.items()
         if key in _PAGE_KEYWORDS and _PAGE_KEYWORDS[key].search(question)
     }
-    return matched or dict(ev.page_modules)
+    if matched:
+        return None if page_conflicts(ev, matched) else matched
+    return {
+        key: text for key, text in ev.page_modules.items() if not page_conflicts(ev, {key: text})
+    }
+
+
+def _window_days(window: tuple[str, str]) -> str:
+    """배송 기간의 모든 날짜. 기간 안의 날짜("12월 15일쯤 도착")는 어긋나는 것이 아니다."""
+    try:
+        start, end = (date.fromisoformat(value[:10]) for value in window)
+    except (TypeError, ValueError):
+        return " ".join(window)
+    days = (end - start).days
+    if not 0 <= days <= 92:
+        return " ".join(window)
+    return " ".join((start + timedelta(days=n)).isoformat() for n in range(days + 1))
+
+
+def _page_weights(text: str) -> set[str]:
+    return {_plain_number(match.group("value")) for match in _PAGE_WEIGHT.finditer(text)}
+
+
+def _page_amounts(text: str) -> set[str]:
+    """글에 적힌 금액("3,000원", "3천원", "3만원")을 "3000원" 꼴로 모은다."""
+    amounts = {fact for fact in _number_facts(text) if fact.endswith("원")}
+    for match in _KOREAN_AMOUNT.finditer(text):
+        man, cheon, baek = match.group("man"), match.group("cheon"), match.group("baek")
+        if man or cheon or baek:
+            total = float(man or 0) * 10000 + int(cheon or 0) * 1000 + int(baek or 0) * 100
+            amounts.add(f"{int(total)}원")
+    return amounts
 
 
 def page_conflicts(ev: Evidence, modules: dict[str, str] | None = None) -> set[str]:
@@ -375,11 +432,11 @@ def page_conflicts(ev: Evidence, modules: dict[str, str] | None = None) -> set[s
     """
     modules = ev.page_modules if modules is None else modules
     kinds: set[str] = set()
-    registered_weights = _weights(" ".join(ev.option_labels))
+    registered_weights = _page_weights(" ".join(ev.option_labels))
     brix = ev.measured_brix if ev.measured_brix is not None else ev.expected_brix
     for key, text in modules.items():
         if key in _PAGE_WEIGHT_MODULES and registered_weights:
-            if not _weights(text) <= registered_weights:
+            if not _page_weights(text) <= registered_weights:
                 kinds.add("weight")
         if brix is not None and any(not low <= brix <= high for low, high in brix_readings(text)):
             kinds.add("brix")
@@ -389,12 +446,15 @@ def page_conflicts(ev: Evidence, modules: dict[str, str] | None = None) -> set[s
             fees = {f"{value}원" for value in (ev.shipping_fee, ev.remote_area_fee) if value}
             if ev.shipping_fee_type == "FREE":
                 fees.add("0원")
-            amounts = {fact for fact in _number_facts(text) if fact.endswith("원")}
-            free_claim = re.search(r"무료\s*배송|배송비\s*(?:는|가)?\s*(?:없|무료)", text)
-            if not amounts <= fees or (free_claim and ev.shipping_fee_type != "FREE"):
+            free_claim = _FREE_SHIPPING.search(text)
+            if not _page_amounts(text) <= fees or (free_claim and ev.shipping_fee_type != "FREE"):
                 kinds.add("fee")
-        if ev.delivery_window and not _dates_supported(text, " ".join(ev.delivery_window)):
-            kinds.add("date")
+        if ev.delivery_window:
+            timing = "\n".join(
+                part for part in _CLAUSE_BREAK.split(text) if _PAGE_DELIVERY_CONTEXT.search(part)
+            )
+            if not _dates_supported(timing, _window_days(ev.delivery_window)):
+                kinds.add("date")
     return kinds
 
 

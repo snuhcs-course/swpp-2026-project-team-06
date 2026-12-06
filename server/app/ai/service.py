@@ -377,7 +377,7 @@ def _claude_answer(question: str, ev: Evidence) -> AiAnswer | None:
     settings = get_settings()
     # 질문과 관련 있는 페이지 섹션만 보낸다. 그 글이 등록 상품 정보와 어긋나면 묻지 않고 전달한다
     page_modules = grounding.relevant_page_modules(question, ev)
-    if grounding.page_conflicts(ev, page_modules):
+    if page_modules is None:
         return _handoff(CONFLICT_REASON)
     client = _client(settings.ai_answer_timeout_seconds)
     evidence, source_texts = grounding.evidence_payload(ev, strip_personal_info, page_modules)
