@@ -1557,9 +1557,14 @@ def build_evidence(
     handoff_topics: list[str],
     product_id: str | None = None,
 ):
-    """AI 근거(M-18: 개인정보 없음). 주문 > 지정 상품 > 판매 중 상품이 하나뿐이면 그 상품."""
+    """AI 근거(M-18: 개인정보 없음). 주문 > 지정 상품 > 판매 중 상품이 하나뿐이면 그 상품.
+
+    그 상품이 공개 중(게시·숨김 아님)이면 공개 판매 페이지의 허용 섹션 글도 담는다(DEV-510).
+    """
+    from app.ai import grounding
     from app.ai.schemas import Evidence
     from app.catalog import service as catalog
+    from app.catalog.models import ProductOption
     from app.orders import service as orders
 
     order = orders.get_any_order(db, order_id) if order_id else None
@@ -1578,6 +1583,14 @@ def build_evidence(
     order_window = None
     if order is not None:
         order_window = (order.delivery_start.isoformat(), order.delivery_end.isoformat())
+    page_modules: dict[str, str] = {}
+    option_labels: list[str] = []
+    if product and product.status == "PUBLISHED" and not product.is_hidden:
+        # 소비자가 지금 보는 공개 페이지만 근거다. 초안·적용 전 자료 분석 후보는 읽지 않는다
+        page_modules = grounding.page_module_texts(product.module_detail)
+        if page_modules:
+            labels = select(ProductOption.label).where(ProductOption.product_id == product.id)
+            option_labels = list(db.scalars(labels))
     return Evidence(
         product_id=product.id if product else None,
         product_name=product.name if product else None,
@@ -1594,6 +1607,8 @@ def build_evidence(
         small_order_policy=small_order_policy,
         reservation_shipping_policy=reservation_shipping_policy,
         handoff_topics=handoff_topics,
+        page_modules=page_modules,
+        option_labels=option_labels,
     )
 
 

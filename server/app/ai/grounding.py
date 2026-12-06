@@ -86,6 +86,32 @@ _NON_ANSWER = re.compile(
 )
 
 
+# 채팅 답에 쓸 수 있는 공개 판매 페이지 섹션과 소비자에게 보이는 섹션 이름(DEV-510, PM 제안 12/3).
+# 맛(taste)·품질 근거(qualityEvidence)·재배 과정(productionProcess)은 전달 주제(M-07)라 뺀다.
+PAGE_MODULES = {
+    "composition": "받으실 구성",
+    "pieceCount": "들어 있는 개수",
+    "specification": "크기·규격",
+    "storage": "보관 방법",
+    "delivery": "포장과 배송",
+    "appearanceFaq": "겉모습 안내",
+    "support": "구매 전 확인",
+}
+# 섹션 하나에서 모델에 보내는 글 길이 상한(문단 단위). 7.5초 응답 한도(N-04)를 지키기 위해서다
+PAGE_TEXT_LIMIT = 800
+# 중량이 그 상품의 구성을 뜻하는 섹션. 포장재·아이스팩 무게가 나오는 배송·보관 글은 견주지 않는다
+_PAGE_WEIGHT_MODULES = {"composition", "pieceCount", "specification"}
+_PAGE_KEYWORDS = {
+    "composition": re.compile(r"구성|들어|중량|무게|용량|박스|상자|세트|몇\s*(?:kg|키로|킬로)"),
+    "pieceCount": re.compile(r"몇\s*(?:개|과|알)|개수|갯수|수량|과수|들어"),
+    "specification": re.compile(r"크기|사이즈|규격|등급|품종|원산지|산지|지름|대과|중과|소과"),
+    "storage": re.compile(r"보관|냉장|냉동|상온|실온|후숙|숙성|유통\s*기한|오래|며칠"),
+    "delivery": re.compile(r"배송|택배|포장|발송|출고|도서|산간|아이스|완충"),
+    "appearanceFaq": re.compile(r"얼룩|흠|점이|반점|색|껍질|모양|상처|못난|겉"),
+    "support": re.compile(r"문의|교환|반품|확인|주의|유의"),
+}
+
+
 def normalize_units(text: str) -> str:
     return _WEIGHT.sub(lambda match: f"{_plain_number(match.group('value'))}kg", text).lower()
 
@@ -300,7 +326,82 @@ def _clean(value: Any, sanitizer) -> Any:
     return value
 
 
-def evidence_payload(ev: Evidence, sanitizer) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
+def page_module_texts(module_detail: dict | None) -> dict[str, str]:
+    """공개 판매 페이지(`Product.module_detail`)에서 채팅 답에 쓸 섹션 글만 꺼낸다(DEV-510).
+
+    허용 섹션(PAGE_MODULES)의 글만, 숨긴 섹션과 사진은 빼고, 섹션마다 PAGE_TEXT_LIMIT까지
+    문단 단위로 담는다(문단 중간에서 자르지 않는다).
+    """
+    from app.source_analysis.schemas import hidden_modules
+
+    detail = module_detail or {}
+    hidden = hidden_modules(detail.get("hiddenSectionIds") or [])
+    found: dict[str, str] = {}
+    for module in detail.get("modules") or []:
+        key = module.get("id")
+        if key not in PAGE_MODULES or key in hidden or key in found:
+            continue
+        kept: list[str] = []
+        for text in module.get("texts") or []:
+            value = (text.get("value") or "").strip()
+            if not value:
+                continue
+            if sum(len(v) + 1 for v in kept) + len(value) > PAGE_TEXT_LIMIT:
+                break
+            kept.append(value)
+        if kept:
+            found[key] = "\n".join(kept)
+    return found
+
+
+def page_ref(product_id: str, module: str) -> str:
+    return f"product:{product_id}:page:{module}"
+
+
+def relevant_page_modules(question: str, ev: Evidence) -> dict[str, str]:
+    """질문과 관련 있는 페이지 섹션만 고른다. 어느 낱말에도 안 걸리면 전부 보낸다."""
+    matched = {
+        key: text
+        for key, text in ev.page_modules.items()
+        if key in _PAGE_KEYWORDS and _PAGE_KEYWORDS[key].search(question)
+    }
+    return matched or dict(ev.page_modules)
+
+
+def page_conflicts(ev: Evidence, modules: dict[str, str] | None = None) -> set[str]:
+    """페이지 글이 등록 상품 정보와 어긋나는 사실의 종류(weight·brix·fee·date).
+
+    등록 값이 있는 사실만 본다. 어긋나면 어느 쪽도 답으로 쓰지 않고 전달한다(M-05).
+    """
+    modules = ev.page_modules if modules is None else modules
+    kinds: set[str] = set()
+    registered_weights = _weights(" ".join(ev.option_labels))
+    brix = ev.measured_brix if ev.measured_brix is not None else ev.expected_brix
+    for key, text in modules.items():
+        if key in _PAGE_WEIGHT_MODULES and registered_weights:
+            if not _weights(text) <= registered_weights:
+                kinds.add("weight")
+        if brix is not None and any(not low <= brix <= high for low, high in brix_readings(text)):
+            kinds.add("brix")
+        if key != "delivery":
+            continue
+        if ev.shipping_fee_type:
+            fees = {f"{value}원" for value in (ev.shipping_fee, ev.remote_area_fee) if value}
+            if ev.shipping_fee_type == "FREE":
+                fees.add("0원")
+            amounts = {fact for fact in _number_facts(text) if fact.endswith("원")}
+            free_claim = re.search(r"무료\s*배송|배송비\s*(?:는|가)?\s*(?:없|무료)", text)
+            if not amounts <= fees or (free_claim and ev.shipping_fee_type != "FREE"):
+                kinds.add("fee")
+        if ev.delivery_window and not _dates_supported(text, " ".join(ev.delivery_window)):
+            kinds.add("date")
+    return kinds
+
+
+def evidence_payload(
+    ev: Evidence, sanitizer, page_modules: dict[str, str] | None = None
+) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
+    """모델에 보낼 근거와 sourceRef별 원문. page_modules를 주면 그 페이지 섹션만 보낸다."""
     payload: list[dict[str, Any]] = []
     texts: dict[str, list[str]] = {}
 
@@ -333,6 +434,13 @@ def evidence_payload(ev: Evidence, sanitizer) -> tuple[list[dict[str, Any]], dic
                 f"예상 {ev.expected_brix} Brix" if ev.expected_brix is not None else "",
             ],
         )
+    if ev.product_id:
+        for key, text in (ev.page_modules if page_modules is None else page_modules).items():
+            add(
+                page_ref(ev.product_id, key),
+                {"section": PAGE_MODULES.get(key, key), "text": text},
+                [text],
+            )
     if ev.order_id:
         add(
             f"order:{ev.order_id}",
@@ -380,8 +488,17 @@ def validate_model_answer(
     if not _facts_supported(answer, evidence):
         return False
     product_ref = f"product:{ev.product_id}" if ev.product_id else None
+    page_cited = any(":page:" in ref for ref in refs)
+    said_brix = re.search(r"당도|브릭스|brix", answer, re.IGNORECASE)
+    if page_cited and said_brix:
+        # 당도는 등록 값으로만 답한다(M-15). 페이지 글의 당도 숫자는 등록 값과 같을 때만 쓴다
+        registered = ev.measured_brix if ev.measured_brix is not None else ev.expected_brix
+        if registered is None or any(
+            not low <= registered <= high for low, high in brix_readings(answer)
+        ):
+            return False
     if (
-        product_ref in refs
+        (product_ref in refs or page_cited)
         and ev.expected_brix is not None
         and ev.measured_brix is None
         and re.search(r"당도|브릭스|brix", answer, re.IGNORECASE)
