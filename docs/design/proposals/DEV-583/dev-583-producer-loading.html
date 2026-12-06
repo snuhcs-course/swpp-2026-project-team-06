@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>생산자 앱 기다리는 화면 DEV-583</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 레이아웃: 문제(지금 캡처) → 원칙 → 안 A · B · C(같은 네 화면, 375 폭) → 비교·추천.
+   휴대폰 프레임 안은 앱 토큰(packages/ui/src/tokens.ts)만 쓴다. 캡처는 Mock 응답을 6초 늦춰 실제 앱에서 찍었다. */
+:root {
+  --bg: #EFEEEA; --panel: #FFFFFF; --ink: #111111; --ink-2: #5E5D59; --rule: #DAD9D4;
+  --mark: #C94F0C; --mark-ink: #FFFFFF; --bad: #B42318; --good: #2F6B3A;
+  --app-bg: #FFFFFF; --app-text: #111111; --app-muted: #6B6B6B; --app-surface: #F5F5F3; --app-border: #E8E8E6;
+  --app-accent: #C94F0C; --app-accent-soft: #FDECE2;
+  --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+* { box-sizing: border-box; }
+body { word-break: keep-all; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 22px; padding: 40px 40px 72px; }
+.wrap { width: 1644px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px; }
+h1 { font-size: 34px; line-height: 42px; letter-spacing: -0.02em; margin: 0; }
+h2 { font-size: 28px; line-height: 36px; letter-spacing: -0.01em; margin: 0; }
+h3 { font-size: 18px; line-height: 26px; margin: 0; }
+p { margin: 0; }
+.eyebrow { font-size: 14px; line-height: 20px; letter-spacing: 0.04em; color: var(--ink-2); font-weight: 700; }
+.lede { color: var(--ink-2); font-size: 18px; line-height: 28px; max-width: 72ch; }
+.head { display: flex; flex-direction: column; gap: 12px; }
+.sec { display: flex; flex-direction: column; gap: 24px; }
+.sec-head { display: flex; flex-direction: column; gap: 8px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.86em; background: var(--rule); padding: 1px 5px; border-radius: 4px; }
+
+/* 문제 표 */
+.ptable { display: grid; grid-template-columns: 140px repeat(4, 1fr); background: var(--panel); border-radius: 16px; overflow: hidden; }
+.ptable > div { padding: 14px 16px; border-top: 1px solid var(--rule); font-size: 15px; line-height: 23px; }
+.ptable > div.h { border-top: 0; font-weight: 700; font-size: 16px; }
+.ptable > div.k { color: var(--ink-2); font-weight: 700; font-size: 14px; }
+.ptable b { color: var(--bad); }
+
+/* 화면 줄 */
+.row4 { display: grid; grid-template-columns: repeat(4, 375px); gap: 48px; }
+.col { display: flex; flex-direction: column; gap: 12px; }
+.tag { display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 22px; font-weight: 700; }
+.tag i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; background: var(--ink-2); }
+.tag.before i { background: var(--bad); }
+.tag span { font-weight: 400; color: var(--ink-2); font-size: 14px; }
+.cap { font-size: 15px; line-height: 23px; color: var(--ink-2); }
+.cap b { color: var(--ink); }
+.shot { width: 375px; height: 812px; border-radius: 28px; border: 1px solid var(--rule); display: block; background: #fff; }
+.rowlabel { font-size: 14px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.04em; }
+
+/* 원칙 */
+.rules { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.rules li { background: var(--panel); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 8px; }
+.rules b { font-size: 20px; line-height: 28px; }
+.rules p { color: var(--ink-2); font-size: 15px; line-height: 23px; }
+
+/* 안 머리 */
+.alt-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.alt-key { font-size: 15px; font-weight: 700; color: var(--mark-ink); background: var(--ink); border-radius: 999px; padding: 2px 12px; }
+.alt-key.rec { background: var(--mark); }
+.alt-one { font-size: 18px; line-height: 28px; color: var(--ink-2); max-width: 90ch; }
+
+/* 결정·비용·약점 */
+.decide { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+.dlist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dlist li { background: var(--panel); border-radius: 16px; padding: 18px 20px; display: grid; grid-template-columns: 32px 1fr; gap: 4px 12px; }
+.dlist h3 { align-self: center; }
+.dlist p { grid-column: 2; color: var(--ink-2); font-size: 15px; line-height: 23px; }
+.num { width: 28px; height: 28px; border-radius: 999px; background: var(--mark); color: var(--mark-ink); font-weight: 700; font-size: 15px; display: grid; place-items: center; grid-row: span 2; }
+.side { display: flex; flex-direction: column; gap: 12px; }
+.box { background: var(--panel); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+.box h3 { font-size: 16px; }
+.box ul { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 15px; line-height: 23px; }
+.box.weak { border: 2px solid var(--bad); }
+.box.weak h3 { color: var(--bad); }
+
+/* 프레임 위 번호 */
+.fw { position: relative; width: 375px; }
+.pin { position: absolute; left: -14px; width: 28px; height: 28px; border-radius: 999px; background: var(--mark); color: #fff; font-weight: 700; font-size: 15px; display: grid; place-items: center; box-shadow: 0 0 0 3px var(--bg); z-index: 5; }
+.pin.r { left: auto; right: -14px; }
+
+/* ── 앱 프레임 (토큰만) ── */
+.app { width: 375px; height: 812px; border-radius: 28px; border: 1px solid var(--rule); overflow: hidden; position: relative; background: var(--app-bg); color: var(--app-text); font-family: var(--font); display: flex; flex-direction: column; }
+.app svg { flex-shrink: 0; }
+.ph { padding: 16px 16px 0; display: flex; flex-direction: column; gap: 4px; }
+.ph-row { min-height: 56px; display: flex; align-items: center; gap: 12px; }
+.ph-row img { width: 36px; height: 40px; }
+.t-title { font-size: 22px; line-height: 30px; font-weight: 700; flex: 1; }
+.guide { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--app-muted); }
+.sub { font-size: 14px; line-height: 20px; color: var(--app-muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.content { padding: 24px 16px 0; display: flex; flex-direction: column; gap: 32px; }
+.shead { display: flex; align-items: baseline; justify-content: space-between; }
+.shead b { font-size: 18px; line-height: 26px; }
+.shead span { font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.todo { min-height: 56px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--app-border); font-size: 16px; }
+.todo .l { flex: 1; }
+.todo .c { color: var(--app-accent); font-weight: 700; }
+.chip-req { background: var(--app-accent-soft); color: var(--app-accent); font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; }
+.metrics { display: flex; padding: 16px 0; border-radius: 16px; background: var(--app-surface); margin-top: 16px; }
+.metrics div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; }
+.metrics small { font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.metrics b { font-size: 18px; line-height: 26px; }
+.prod { display: flex; gap: 16px; margin-top: 16px; }
+.prod img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }
+.prod .m { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.prod .nm { display: flex; align-items: baseline; gap: 8px; }
+.prod .nm b { font-size: 16px; font-weight: 600; flex: 1; white-space: nowrap; }
+.prod .nm small { font-size: 12px; color: var(--app-muted); white-space: nowrap; }
+.opt { display: flex; font-size: 14px; line-height: 20px; }
+.opt span:first-child { width: 48px; }
+.opt span:nth-child(2) { flex: 1; font-weight: 600; }
+.opt span:last-child { font-weight: 600; }
+.bar { height: 6px; border-radius: 999px; background: var(--app-border); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 10%; background: var(--app-accent); }
+.share { margin-top: 6px; margin-bottom: 4px; height: 48px; border-radius: 8px; background: var(--app-accent-soft); border: 1px solid #F6CFB8; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 14px; font-size: 14px; font-weight: 600; }
+.share em { font-style: normal; background: var(--app-accent); color: #fff; border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 700; }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; border-top: 1px solid var(--app-border); background: #fff; display: flex; }
+.tabbar div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--app-muted); position: relative; }
+.tabbar div.on { color: var(--app-accent); }
+.tabbar .badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 24px; height: 24px; border-radius: 999px; background: var(--app-accent); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+
+/* 자리 표시: 흰 바탕 위 면색, 면 위 선색. 움직임 없음(소비자 Skeleton과 같다) */
+.sk { display: inline-block; background: var(--app-surface); border-radius: 8px; flex-shrink: 0; }
+.on-surface .sk, .sk.d { background: var(--app-border); }
+.sk.r { border-radius: 999px; }
+.dash { color: var(--app-muted); font-weight: 400; }
+
+/* 하위 화면 머리 · 검색 · 밑줄 탭 */
+.sh { height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 16px 0 8px; }
+.sh .back { width: 40px; height: 48px; display: grid; place-items: center; }
+.sh b { font-size: 18px; line-height: 26px; flex: 1; }
+.sh .undo { display: flex; align-items: center; gap: 4px; font-size: 14px; }
+.sh .undo.off { color: var(--app-muted); }
+.search { margin: 8px 16px 0; height: 48px; border: 1px solid var(--app-border); border-radius: 8px; display: flex; align-items: center; padding: 0 16px; font-size: 16px; color: var(--app-muted); }
+.utabs { display: flex; border-bottom: 1px solid var(--app-border); padding: 0 4px; white-space: nowrap; overflow: hidden; margin-top: 4px; }
+.utabs div { min-height: 48px; padding: 0 12px; display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--app-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.utabs div.on { color: var(--app-text); font-weight: 700; border-bottom-color: var(--app-text); }
+.utabs div.on em { color: var(--app-accent); font-style: normal; }
+.list { flex: 1; background: var(--app-surface); padding: 0 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.pick { min-height: 56px; display: flex; align-items: center; gap: 12px; font-size: 16px; margin-bottom: -4px; }
+.cbox { width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid var(--app-border); background: #fff; flex-shrink: 0; }
+.pick .cnt { margin-left: auto; font-size: 12px; color: var(--app-muted); display: flex; align-items: center; gap: 4px; }
+.card { background: #fff; border-radius: 16px; padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; }
+.card .top { display: flex; gap: 16px; align-items: flex-start; }
+.card .who { flex: 1; display: flex; flex-direction: column; gap: 6px; padding-top: 2px; }
+.card .who b { font-size: 18px; line-height: 24px; }
+.card .who small { font-size: 12px; line-height: 16px; color: var(--app-muted); }
+.st { background: var(--app-accent-soft); color: var(--app-accent); font-size: 12px; font-weight: 700; border-radius: 8px; padding: 6px 10px; }
+.card .item { display: flex; gap: 12px; align-items: flex-start; }
+.card .item img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; }
+.card .item .nm { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 16px; }
+.card .item .nm small { font-size: 14px; color: var(--app-muted); }
+.card .item .pr { font-size: 16px; font-weight: 700; }
+.inv { height: 44px; border-radius: 8px; background: var(--app-surface); display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 14px; color: var(--app-muted); }
+.addr { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.addr small { font-size: 12px; color: var(--app-muted); }
+.cfoot { display: flex; border-top: 1px solid var(--app-border); margin: 0 -16px; }
+.cfoot div { flex: 1; height: 48px; display: grid; place-items: center; font-size: 14px; font-weight: 600; }
+.cfoot div + div { border-left: 1px solid var(--app-border); }
+.bbar { position: absolute; left: 0; right: 0; bottom: 0; height: 88px; background: #fff; border-top: 1px solid var(--app-border); display: flex; align-items: center; gap: 16px; padding: 0 16px 8px; }
+.bbar b { font-size: 16px; }
+.bbar div { flex: 1; height: 52px; border-radius: 16px; background: var(--app-surface); color: var(--app-muted); display: grid; place-items: center; font-size: 16px; font-weight: 600; }
+
+/* 채팅 */
+.ai { display: flex; flex-direction: column; align-items: center; font-size: 12px; line-height: 14px; white-space: nowrap; }
+.ai i { width: 28px; height: 28px; border-radius: 999px; background: var(--app-accent-soft); display: grid; place-items: center; }
+.ctabs { display: flex; gap: 0; border-bottom: 1px solid var(--app-border); padding: 0 4px; margin-top: 4px; }
+.ctabs div { min-height: 52px; padding: 0 12px; display: flex; align-items: center; gap: 4px; font-size: 16px; color: var(--app-muted); border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.ctabs div.on { color: var(--app-text); font-weight: 700; border-bottom-color: var(--app-text); }
+.ctabs div.on em { color: var(--app-accent); font-style: normal; }
+.crow { display: flex; gap: 12px; padding: 12px 16px; min-height: 74px; align-items: center; }
+.crow .av { width: 48px; height: 48px; border-radius: 999px; background: var(--app-surface); display: grid; place-items: center; font-size: 16px; color: var(--app-muted); flex-shrink: 0; }
+.crow .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.crow .l1 { display: flex; align-items: baseline; gap: 8px; }
+.crow .l1 b { flex: 1; font-size: 16px; line-height: 22px; }
+.crow .l1 small { font-size: 12px; color: var(--app-muted); }
+.crow .l2 { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; }
+.crow .l2 span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crow .l2 .ub { flex: none; }
+.ub { min-width: 24px; height: 24px; border-radius: 999px; background: var(--app-accent); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+
+/* 상태 화면(승인 대기) */
+.pend { padding: 24px 16px 0; display: flex; flex-direction: column; gap: 12px; }
+.pend .t { font-size: 22px; line-height: 30px; font-weight: 700; }
+.steps { margin-top: 36px; }
+.step { display: flex; gap: 16px; align-items: center; min-height: 56px; border-bottom: 1px solid var(--app-border); padding: 8px 0; }
+.step i { width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; border: 2px solid var(--app-text); }
+.step i.done { background: var(--app-text); color: #fff; }
+.step i.off { border-color: var(--app-border); color: var(--app-muted); }
+.step b { font-size: 16px; display: block; }
+.step small { font-size: 14px; color: var(--app-muted); }
+.pbtn { position: absolute; left: 20px; right: 20px; bottom: 24px; display: flex; flex-direction: column; gap: 8px; }
+.pbtn div { height: 52px; border-radius: 16px; border: 1px solid var(--app-text); display: grid; place-items: center; font-size: 16px; font-weight: 600; }
+.pbtn div + div { border: 0; height: 48px; }
+
+/* 브랜드 대기 · 한 줄 대기 */
+.center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding-bottom: 80px; }
+.center img { width: 54px; height: 60px; }
+.center p { font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.wait { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: var(--app-muted); }
+.note-in { position: absolute; left: 16px; right: 16px; bottom: 96px; border: 1.5px dashed var(--rule); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 19px; color: var(--ink-2); background: rgba(255,255,255,0.9); }
+
+/* 비교 표 */
+.cmp { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 16px; overflow: hidden; font-size: 16px; line-height: 24px; }
+.cmp th, .cmp td { text-align: left; padding: 14px 18px; border-top: 1px solid var(--rule); vertical-align: top; }
+.cmp thead th { border-top: 0; font-size: 16px; }
+.cmp tbody th { color: var(--ink-2); font-size: 15px; width: 220px; }
+.cmp td.rec { background: #FBF3EE; }
+.verdict { background: var(--panel); border-radius: 16px; padding: 28px 32px; display: flex; flex-direction: column; gap: 12px; border-left: 6px solid var(--mark); }
+.verdict p { font-size: 18px; line-height: 29px; }
+.verdict p.weak { color: var(--bad); }
+</style>
+<body>
+<div class="wrap">
+
+<!-- SVG 아이콘 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 17v-5M12 17V6M17 17v-8" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 011.5 1.5v9a1.5 1.5 0 01-1.5 1.5h-8.5L6 20v-3.5H5A1.5 1.5 0 013.5 15V6A1.5 1.5 0 015 4.5z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></g></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 102.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9M12 8v4l2.5 2"/></g></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8" fill="#fff"/><circle cx="17" cy="17.5" r="1.8" fill="#fff"/></g></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.6L19.5 10l-5.7 1.6L12 17l-1.8-5.4L4.5 10l5.7-1.4z" fill="none" stroke="#C94F0C" stroke-width="1.75" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <!-- 스피너: 강조색 3/4 호, 바닥은 선색 -->
+    <symbol id="i-spin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#E8E8E6" stroke-width="2.5"/><path d="M12 3a9 9 0 019 9" fill="none" stroke="#C94F0C" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<header class="head">
+  <p class="eyebrow">DEV-583 · 생산자 앱 · 디자인 제안(승인 전, 앱 코드 변경 없음)</p>
+  <h1>기다리는 동안 무엇이 올지 보이게</h1>
+  <p class="lede">첫 실행과 탭 세 곳(현황·주문 목록·채팅)이 서버 답을 기다리는 동안의 화면이다. 지금 모습을 실제 앱에서 찍고, 같은 네 화면에 세 가지 방식을 그렸다. 끝에 하나를 고른다.</p>
+</header>
+
+<!-- 1. 문제 -->
+<section class="sec">
+  <div class="sec-head">
+    <p class="eyebrow">1 · 지금</p>
+    <h2>빈 화면이거나, 회색 상자 하나가 있다가 내용이 밀려 들어온다</h2>
+  </div>
+  <div class="ptable">
+    <div class="h"></div><div class="h">첫 실행</div><div class="h">현황</div><div class="h">주문 목록(배송 현황)</div><div class="h">채팅(1:1)</div>
+    <div class="k">하려는 일</div>
+    <div>앱을 열어 내 농가가 어떤 상태인지 본다</div>
+    <div>오늘 할 일과 배송 대기 건수를 본다</div>
+    <div>배송 대기 주문을 찾아 송장을 넣는다</div>
+    <div>답하지 않은 대화를 연다</div>
+    <div class="k">지금 보이는 것</div>
+    <div>흰 화면 맨 위에 파란 기본 스피너(앱 색이 아니다). 승인 대기·반려·정지 계정은 <b>열 때마다</b> 이 화면을 거친다(DEV-578은 승인 농가만 기억한다)</div>
+    <div>머리와 ‘<b>우리 농가</b>’(틀린 이름), 회색 상자 80 하나. 공유 띠·할 일 줄·물량 줄은 아직 없다</div>
+    <div>머리와 회색 상자 200 하나. 검색칸·상태 탭·실행 취소·하단 바가 없다</div>
+    <div>머리·탭과 회색 상자 88 하나(대화 4줄 자리). ‘1:1 채팅’ 건수가 없다</div>
+    <div class="k">왜 문제인가</div>
+    <div>앱이 멈췄는지 기다리는 중인지 알 수 없다</div>
+    <div>도착하면 공유 띠·할 일 2줄이 끼어들어 ‘주문’ 칸이 <b>174pt 아래로</b> 밀린다. 누르려던 자리가 바뀐다</div>
+    <div>도착하면 화면 틀 전체가 한 번에 생긴다. 무엇이 올지 미리 알 수 없다</div>
+    <div>상자 하나가 대화 4줄로 바뀌고, 건수가 붙으며 탭 글자 폭이 바뀐다</div>
+  </div>
+
+  <p class="rowlabel">기다리는 중 · 요청을 6초 늦춰 Mock 앱에서 찍음(375)</p>
+  <div class="row4">
+    <div class="col"><p class="tag before"><i></i>첫 실행 <span>승인 대기 계정, 다시 열기</span></p><img class="shot" src="before-first-open-loading-375.png" alt="지금 첫 실행: 흰 화면 맨 위 파란 스피너"></div>
+    <div class="col"><p class="tag before"><i></i>현황</p><img class="shot" src="before-home-loading-375.png" alt="지금 현황 로딩: 우리 농가, 할 일 한 줄, 회색 상자"></div>
+    <div class="col"><p class="tag before"><i></i>주문 목록</p><img class="shot" src="before-orders-loading-375.png" alt="지금 배송 현황 로딩: 머리와 회색 상자"></div>
+    <div class="col"><p class="tag before"><i></i>채팅</p><img class="shot" src="before-chats-loading-375.png" alt="지금 채팅 로딩: 회색 상자 하나"></div>
+  </div>
+  <p class="rowlabel">답이 온 뒤</p>
+  <div class="row4">
+    <div class="col"><img class="shot" src="before-first-open-loaded-375.png" alt="답이 온 뒤: 승인 대기 화면"><p class="cap">계정 상태에 따라 승인 대기·현황·로그인 중 하나로 간다. <b>어디로 갈지 답이 오기 전엔 모른다.</b></p></div>
+    <div class="col"><img class="shot" src="before-home-loaded-375.png" alt="답이 온 뒤: 현황 전체"><p class="cap">농가 이름이 바뀌고 공유 띠(48)·할 일 2줄(112)이 끼어든다. <b>주문 제목 246 → 420pt.</b></p></div>
+    <div class="col"><img class="shot" src="before-orders-loaded-375.png" alt="답이 온 뒤: 배송 현황 카드 목록"><p class="cap">검색칸·탭·전체 선택·카드·하단 바가 <b>한 번에</b> 생긴다.</p></div>
+    <div class="col"><img class="shot" src="before-chats-loaded-375.png" alt="답이 온 뒤: 대화 4줄"><p class="cap">상자 하나 → 대화 4줄. 탭에 <b>‘5’</b>가 붙는다.</p></div>
+  </div>
+</section>
+
+<!-- 2. 원칙 -->
+<section class="sec">
+  <div class="sec-head">
+    <p class="eyebrow">2 · 원칙</p>
+    <h2>아는 것은 바로 그리고, 도착이 이미 보이는 것을 밀지 않게</h2>
+  </div>
+  <ul class="rules">
+    <li><b>① 아는 것은 바로</b><p>머리·섹션 제목·탭 이름·검색칸·탭 바는 서버 답 없이 그린다.</p></li>
+    <li><b>② 도착이 자리를 밀지 않게</b><p>값이 오면 그 자리에서 바뀌고, 위에 있던 것은 움직이지 않는다.</p></li>
+    <li><b>③ 빠르면 아무것도 안 그림</b><p>200ms 안에 오면 자리 표시 없이 바로 내용. 깜빡임을 만들지 않는다.</p></li>
+    <li><b>④ 길어지면 말로</b><p>10초가 지나면 ‘연결이 느려요 · 다시 시도’. 무한히 기다리게 하지 않는다.</p></li>
+  </ul>
+  <p class="cap">세 안 모두 ①③④를 지킨다. ②를 어디까지 지키는지, 그리고 무엇을 기기에 남기는지가 다르다.</p>
+</section>
+
+<!-- 3. 안 A -->
+<section class="sec">
+  <div class="alt-head"><span class="alt-key rec">안 A · 추천</span><h2>모양 먼저: 도착할 모양 그대로 자리를 비워 둔다</h2></div>
+  <p class="alt-one">틀은 바로 그리고, 값 자리에는 도착할 줄·카드와 같은 크기의 회색 블록을 둔다. 소비자 앱이 홈·채팅·내 주문에서 쓰는 <code>Skeleton</code>(움직임 없는 #F5F5F3 블록)과 같은 부품이다.</p>
+  <div class="row4">
+    <!-- A · 첫 실행 -->
+    <div class="col"><p class="tag"><i></i>첫 실행</p>
+      <div class="fw"><span class="pin" style="top:330px">1</span><span class="pin" style="top:395px">6</span>
+        <div class="app"><div class="center"><img src="assets/logo-icon.webp" alt=""><p>내 농가 정보를 확인하고 있어요</p></div></div>
+      </div>
+      <p class="cap">어디로 갈지 모르니 현황 모양을 그리지 않는다. 로고와 한 줄.</p>
+    </div>
+    <!-- A · 현황 -->
+    <div class="col"><p class="tag"><i></i>현황</p>
+      <div class="fw"><span class="pin" style="top:30px">2</span><span class="pin" style="top:84px">3</span><span class="pin" style="top:116px">3</span><span class="pin" style="top:226px">4</span><span class="pin" style="top:470px">3</span>
+        <div class="app" aria-busy="true">
+          <div class="ph">
+            <div class="ph-row"><img src="assets/logo-icon.webp" alt=""><span class="t-title">현황</span><span class="guide"><svg width="20" height="20"><use href="#i-help"/></svg>가이드</span></div>
+            <div class="sub"><span class="sk" style="width:84px;height:14px"></span>· 12월 6일 (일)</div>
+            <div class="sk" style="display:block;height:48px;margin:6px 0 4px"></div>
+          </div>
+          <div class="content">
+            <div>
+              <div class="shead"><b>할 일</b></div>
+              <div class="todo"><span class="sk" style="width:168px;height:16px"></span><span class="l"></span><span class="sk" style="width:32px;height:16px"></span></div>
+              <div class="todo"><span class="sk" style="width:120px;height:16px"></span><span class="l"></span><span class="sk" style="width:32px;height:16px"></span></div>
+            </div>
+            <div>
+              <div class="shead"><b>주문</b><span>배송 현황 ›</span></div>
+              <div class="metrics on-surface">
+                <div><small>전체</small><span class="sk" style="width:28px;height:22px;margin-top:2px"></span></div>
+                <div><small>배송 대기</small><span class="sk" style="width:28px;height:22px;margin-top:2px"></span></div>
+                <div><small>출하</small><span class="sk" style="width:28px;height:22px;margin-top:2px"></span></div>
+              </div>
+            </div>
+            <div>
+              <div class="shead"><b>예약·출하 물량</b><span>상품 ›</span></div>
+              <div class="prod"><span class="sk" style="width:48px;height:48px"></span>
+                <div class="m"><span class="sk" style="width:150px;height:16px"></span><span class="sk" style="width:200px;height:14px"></span><span class="sk" style="width:200px;height:14px"></span><span class="sk d" style="display:block;height:6px;border-radius:999px"></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="tabbar"><div class="on"><svg width="24" height="24"><use href="#i-chart"/></svg>현황</div><div><svg width="24" height="24"><use href="#i-box"/></svg>상품</div><div><svg width="24" height="24"><use href="#i-chat"/></svg>채팅</div><div><svg width="24" height="24"><use href="#i-gear"/></svg>설정</div></div>
+        </div>
+      </div>
+      <p class="cap">공유 띠·할 일 2줄 자리를 미리 잡아, 주문 제목이 <b>174 → 56pt</b>만 밀린다(할 일이 3줄일 때).</p>
+    </div>
+    <!-- A · 주문 목록 -->
+    <div class="col"><p class="tag"><i></i>주문 목록</p>
+      <div class="fw"><span class="pin" style="top:14px">2</span><span class="pin" style="top:122px">5</span><span class="pin" style="top:240px">3</span>
+        <div class="app" aria-busy="true">
+          <div class="sh"><span class="back"><svg width="24" height="24"><use href="#i-back"/></svg></span><b>배송 현황</b><span class="undo off"><svg width="18" height="18"><use href="#i-undo"/></svg>실행 취소</span></div>
+          <div class="search">주문번호 · 이름 · 입금자명 · 송장 검색</div>
+          <div class="utabs"><div>전체 <span class="dash">—</span></div><div>입금 대기 <span class="dash">—</span></div><div class="on">배송 대기 <span class="dash">—</span></div><div>출하 <span class="dash">—</span></div><div>환불 <span class="dash">—</span></div></div>
+          <div class="list">
+            <div class="pick"><span class="cbox"></span>전체 선택<span class="cnt">—</span></div>
+            <div class="card">
+              <div class="top"><span class="cbox" style="margin-top:4px"></span><div class="who"><span class="sk" style="width:76px;height:20px"></span><span class="sk" style="width:150px;height:12px"></span></div><span class="sk" style="width:76px;height:28px"></span></div>
+              <div class="item"><span class="sk" style="width:56px;height:56px"></span><div class="nm"><span class="sk" style="width:84px;height:16px"></span><span class="sk" style="width:52px;height:14px"></span></div><span class="sk" style="width:72px;height:16px"></span></div>
+              <span class="sk" style="display:block;height:44px"></span>
+              <div class="addr"><span class="sk" style="width:180px;height:14px"></span><span class="sk" style="width:210px;height:12px"></span></div>
+              <div class="cfoot"><div style="color:var(--app-muted)">주문 상세</div><div style="color:var(--app-muted)">송장 입력</div></div>
+            </div>
+            <div class="card">
+              <div class="top"><span class="cbox" style="margin-top:4px"></span><div class="who"><span class="sk" style="width:64px;height:20px"></span><span class="sk" style="width:150px;height:12px"></span></div><span class="sk" style="width:76px;height:28px"></span></div>
+              <div class="item"><span class="sk" style="width:56px;height:56px"></span><div class="nm"><span class="sk" style="width:84px;height:16px"></span><span class="sk" style="width:52px;height:14px"></span></div><span class="sk" style="width:72px;height:16px"></span></div>
+            </div>
+          </div>
+          <div class="bbar"><b>0건 선택</b><div>출하 처리</div></div>
+        </div>
+      </div>
+      <p class="cap">건수는 ‘—’(소비자 내 주문과 같은 규칙). 카드 두 장 모양, 하단 바는 꺼진 채로.</p>
+    </div>
+    <!-- A · 채팅 -->
+    <div class="col"><p class="tag"><i></i>채팅</p>
+      <div class="fw"><span class="pin" style="top:30px">2</span><span class="pin" style="top:96px">5</span><span class="pin" style="top:158px">3</span>
+        <div class="app" aria-busy="true">
+          <div class="ph" style="padding-bottom:0"><div class="ph-row"><img src="assets/logo-icon.webp" alt=""><span class="t-title">채팅</span><span class="ai"><i><svg width="18" height="18"><use href="#i-spark"/></svg></i>AI 답변 ON</span><span class="guide"><svg width="20" height="20"><use href="#i-help"/></svg>가이드</span></div></div>
+          <div class="ctabs"><div>내 소식방</div><div class="on">1:1 채팅 <span class="dash">—</span></div></div>
+          <div style="padding-top:8px">
+            <div class="crow"><span class="sk r" style="width:48px;height:48px"></span><div class="tx"><div class="l1"><span class="sk" style="width:72px;height:18px"></span><span style="flex:1"></span><span class="sk" style="width:40px;height:12px"></span></div><div class="l2"><span class="sk" style="width:220px;height:14px;flex:none"></span></div></div></div>
+            <div class="crow"><span class="sk r" style="width:48px;height:48px"></span><div class="tx"><div class="l1"><span class="sk" style="width:52px;height:18px"></span><span style="flex:1"></span><span class="sk" style="width:40px;height:12px"></span></div><div class="l2"><span class="sk" style="width:240px;height:14px;flex:none"></span></div></div></div>
+            <div class="crow"><span class="sk r" style="width:48px;height:48px"></span><div class="tx"><div class="l1"><span class="sk" style="width:52px;height:18px"></span><span style="flex:1"></span><span class="sk" style="width:40px;height:12px"></span></div><div class="l2"><span class="sk" style="width:200px;height:14px;flex:none"></span></div></div></div>
+            <div class="crow"><span class="sk r" style="width:48px;height:48px"></span><div class="tx"><div class="l1"><span class="sk" style="width:52px;height:18px"></span><span style="flex:1"></span><span class="sk" style="width:40px;height:12px"></span></div><div class="l2"><span class="sk" style="width:230px;height:14px;flex:none"></span></div></div></div>
+          </div>
+          <div class="tabbar"><div><svg width="24" height="24"><use href="#i-chart"/></svg>현황</div><div><svg width="24" height="24"><use href="#i-box"/></svg>상품</div><div class="on"><svg width="24" height="24"><use href="#i-chat"/></svg>채팅</div><div><svg width="24" height="24"><use href="#i-gear"/></svg>설정</div></div>
+        </div>
+      </div>
+      <p class="cap">대화 줄 4개를 실제 줄 높이 74로. 건수 자리는 ‘—’로 미리 잡는다.</p>
+    </div>
+  </div>
+  <div class="decide">
+    <ul class="dlist">
+      <li><span class="num">1</span><h3>첫 실행은 로고 + 한 줄</h3><p>답이 오기 전엔 승인 대기·현황·로그인 중 어디로 갈지 모른다. 모양을 약속하지 않는다. 로고 54, 글자 14 보조색, 화면 가운데.</p></li>
+      <li><span class="num">2</span><h3>틀은 0ms에 그린다</h3><p>머리·섹션 제목·탭 이름·검색칸·탭 바는 서버 답과 관계없다. 지금도 그리는 것은 그대로 두고, 빠진 것(검색칸·탭·하단 바)을 더한다.</p></li>
+      <li><span class="num">3</span><h3>블록은 도착할 크기와 같게</h3><p>할 일 줄 56, 주문 칸 81, 상품 사진 48, 주문 카드 썸네일 56, 대화 줄 74·아바타 48. 흰 바탕 위 #F5F5F3, 면 위 #E8E8E6.</p></li>
+      <li><span class="num">4</span><h3>모르는 줄 수는 2줄로</h3><p>할 일은 0~6줄이라 미리 알 수 없다. 2줄을 잡는다. 공유 띠(48)는 승인 농가면 늘 있으니 잡는다.</p></li>
+      <li><span class="num">5</span><h3>건수는 ‘—’</h3><p>탭 건수·‘37건 중 0건’ 자리에 ‘—’. 소비자 내 주문(screens.md ‘로딩 중 건수는 —’)과 같다. 글자 폭이 덜 바뀐다.</p></li>
+      <li><span class="num">6</span><h3>200ms · 10초</h3><p>200ms 안에 오면 블록 없이 바로 내용. 도착하면 페이드 없이 그 자리에서 바뀐다. 10초가 넘으면 ‘연결이 느려요 · 다시 시도’. 화면 읽기는 ‘불러오는 중’ 한 번.</p></li>
+    </ul>
+    <div class="side">
+      <div class="box"><h3>만드는 데 드는 것</h3><ul>
+        <li><code>(tabs)/_layout.tsx</code>: 스피너 → 로고 + 한 줄</li>
+        <li><code>(tabs)/index.tsx</code>, <code>ship.tsx</code>, <code>chats/index.tsx</code>: 블록 하나 → 화면 모양</li>
+        <li>대화 줄 자리 표시는 <code>packages/ui</code>의 <code>ConversationRow</code> 옆에 두어 소비자 채팅도 같이 쓴다</li>
+        <li>200ms 늦춤 훅 하나. 기기 저장 없음</li>
+        <li>대략 하루</li>
+      </ul></div>
+      <div class="box weak"><h3>약점</h3><ul>
+        <li>할 일 줄 수·물량 줄 유무는 몰라서 그 차이만큼(줄당 56) 아직 밀린다</li>
+        <li>다시 열어도 숫자는 서버 답이 와야 보인다</li>
+        <li>화면 모양을 바꾸면 블록도 같이 고쳐야 한다</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. 안 B -->
+<section class="sec">
+  <div class="alt-head"><span class="alt-key">안 B</span><h2>마지막 값 먼저: 전에 본 내용을 두고 그 자리에서 새로 고친다</h2></div>
+  <p class="alt-one">기기에 남긴 마지막 값으로 화면을 바로 그리고, 이미 있는 보조 줄 끝에 ‘○시 ○분 기준 · 새로 고치는 중’을 붙인다. 남긴 값이 없으면 안 A의 블록으로 돌아간다.</p>
+  <div class="row4">
+    <!-- B · 첫 실행 -->
+    <div class="col"><p class="tag"><i></i>첫 실행 <span>승인 대기 계정</span></p>
+      <div class="fw"><span class="pin" style="top:-2px">1</span><span class="pin" style="top:30px;left:auto;right:-14px">2</span>
+        <div class="app">
+          <div class="pend">
+            <p class="sub">위미 감귤농장 · 10월 7일 신청 · <svg width="12" height="12"><use href="#i-spin"/></svg>확인 중</p>
+            <p class="t">확인 중이에요</p>
+            <p style="font-size:16px;line-height:24px">곧 전화를 드릴게요.</p>
+            <div class="steps">
+              <div class="step"><i class="done"><svg width="16" height="16"><use href="#i-check"/></svg></i><div><b>신청 완료</b><small>10월 7일</small></div></div>
+              <div class="step"><i>2</i><div><b>전화·방문 확인 <span style="font-weight:400">지금</span></b><small>신청서에 적은 번호로 연락드려요</small></div></div>
+              <div class="step"><i class="off">3</i><div><b style="color:var(--app-muted)">승인</b><small>승인되면 상품을 올릴 수 있어요</small></div></div>
+            </div>
+          </div>
+          <div class="pbtn"><div>신청 내용 보기</div><div>로그아웃</div></div>
+        </div>
+      </div>
+      <p class="cap">마지막 상태(승인 대기)를 기억해 바로 그린다. 답이 다르면 그때 옮긴다.</p>
+    </div>
+    <!-- B · 현황 -->
+    <div class="col"><p class="tag"><i></i>현황 <span>어제 본 값</span></p>
+      <div class="fw"><span class="pin" style="top:84px">2</span><span class="pin" style="top:446px">3</span><span class="pin" style="top:620px">4</span>
+        <div class="app">
+          <div class="ph">
+            <div class="ph-row"><img src="assets/logo-icon.webp" alt=""><span class="t-title">현황</span><span class="guide"><svg width="20" height="20"><use href="#i-help"/></svg>가이드</span></div>
+            <div class="sub">강씨네 귤밭 · 12월 6일 (일) · <svg width="12" height="12"><use href="#i-spin"/></svg>오후 9:12 기준</div>
+            <div class="share">소비자에게 우리 농가 공유하기<em>farmclub.kr</em></div>
+          </div>
+          <div class="content">
+            <div>
+              <div class="shead"><b>할 일</b></div>
+              <div class="todo"><span class="l">원산지 표시제도 안내 읽기</span><span class="chip-req">필수</span><svg width="20" height="20" style="color:var(--app-muted)"><use href="#i-next"/></svg></div>
+              <div class="todo"><span class="l">환불 보낼 주문</span><span class="c">1건</span><svg width="20" height="20" style="color:var(--app-muted)"><use href="#i-next"/></svg></div>
+              <div class="todo"><span class="l">답하지 않은 문의</span><span class="c">3건</span><svg width="20" height="20" style="color:var(--app-muted)"><use href="#i-next"/></svg></div>
+            </div>
+            <div>
+              <div class="shead"><b>주문</b><span>배송 현황 ›</span></div>
+              <div class="metrics"><div><small>전체</small><b>42</b></div><div><small>배송 대기</small><b style="color:var(--app-accent)">37</b></div><div><small>출하</small><b>3</b></div></div>
+            </div>
+            <div>
+              <div class="shead"><b>예약·출하 물량</b><span>상품 ›</span></div>
+              <div class="prod"><img src="../../assets/basket.jpg" alt="">
+                <div class="m"><div class="nm"><b>하우스 감귤 5kg / 10kg</b><small>총 250kg / 2,400kg</small></div>
+                  <div class="opt"><span>5kg</span><span>29,000원</span><span>38박스 예약</span></div>
+                  <div class="opt"><span>10kg</span><span>55,000원</span><span>6박스 예약</span></div>
+                  <div class="bar"><i></i></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="tabbar"><div class="on"><svg width="24" height="24"><use href="#i-chart"/></svg>현황</div><div><svg width="24" height="24"><use href="#i-box"/></svg>상품</div><div><svg width="24" height="24"><use href="#i-chat"/></svg>채팅<span class="badge">5</span></div><div><svg width="24" height="24"><use href="#i-gear"/></svg>설정</div></div>
+        </div>
+      </div>
+      <p class="cap">숫자는 흐리게 하지 않는다(꺼진 것처럼 보임). 기준 시각으로 낡음을 알린다.</p>
+    </div>
+    <!-- B · 주문 목록 -->
+    <div class="col"><p class="tag"><i></i>주문 목록 <span>앱을 켠 채 두 번째 방문</span></p>
+      <div class="fw"><span class="pin" style="top:176px">5</span><span class="pin r" style="top:242px">2</span><span class="pin" style="top:470px">5</span>
+        <div class="app">
+          <div class="sh"><span class="back"><svg width="24" height="24"><use href="#i-back"/></svg></span><b>배송 현황</b><span class="undo"><svg width="18" height="18"><use href="#i-undo"/></svg>실행 취소</span></div>
+          <div class="search">주문번호 · 이름 · 입금자명 · 송장 검색</div>
+          <div class="utabs"><div>전체 42</div><div>입금 대기 0</div><div class="on">배송 대기 <em>37</em></div><div>출하 3</div><div>환불 1</div></div>
+          <div class="list">
+            <div class="pick"><span class="cbox"></span>전체 선택<span class="cnt"><svg width="12" height="12"><use href="#i-spin"/></svg>오후 9:12 기준</span></div>
+            <div class="card">
+              <div class="top"><span class="cbox" style="margin-top:4px"></span><div class="who"><b>예약자7</b><small>FC-1007-0037 · 10.07 14:05</small></div><span class="st">배송 대기 ⌄</span></div>
+              <div class="item"><img src="../../assets/basket.jpg" alt=""><div class="nm">하우스 감귤<small>5kg × 1</small></div><span class="pr">29,000원</span></div>
+              <div class="inv"><svg width="20" height="20"><use href="#i-truck"/></svg>송장 미등록</div>
+              <div class="addr">울산 남구 삼산로 200 135호<small>배송 예정 2026-11-10 ~ 2026-11-20</small></div>
+              <div class="cfoot"><div>주문 상세 ⌄</div><div>송장 입력</div></div>
+            </div>
+            <div class="card">
+              <div class="top"><span class="cbox" style="margin-top:4px"></span><div class="who"><b>안태민</b><small>FC-1007-0036 · 10.07 13:58</small></div><span class="st">배송 대기 ⌄</span></div>
+              <div class="item"><img src="../../assets/basket.jpg" alt=""><div class="nm">하우스 감귤<small>5kg × 1</small></div><span class="pr">29,000원</span></div>
+            </div>
+          </div>
+          <div class="bbar"><b>0건 선택</b><div>출하 처리</div></div>
+        </div>
+      </div>
+      <p class="cap">카드는 앱이 켜져 있는 동안 메모리에만 둔다. 앱을 새로 열면 건수만 남고 카드는 블록(안 A).</p>
+    </div>
+    <!-- B · 채팅 -->
+    <div class="col"><p class="tag"><i></i>채팅 <span>어제 본 목록</span></p>
+      <div class="fw"><span class="pin r" style="top:96px">2</span><span class="pin" style="top:200px">5</span>
+        <div class="app">
+          <div class="ph" style="padding-bottom:0"><div class="ph-row"><img src="assets/logo-icon.webp" alt=""><span class="t-title">채팅</span><span class="ai"><i><svg width="18" height="18"><use href="#i-spark"/></svg></i>AI 답변 ON</span><span class="guide"><svg width="20" height="20"><use href="#i-help"/></svg>가이드</span></div></div>
+          <div class="ctabs" style="align-items:center"><div>내 소식방</div><div class="on">1:1 채팅 <em>5</em></div><span style="margin-left:auto;padding-right:12px" class="sub"><svg width="12" height="12"><use href="#i-spin"/></svg>오후 9:12 기준</span></div>
+          <div style="padding-top:8px">
+            <div class="crow"><span class="av"><img src="assets/logo-icon.webp" alt="" style="width:26px;height:29px"></span><div class="tx"><div class="l1"><b>farmclub</b><small>10월 7일</small></div><div class="l2"><span class="sk" style="width:220px;height:14px;flex:none"></span><span style="flex:1"></span><span class="ub">1</span></div></div></div>
+            <div class="crow"><span class="av">김</span><div class="tx"><div class="l1"><b>김○○</b><small>10월 7일</small></div><div class="l2"><span class="sk" style="width:240px;height:14px;flex:none"></span><span style="flex:1"></span><span class="ub">2</span></div></div></div>
+            <div class="crow"><span class="av">이</span><div class="tx"><div class="l1"><b>이○○</b><small>10월 6일</small></div><div class="l2"><span class="sk" style="width:200px;height:14px;flex:none"></span><span style="flex:1"></span><span class="ub">1</span></div></div></div>
+            <div class="crow"><span class="av">고</span><div class="tx"><div class="l1"><b>고○○</b><small>10월 5일</small></div><div class="l2"><span class="sk" style="width:230px;height:14px;flex:none"></span><span style="flex:1"></span><span class="ub">1</span></div></div></div>
+          </div>
+          <div class="tabbar"><div><svg width="24" height="24"><use href="#i-chart"/></svg>현황</div><div><svg width="24" height="24"><use href="#i-box"/></svg>상품</div><div class="on"><svg width="24" height="24"><use href="#i-chat"/></svg>채팅<span class="badge">5</span></div><div><svg width="24" height="24"><use href="#i-gear"/></svg>설정</div></div>
+        </div>
+      </div>
+      <p class="cap">이름(가린 이름)·시각·안 읽음만 남긴다. 대화 내용 미리보기는 남기지 않아 블록.</p>
+    </div>
+  </div>
+  <div class="decide">
+    <ul class="dlist">
+      <li><span class="num">1</span><h3>상태 화면도 기억한다</h3><p>DEV-578은 승인 농가만 기억한다. 승인 대기·반려·정지도 ‘상태·농가 이름·신청일’만 남겨 그 화면을 바로 그린다. 답이 다르면 답이 온 뒤 옮긴다.</p></li>
+      <li><span class="num">2</span><h3>새 줄을 만들지 않는다</h3><p>‘기준 · 새로 고치는 중’은 이미 있는 보조 줄 끝(농가·날짜 줄, 전체 선택 줄, 탭 줄)에 붙인다. 붙었다 떨어져도 아래가 밀리지 않는다. 12px 스피너 + 12~14 보조색.</p></li>
+      <li><span class="num">3</span><h3>값은 그 자리에서 바뀐다</h3><p>새 답이 오면 숫자·줄만 바뀐다. 흐리게·페이드 없음. 기준 시각은 사라진다.</p></li>
+      <li><span class="num">4</span><h3>남기는 것은 숫자와 이름만</h3><p>현황(건수·상품·kg), 탭 건수, 대화 줄의 가린 이름·시각·안 읽음. 받는 사람 실명·주소·대화 내용은 남기지 않는다(R-15).</p></li>
+      <li><span class="num">5</span><h3>남긴 게 없으면 안 A</h3><p>주문 카드는 앱이 켜진 동안 메모리에만. 새로 열면 카드·미리보기는 안 A의 블록으로 그린다.</p></li>
+      <li><span class="num">6</span><h3>토큰마다 · 로그아웃에 지움</h3><p>lastUser처럼 토큰 지문으로 묶어 다른 계정에 쓰지 않는다. 로그아웃·401에 지운다. 200ms·10초 규칙은 A와 같다.</p></li>
+    </ul>
+    <div class="side">
+      <div class="box"><h3>만드는 데 드는 것</h3><ul>
+        <li>안 A 전부(대비책)</li>
+        <li>새 <code>lib/lastScreens.ts</code>(토큰 지문·지우기·버전)와 세 화면에 쓰기·읽기</li>
+        <li>앱 저장소: SecureStore는 2KB가 넘으면 경고해 화면 값을 담기 어렵다 → 파일 저장(<code>expo-file-system</code>, 이미 의존성)</li>
+        <li><code>lib/lastUser.ts</code> 범위 확장 = DEV-578 결정 변경</li>
+        <li>대략 2~3일 + 테스트</li>
+      </ul></div>
+      <div class="box weak"><h3>약점</h3><ul>
+        <li>낡은 숫자를 보고 움직일 수 있다(배송 대기 37 → 실제 38)</li>
+        <li>개인정보를 남기지 않으려면 주문 카드·대화 내용은 결국 블록이다. 가장 오래 쓰는 두 화면에서 이득이 작다</li>
+        <li>세 안 중 가장 비싸다</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. 안 C -->
+<section class="sec">
+  <div class="alt-head"><span class="alt-key">안 C</span><h2>틀 + 한 줄: 틀은 바로, 내용 자리에 작은 스피너와 한 줄</h2></div>
+  <p class="alt-one">틀은 안 A처럼 바로 그리고, 내용 자리 맨 위에 스피너 20과 ‘○○을 불러오고 있어요’ 한 줄만 둔다. 카카오 로그인 복귀 화면(가운데 스피너 + 한 줄)과 같은 방식이다.</p>
+  <div class="row4">
+    <div class="col"><p class="tag"><i></i>첫 실행</p>
+      <div class="fw"><span class="pin" style="top:345px">1</span>
+        <div class="app"><div class="center"><svg width="24" height="24"><use href="#i-spin"/></svg><p>확인하고 있어요</p></div></div>
+      </div>
+      <p class="cap">지금 스피너를 화면 가운데로, 앱 강조색으로. 한 줄을 더한다.</p>
+    </div>
+    <div class="col"><p class="tag"><i></i>현황</p>
+      <div class="fw"><span class="pin" style="top:84px">2</span><span class="pin" style="top:134px">3</span>
+        <div class="app">
+          <div class="ph">
+            <div class="ph-row"><img src="assets/logo-icon.webp" alt=""><span class="t-title">현황</span><span class="guide"><svg width="20" height="20"><use href="#i-help"/></svg>가이드</span></div>
+            <div class="sub">12월 6일 (일)</div>
+          </div>
+          <div class="content"><div class="wait"><svg width="20" height="20"><use href="#i-spin"/></svg>현황을 불러오고 있어요</div></div>
+          <div class="tabbar"><div class="on"><svg width="24" height="24"><use href="#i-chart"/></svg>현황</div><div><svg width="24" height="24"><use href="#i-box"/></svg>상품</div><div><svg width="24" height="24"><use href="#i-chat"/></svg>채팅</div><div><svg width="24" height="24"><use href="#i-gear"/></svg>설정</div></div>
+        </div>
+      </div>
+      <p class="cap">‘우리 농가’ 같은 틀린 이름 대신 날짜만. 이름은 답과 함께 붙는다.</p>
+    </div>
+    <div class="col"><p class="tag"><i></i>주문 목록</p>
+      <div class="fw"><span class="pin" style="top:122px">4</span><span class="pin" style="top:186px">3</span>
+        <div class="app">
+          <div class="sh"><span class="back"><svg width="24" height="24"><use href="#i-back"/></svg></span><b>배송 현황</b><span class="undo off"><svg width="18" height="18"><use href="#i-undo"/></svg>실행 취소</span></div>
+          <div class="search">주문번호 · 이름 · 입금자명 · 송장 검색</div>
+          <div class="utabs"><div>전체 <span class="dash">—</span></div><div>입금 대기 <span class="dash">—</span></div><div class="on">배송 대기 <span class="dash">—</span></div><div>출하 <span class="dash">—</span></div><div>환불 <span class="dash">—</span></div></div>
+          <div class="list" style="padding-top:20px"><div class="wait"><svg width="20" height="20"><use href="#i-spin"/></svg>주문을 불러오고 있어요</div></div>
+        </div>
+      </div>
+      <p class="cap">하단 바는 답이 온 뒤에 생긴다(고를 주문이 있을 때만).</p>
+    </div>
+    <div class="col"><p class="tag"><i></i>채팅</p>
+      <div class="fw"><span class="pin" style="top:170px">3</span>
+        <div class="app">
+          <div class="ph" style="padding-bottom:0"><div class="ph-row"><img src="assets/logo-icon.webp" alt=""><span class="t-title">채팅</span><span class="ai"><i><svg width="18" height="18"><use href="#i-spark"/></svg></i>AI 답변 ON</span><span class="guide"><svg width="20" height="20"><use href="#i-help"/></svg>가이드</span></div></div>
+          <div class="ctabs"><div>내 소식방</div><div class="on">1:1 채팅</div></div>
+          <div style="padding:20px 16px 0"><div class="wait"><svg width="20" height="20"><use href="#i-spin"/></svg>대화를 불러오고 있어요</div></div>
+          <div class="tabbar"><div><svg width="24" height="24"><use href="#i-chart"/></svg>현황</div><div><svg width="24" height="24"><use href="#i-box"/></svg>상품</div><div class="on"><svg width="24" height="24"><use href="#i-chat"/></svg>채팅</div><div><svg width="24" height="24"><use href="#i-gear"/></svg>설정</div></div>
+        </div>
+      </div>
+      <p class="cap">대화가 오면 한 줄이 4줄로 바뀐다.</p>
+    </div>
+  </div>
+  <div class="decide">
+    <ul class="dlist">
+      <li><span class="num">1</span><h3>첫 실행은 가운데 스피너 + 한 줄</h3><p>스피너 24 강조색, 글자 14 보조색. 기본 파란 스피너를 쓰지 않는다.</p></li>
+      <li><span class="num">2</span><h3>모르는 글자는 빼 둔다</h3><p>‘우리 농가’처럼 틀린 값을 먼저 보이지 않는다. 농가 이름은 답과 함께.</p></li>
+      <li><span class="num">3</span><h3>내용 맨 위 한 줄</h3><p>스피너 20 + ‘○○을 불러오고 있어요’ 14 보조색. 위 여백 20~24, 가운데가 아니라 내용이 시작할 자리.</p></li>
+      <li><span class="num">4</span><h3>틀과 건수 ‘—’는 A와 같다</h3><p>검색칸·상태 탭·탭 바는 바로. 건수는 ‘—’. 200ms·10초 규칙도 같다.</p></li>
+    </ul>
+    <div class="side">
+      <div class="box"><h3>만드는 데 드는 것</h3><ul>
+        <li><code>packages/ui</code>에 한 줄 대기 부품 하나</li>
+        <li><code>_layout.tsx</code>·세 화면에서 블록을 그 부품으로</li>
+        <li>기기 저장 없음. 대략 반나절</li>
+      </ul></div>
+      <div class="box weak"><h3>약점</h3><ul>
+        <li>무엇이 올지 보이지 않는다</li>
+        <li>답이 오면 내용 전체가 한 번에 들어온다(작은 이동 여러 번 → 큰 바뀜 한 번)</li>
+        <li>소비자 앱은 블록(Skeleton)을 쓴다. 두 앱 규칙이 갈린다</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. 비교 · 추천 -->
+<section class="sec">
+  <div class="sec-head"><p class="eyebrow">6 · 비교와 결정</p><h2>안 A로 한다</h2></div>
+  <table class="cmp">
+    <thead><tr><th></th><th>안 A 모양 먼저</th><th>안 B 마지막 값 먼저</th><th>안 C 틀 + 한 줄</th></tr></thead>
+    <tbody>
+      <tr><th>처음 보이는 것</th><td class="rec">틀 + 도착할 모양의 블록</td><td>전에 본 값(없으면 A)</td><td>틀 + 스피너 한 줄</td></tr>
+      <tr><th>현황 주문 제목 밀림</th><td class="rec">174 → 56pt(할 일 줄 수 차이만)</td><td>0(남긴 값이 있을 때)</td><td>내용 전체가 한 번에 들어옴</td></tr>
+      <tr><th>기기에 남기는 것</th><td class="rec">없음</td><td>건수·상품·가린 이름·상태</td><td>없음</td></tr>
+      <tr><th>소비자 앱과 같은가</th><td class="rec">같음(Skeleton)</td><td>소비자에 없는 방식</td><td>다름</td></tr>
+      <tr><th>바꾸는 결정</th><td class="rec">없음</td><td>DEV-578 기억 범위</td><td>없음</td></tr>
+      <tr><th>대략 드는 시간</th><td class="rec">하루</td><td>2~3일</td><td>반나절</td></tr>
+    </tbody>
+  </table>
+  <div class="verdict">
+    <p><b>추천: 안 A.</b> 소비자 앱이 홈·채팅·내 주문에서 이미 같은 블록을 쓰고 있어 두 앱이 한 규칙이 된다. 기기에 아무것도 남기지 않아 R-15와 DEV-578 결정을 건드리지 않는다. 현황에서 주문 칸이 밀리는 거리가 174pt에서 할 일 줄 수 차이(줄당 56)로 준다.</p>
+    <p class="weak"><b>약점:</b> 할 일이 몇 줄일지 몰라 그 차이만큼은 아직 밀리고, 앱을 다시 열 때 숫자는 서버 답을 기다려야 보인다. 다시 열 때가 문제로 남으면 안 B의 ‘앱이 켜진 동안 메모리에 두기’만 따로 더할 수 있다(기기 저장 없음).</p>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

@@ -10,8 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import and_, delete, false, func, or_, select
-from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy import and_, delete, false, func, or_, select, true
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
@@ -1825,14 +1824,25 @@ def producer_chats(
 
 
 def _last_messages(db: Session, thread_ids: list[str]) -> dict[str, ThreadMessage]:
-    """대화마다 seq가 가장 큰 메시지 하나(PostgreSQL DISTINCT ON, 조회 1번)."""
+    """대화마다 seq가 가장 큰 메시지 하나(조회 1번).
+
+    대화마다 `LATERAL (… ORDER BY seq DESC LIMIT 1)`로 읽는다(DEV-586). DISTINCT ON은 대화의
+    메시지를 모두 읽어 정렬했지만, 이 모양은 (thread_id, seq) 인덱스가 있으면 대화마다
+    마지막 한 줄만 거꾸로 읽는다. 인덱스가 없으면 대화마다 thread_id 인덱스로 읽고 상위 1개만
+    고른다(로컬 측정, `tasks/DEV-586.md`). 메시지 없는 대화는 결과에 없다.
+    """
     if not thread_ids:
         return {}
-    found = db.scalars(
+    last = (
         select(ThreadMessage)
-        .where(ThreadMessage.thread_id.in_(thread_ids))
-        .order_by(ThreadMessage.thread_id, ThreadMessage.seq.desc())
-        .ext(distinct_on(ThreadMessage.thread_id))
+        .where(ThreadMessage.thread_id == Thread.id)
+        .order_by(ThreadMessage.seq.desc())
+        .limit(1)
+        .lateral()
+    )
+    message = aliased(ThreadMessage, last)
+    found = db.scalars(
+        select(message).select_from(Thread).join(last, true()).where(Thread.id.in_(thread_ids))
     )
     return {m.thread_id: m for m in found}
 
