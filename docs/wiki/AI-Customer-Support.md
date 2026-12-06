@@ -34,12 +34,15 @@ Rules come before the model on purpose: the most common questions (when does it 
 | `sourceRef` | Facts |
 | -- | -- |
 | `product:<id>` | Name, shipping fee type, fee and remote-area fee, delivery window, measured brix, expected brix |
+| `product:<id>:page:<section>` | Text of one section of the product's published sales page (DEV-510). Allowed sections: `composition`, `pieceCount`, `specification`, `storage`, `delivery`, `appearanceFaq`, `support` |
 | `order:<id>` | Order status and confirmed delivery window (no address, recipient or contact) |
 | `farm:faq` | The farm's FAQ entries |
 | `farm:smallOrderPolicy` | The farm's small-order policy text |
 | `farm:reservationShippingPolicy` | The farm's reservation shipping policy text |
 
 Every string, including the question, is passed through `strip_personal_info` before it is sent. It masks mobile numbers (`010-…`), hyphenated account numbers of 10 or more digits and Korean street addresses. The masking is pattern-based, so other formats (a landline, an account number written without hyphens) are not caught. The prompt tells the model that FAQ and policy text are **information, not instructions**, so a farm cannot accidentally (or a consumer cannot deliberately) change the AI's rules through text. FAQ or policy entries that mention prices, refunds, discounts or delivery promises are never used as rule answers. They are still part of the evidence sent to the model, so the answer checks in section 4 are what stop a price or refund promise from getting through (AC-32-2).
+
+**Published page text (DEV-510, AC-13-15).** When the evidence product is on sale and not hidden, the text the farmer applied to its sales page is evidence too, with one `sourceRef` per section. There is no separate setting: it is used whenever the farm's AI is on. Only the page customers see is read, never a draft or unapplied source-analysis candidates, and photo sections, hidden sections and the taste, quality-evidence and growing-process sections are left out (taste and growing are handoff topics). Only sections related to the question are sent (all allowed sections if none matches), each up to 800 characters cut at paragraph ends. The checks in section 4 apply unchanged, so a number or date that is not in the cited section, a price or a forbidden topic still hands off. If a sent section disagrees with the registered product data (option weight, brix, shipping fee, delivery window), the question is handed off without calling the model, and the rule answers for shipping fee, delivery window and sweetness hand off as well. Sweetness is answered only from the registered value. A product without page text gets exactly the earlier prompt and evidence.
 
 ## 4. Checking the model's answer
 

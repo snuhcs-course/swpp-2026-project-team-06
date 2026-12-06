@@ -815,6 +815,12 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **THEN** the AI does not answer or promise anything; the question is handed to the farmer (rule step, M-07) and the consumer sees "forwarded to the farm"
 - **AND** small quantities within the cap ("2박스 주문하면 배송비 있어요?") still get the normal rule answer
 
+**AC-13-15 (DEV-510): Answer from the published sales page**
+- **GIVEN** the farm's AI is on, the room is AUTO, and the evidence product is on sale, not hidden, and has text on its published sales page
+- **WHEN** a consumer asks about something written there (box contents, piece count, size, storage, packing and delivery method, appearance)
+- **THEN** the AI answers from the allowed page sections and records that section as the source (`product:{id}:page:{section}`); taste, quality-evidence and growing-process sections, photos, hidden sections and drafts are not evidence
+- **AND** it hands off when a number or date is not in the cited section, when the answer has a price or a forbidden topic, or when the page text disagrees with the registered product data (option weight, brix, shipping fee, delivery window); sweetness is answered only from the registered value
+
 **AC-13-13 (DEV-296): Correct it**
 - **GIVEN** a check request is open
 - **WHEN** the producer replies quoting that AI answer, or answers the request from the question list
