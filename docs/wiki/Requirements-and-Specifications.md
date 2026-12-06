@@ -815,6 +815,12 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **THEN** the AI does not answer or promise anything; the question is handed to the farmer (rule step, M-07) and the consumer sees "forwarded to the farm"
 - **AND** small quantities within the cap ("2박스 주문하면 배송비 있어요?") still get the normal rule answer
 
+**AC-13-17 (DEV-587): Remote-area fee questions get the surcharge**
+- **GIVEN** the farm's AI is on, the room is AUTO, and the product charges shipping separately with a remote-area surcharge
+- **WHEN** a consumer asks about a remote area without the word "도서산간" ("제주 배송비 얼마예요?", "제주도에 사는데 추가 요금 있어요?")
+- **THEN** the AI answers "배송비는 ○원이에요. 도서산간은 추가 운임 ○원이 붙어요."; the model only picks the registered fee facts and the server writes the amounts
+- **AND** a plain fee question ("배송비 얼마예요?") still gets the base fee only, and if the model is off or fails the rule answer stands
+
 **AC-13-13 (DEV-296): Correct it**
 - **GIVEN** a check request is open
 - **WHEN** the producer replies quoting that AI answer, or answers the request from the question list
