@@ -819,7 +819,7 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **GIVEN** the farm's AI is on, the room is AUTO, and the product charges shipping separately with a remote-area surcharge
 - **WHEN** a consumer asks about a remote area without the word "도서산간" ("제주 배송비 얼마예요?", "제주도에 사는데 추가 요금 있어요?")
 - **THEN** the AI answers "배송비는 ○원이에요. 도서산간은 추가 운임 ○원이 붙어요."; the model only picks the registered fee facts and the server writes the amounts
-- **AND** a plain fee question ("배송비 얼마예요?") still gets the base fee only, and if the model is off or fails the rule answer stands
+- **AND** a fee question that names no place or a place that is not remote ("배송비 얼마예요?", "부산 사는데 추가 요금 있어요?") still gets the base fee only, and if the model is off or fails the rule answer stands
 
 **AC-13-13 (DEV-296): Correct it**
 - **GIVEN** a check request is open
