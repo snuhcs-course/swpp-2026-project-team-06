@@ -1624,7 +1624,7 @@ def _recent_history(db: Session, thread: Thread, limit: int) -> list[dict]:
         select(ThreadMessage)
         .where(
             ThreadMessage.thread_id == thread.id,
-            ThreadMessage.sender_type.in_(_HISTORY_SPEAKERS),
+            ThreadMessage.sender_type.in_(tuple(_HISTORY_SPEAKERS)),
             ThreadMessage.emoticon_id.is_(None),
             ThreadMessage.handoff_status.is_(None),
             ThreadMessage.body != "",

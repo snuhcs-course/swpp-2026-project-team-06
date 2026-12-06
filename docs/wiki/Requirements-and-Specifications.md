@@ -826,6 +826,7 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **WHEN** a consumer asks a follow-up ("그럼 10kg는요?", "냉장 보관은요?") that no handoff topic or rule decides
 - **THEN** the model gets the last six text messages of the thread (masked, up to 300 characters each) with the question, answers when the evidence supports it and hands off when it does not
 - **AND** the earlier messages are not evidence: a number that appears only there hands off; the question restated to stand alone is checked again against the handoff topics and the rule answers, so a shipping-fee follow-up gets the registered fee
+- **AND** an earlier message on a handoff topic, and everything before it, is not sent to the model; an answer without the restated question is not used
 
 **AC-13-8: Taste, quality and damage**
 - **GIVEN** a measured value is on record

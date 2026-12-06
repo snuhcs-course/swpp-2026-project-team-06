@@ -138,16 +138,20 @@ def test_AC_13_16_number_that_is_only_in_earlier_messages_is_not_evidence(claude
         {"speaker": "소비자", "text": "한 박스에 몇 개 들어 있어요?"},
         {"speaker": "농가", "text": "한 박스에 20개 들어 있어요."},
     ]
-    claude("ANSWER", "두 박스면 40개 들어 있어요.", ["product:p-1"])
+    claude("ANSWER", "두 박스면 40개 들어 있어요.", ["product:p-1"], question="두 박스는요?")
     assert ai.answer_question("그럼 두 박스면요?", PAID, history=history).action == "HANDOFF"
 
-    claude("ANSWER", "한 박스에 20개 들어 있어요.", ["product:p-1"])
+    claude("ANSWER", "한 박스에 20개 들어 있어요.", ["product:p-1"], question="한 박스는요?")
     assert ai.answer_question("다시 알려 주세요", PAID, history=history).action == "HANDOFF"
+
+    # 같은 답이라도 숫자가 없으면 통과한다: 막힌 이유가 앞선 대화에만 있는 숫자임을 확인한다
+    claude("ANSWER", "하우스 감귤", ["product:p-1"], question="한 박스에 몇 개예요?")
+    assert ai.answer_question("다시 알려 주세요", PAID, history=history).action == "ANSWER"
 
 
 def test_AC_13_16_sensitive_follow_up_is_handed_off_even_if_the_model_answers(claude):
     """다시 쓴 질문이 전달 주제(M-07)면 모델이 답을 내도 쓰지 않는다."""
-    history = [{"speaker": "소비자", "text": "농약은 치나요?"}]
+    history = [{"speaker": "소비자", "text": "약은 따로 쓰시나요?"}]
     claude("ANSWER", "하우스 감귤", ["product:p-1"], question="농약은 얼마나 자주 치나요?")
 
     result = ai.answer_question("그건 얼마나 자주요?", PAID, history=history)
@@ -155,7 +159,7 @@ def test_AC_13_16_sensitive_follow_up_is_handed_off_even_if_the_model_answers(cl
     assert result.action == "HANDOFF" and result.answer is None
 
 
-def test_AC_13_16_restated_question_cannot_add_a_farm_handoff_topic_bypass(claude):
+def test_AC_13_16_restated_question_on_a_farm_handoff_topic_is_handed_off(claude):
     evidence = PAID.model_copy(update={"handoff_topics": ["선물 포장"]})
     claude("ANSWER", "하우스 감귤", ["product:p-1"], question="선물 포장도 되나요?")
 
@@ -184,6 +188,61 @@ def test_AC_13_16_restated_question_that_repeats_the_question_changes_nothing(cl
     result = ai.answer_question("이 상품 이름이 뭐예요?", PAID, history=FEE_TALK)
 
     assert result.action == "ANSWER" and result.answer == "하우스 감귤"
+
+
+def test_AC_13_16_answer_without_a_restated_question_is_not_used(claude):
+    """앞선 대화를 보냈는데 다시 쓴 질문이 없으면 판정을 할 수 없으므로 전달한다."""
+    for missing in (None, "", "   "):
+        claude("ANSWER", "하우스 감귤", ["product:p-1"], question=missing)
+
+        result = ai.answer_question("이 상품 이름이 뭐예요?", PAID, history=FEE_TALK)
+
+        assert result.action == "HANDOFF" and result.answer is None
+
+
+def test_AC_13_16_registered_answer_wins_over_the_model_answer(claude):
+    """다시 쓴 질문이 규칙 답(여기서는 같은 FAQ 질문)에 걸리면 모델 답 대신 등록 답을 낸다."""
+    claude("ANSWER", "하우스 감귤", ["product:p-1"], question="보관은 어떻게 해요?")
+    history = [{"speaker": "소비자", "text": "받으면 바로 먹어야 하나요?"}]
+
+    result = ai.answer_question("그럼 그건 어떻게 해요?", PAID, history=history)
+
+    assert result.action == "ANSWER"
+    assert result.answer == PAID.faqs[0]["answer"]
+    assert result.source_refs == ["farm:faq"]
+
+
+def test_AC_13_16_earlier_handoff_topic_is_not_sent_as_context(claude):
+    """전달 주제(M-07)에 걸리는 앞선 글과 그 앞의 글은 보내지 않는다. 말한 사람과 상관없다."""
+    sent = claude("HANDOFF", question="그럼 가능한가요?")
+    bulk = {"speaker": "소비자", "text": "30박스 주문하고 싶어요"}
+    later = [
+        {"speaker": "소비자", "text": "택배사는 어디예요?"},
+        {"speaker": "농가", "text": "우체국 택배로 보내요."},
+    ]
+
+    ai.answer_question("그럼 가능한가요?", PAID, history=FEE_TALK + [bulk] + later)
+    ai.answer_question("그럼 가능한가요?", PAID, history=later + [bulk])
+    ai.answer_question(
+        "그럼 가능한가요?", PAID, history=[{"speaker": "농가", "text": "유기농은 아니에요."}]
+    )
+
+    assert _history_sent(sent[0]) == later
+    for request in sent[1:]:  # 걸리는 글이 맨 뒤면 예전처럼 이번 질문만 보낸다
+        assert request["system"] == ai._ANSWER_SYSTEM
+        assert "앞선 대화" not in request["content"]
+
+
+def test_AC_13_16_earlier_farm_handoff_topic_is_not_sent_as_context(claude):
+    evidence = PAID.model_copy(update={"handoff_topics": ["선물 포장"]})
+    sent = claude("ANSWER", "하우스 감귤", ["product:p-1"])
+    history = [{"speaker": "소비자", "text": "선물 포장 되나요?"}]
+
+    result = ai.answer_question("그럼 이름이 뭐예요?", evidence, history=history)
+
+    assert "선물 포장 되나요?" not in sent[0]["content"]
+    assert sent[0]["system"] == ai._ANSWER_SYSTEM
+    assert result.action == "ANSWER"  # 맥락 없이 이번 질문만으로 답한 예전 동작 그대로
 
 
 # ---------------- 채팅 전송: 같은 방의 앞선 대화를 넘긴다 ----------------
@@ -253,3 +312,56 @@ def test_AC_13_16_chat_send_passes_only_the_last_six_messages(client, login, mon
 
     assert len(seen[-1]) == ai.HISTORY_MESSAGES
     assert [item["speaker"] for item in seen[-1]] == ["소비자", "AI 안내"] * 3
+
+
+def test_AC_13_16_recent_history_reads_only_text_from_this_room(client, login):
+    """농가 글은 넣고, 운영자 글·사진만 보낸 메시지·다른 방의 글은 넣지 않는다."""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.core.db import get_sessionmaker
+    from app.messaging import service as messaging
+    from app.messaging.models import Thread, ThreadMessage
+
+    for user in ("u-minji", "u-seojun"):
+        started = client.post(
+            "/api/messaging/chats",
+            headers=login(user) | {"Idempotency-Key": f"dev-564-room-{user}"},
+            json={"farmId": "f-hyodon"},
+        )
+        assert started.status_code in (200, 201), started.text
+
+    with get_sessionmaker()() as db:
+        rooms = {
+            room.consumer_id: room
+            for room in db.scalars(select(Thread).where(Thread.farm_id == "f-hyodon"))
+        }
+        mine, other = rooms["u-minji"], rooms["u-seojun"]
+        before = messaging._recent_history(db, mine, 6)
+        rows = [
+            (mine.id, "PRODUCER", "우체국 택배로 보내요."),
+            (mine.id, "OPERATOR", "운영팀 안내입니다."),
+            (mine.id, "CONSUMER", ""),  # 사진만 보낸 메시지
+            (other.id, "CONSUMER", "다른 방의 질문이에요."),
+            (mine.id, "CONSUMER", "감사합니다."),
+        ]
+        for n, (thread_id, sender, body) in enumerate(rows):
+            db.add(
+                ThreadMessage(
+                    id=f"m-dev-564-{n}",
+                    thread_id=thread_id,
+                    sender_type=sender,
+                    body=body,
+                    created_at=datetime.now(UTC),
+                )
+            )
+            db.flush()
+
+        history = messaging._recent_history(db, mine, 6)
+        db.rollback()
+
+    assert history == before + [
+        {"speaker": "농가", "text": "우체국 택배로 보내요."},
+        {"speaker": "소비자", "text": "감사합니다."},
+    ]

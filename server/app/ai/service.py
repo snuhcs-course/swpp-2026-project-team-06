@@ -378,11 +378,20 @@ def _must_handoff(question: str, ev: Evidence) -> bool:
     )
 
 
-def _history_payload(history: list[dict] | None) -> list[dict]:
-    """모델에 보낼 앞선 대화 복사본. 개인정보를 지우고(M-18) 개수·길이를 자른다."""
-    kept = []
+def _history_payload(history: list[dict] | None, ev: Evidence) -> list[dict]:
+    """모델에 보낼 앞선 대화 복사본. 개인정보를 지우고(M-18) 개수·길이를 자른다.
+
+    전달 주제(M-07)에 걸리는 글과 그 앞의 글은 보내지 않는다. "30박스 주문하고 싶어요" 뒤의
+    "그럼 가능한가요?"에 모델이 앞 글을 맥락 삼아 답하지 못하게 한다. 그 구간은 예전처럼
+    이번 질문만 본다.
+    """
+    kept: list[dict] = []
     for item in (history or [])[-HISTORY_MESSAGES:]:
-        text = strip_personal_info(str(item.get("text") or "")).strip()[:HISTORY_TEXT_LIMIT]
+        raw = str(item.get("text") or "")
+        if _must_handoff(raw, ev):
+            kept = []
+            continue
+        text = strip_personal_info(raw).strip()[:HISTORY_TEXT_LIMIT]
         if text:
             kept.append({"speaker": str(item.get("speaker") or ""), "text": text})
     return kept
@@ -401,7 +410,7 @@ def _claude_answer(
         },
         ensure_ascii=False,
     )
-    earlier = _history_payload(history)
+    earlier = _history_payload(history, ev)
     context = f"\n앞선 대화: {json.dumps(earlier, ensure_ascii=False)}" if earlier else ""
     message = client.messages.create(
         model=settings.ai_model,
@@ -421,7 +430,10 @@ def _claude_answer(
         # 이어지는 질문("그럼 10kg는요?")은 모델이 다시 쓴 질문으로 전달 주제와 규칙 답을 한 번 더
         # 본다. 금액·날짜·당도는 모델 문장이 아니라 등록 값으로만 답하게 하기 위해서다(DEV-564)
         restated = str(data.get("question") or "").strip()[:HISTORY_TEXT_LIMIT]
-        if restated and restated != question.strip():
+        if not restated:
+            # 다시 쓴 질문이 없으면 아래 판정을 할 수 없으므로 답을 쓰지 않는다
+            return _handoff("등록된 정보로 확답하기 어려워요")
+        if restated != question.strip():
             if _must_handoff(restated, ev):
                 return _handoff("농가가 직접 확인해야 하는 질문이에요")
             ruled = _rule_answer(restated, ev)
