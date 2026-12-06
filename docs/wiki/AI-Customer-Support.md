@@ -25,9 +25,9 @@ Every consumer text message in a thread goes through these steps in order. The f
 
 A `HANDOFF` saves an AI message ("AI가 답하기 어려운 질문이라 농가에 답변을 요청했어요. 농가가 답하면 여기서 볼 수 있어요." — "This question is hard for the AI to answer, so we asked the farm to reply. You will see the farm's answer here."; wording changed 2026-11-10) with `handoffStatus: FORWARDED` and opens an `Escalation` (`OPEN` → `ANSWERED`) that appears in the producer's 1:1 list (`needsReply`).
 
-**Shipping-fee facts (DEV-587).** The model may not write amounts (section 4), so for fee questions it only picks which registered facts answer them: `shippingFee` (the base fee) and `remoteAreaFee` (the remote-area surcharge). The server then writes the same sentence the fee rule uses ("배송비는 3,000원이에요. 도서산간은 추가 운임 5,000원이 붙어요.") from the registered values and drops the model's own text. The fee rule adds the surcharge only when the question says "도서산간", so a fee question that names a place instead ("제주 배송비 얼마예요?") also asks the model once whether to add it, when the product charges a surcharge. If the model does not pick it, is off, fails, or times out, the rule answer (base fee only) stands. The AI does not decide whether an address is remote; checkout does that from the address (AC-08-4).
+**Shipping-fee facts (DEV-587).** The model may not write amounts (section 4), so for fee questions it only picks which registered facts answer them: `shippingFee` (the base fee) and `remoteAreaFee` (the remote-area surcharge). The server then writes the same sentence the fee rule uses ("배송비는 3,000원이에요. 도서산간은 추가 운임 5,000원이 붙어요.") from the registered values and drops the model's own text. The fee rule adds the surcharge only when the question says "도서산간", so a fee question that names a place instead ("제주 배송비 얼마예요?") also asks the model once whether to add it, when the product charges a surcharge. If the model does not pick it, is off, fails, or times out, the rule answer (base fee only) stands. Asking to waive or cut the fee is haggling and is handed off (M-07); the prompt says so, and the fixed regex list still catches the common phrasings first. The AI does not decide whether an address is remote; checkout does that from the address (AC-08-4).
 
-Rules come before the model on purpose: the most common questions (when does it arrive, how much is shipping, how sweet is it) get exact, free, instant answers that cannot drift.
+Rules come before the model on purpose: the most common questions (when does it arrive, how much is shipping, how sweet is it) get exact answers that cannot drift. They are free and instant, except a fee question on a product with a remote-area surcharge, which makes the one model call described above.
 
 ## 3. Evidence: what the model sees
 
@@ -45,7 +45,7 @@ Every string, including the question, is passed through `strip_personal_info` be
 
 ## 4. Checking the model's answer
 
-The model's `ANSWER` is not trusted as is. It is stored only if all of these pass (`grounding.validate_model_answer`, `grounding.is_non_answer`):
+The model's `ANSWER` is not trusted as is. It is stored only if all of these pass (`grounding.validate_model_answer`, `grounding.is_non_answer`). The one exception is the shipping-fee facts answer (section 2): the model's text is dropped and the server writes the sentence from registered values, so only two checks apply. If the model's text says part of the question cannot be answered, or a farm FAQ answer or policy says something different about shipping fees (M-05), the question is handed off.
 
 - **Real answer, not a non-answer.** Answers like "정보가 없어요", "판매자에게 문의하세요" or "죄송해요" become a handoff. Otherwise they would look answered and never reach the producer (DEV-47).
 - **Citations exist.** `sourceRefs` is a non-empty list of distinct strings, each one actually sent in this request.
