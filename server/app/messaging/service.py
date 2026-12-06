@@ -1612,6 +1612,31 @@ def _evidence(
     )
 
 
+_HISTORY_SPEAKERS = {"CONSUMER": "소비자", "AI": "AI 안내", "PRODUCER": "농가"}
+
+
+def _recent_history(db: Session, thread: Thread, limit: int) -> list[dict]:
+    """AI에 함께 보낼 같은 방의 앞선 대화(오래된 순, DEV-564). 글이 있는 메시지만 담는다.
+
+    이모티콘, 사진만 보낸 메시지, 'AI가 답하기 어려운 질문이라…' 전달 안내는 뺀다.
+    """
+    rows = db.scalars(
+        select(ThreadMessage)
+        .where(
+            ThreadMessage.thread_id == thread.id,
+            ThreadMessage.sender_type.in_(_HISTORY_SPEAKERS),
+            ThreadMessage.emoticon_id.is_(None),
+            ThreadMessage.handoff_status.is_(None),
+            ThreadMessage.body != "",
+        )
+        .order_by(ThreadMessage.seq.desc())
+        .limit(limit)
+    ).all()
+    return [
+        {"speaker": _HISTORY_SPEAKERS[row.sender_type], "text": row.body} for row in reversed(rows)
+    ]
+
+
 def authorize_chat_send(db: Session, consumer, farm_id: str, body: SendInput) -> None:
     """Revalidate access even when a committed send is replayed."""
 
@@ -1670,7 +1695,8 @@ def consumer_send(db: Session, consumer, farm_id: str, body: SendInput) -> Consu
     answer = None
     if _effective_mode(thread) == "AUTO" and settings.enabled and text:
         evidence = _evidence(db, farm_id, body.order_id, settings, body.product_id)
-        answer = ai.answer_question(text, evidence)
+        history = _recent_history(db, thread, ai.HISTORY_MESSAGES)
+        answer = ai.answer_question(text, evidence, history=history)
         if not body.order_id and evidence.product_id:
             # AI 호출 중 숨김이 확정됐으면 답을 버린다. 명시 지정·자동 선택 모두 검사한다.
             # 상품 → 대화 순서로 잠가, 최종 저장 뒤까지 공개 제어와 순서를 보장한다.
