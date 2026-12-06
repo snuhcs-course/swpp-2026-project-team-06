@@ -113,6 +113,59 @@ def test_AC_13_17_fee_facts_need_a_registered_fee(claude):
     assert result.action == "HANDOFF"
 
 
+def test_AC_13_17_partly_unanswerable_question_is_handed_off_even_with_fee_facts(claude):
+    """A compound question whose other part has no evidence goes to the farm (2026-10-18 rule),
+    instead of answering only the fee part."""
+    claude.reply = _reply(
+        ["remoteAreaFee"], answer="추가 운임이 있어요. 선물 포장은 등록된 정보가 없어요."
+    )
+
+    result = ai.answer_question("제주도 추가 요금 있어요? 선물 포장도 되나요?", PAID)
+
+    assert result.action == "HANDOFF"
+
+
+@pytest.mark.parametrize(
+    ("statement", "field"),
+    [
+        ("제주는 추가 운임 7,000원이에요.", "faq"),
+        ("도서산간은 배송하지 않아요.", "faq"),
+        ("배송비는 4,000원이에요.", "faq"),
+        ("도서산간은 배송하지 않아요.", "small_order_policy"),
+    ],
+)
+def test_AC_13_17_farm_text_that_disagrees_with_the_registered_fee_is_handed_off(
+    claude, statement, field
+):
+    """M-05: when a farm FAQ answer or policy says something else about shipping fees, neither is
+    used as the answer."""
+    claude.reply = _reply(["shippingFee", "remoteAreaFee"])
+    update = (
+        {"faqs": [{"question": "제주도는요?", "answer": statement}]}
+        if field == "faq"
+        else {field: statement}
+    )
+
+    result = ai.answer_question("제주도에 사는데 추가 요금 있어요?", PAID.model_copy(update=update))
+
+    assert result.action == "HANDOFF" and result.reason == ai.CONFLICT_REASON
+
+
+@pytest.mark.parametrize(
+    "statement",
+    ["배송비는 3,500원이고 도서산간은 5,000원 더 받아요.", "택배는 우체국으로 보내요."],
+)
+def test_AC_13_17_farm_text_that_agrees_or_is_not_about_fees_does_not_block_the_answer(
+    claude, statement
+):
+    claude.reply = _reply(["shippingFee", "remoteAreaFee"])
+    ev = PAID.model_copy(update={"faqs": [{"question": "배송은요?", "answer": statement}]})
+
+    result = ai.answer_question("제주도에 사는데 추가 요금 있어요?", ev)
+
+    assert result.action == "ANSWER" and result.answer == WITH_REMOTE
+
+
 def test_AC_13_17_model_is_told_to_pick_fee_facts_instead_of_writing_amounts(claude):
     claude.reply = _reply(["shippingFee"])
 
@@ -120,6 +173,7 @@ def test_AC_13_17_model_is_told_to_pick_fee_facts_instead_of_writing_amounts(cla
 
     system = claude.calls[0]["system"]
     assert '"facts"' in system and '"shippingFee"' in system and '"remoteAreaFee"' in system
+    assert "면제" in system and "흥정" in system  # asking to waive the fee is haggling (M-07)
 
 
 # ---- fee rule matched without "도서산간": the model decides whether to add the remote fee ----
@@ -206,4 +260,17 @@ def test_AC_13_17_fee_question_with_no_registered_amount_is_not_answered_with_th
 
     result = ai._rule_answer("배송비 얼마예요?", ev)
 
-    assert result is None or "받을 예정" not in (result.answer or "")
+    assert result is None
+
+
+@pytest.mark.parametrize(
+    "question", ["언제 와요?", "당도 몇이에요?"], ids=["delivery-window", "brix"]
+)
+def test_AC_13_17_other_rule_answers_never_call_the_model(claude, question):
+    claude.reply = AssertionError("the model should not be called")
+    ev = PAID.model_copy(update={"measured_brix": 12.4})
+
+    result = ai.answer_question(question, ev)
+
+    assert result.action == "ANSWER"
+    assert claude.calls == []
