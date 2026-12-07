@@ -432,7 +432,7 @@ def page_conflicts(ev: Evidence, modules: dict[str, str] | None = None) -> set[s
     """
     modules = ev.page_modules if modules is None else modules
     kinds: set[str] = set()
-    registered_weights = _page_weights(" ".join(ev.option_labels))
+    registered_weights = {_plain_number(str(weight)) for weight in ev.option_weights}
     brix = ev.measured_brix if ev.measured_brix is not None else ev.expected_brix
     for key, text in modules.items():
         if key in _PAGE_WEIGHT_MODULES and registered_weights:

@@ -1584,13 +1584,14 @@ def build_evidence(
     if order is not None:
         order_window = (order.delivery_start.isoformat(), order.delivery_end.isoformat())
     page_modules: dict[str, str] = {}
-    option_labels: list[str] = []
+    option_weights: list[float] = []
     if product and product.status == "PUBLISHED" and not product.is_hidden:
         # 소비자가 지금 보는 공개 페이지만 근거다. 초안·적용 전 자료 분석 후보는 읽지 않는다
         page_modules = grounding.page_module_texts(product.module_detail)
         if page_modules:
-            labels = select(ProductOption.label).where(ProductOption.product_id == product.id)
-            option_labels = list(db.scalars(labels))
+            # 옵션 이름("가정용 소과")에는 중량이 없을 수 있어 등록 중량 칸을 쓴다
+            weights = select(ProductOption.weight_kg).where(ProductOption.product_id == product.id)
+            option_weights = list(db.scalars(weights))
     return Evidence(
         product_id=product.id if product else None,
         product_name=product.name if product else None,
@@ -1608,7 +1609,7 @@ def build_evidence(
         reservation_shipping_policy=reservation_shipping_policy,
         handoff_topics=handoff_topics,
         page_modules=page_modules,
-        option_labels=option_labels,
+        option_weights=option_weights,
     )
 
 

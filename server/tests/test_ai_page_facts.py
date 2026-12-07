@@ -43,7 +43,7 @@ def _evidence(**changes) -> Evidence:
         "product_id": "p-1",
         "product_name": "하우스 감귤",
         "page_modules": grounding.page_module_texts(PAGE),
-        "option_labels": ["5kg"],
+        "option_weights": [5.0],
     }
     return Evidence(**(base | changes))
 
@@ -237,7 +237,7 @@ def test_AC_13_15_page_text_is_sanitized_before_it_is_sent(monkeypatch):
 def test_AC_13_15_page_weight_that_differs_from_options_is_handed_off(monkeypatch):
     """페이지 글의 중량이 등록 옵션과 다르면 모델에 묻지 않고 전달한다(M-05)."""
     sent = _fake_claude(monkeypatch, "10kg 한 박스")
-    evidence = _evidence(page_modules={"composition": "10kg 한 박스"}, option_labels=["5kg"])
+    evidence = _evidence(page_modules={"composition": "10kg 한 박스"}, option_weights=[5.0])
 
     result = ai._claude_answer("한 박스 구성이 어떻게 돼요?", evidence)
 
@@ -316,7 +316,7 @@ def test_AC_13_15_unmatched_question_drops_only_the_section_that_disagrees(monke
 def test_AC_13_15_page_conflict_boundaries(module, text, kinds):
     evidence = _evidence(
         page_modules={module: text},
-        option_labels=["5kg 선물용"],
+        option_weights=[5.0],
         shipping_fee_type="PAID",
         shipping_fee=3000,
         delivery_window=("2026-12-11", "2026-12-20"),
@@ -412,11 +412,11 @@ def test_AC_13_15_evidence_reads_only_the_published_visible_page():
         product.module_detail = PAGE
         session.flush()
         evidence = _build(session, "p-house")
-        labels = session.scalars(
-            select(ProductOption.label).where(ProductOption.product_id == "p-house")
+        weights = session.scalars(
+            select(ProductOption.weight_kg).where(ProductOption.product_id == "p-house")
         ).all()
         assert set(evidence.page_modules) == {"composition", "pieceCount", "storage"}
-        assert evidence.option_labels == list(labels) and labels
+        assert evidence.option_weights == list(weights) and weights
 
         product.is_hidden = True
         session.flush()
@@ -425,6 +425,37 @@ def test_AC_13_15_evidence_reads_only_the_published_visible_page():
         product.is_hidden, product.status = False, "DRAFT"
         session.flush()
         assert _build(session, "p-house").page_modules == {}
+        session.rollback()
+
+
+def test_AC_13_15_weight_check_uses_registered_weight_when_label_has_none():
+    """옵션 이름에 중량이 없어도("가정용 소과") 등록 중량으로 페이지 무게를 견준다(리뷰 반영)."""
+    from app.catalog.models import Product, ProductOption
+    from app.core.db import get_sessionmaker
+
+    with get_sessionmaker()() as session:
+        product = session.get(Product, "p-house")
+        product.module_detail = {
+            "schemaVersion": 1,
+            "modules": [
+                {
+                    "id": "composition",
+                    "texts": [{"fieldKey": "composition", "value": "한 상자 37kg이에요"}],
+                }
+            ],
+        }
+        options = session.scalars(
+            select(ProductOption).where(ProductOption.product_id == "p-house")
+        ).all()
+        for option in options:
+            option.label = "가정용 소과"
+        session.flush()
+
+        evidence = _build(session, "p-house")
+
+        assert evidence.page_modules == {"composition": "한 상자 37kg이에요"}
+        assert 37 not in evidence.option_weights
+        assert grounding.page_conflicts(evidence) == {"weight"}
         session.rollback()
 
 
