@@ -11,7 +11,7 @@ from app.ai.schemas import Evidence
 PAID = Evidence(
     product_id="p-1",
     product_name="하우스 감귤",
-    shipping_fee_type="PAID",
+    shipping_fee_type="SEPARATE",
     shipping_fee=3000,
     remote_area_fee=5000,
     faqs=[
@@ -102,6 +102,62 @@ def test_AC_13_16_fee_follow_up_gets_the_registered_fee(claude):
     assert result.action == "ANSWER"
     assert result.answer == "배송비는 3,000원이에요."
     assert result.source_refs == ["product:p-1"]
+
+
+@pytest.mark.parametrize("action", ["HANDOFF", "ANSWER"])
+@pytest.mark.parametrize(
+    "restated",
+    [
+        "제주도로 배송할 때 배송비는 얼마인가요?",
+        "울릉도로 보내면 배송비가 얼마인가요?",
+        "서울 배송비는 얼마인가요?",
+    ],
+)
+def test_AC_13_16_fee_follow_up_naming_a_place_is_not_answered_with_the_base_fee_only(
+    claude, restated, action
+):
+    """그럼 제주는요?: 규칙은 받는 곳이 도서산간인지 몰라 기본 배송비만 답하게 되므로 전달한다.
+
+    모델이 HANDOFF를 내든 ANSWER를 내든 같다(리뷰 반영).
+    """
+    claude(action, "배송비는 3,000원이에요.", ["product:p-1"], question=restated)
+
+    result = ai.answer_question("그럼 제주는요?", PAID, history=FEE_TALK)
+
+    assert result.action == "HANDOFF"
+    assert result.answer is None
+
+
+@pytest.mark.parametrize(
+    ("evidence", "expected"),
+    [
+        (
+            PAID.model_copy(update={"shipping_fee_type": "FREE", "shipping_fee": 0}),
+            "무료배송이에요. 도서산간은 추가 운임 5,000원이 붙어요.",
+        ),
+        (PAID.model_copy(update={"remote_area_fee": 0}), "배송비는 3,000원이에요."),
+    ],
+)
+def test_AC_13_16_fee_follow_up_naming_a_place_keeps_a_complete_rule_answer(
+    claude, evidence, expected
+):
+    """추가 운임까지 말하는 규칙 답(무료배송), 추가 운임이 없는 상품은 그대로 답한다."""
+    claude("HANDOFF", question="제주도로 배송할 때 배송비는 얼마인가요?")
+
+    result = ai.answer_question("그럼 제주는요?", evidence, history=FEE_TALK)
+
+    assert result.action == "ANSWER"
+    assert result.answer == expected
+
+
+def test_AC_13_16_remote_area_follow_up_gets_the_registered_surcharge(claude):
+    """다시 쓴 질문이 '도서산간'을 말하면 규칙 답이 추가 운임까지 등록 값으로 말한다."""
+    claude("HANDOFF", question="도서산간 지역 배송비는 얼마인가요?")
+
+    result = ai.answer_question("섬은요?", PAID, history=FEE_TALK)
+
+    assert result.action == "ANSWER"
+    assert result.answer == "배송비는 3,000원이에요. 도서산간은 추가 운임 5,000원이 붙어요."
 
 
 def test_AC_13_16_storage_follow_up_is_answered_from_the_cited_evidence(claude):
@@ -364,4 +420,62 @@ def test_AC_13_16_recent_history_reads_only_text_from_this_room(client, login):
     assert history == before + [
         {"speaker": "농가", "text": "우체국 택배로 보내요."},
         {"speaker": "소비자", "text": "감사합니다."},
+    ]
+
+
+def test_AC_13_16_recent_history_stops_at_an_answer_about_another_product(client, login):
+    """다른 상품을 근거로 답한 AI 메시지와 그 앞 글은 지금 묻는 상품의 앞선 대화에서 뺀다(리뷰)."""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.core.db import get_sessionmaker
+    from app.messaging import service as messaging
+    from app.messaging.models import Thread, ThreadMessage
+
+    started = client.post(
+        "/api/messaging/chats",
+        headers=login("u-minji") | {"Idempotency-Key": "dev-564-product"},
+        json={"farmId": "f-hyodon"},
+    )
+    assert started.status_code in (200, 201), started.text
+
+    with get_sessionmaker()() as db:
+        room = db.scalars(
+            select(Thread).where(Thread.farm_id == "f-hyodon", Thread.consumer_id == "u-minji")
+        ).one()
+        rows = [
+            ("CONSUMER", "한라봉 5kg 배송비 얼마예요?", []),
+            ("AI", "배송비는 4,000원이에요.", ["product:p-a"]),
+            ("CONSUMER", "감귤은 보관 어떻게 해요?", []),
+            ("AI", "서늘한 곳에 두세요.", ["product:p-b:page:storage", "farm:faq"]),
+        ]
+        for n, (sender, body, refs) in enumerate(rows):
+            db.add(
+                ThreadMessage(
+                    id=f"m-dev-564-p{n}",
+                    thread_id=room.id,
+                    sender_type=sender,
+                    body=body,
+                    source_refs=refs,
+                    created_at=datetime.now(UTC),
+                )
+            )
+            db.flush()
+
+        about_b = messaging._recent_history(db, room, 6, "p-b")
+        about_a = messaging._recent_history(db, room, 6, "p-a")
+        unknown = messaging._recent_history(db, room, 6)
+        db.rollback()
+
+    assert about_b == [
+        {"speaker": "소비자", "text": "감귤은 보관 어떻게 해요?"},
+        {"speaker": "AI 안내", "text": "서늘한 곳에 두세요."},
+    ]
+    assert about_a == []
+    assert unknown[-4:] == [
+        {"speaker": "소비자", "text": "한라봉 5kg 배송비 얼마예요?"},
+        {"speaker": "AI 안내", "text": "배송비는 4,000원이에요."},
+        {"speaker": "소비자", "text": "감귤은 보관 어떻게 해요?"},
+        {"speaker": "AI 안내", "text": "서늘한 곳에 두세요."},
     ]

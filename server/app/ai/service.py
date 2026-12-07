@@ -268,6 +268,12 @@ def _handoff(reason: str) -> AiAnswer:
 # (DEV-180: "무료배송인가요?"에 받는 날짜로 답했다)
 _FEE_QUESTION = re.compile(r"배송비|택배비|배송료|무료\s*배송|유료\s*배송|도서\s*산간")
 _REMOTE_QUESTION = re.compile(r"도서\s*산간")
+# 받는 곳을 말하는 지명·지역 낱말. 배송비 질문이 받는 곳을 말하면 기본 배송비만으로는 도서산간
+# 추가 운임이 빠질 수 있다(리뷰 반영). "10키로도"·"박스로 보내면" 같은 말에 걸리지 않게 지명만 본다
+_DESTINATION = re.compile(
+    r"제주|울릉|독도|백령|연평|흑산|추자|가파|우도|강화|거제|완도|진도|신안|섬|도서|산간|지역"
+    r"|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남"
+)
 # 받는 시기: 배송·도착 낱말 또는 "언제 와요?"·"언제쯤 보내주셔요?"·"며칠 걸려요?" 같은 일상 표현.
 # "언제 오픈해요?"·"입금 언제 보내면 돼요?"는 받는 시기가 아니므로 동사 꼴을 좁힌다(PR #591 리뷰)
 _DELIVERY_QUESTION = re.compile(
@@ -378,6 +384,17 @@ def _must_handoff(question: str, ev: Evidence) -> bool:
     )
 
 
+def _may_miss_remote_fee(question: str, ruled: AiAnswer, ev: Evidence) -> bool:
+    """다시 쓴 질문이 받는 곳을 말하는데 규칙 답이 기본 배송비뿐이고 추가 운임이 있는 상품인가."""
+    return (
+        ev.shipping_fee_type not in (None, "FREE")
+        and bool(ev.remote_area_fee)
+        and ev.shipping_fee is not None
+        and ruled.answer == f"배송비는 {ev.shipping_fee:,}원이에요."
+        and bool(_DESTINATION.search(question))
+    )
+
+
 def _history_payload(history: list[dict] | None, ev: Evidence) -> list[dict]:
     """모델에 보낼 앞선 대화 복사본. 개인정보를 지우고(M-18) 개수·길이를 자른다.
 
@@ -438,6 +455,9 @@ def _claude_answer(
                 return _handoff("농가가 직접 확인해야 하는 질문이에요")
             ruled = _rule_answer(restated, ev)
             if ruled is not None:
+                if _may_miss_remote_fee(restated, ruled, ev):
+                    # 받는 곳이 도서산간인지는 규칙이 모른다. 기본 배송비만 답하지 않고 전달한다
+                    return _handoff("받는 곳의 추가 운임을 확인해야 해요")
                 return ruled
     if data.get("action") == "ANSWER" and data.get("answer"):
         answer = strip_personal_info(str(data["answer"]))
