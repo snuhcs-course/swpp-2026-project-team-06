@@ -269,6 +269,12 @@ def _handoff(reason: str) -> AiAnswer:
 # (DEV-180: "무료배송인가요?"에 받는 날짜로 답했다)
 _FEE_QUESTION = re.compile(r"배송비|택배비|배송료|무료\s*배송|유료\s*배송|도서\s*산간")
 _REMOTE_QUESTION = re.compile(r"도서\s*산간")
+# 받는 곳을 말하는 지명·지역 낱말. 배송비 질문이 받는 곳을 말하면 기본 배송비만으로는 도서산간
+# 추가 운임이 빠질 수 있다(리뷰 반영). "10키로도"·"박스로 보내면" 같은 말에 걸리지 않게 지명만 본다
+_DESTINATION = re.compile(
+    r"제주|울릉|독도|백령|연평|흑산|추자|가파|우도|강화|거제|완도|진도|신안|섬|도서|산간|지역"
+    r"|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남"
+)
 # 모델이 고를 수 있는 등록 배송비 사실(AC-13-17). 금액 문장은 서버가 _fee_text로 쓴다
 FEE_FACTS = frozenset({"shippingFee", "remoteAreaFee"})
 # 농가 FAQ 답·원칙 가운데 배송비·운임을 말하는 문장. 모델이 고른 배송비 답과 대조한다(M-05)
@@ -320,6 +326,8 @@ def _fee_text(ev: Evidence, remote: bool) -> str | None:
     if not ev.shipping_fee_type:
         return None
     if ev.shipping_fee_type == "FREE":
+        if ev.remote_area_fee is None:  # DB 열은 NOT NULL이지만 근거는 비어 올 수 있다(리뷰 nit)
+            return "무료배송이에요."
         return f"무료배송이에요. 도서산간은 추가 운임 {ev.remote_area_fee:,}원이 붙어요."
     if ev.shipping_fee is None:
         return None
@@ -471,7 +479,7 @@ def answer_question(question: str, ev: Evidence, enabled: bool = True) -> AiAnsw
         return _handoff("농가가 직접 확인해야 하는 질문이에요")
     ruled = _rule_answer(question, ev)
     if ruled is not None:
-        if _may_owe_remote_fee(ev, ruled):
+        if _may_owe_remote_fee(question, ev, ruled):
             chosen = _model_answer(question, ev)
             if chosen is not None and chosen.answer == _fee_text(ev, remote=True):
                 return chosen
@@ -492,13 +500,16 @@ def _model_answer(question: str, ev: Evidence) -> AiAnswer | None:
         return None
 
 
-def _may_owe_remote_fee(ev: Evidence, ruled: AiAnswer) -> bool:
-    """배송비 규칙이 기본 배송비만 답했는데 이 상품에 도서산간 추가 운임이 있는가(AC-13-17).
+def _may_owe_remote_fee(question: str, ev: Evidence, ruled: AiAnswer) -> bool:
+    """배송비 규칙이 기본 배송비만 답했는데, 질문이 받는 곳을 말하고 상품에 추가 운임이 있는가.
 
-    규칙은 '도서산간' 낱말로만 추가 운임을 더한다. "제주 배송비 얼마예요?"처럼 그 낱말 없이
-    추가 운임 지역을 묻는 말은 낱말 목록으로 다 잡을 수 없어서, 모델에게 추가 운임도 말할지
-    고르게 한다. 모델이 고르지 않거나 실패하면 규칙 답 그대로다.
+    규칙은 '도서산간' 낱말로만 추가 운임을 더한다. "제주 배송비 얼마예요?"처럼 받는 곳만 말하면
+    그곳이 도서산간인지 낱말 목록으로 다 가를 수 없어서, 모델에게 추가 운임도 말할지 고르게
+    한다(AC-13-17). 모델이 고르지 않거나 실패하면 규칙 답 그대로다. 받는 곳을 말하지 않은
+    "배송비 얼마예요?"는 모델을 부르지 않는다(리뷰 반영: 배송비 질문마다 호출이 늘지 않게).
     """
+    if not _DESTINATION.search(question):
+        return False
     if ruled.action != "ANSWER" or ev.shipping_fee_type in (None, "FREE"):
         return False
     if not ev.remote_area_fee:

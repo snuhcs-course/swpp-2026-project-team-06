@@ -204,11 +204,12 @@ def test_AC_13_17_fee_question_naming_a_place_gets_the_remote_fee_when_the_model
 def test_AC_13_17_plain_fee_answer_stays_when_the_model_does_not_pick_the_remote_fee(claude, reply):
     claude.reply = reply
 
-    result = ai.answer_question("배송비 얼마예요?", PAID)
+    result = ai.answer_question("서울로 보내면 배송비 얼마예요?", PAID)
 
     assert result.action == "ANSWER"
     assert result.answer == BASE_ONLY
     assert result.source_refs == ["product:p-1"]
+    assert len(claude.calls) == 1
 
 
 @pytest.mark.parametrize(
@@ -220,9 +221,12 @@ def test_AC_13_17_plain_fee_answer_stays_when_the_model_does_not_pick_the_remote
             PAID.model_copy(update={"shipping_fee_type": "FREE"}),
             "무료배송이에요. 도서산간은 추가 운임 5,000원이 붙어요.",
         ),
-        ("배송비 얼마예요?", PAID.model_copy(update={"remote_area_fee": 0}), BASE_ONLY),
+        ("제주 배송비 얼마예요?", PAID.model_copy(update={"remote_area_fee": 0}), BASE_ONLY),
+        ("배송비 얼마예요?", PAID, BASE_ONLY),
+        ("택배비는 얼마인가요?", PAID, BASE_ONLY),
+        ("10키로도 배송비 같아요?", PAID, BASE_ONLY),
     ],
-    ids=["remote-word", "free-shipping", "no-remote-fee"],
+    ids=["remote-word", "free-shipping", "no-remote-fee", "no-place", "no-place-2", "no-place-3"],
 )
 def test_AC_13_17_no_model_call_when_the_fee_rule_already_says_everything(
     claude, question, ev, expected
@@ -273,4 +277,16 @@ def test_AC_13_17_other_rule_answers_never_call_the_model(claude, question):
     result = ai.answer_question(question, ev)
 
     assert result.action == "ANSWER"
+    assert claude.calls == []
+
+
+def test_AC_13_17_free_shipping_without_a_remote_fee_does_not_break_other_answers(claude):
+    """리뷰 nit: 무료배송인데 추가 운임이 비어 있어도 배송비·당도 답이 예외 없이 나간다."""
+    claude.reply = AssertionError("the model should not be called")
+    ev = PAID.model_copy(
+        update={"shipping_fee_type": "FREE", "remote_area_fee": None, "measured_brix": 12.4}
+    )
+
+    assert ai.answer_question("배송비 얼마예요?", ev).answer == "무료배송이에요."
+    assert ai.answer_question("당도 몇이에요?", ev).action == "ANSWER"
     assert claude.calls == []
