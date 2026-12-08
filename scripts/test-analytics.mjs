@@ -534,12 +534,13 @@ test("DEV-504: isTester is true for seeded test accounts and admin-marked accoun
   }
 });
 
-test("DEV-588: replay is set up for the producer app only and never starts on its own", () => {
-  assert.deepEqual(REPLAY_APPS, ["producer"]);
-  assert.deepEqual(sessionReplayOptions("consumer"), { enableSessionReplay: false }, "소비자는 그대로 꺼짐, 설정도 넘기지 않음");
-  const producer = sessionReplayOptions("producer");
-  assert.equal(producer.enableSessionReplay, false, "시작 때 녹화하지 않고 동의하면 startSessionRecording");
-  assert.equal(producer.sessionReplayConfig, REPLAY_CONFIG);
+test("DEV-588 DEV-590: replay is set up for both apps and never starts on its own", () => {
+  assert.deepEqual(REPLAY_APPS, ["consumer", "producer"]);
+  for (const app of ["consumer", "producer"]) {
+    const options = sessionReplayOptions(app);
+    assert.equal(options.enableSessionReplay, false, `${app}: 시작 때 녹화하지 않고 동의하면 startSessionRecording`);
+    assert.equal(options.sessionReplayConfig, REPLAY_CONFIG, `${app}: 같은 가림 설정`);
+  }
 });
 
 test("DEV-588: replay masks every input, text and image, and sends no logs or network data", () => {
@@ -557,8 +558,22 @@ test("DEV-588: personal-data screens are masked whole in the producer app replay
     assert.equal(isReplayMaskedPath("producer", path), true, path);
   for (const path of ["/", "/products", "/products/p-1/detail", "/settings", "/farm"])
     assert.equal(isReplayMaskedPath("producer", path), false, path);
-  assert.equal(isReplayMaskedPath("consumer", "/news/f-1"), false, "앱 전용 경로는 생산자만");
   assert.deepEqual(NO_CAPTURE_PROPS, { accessibilityLabel: "ph-no-capture", importantForAccessibility: "no", collapsable: false });
+});
+
+test("DEV-590: personal-data screens are masked whole in the consumer app replay", () => {
+  for (const path of [
+    // 웹과 같은 PRIVATE_PATHS
+    "/chats", "/chats/f-1", "/chats/support", "/me/profile", "/me/addresses", "/me/addresses/edit",
+    "/checkout/p-1/address", "/orders/o-1/inquiry", "/onboarding", "/onboarding/address", "/auth/kakao", "/password",
+    // 앱에서만 통째로: 내 정보·내 주문·주문서·소식방·로그인
+    "/me", "/me/achievements", "/orders", "/orders/o-1", "/orders/o-1/done", "/checkout/p-1", "/checkout/p-1/pay",
+    "/news", "/news/f-1", "/farms/f-1", "/farms/f-1/info", "/farms/f-1/story", "/login",
+  ])
+    assert.equal(isReplayMaskedPath("consumer", path), true, path);
+  for (const path of ["/", "/farms", "/products/p-1", "/welcome", "/terms", "/privacy"])
+    assert.equal(isReplayMaskedPath("consumer", path), false, path);
+  assert.equal(isReplayMaskedPath("producer", "/orders"), false, "소비자 앱 전용 경로는 생산자에 번지지 않는다");
 });
 
 test("DEV-588: the native client starts and stops recording only through useSessionReplay; the web client stays as it was", () => {

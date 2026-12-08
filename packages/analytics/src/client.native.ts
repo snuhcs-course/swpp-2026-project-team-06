@@ -1,6 +1,6 @@
 // PostHog 화면 이벤트(ADR 0005) — iOS·Android(posthog-react-native, DEV-33). 웹은 client.ts(posthog-js).
 // - EXPO_PUBLIC_POSTHOG_KEY가 비면 아무것도 하지 않는다. 키는 EAS 환경 변수로 빌드 때 넣는다.
-// - 세션 리플레이(DEV-588): 생산자 앱만, 사용자가 동의한 경우에만 `useSessionReplay`가 켠다. 입력칸·글자·이미지를 가리고
+// - 세션 리플레이(DEV-588 생산자, DEV-590 소비자): 두 앱 모두 사용자가 동의한 경우에만 `useSessionReplay`가 켠다. 입력칸·글자·이미지를 가리고
 //   개인정보 화면은 `ReplayMask`가 화면째 가린다. 히트맵은 없다. 허용 호스트 검사(DEV-125)는 웹 전용이라 여기엔 없다.
 // - 사용자 구분은 내부 userId만(N-05). 이름·연락처·주소·메시지 본문은 보내지 않는다.
 // - 오류 추적(DEV-496): 잡히지 않은 JS 예외·Promise 거부를 `$exception`으로 보낸다. 메시지의 개인정보는 before_send가 지운다.
@@ -51,7 +51,7 @@ function start(app: AppName): PostHog | null {
     host: HOST,
     // 앱 설치·열기·백그라운드 이벤트. 화면 전환은 Expo Router 경로로 직접 보낸다(useAnalytics)
     captureAppLifecycleEvents: true,
-    // 시작 때는 녹화하지 않는다. 생산자 앱만 가림 설정을 넘기고, 동의하면 useSessionReplay가 켠다(DEV-588)
+    // 시작 때는 녹화하지 않는다. 가림 설정을 넘기고, 동의하면 useSessionReplay가 켠다(DEV-588, DEV-590)
     ...sessionReplayOptions(app),
     disableSurveys: true,
     // 오류 추적(DEV-496). 콘솔 오류는 보내지 않는다. PostHog 프로젝트 설정에서 Exception autocapture가 켜져 있어야 실제로 보낸다

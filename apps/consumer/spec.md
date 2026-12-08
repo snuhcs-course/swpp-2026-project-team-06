@@ -1,5 +1,13 @@
 # apps/consumer spec
 
+## DEV-590 화면 사용 기록(앱 세션 리플레이) 동의
+- 앱(iOS·Android)만, 생산자 앱(DEV-588)과 같은 문구·동작. 녹화·가림은 `packages/analytics`, 동의 규칙·저장은 `@farmclub/analytics`(`useReplayConsent`·`useReplayConsentPrompt`), 시트·설정 줄은 `@farmclub/ui` `ReplayConsentSheet`. 이 앱은 잇기만 한다.
+- 켤지(`lib/session.tsx`): 확인한 로그인 사용자(`ready`)가 동의했을 때만 `useSessionReplay("consumer", …)`. 로그인 없이 둘러보는 동안·미응답·거절·철회·로그아웃이면 끈다.
+- 묻기(`(tabs)/_layout.tsx`): 로그인했고 관문(비밀번호 변경·온보딩·재동의)이 없고(`badgeOn`) 탭 화면이 앞에 있을 때(`useIsFocused`, 주문서 등 탭 위 화면에서는 묻지 않음) 미응답이면 한 번. 답 없이 닫으면 다음 실행에 다시 묻는다.
+- 철회: ‘내 정보’ ‘설정’ 묶음의 ‘화면 사용 기록 수집’(켜짐/꺼짐) 줄, 로그아웃 위. `replayAvailable("consumer")`가 false인 빌드(웹, PostHog 키 없음)는 묻지도 그리지도 않는다.
+- 루트 `_layout.tsx`가 `ReplayMask app="consumer"`로 감싸 개인정보 화면을 화면째 가린다: 웹과 같은 채팅·내 정보 고치기·배송지·주문서 배송지·주문 문의·온보딩·카카오 로그인·비밀번호 + 앱만 내 정보 전체·내 주문(목록·상세·주문 완료)·주문서 전체·소식 목록·농가 페이지(소식방, 그 아래 정보·이야기 포함)·로그인.
+- 작업 기록 `tasks/DEV-590.md`, 주 기록 `packages/analytics/tasks/DEV-590.md`.
+
 ## DEV-513 Android 뒤로 버튼(주문 상세·주문 완료·주문 문의·1:1 방·상품 상세·농가 소식방)
 - `lib/nav.ts` `useHardwareBack(fallback?)`: 화면이 보이는 동안(`useFocusEffect`) Android `hardwareBackPress`를 받아 `backTargets.ts` `handleHardwareBack`(헤더의 `goBackOr`와 같은 판단, 늘 `true`)을 부른다. fallback을 안 주면 `useGoBack`과 같은 `parentOf`. 웹·iOS는 아무것도 하지 않는다. 시트·메뉴(RN `Modal`)는 `onRequestClose`가, 키보드는 IME가 먼저 받는다. 건 화면: 주문 상세(`/orders`), 주문 완료·주문 문의(인자 없음 = parentOf), 1:1 방(`roomBackTarget(params) ?? "/chats"`), 상품 상세(`/farms/:farmId`, 못 불러왔으면 `/`), `FarmRoom`(농가·소식방 `/`). 입금 안내는 루트 스택에서 늘 탭 위라 걸지 않는다. 기록이 없어 다른 탭으로 fallback할 때는 헤더 `goBackOr`(호출 22곳)와 Android 뒤로 모두 replace 전에 탭 navigator를 `CommonActions.reset`으로 지금 탭이 빠진 기록(`withoutCurrentTab`)으로 바꾼다. 컨테이너 ref는 루트 `_layout`의 `useBackNavigationRef()`가 `nav.ts`에 넣고, 내부 상태 읽기·dispatch는 `leaveTabSafely`가 모양 검사와 try/catch로 감싸 모양이 다르면 정리 없이 replace만 한다. expo-router의 `replace`가 탭 사이에서는 JUMP_TO라 탭 기록에 떠난 탭이 남고, 그 탭으로 되돌아와 상품 ↔ 농가를 돌았다(에뮬레이터). 화면별 진입 길 점검은 `tasks/DEV-513.md`(AC-10-10).
 

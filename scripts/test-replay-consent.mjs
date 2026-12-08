@@ -1,5 +1,5 @@
-// DEV-588(생산자 앱): 화면 사용 기록(앱 세션 리플레이) 동의(packages/analytics/src/replayConsent.ts, DEV-590에서 공용으로 옮김).
-// 미응답·거절이면 꺼짐, 동의하면 켜짐, 철회하면 꺼짐. 묻는 때와 회원별 저장도 본다.
+// DEV-588(생산자 앱)·DEV-590(소비자 앱): 화면 사용 기록(앱 세션 리플레이) 동의(packages/analytics/src/replayConsent.ts, 두 앱 공용).
+// 미응답·거절이면 꺼짐, 동의하면 켜짐, 철회하면 꺼짐, 로그아웃(둘러보기)이면 꺼짐. 묻는 때와 회원별 저장도 본다.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -75,7 +75,7 @@ test("DEV_588 the prompt shows once for a logged-in member who has not answered,
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
-test("DEV_588 the consent sheet lives in @farmclub/ui with the agreed copy", () => {
+test("DEV_588 DEV_590 both apps share one consent sheet with the agreed copy", () => {
   const sheet = read("packages/ui/src/ReplayConsentSheet.tsx");
   for (const copy of [
     "화면 사용 기록을 수집해도 될까요?",
@@ -85,7 +85,7 @@ test("DEV_588 the consent sheet lives in @farmclub/ui with the agreed copy", () 
     'label="화면 사용 기록 수집"',
   ])
     assert.ok(sheet.includes(copy), copy);
-  for (const app of ["producer"])
+  for (const app of ["producer", "consumer"])
     assert.doesNotMatch(
       read(`apps/${app}/src/app/(tabs)/_layout.tsx`),
       /화면 사용 기록을 수집해도/,
@@ -104,4 +104,42 @@ test("DEV_588 the producer session turns replay on from the stored answer, with 
   assert.match(settings, /replayAvailable\("producer"\) && user \?/);
   assert.match(settings, /<ReplayConsentRow consent=\{replay\.consent\} onAnswer=\{replay\.save\} \/>/);
   assert.match(read("apps/producer/src/app/_layout.tsx"), /<ReplayMask app="producer">/);
+});
+
+test("DEV_590 the consumer session records only for a checked, logged-in member who agreed", () => {
+  const session = read("apps/consumer/src/lib/session.tsx");
+  assert.match(session, /const replayUserId = ready \? \(user\?\.userId \?\? null\) : null;/, "확인한 로그인 사용자로만");
+  assert.match(session, /useSessionReplay\("consumer", replayOn\(replayUserId, replayConsent\)\)/);
+  // 둘러보기(로그아웃): userId가 없으면 동의 값과 상관없이 꺼짐
+  assert.equal(replayOn(null, "granted"), false);
+  assert.equal(replayOn(undefined, "granted"), false);
+});
+
+test("DEV_590 the consumer app asks once on the tabs after login, never while browsing logged out or behind a gate", () => {
+  const tabs = read("apps/consumer/src/app/(tabs)/_layout.tsx");
+  assert.match(tabs, /const badgeOn = !!user && !accountGated\(user\);/);
+  assert.match(tabs, /useReplayConsentPrompt\(\s*"consumer",\s*badgeOn && tabsFocused \? uid : null,?\s*\)/);
+  assert.match(tabs, /<ReplayConsentSheet\s+visible=\{replay\.visible\}\s+onAnswer=\{replay\.answer\}\s+onClose=\{replay\.dismiss\}\s*\/>/);
+  const base = { available: true, consent: null, dismissed: false };
+  assert.equal(shouldAskReplayConsent({ ...base, userId: null }), false, "둘러보기(로그아웃)는 묻지 않는다");
+  assert.equal(shouldAskReplayConsent({ ...base, userId: "u-consumer" }), true);
+});
+
+test("DEV_590 the consumer 내 정보 settings have the withdraw row and the root wraps screens in ReplayMask", () => {
+  const me = read("apps/consumer/src/app/(tabs)/me/index.tsx");
+  assert.match(me, /const replay = useReplayConsent\(user\?\.userId\);/);
+  assert.match(me, /replayAvailable\("consumer"\) \?/);
+  assert.match(me, /<ReplayConsentRow consent=\{replay\.consent\} onAnswer=\{replay\.save\} \/>/);
+  assert.match(read("apps/consumer/src/app/_layout.tsx"), /<ReplayMask app="consumer">/);
+});
+
+test("DEV_590 consumer and producer answers live under each app's own namespace and per member", () => {
+  // 저장 이름은 앱 이름공간(configureApi namespace) 아래라 같은 기기의 두 앱이 서로 이어받지 않는다
+  for (const app of ["consumer", "producer"])
+    assert.match(read(`apps/${app}/src/lib/session.tsx`), new RegExp(`configureApi\\(\\{ namespace: "${app}"`));
+  const store = memoryStore();
+  writeReplayConsent(store, "u-consumer", "granted");
+  assert.equal(replayOn("u-consumer", readReplayConsent(store, "u-consumer")), true, "동의하면 켜짐");
+  writeReplayConsent(store, "u-consumer", "denied");
+  assert.equal(replayOn("u-consumer", readReplayConsent(store, "u-consumer")), false, "철회하면 꺼짐");
 });
