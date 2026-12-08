@@ -436,7 +436,7 @@ def test_AC_23_15_hide_committed_during_ai_discards_general_answer_but_keeps_pai
     old_ids = {message["messageId"] for message in before["items"]}
     calls = []
 
-    def external_answer_while_product_is_hidden(question_text, evidence, enabled=True):
+    def external_answer_while_product_is_hidden(question_text, evidence, enabled=True, **kwargs):
         assert question_text == question and enabled is True
         assert evidence.product_id == PRODUCT
         assert evidence.order_id == ("o-38" if context == "own_paid_order" else None)

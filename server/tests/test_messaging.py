@@ -837,8 +837,8 @@ def test_AC_13_6_settings_change_during_ai_discards_reply(client, login, monkeyp
 
     original = ai.answer_question
 
-    def answer_while_settings_change(question, evidence, enabled=True):
-        result = original(question, evidence, enabled)
+    def answer_while_settings_change(question, evidence, enabled=True, **kwargs):
+        result = original(question, evidence, enabled, **kwargs)
         with get_sessionmaker()() as other, other.begin():
             other.merge(
                 FarmAiSettings(
@@ -887,8 +887,8 @@ def test_AC_13_6_saved_settings_change_during_ai_discards_reply(client, login, m
         )
     original = ai.answer_question
 
-    def answer_while_settings_change(question, evidence, enabled=True):
-        result = original(question, evidence, enabled)
+    def answer_while_settings_change(question, evidence, enabled=True, **kwargs):
+        result = original(question, evidence, enabled, **kwargs)
         with get_sessionmaker()() as other, other.begin():
             other.execute(
                 update(FarmAiSettings)
@@ -918,8 +918,8 @@ def _during_ai_from_another_session(monkeypatch, action):
     original = ai.answer_question
     pending = [action]  # 첫 AI 호출 중에만 한 번 실행한다(이후 질문은 그대로 처리)
 
-    def answer_while_producer_acts(question, evidence, enabled=True):
-        result = original(question, evidence, enabled)
+    def answer_while_producer_acts(question, evidence, enabled=True, **kwargs):
+        result = original(question, evidence, enabled, **kwargs)
         if pending:
             with get_sessionmaker()() as other, other.begin():
                 other.execute(text("SET LOCAL lock_timeout = '2s'"))

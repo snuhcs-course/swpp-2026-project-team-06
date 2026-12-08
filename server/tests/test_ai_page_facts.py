@@ -55,11 +55,19 @@ def _fake_claude(monkeypatch, answer: str, refs: list[str] | None = None):
     class Messages:
         def create(self, *, system, messages, **kwargs):
             content = messages[0]["content"]
-            payload = json.loads(content[len("근거: ") : content.index("\n질문: ")])
-            sent.append({"system": system, "evidence": payload["evidence"]})
+            # 근거 JSON 뒤에 '앞선 대화:'가 붙을 수 있어(DEV-564) 근거 JSON만 읽는다
+            payload, _ = json.JSONDecoder().raw_decode(content[len("근거: ") :])
+            sent.append({"system": system, "evidence": payload["evidence"], "content": content})
             cited = refs if refs is not None else [payload["evidence"][-1]["sourceRef"]]
             raw = json.dumps(
-                {"action": "ANSWER", "answer": answer, "reason": "근거", "sourceRefs": cited},
+                {
+                    "action": "ANSWER",
+                    "answer": answer,
+                    "reason": "근거",
+                    "sourceRefs": cited,
+                    # 앞선 대화가 있으면 모델은 다시 쓴 질문도 낸다. 대역은 질문을 그대로 돌려준다
+                    "question": content.rsplit("\n질문: ", 1)[1],
+                },
                 ensure_ascii=False,
             )
             return SimpleNamespace(content=[SimpleNamespace(type="text", text=raw)])
@@ -142,6 +150,24 @@ def test_AC_13_15_model_answers_from_the_asked_section_with_its_own_ref(monkeypa
     assert refs == ["product:p-1", "product:p-1:page:storage"]
     assert sent[0]["evidence"][1]["facts"]["section"] == "보관 방법"
     assert sent[0]["system"] == ai._ANSWER_SYSTEM + ai._PAGE_SYSTEM
+
+
+def test_AC_13_15_AC_13_16_page_facts_and_earlier_conversation_go_in_one_request(monkeypatch):
+    """이어지는 질문에도 페이지 근거가 함께 간다: 두 시스템 문구, 페이지 sourceRef, 앞선 대화."""
+    sent = _fake_claude(monkeypatch, "냉장 보관하면 7일 정도 두고 드실 수 있어요.")
+    history = [
+        {"speaker": "소비자", "text": "보관은 어떻게 해요?"},
+        {"speaker": "AI 안내", "text": "받은 뒤 서늘한 곳에 두세요."},
+    ]
+
+    result = ai._claude_answer("냉장 보관하면요?", _evidence(), history)
+
+    assert result.action == "ANSWER"
+    assert result.source_refs == ["product:p-1:page:storage"]
+    assert sent[0]["system"] == ai._ANSWER_SYSTEM + ai._PAGE_SYSTEM + ai._HISTORY_SYSTEM
+    assert "product:p-1:page:storage" in [item["sourceRef"] for item in sent[0]["evidence"]]
+    assert "\n앞선 대화: " in sent[0]["content"]
+    assert "받은 뒤 서늘한 곳에 두세요." in sent[0]["content"]
 
 
 def test_AC_13_15_unmatched_question_gets_every_allowed_section(monkeypatch):

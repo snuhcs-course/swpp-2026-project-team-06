@@ -829,6 +829,14 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **THEN** the request closes as `CORRECTED`; the consumer sees the AI answer dimmed and struck through with a green "the farm corrected this" chip, and the farm's reply quotes the AI answer under "Correcting the AI answer"
 - **AND** a reply without a quote that closes exactly one request is stored quoting that AI answer; a plain reply, or one quoting the consumer's question, does not close the request
 
+**AC-13-16 (DEV-564): Follow-up questions use the recent conversation**
+- **GIVEN** the farm's AI is on, the room is AUTO, and the thread has earlier messages
+- **WHEN** a consumer asks a follow-up ("그럼 10kg는요?", "냉장 보관은요?") that no handoff topic or rule decides
+- **THEN** the model gets the last six text messages of the thread (masked, up to 300 characters each) with the question, answers when the evidence supports it and hands off when it does not
+- **AND** the earlier messages are not evidence: a number that appears only there hands off; the question restated to stand alone is checked again against the handoff topics and the rule answers, so a shipping-fee follow-up gets the registered fee
+- **AND** an earlier message on a handoff topic, and everything before it, is not sent to the model; an answer without the restated question is not used
+- **AND** a restated shipping-fee question that names a place hands off when the rule answer would give only the base fee of a product with a remote-area surcharge; earlier messages stop at an AI answer about another product
+
 **AC-13-8: Taste, quality and damage**
 - **GIVEN** a measured value is on record
 - **WHEN** a consumer asks about subjective taste, quality or damage
