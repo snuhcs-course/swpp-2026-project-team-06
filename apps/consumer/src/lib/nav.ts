@@ -6,12 +6,18 @@ import {
   useRouter,
   type Href,
 } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { BackHandler, Platform } from "react-native";
 
 import { CommonActions } from "expo-router/react-navigation";
 
-import { handleHardwareBack, leaveTabSafely, parentOf, type NavRefLike } from "./backTargets";
+import {
+  dropStalePushedScreens,
+  handleHardwareBack,
+  leaveTabSafely,
+  parentOf,
+  type NavRefLike,
+} from "./backTargets";
 
 type Router = ReturnType<typeof useRouter>;
 
@@ -20,7 +26,17 @@ let navRef: NavRefLike | null = null;
 
 /** 루트 _layout에서 한 번 부른다. 헤더·Android 뒤로가 다른 탭으로 fallback할 때 탭 기록을 정리하는 데 쓴다(DEV-513). */
 export function useBackNavigationRef() {
-  navRef = useNavigationContainerRef() as unknown as NavRefLike;
+  const ref = useNavigationContainerRef();
+  navRef = ref as unknown as NavRefLike;
+  // 농가·상품·소식 화면에 다시 들어오면 그 스택에 남은 앞 화면을 버린다. 안 버리면 홈 → 농가 A → 뒤로 → 농가 B → 뒤로가
+  // 홈이 아니라 농가 A를 열었다(freshPushedStack)
+  useEffect(() => {
+    let prev: ReturnType<typeof dropStalePushedScreens> = null;
+    const reset = (state: object) => CommonActions.reset(state as Parameters<typeof CommonActions.reset>[0]);
+    return ref.addListener("state", () => {
+      prev = dropStalePushedScreens(ref as unknown as NavRefLike, prev, reset);
+    });
+  }, [ref]);
 }
 
 // 다른 탭으로 fallback하기 전에 지금 탭을 탭 기록에서 뺀다. 안 빼면 replace(탭 사이는 JUMP_TO)가 떠난 탭을 기록에 남겨
