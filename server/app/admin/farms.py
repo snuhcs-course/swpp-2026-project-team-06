@@ -11,6 +11,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.accounts.models import User
+from app.admin.farm_profile import FarmProfileInput, FarmProfileResult, edit_profile
 from app.admin.product_page import upload_media
 from app.admin.retire_test_farm import (
     RETIRE_REASON,
@@ -156,3 +157,11 @@ def admin_upload_media(
 
     data = file.file.read(READ_LIMIT)
     return upload_media(db, admin.id, farm_id, data, file.content_type, key)
+
+
+@router.patch("/{farm_id}/profile", response_model=FarmProfileResult)
+def admin_farm_profile(
+    db: Db, admin: Admin, farm_id: str, body: FarmProfileInput, key: IdempotencyKey = None
+):
+    """운영자 농가 프로필 수정(AC-23-21, DEV-593). 생산자 동의를 받은 뒤 쓴다."""
+    return edit_profile(db, admin.id, farm_id, body, key)

@@ -1,8 +1,9 @@
-"""운영자 상품 페이지 수정(AC-23-16~18, DEV-592).
+"""운영자 상품 페이지 수정(AC-23-16~18, DEV-592; AC-23-19·20, DEV-593).
 
-생산자 동의를 받은 뒤 운영자가 상품명·설명·판매페이지·사진만 고친다. 검증은 생산자 수정과 같은
-스키마를 쓰고, 가격·옵션·단계·배송·상태·물량은 받지 않는다. 생산자의 composer 비공개 초안은
-바꾸지 않는다.
+생산자 동의를 받은 뒤 운영자가 상품명·설명·판매페이지·사진·품종·등급·예상 당도·상품정보 표시·
+농가 한마디를 고친다. 측정 당도는 생산자만 적고, 운영자는 `clearBrix`로 당도 표시를 지울 수만
+있다. 검증은 생산자 수정과 같은 스키마를 쓰고, 가격·옵션·단계·배송·상태·물량은 받지 않는다.
+생산자의 composer 비공개 초안은 바꾸지 않는다.
 """
 
 import hashlib
@@ -15,11 +16,12 @@ from sqlalchemy.orm import Session
 from app.admin.service import run_manager_action
 from app.catalog import service as catalog
 from app.catalog.models import Product
-from app.catalog.schemas import ProductPhotos
+from app.catalog.schemas import ProductInfo, ProductPhotos
 from app.core.clock import now
 from app.core.detail import DetailContent, valid_media_uri
 from app.core.errors import conflict, invalid, not_found
 from app.core.schemas import CamelModel
+from app.source_analysis.schemas import ILLUSTRATIONS, MODULE_FIELDS, SectionId
 
 MODULE_TEXT_MAX = 3000
 NOTICE = (
@@ -46,6 +48,21 @@ class ModulePhotosInput(CamelModel):
     photos: list[ModulePhoto] = Field(max_length=10)
 
 
+class ModuleIllustrationInput(CamelModel):
+    module_id: str = Field(min_length=1, max_length=100)
+    illustration_id: str | None = None
+
+
+INFO_LABELS = {
+    "origin": "원산지",
+    "producer": "생산자",
+    "size": "크기",
+    "packedAt": "포장일",
+    "storage": "보관 방법",
+    "contact": "상담 안내",
+}
+
+
 class PageEditInput(CamelModel):
     version: StrictInt = Field(ge=1)
     reason: str = Field(min_length=1, max_length=500)
@@ -55,7 +72,15 @@ class PageEditInput(CamelModel):
     photos: ProductPhotos | None = None
     module_texts: list[ModuleTextInput] | None = Field(default=None, max_length=200)
     module_photos: list[ModulePhotosInput] | None = Field(default=None, max_length=30)
+    module_illustrations: list[ModuleIllustrationInput] | None = Field(default=None, max_length=30)
+    hidden_section_ids: list[SectionId] | None = Field(default=None, max_length=9)
     clear_module_detail: StrictBool = False
+    variety: str | None = Field(default=None, max_length=100)
+    grade: str | None = Field(default=None, max_length=20)
+    expected_brix: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    info: ProductInfo | None = None
+    farmer_note: str | None = Field(default=None, max_length=2000)
+    clear_brix: StrictBool = False
 
     @field_validator("reason")
     @classmethod
@@ -89,32 +114,57 @@ def _summary(value) -> str | None:
     return f"{len(value)}자"
 
 
+def _module(detail: dict, module_id: str, where: str) -> dict:
+    """모듈을 찾고, 없으면 알려진 18개 모듈만 표준 순서 자리에 새로 만든다(DEV-593)."""
+    modules = detail.setdefault("modules", [])
+    found = next((m for m in modules if m.get("id") == module_id), None)
+    if found is not None:  # 이미 있는 모듈은 그대로 고친다
+        return found
+    if module_id not in MODULE_FIELDS:
+        raise invalid({where: f"없는 모듈이에요: {module_id}"})
+    new = {"id": module_id, "texts": [], "photos": [], "illustrationId": None}
+    # 표준 순서에서 이 모듈보다 뒤에 오는 첫 모듈 앞에 넣는다. 모르는 모듈이 섞여 있으면 맨 뒤
+    rank = {m: i for i, m in enumerate(MODULE_FIELDS)}
+    at = next(
+        (i for i, m in enumerate(modules) if rank.get(m.get("id"), -1) > rank[module_id]),
+        len(modules),
+    )
+    modules.insert(at, new)
+    return new
+
+
 def _module_detail(product: Product, body: PageEditInput) -> dict | None:
-    """기존 모듈·fieldKey의 값만 바꾼 새 module_detail. 구조(모듈 순서·design 등)는 그대로."""
+    """모듈 페이지 수정. 기존 구조(design 등)는 두고, 알려진 모듈·필드만 더한다."""
+    edits = body.module_texts or body.module_photos or body.module_illustrations
     if body.clear_module_detail:
-        if body.module_texts or body.module_photos:
+        if edits or body.hidden_section_ids is not None:
             raise invalid({"clearModuleDetail": "모듈 페이지를 지우면서 고칠 수는 없어요"})
         return None
     detail = deepcopy(product.module_detail)
-    if not (body.module_texts or body.module_photos):
+    if not edits and body.hidden_section_ids is None:
         return detail
     if not detail:
-        raise invalid({"moduleTexts": "이 상품에는 모듈 페이지가 없어요. detailContent를 쓰세요"})
-    modules = {m.get("id"): m for m in detail.get("modules", [])}
+        detail = {"schemaVersion": 1, "modules": []}
     for t in body.module_texts or []:
-        module = modules.get(t.module_id)
-        entry = next(
-            (x for x in (module or {}).get("texts", []) if x.get("fieldKey") == t.field_key),
-            None,
-        )
-        if entry is None:
+        module = _module(detail, t.module_id, "moduleTexts")
+        texts = module.setdefault("texts", [])
+        entry = next((x for x in texts if x.get("fieldKey") == t.field_key), None)
+        if entry is None and t.field_key not in MODULE_FIELDS.get(t.module_id, []):
             raise invalid({"moduleTexts": f"없는 문구예요: {t.module_id}/{t.field_key}"})
-        entry["value"] = t.value
+        if entry is None:
+            texts.append({"fieldKey": t.field_key, "value": t.value})
+        else:
+            entry["value"] = t.value
     for p in body.module_photos or []:
-        module = modules.get(p.module_id)
-        if module is None:
-            raise invalid({"modulePhotos": f"없는 모듈이에요: {p.module_id}"})
-        module["photos"] = [ph.model_dump() for ph in p.photos]
+        _module(detail, p.module_id, "modulePhotos")["photos"] = [
+            ph.model_dump() for ph in p.photos
+        ]
+    for il in body.module_illustrations or []:
+        if il.illustration_id is not None and il.illustration_id not in ILLUSTRATIONS:
+            raise invalid({"moduleIllustrations": f"없는 그림이에요: {il.illustration_id}"})
+        _module(detail, il.module_id, "moduleIllustrations")["illustrationId"] = il.illustration_id
+    if body.hidden_section_ids is not None:
+        detail["hiddenSectionIds"] = list(dict.fromkeys(body.hidden_section_ids))
     return detail
 
 
@@ -160,11 +210,33 @@ def edit_page(db: Session, admin_id: str, product_id: str, body: PageEditInput, 
             after["photos"] = list(body.photos)
         if "detail_content" in sent and body.detail_content is not None:
             after["detail_content"] = body.detail_content.model_dump(by_alias=True)
+        for field in ("variety", "grade", "farmer_note"):
+            value = getattr(body, field)
+            if field in sent and value is not None:
+                after[field] = value.strip()
+        if body.clear_brix:
+            if "expected_brix" in sent:
+                raise invalid({"clearBrix": "당도를 지우면서 예상 당도를 적을 수는 없어요"})
+            after |= {"expected_brix": None, "measured_brix": None, "measured_brix_at": None}
+        elif "expected_brix" in sent:
+            after["expected_brix"] = body.expected_brix
+        if "info" in sent and body.info is not None:
+            given = body.info.model_dump(by_alias=True, exclude_unset=True)
+            after["info"] = {**(p.info or {}), **given}
         module = _module_detail(p, body)
         if module != p.module_detail:
             after["module_detail"] = module
 
-        labels = {"name": "상품명", "description": "설명", "photos": "사진"}
+        labels = {
+            "name": "상품명",
+            "description": "설명",
+            "photos": "사진",
+            "variety": "품종",
+            "grade": "등급",
+            "expected_brix": "예상 당도",
+            "measured_brix": "측정 당도",
+            "farmer_note": "농가 한마디",
+        }
         changes: list[dict] = []
         page_changed = False
         changed: list[str] = []
@@ -172,11 +244,28 @@ def edit_page(db: Session, admin_id: str, product_id: str, body: PageEditInput, 
             before = getattr(p, field)
             if before == value:
                 continue
+            if field == "measured_brix_at":  # 측정 당도와 함께 지우는 시각, 따로 기록하지 않는다
+                setattr(p, field, value)
+                continue
             changed.append(field)
-            if field in labels:
+            if field == "info":
+                for k, label in INFO_LABELS.items():
+                    if (before or {}).get(k) != value.get(k):
+                        changes.append(
+                            {
+                                "field": f"info.{k}",
+                                "label": label,
+                                "before": (before or {}).get(k),
+                                "after": value.get(k),
+                            }
+                        )
+            elif field in labels:
                 entry = {"field": field, "label": labels[field]}
-                if field == "name":
-                    entry |= {"before": before, "after": value}
+                if field in ("name", "variety", "grade", "expected_brix", "measured_brix"):
+                    entry |= {
+                        "before": None if before is None else str(before),
+                        "after": None if value is None else str(value),
+                    }
                 else:
                     entry |= {"before": _summary(before), "after": _summary(value)}
                     if field == "photos" and before[:1] != value[:1]:
