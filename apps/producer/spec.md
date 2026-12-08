@@ -21,7 +21,7 @@
 - `lib/FieldFeedback.tsx`: 문맥의 선택 값 `scrollRef`(ScrollView)로 앱(iOS·Android)에서도 첫 오류 칸까지 `measureLayout` → `scrollTo`. 웹은 `scrollIntoView`. 자료·판매 설정·판매·가격·composer가 넘긴다. 작업 기록 `tasks/DEV-589.md`.
 
 ## DEV-594 못 읽은 자료 안내
-- `lib/sourceBatch.ts` `unreadableMaterials(issues, retryIds, sources)`(순수, `scripts/test-source-processing.mjs`): `processingIssues`를 자료마다 한 줄로 묶는다(파일, `canRetry` = 그 자료에 `readingRetryItems`에 든 항목이 있음, 쉬운 사유). 사유는 오류 코드를 크기·분량 / 열 수 없음 / 자료가 바뀜 / 운영팀 확인 / 다시 읽기로 묶고, 한 자료에 여럿이면 농가가 할 일이 있는 사유를 보인다. 목록에 없는 자료(이미 지움)는 뺀다.
+- `lib/sourceBatch.ts` `unreadableMaterials(issues, retryIds, sources)`(순수, `scripts/test-source-processing.mjs`): `processingIssues`를 자료마다 한 줄 `{ source, reason }`(파일, 쉬운 사유)로 묶는다. 다시 읽기 버튼은 줄이 아니라 `readingRetries`(이 실행에서 다시 읽을 항목)가 있을 때만 그린다. 사유는 오류 코드를 크기·분량 / 열 수 없음 / 자료가 바뀜 / 운영팀 확인 / 다시 읽기로 묶고, 한 자료에 여럿이면 농가가 할 일이 있는 사유를 보인다. 목록에 없는 자료(이미 지움)는 뺀다.
 - `lib/UnreadableThumb.tsx`: 줄 앞 48px 썸네일. `unreadableThumbSource`(순수) = 쪽이 있거나 옮겨 온 사진이면 작은 사본, 준비 전에 실패한 사진이면 올린 파일(`sourceOriginalImage`, `/content`를 자료 mime으로 다시 감싼 blob), 그 밖은 종류 칸. 작은 사본 실패 → 올린 파일 → 종류 칸.
 - composer `reading-blocked` 카드: 줄마다 썸네일·'이 자료 빼기'(`removeUnreadable`: 편집 저장 → 첨부 flush → `api.get`으로 최신 revision → `removeSource` → `load`). '다 못 읽은 부분 다시 읽기'는 `readingRetries`가 있을 때만 그린다. 판매 시작 요청 안내 문구도 같은 갈래. e2e `scripts/e2e/source-unreadable-material.spec.ts`, 전·후 캡처 `docs/design/proposals/DEV-594/`. 작업 기록 `tasks/DEV-594.md`.
 
