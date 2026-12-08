@@ -13,8 +13,6 @@ import {
   newIdempotencyKey,
   type MyFarm,
   type MyProduct,
-  readStore,
-  writeStore,
 } from "@farmclub/api";
 import {
   BottomBar,
@@ -51,10 +49,10 @@ import {
 import { CollapsingFrame, CollapsingSpacer, CollapsingTop, useCollapsingTop } from "../../../../lib/CollapsingTop";
 import { track } from "@farmclub/analytics";
 import { draftKey, recallDraft, RESTORED_MESSAGE, useKeepDraft } from "../../../../lib/formDraft";
+import { draftStore as store } from "../../../../lib/draftStore";
 
 // DEV-589: 저장하지 않은 판매 조건은 기기에 두었다가 다시 열 때 되살린다(이 화면은 나갈 때 묻지 않는다).
 // 총 물량은 예전처럼 판매 시작 요청 때만 보낸다(저장해도 남지 않는다는 안내 그대로)
-const store = { read: readStore, write: writeStore };
 
 // 서버 missing_fields 중 이 화면에 칸이 없는 상품 정보(판매페이지 ①에서 채움). 나머지는 이 화면 check()가 본다(DEV-361).
 // 서버(server/app/catalog/service.py missing_fields)·Mock(missing())의 표시 문자열과 같아야 한다

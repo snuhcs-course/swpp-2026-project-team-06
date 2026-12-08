@@ -1,5 +1,5 @@
 // SCR-24 AI 상품 초안 (FEAT-03, M-10~12, N-04) — design: p-scr-24, s-24-loading, p-scr-24-result, s-24-fail
-import { ApiError, catalog, readStore, writeStore, type Draft, type DraftFields } from "@farmclub/api";
+import { ApiError, catalog, type Draft, type DraftFields } from "@farmclub/api";
 import {
   BottomBar,
   Button,
@@ -18,6 +18,7 @@ import { ActivityIndicator, TextInput, View } from "react-native";
 
 import { useHideTabBar, useSession } from "../../../lib/session";
 import { draftKey, dropDraft, recallDraft, RESTORED_MESSAGE, useKeepDraft } from "../../../lib/formDraft";
+import { draftStore as store } from "../../../lib/draftStore";
 import { errMsg } from "../../../lib/views";
 import { goBackOr } from "../../../lib/nav";
 import { isServerTrouble } from "../../../lib/producerEvents";
@@ -25,7 +26,6 @@ import { track, type DraftResult } from "@farmclub/analytics";
 
 const MAX = 3000;
 // DEV-589: 붙여넣은 글은 상품을 만들기 전까지 기기에 두었다가 다시 열 때 되살린다(서버에 아직 상품이 없다)
-const store = { read: readStore, write: writeStore };
 const BASE = "text";
 const LABEL: Record<keyof DraftFields, string> = {
   name: "상품명",

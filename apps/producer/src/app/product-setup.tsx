@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { View, TextInput, type ScrollView } from "react-native";
-import { catalog, productWorkspace, sourceAnalysis as api, newIdempotencyKey, readStore, writeStore, type MyProduct, type ProductWorkspace, type SourceBatch, type ProductSetupInputs } from "@farmclub/api";
+import { catalog, productWorkspace, sourceAnalysis as api, newIdempotencyKey, type MyProduct, type ProductWorkspace, type SourceBatch, type ProductSetupInputs } from "@farmclub/api";
 import { HeaderBar, Screen, Scroll as UiScroll, BottomBar, Button, T, tokens } from "@farmclub/ui";
 import { SourceAttachments } from "../lib/SourceAttachments";
 import { SalesTermsEditor, termsFrom, checkTerms, type Terms } from "../lib/SalesTermsEditor";
@@ -10,11 +10,11 @@ import { NumField } from "../lib/fields";
 import { goBackOr } from "../lib/nav";
 import { useHideTabBar, useSession } from "../lib/session";
 import { draftKey, dropDraft, recallDraft, RESTORED_MESSAGE, useKeepDraft } from "../lib/formDraft";
+import { draftStore as store } from "../lib/draftStore";
 import { FieldFeedback, FieldFeedbackContext } from "../lib/FieldFeedback";
 // 하단 고정 바(요약 줄 + 버튼 + 안전 영역)보다 크게 비워 마지막 입력칸이 가려지지 않게 한다(DEV-452)
 const BOTTOM_BAR_ROOM = 180;
 // DEV-589: 저장하지 않은 입력은 기기에 두었다가 다시 열 때 되살린다(이 화면은 나갈 때 묻지 않는다)
-const store = { read: readStore, write: writeStore };
 type SetupForm = { name: string; hint: string; origin: string; kg: number | null; terms: Terms };
 /** 이 화면의 Scroll: 앱에서도 필수 칸 오류가 그 칸까지 내려가게 FieldFeedback 문맥의 ScrollView를 단다(DEV-589) */
 function Scroll(props: Omit<Parameters<typeof UiScroll>[0], "scrollRef">) {
