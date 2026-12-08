@@ -78,7 +78,11 @@ async function capture(page: Page, name: string) {
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
   await page.getByTestId("reading-blocked").screenshot({ path: `${dir}/${name}.png` });
+  if (process.env.FARMCLUB_CAPTURE_SCREEN) await page.screenshot({ path: `${dir}/${name}-screen.png` });
 }
+
+// Captures are taken at 2x so the PR and design board stay sharp.
+if (process.env.FARMCLUB_CAPTURE_DIR) test.use({ deviceScaleFactor: 2 });
 
 test("DEV-594 AC-SRC-5: a material that cannot be read is named and removed from the card", async ({ page }) => {
   const clean = monitor(page);
@@ -93,7 +97,8 @@ test("DEV-594 AC-SRC-5: a material that cannot be read is named and removed from
   await expect(card).toBeVisible();
   // Let the thumbnail arrive before the capture (the old card has none).
   await card.getByTestId("reading-blocked-thumb").locator("img")
-    .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0 || new Promise((ok) => img.addEventListener("load", ok)))
+    .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0 || new Promise((ok) => img.addEventListener("load", ok)),
+      undefined, { timeout: 5000 })
     .catch(() => {});
   await page.waitForTimeout(300);
   await capture(page, process.env.FARMCLUB_CAPTURE_NAME ?? "after");
