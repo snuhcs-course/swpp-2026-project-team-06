@@ -2201,13 +2201,13 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                       <T variant="caption" numberOfLines={1}>{row.source.filename || "첨부 자료"}</T>
                       <T variant="caption" muted>{row.reason}</T>
                     </View>
-                    <Button compact variant="text" label="이 자료 빼기" disabled={busy} onPress={() => removeUnreadable(row.source)} />
+                    <Button compact variant="outline" label="이 자료 빼기" disabled={busy} onPress={() => removeUnreadable(row.source)} />
                   </View>
                 ))}
                 {readingRetries.length ? (
                   <Button compact variant="outline" label="다 못 읽은 부분 다시 읽기" disabled={busy || retryGate.cooling} onPress={retryReading} />
                 ) : (
-                  <T variant="caption" muted>빼면 판매를 요청할 수 있어요. 필요하면 ‘자료·판매 설정 고치기’에서 선명한 자료로 다시 올려 주세요.</T>
+                  <T variant="caption" muted>필요하면 ‘자료·판매 설정 고치기’에서 다른 파일로 다시 올려 주세요.</T>
                 )}
               </View>
             ) : null}
