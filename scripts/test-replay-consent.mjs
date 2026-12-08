@@ -1,4 +1,4 @@
-// DEV-588: 생산자 앱 화면 사용 기록(앱 세션 리플레이) 동의(apps/producer/src/lib/replayConsent.ts).
+// DEV-588(생산자 앱): 화면 사용 기록(앱 세션 리플레이) 동의(packages/analytics/src/replayConsent.ts, DEV-590에서 공용으로 옮김).
 // 미응답·거절이면 꺼짐, 동의하면 켜짐, 철회하면 꺼짐. 묻는 때와 회원별 저장도 본다.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,7 +11,7 @@ import {
   replayOn,
   shouldAskReplayConsent,
   writeReplayConsent,
-} from "../apps/producer/src/lib/replayConsent.ts";
+} from "../packages/analytics/src/replayConsent.ts";
 
 function memoryStore() {
   const map = new Map();
@@ -73,12 +73,10 @@ test("DEV_588 the prompt shows once for a logged-in member who has not answered,
   assert.equal(shouldAskReplayConsent({ ...base, dismissed: true }), false, "이번 실행에 닫았으면 다시 묻지 않는다");
 });
 
-test("DEV_588 the session turns replay on from the stored answer, and the prompt and settings row use the agreed copy", () => {
-  const read = (p) => readFileSync(new URL(`../apps/producer/src/${p}`, import.meta.url), "utf8");
-  const session = read("lib/session.tsx");
-  assert.match(session, /useSessionReplay\("producer", replayOn\(replayUserId, replayConsent\)\)/);
-  assert.match(session, /const replayUserId = checked \? \(user\?\.userId \?\? null\) : null;/, "확인한 사용자로만");
-  const sheet = read("lib/ReplayConsentSheet.tsx");
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+test("DEV_588 the consent sheet lives in @farmclub/ui with the agreed copy", () => {
+  const sheet = read("packages/ui/src/ReplayConsentSheet.tsx");
   for (const copy of [
     "화면 사용 기록을 수집해도 될까요?",
     "문제가 생겼을 때 원인을 찾는 데만 써요. 입력한 내용과 사진은 가려져요.",
@@ -87,7 +85,23 @@ test("DEV_588 the session turns replay on from the stored answer, and the prompt
     'label="화면 사용 기록 수집"',
   ])
     assert.ok(sheet.includes(copy), copy);
-  assert.match(read("app/(tabs)/_layout.tsx"), /<ReplayConsentPrompt \/>/);
-  assert.match(read("app/(tabs)/settings.tsx"), /<ReplayConsentRow \/>/);
-  assert.match(read("app/_layout.tsx"), /<ReplayMask app="producer">/);
+  for (const app of ["producer"])
+    assert.doesNotMatch(
+      read(`apps/${app}/src/app/(tabs)/_layout.tsx`),
+      /화면 사용 기록을 수집해도/,
+      `${app}: 문구는 공용 시트에만 둔다`,
+    );
+});
+
+test("DEV_588 the producer session turns replay on from the stored answer, with the prompt and settings row", () => {
+  const session = read("apps/producer/src/lib/session.tsx");
+  assert.match(session, /useSessionReplay\("producer", replayOn\(replayUserId, replayConsent\)\)/);
+  assert.match(session, /const replayUserId = checked \? \(user\?\.userId \?\? null\) : null;/, "확인한 사용자로만");
+  const tabs = read("apps/producer/src/app/(tabs)/_layout.tsx");
+  assert.match(tabs, /useReplayConsentPrompt\("producer", uid\)/);
+  assert.match(tabs, /<ReplayConsentSheet visible=\{replay\.visible\} onAnswer=\{replay\.answer\} onClose=\{replay\.dismiss\} \/>/);
+  const settings = read("apps/producer/src/app/(tabs)/settings.tsx");
+  assert.match(settings, /replayAvailable\("producer"\) && user \?/);
+  assert.match(settings, /<ReplayConsentRow consent=\{replay\.consent\} onAnswer=\{replay\.save\} \/>/);
+  assert.match(read("apps/producer/src/app/_layout.tsx"), /<ReplayMask app="producer">/);
 });

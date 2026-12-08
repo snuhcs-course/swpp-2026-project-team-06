@@ -1,3 +1,4 @@
+import { replayAvailable, useReplayConsent } from "@farmclub/analytics";
 import { auth, farms, isMock, resetDemoData } from "@farmclub/api";
 import {
   Button,
@@ -5,6 +6,7 @@ import {
   LegalFooter,
   ListRow,
   ProfileAvatar,
+  ReplayConsentRow,
   Screen,
   Scroll,
   Section,
@@ -18,7 +20,6 @@ import {
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
-import { ReplayConsentRow } from "../../lib/ReplayConsentSheet";
 import { HelpButton } from "../../lib/Tour";
 import { useSession } from "../../lib/session";
 import { consumerFarmTarget } from "../../lib/consumerFarmLink";
@@ -26,6 +27,7 @@ import { LoadError, openConsumerFarm } from "../../lib/views";
 export default function Settings() {
   const router = useRouter(),
     { refresh, user } = useSession();
+  const replay = useReplayConsent(user?.userId);
   const farm = useAsync(() => farms.mine(), []);
   // shareUrl이 있는 농가만(받기 전·조회 실패·링크 없음이면 null)
   const consumerFarm = consumerFarmTarget(farm.data);
@@ -109,7 +111,9 @@ export default function Settings() {
             />
           ) : null}
           {/* 화면 사용 기록(앱 세션 리플레이) 켜기·끄기(DEV-588). 앱·PostHog 키가 있는 빌드만 */}
-          <ReplayConsentRow />
+          {replayAvailable("producer") && user ? (
+            <ReplayConsentRow consent={replay.consent} onAnswer={replay.save} />
+          ) : null}
           <ListRow label="로그아웃" onPress={() => auth.logout()} last={!!user?.isTestAccount} />
           {/* 회원 탈퇴(DEV-94). 테스트 계정은 서버가 막으므로 보이지 않는다 */}
           {user?.isTestAccount ? null : (

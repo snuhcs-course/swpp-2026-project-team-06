@@ -14,7 +14,7 @@ import {
   writeStore,
   type User,
 } from "@farmclub/api";
-import { useAnalytics, useSessionReplay } from "@farmclub/analytics";
+import { replayOn, useAnalytics, useReplayConsent, useSessionReplay } from "@farmclub/analytics";
 import { Toast } from "@farmclub/ui";
 import { useFocusEffect, usePathname, useRouter } from "expo-router";
 import {
@@ -29,8 +29,6 @@ import {
 
 import { PUBLIC_PATHS, homeFor } from "./gate";
 import { forgetUser, lastUserFor, rememberUser, type UserStore } from "./lastUser";
-import { replayOn } from "./replayConsent";
-import { useReplayConsent } from "./replayConsentStore";
 import { dismissToast, withToastId, type Identified } from "./toastIdentity";
 
 configureApi({ namespace: "producer" });

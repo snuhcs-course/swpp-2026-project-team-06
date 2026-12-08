@@ -11,8 +11,8 @@
 
 ## DEV-588 화면 사용 기록(앱 세션 리플레이) 동의
 - 앱(iOS·Android)만. 녹화 자체는 `packages/analytics`(`useSessionReplay`·`ReplayMask`, 그 폴더 spec.md). 이 앱은 켤지만 정한다: 확인한 로그인 사용자(`checked`)가 동의했을 때만(`lib/session.tsx`). 미응답·거절·철회·로그아웃이면 끈다.
-- `lib/replayConsent.ts`(순수, `scripts/test-producer-replay-consent.mjs`): 답은 토큰과 같은 저장소에 회원 ID별로 `replay-consent.<userId>`(`granted`·`denied`). 깨진 값은 미응답. `lib/replayConsentStore.ts`가 저장값을 세션·설정·시트에 함께 알린다.
-- `lib/ReplayConsentSheet.tsx`: 탭 레이아웃(`(tabs)/_layout.tsx`)이 `ReplayConsentPrompt`로 미응답이면 한 번 묻는다(기존 `Sheet`·`Button`). 답 없이 닫으면 이번 실행에는 다시 묻지 않고 다음 실행에 묻는다. 설정 ‘계정’의 ‘화면 사용 기록 수집’(켜짐/꺼짐, `ListRow` value) 줄을 누르면 같은 시트로 바꾼다(철회). `replayAvailable("producer")`가 false인 빌드(웹, PostHog 키 없음)는 둘 다 그리지 않는다.
+- 동의 규칙·저장(`replay-consent.<userId>`, `granted`·`denied`, 깨진 값은 미응답)은 `@farmclub/analytics`(`replayConsent.ts`·`useReplayConsent`·`useReplayConsentPrompt`, `scripts/test-replay-consent.mjs`), 시트·설정 줄 모양은 `@farmclub/ui` `ReplayConsentSheet`. DEV-590에서 소비자 앱과 함께 쓰려고 이 앱 `lib/`에서 옮겼다.
+- 탭 레이아웃(`(tabs)/_layout.tsx`)이 `useReplayConsentPrompt("producer", uid)`로 미응답이면 한 번 묻는다. 답 없이 닫으면 이번 실행에는 다시 묻지 않고 다음 실행에 묻는다. 설정 ‘계정’의 ‘화면 사용 기록 수집’(켜짐/꺼짐) 줄을 누르면 같은 시트로 바꾼다(철회). `replayAvailable("producer")`가 false인 빌드(웹, PostHog 키 없음)는 둘 다 그리지 않는다.
 - 루트 `_layout.tsx`는 화면을 `ReplayMask`로 감싸 개인정보 화면(채팅·출하·승인 대기·가입 신청·입금 계좌·로그인·비밀번호·소식방·운영팀 채팅)을 녹화에서 화면째 가린다.
 - 작업 기록 `tasks/DEV-588.md`, 주 기록 `packages/analytics/tasks/DEV-588.md`.
 

@@ -3,6 +3,9 @@
 // 앱 세션 리플레이(DEV-588): replayAvailable·useSessionReplay·ReplayMask, privateArea는 플랫폼별(앱 ph-no-capture, 웹 data-ph-private)
 export { ReplayMask, privateArea, replayAvailable, track, useAnalytics, useSessionReplay } from "./client";
 export { startCrashReporting } from "./crash";
+// 화면 사용 기록 동의(DEV-588 생산자, DEV-590 소비자): 저장·묻는 때. 시트 모양은 @farmclub/ui ReplayConsentSheet
+export { replayOn, type ReplayConsent } from "./replayConsent";
+export { useReplayConsent, useReplayConsentPrompt } from "./replayConsentStore";
 export {
   PRIVATE_PATHS,
   PRODUCTION_HOSTS,

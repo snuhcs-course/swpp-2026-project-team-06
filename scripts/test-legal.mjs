@@ -539,7 +539,7 @@ test("DEV-588: privacy policy covers producer-app session replay, only with cons
   assert.ok(devices.includes("소비자 앱에서는 세션 녹화를 하지 않습니다("));
   assert.ok(!devices.includes("기록을 서비스 내부 회원 ID로 묶습니다. 앱에서는 세션 녹화를 하지 않습니다"), "옛 문장(앱 전체 녹화 없음)은 남지 않는다");
   // 앱 화면의 줄 이름과 처리방침이 같다
-  const sheet = readFileSync("apps/producer/src/lib/ReplayConsentSheet.tsx", "utf8");
+  const sheet = readFileSync("packages/ui/src/ReplayConsentSheet.tsx", "utf8");
   assert.ok(sheet.includes('label="화면 사용 기록 수집"'));
   // 제14조: 변경 기록과 시행일
   const history = article("제14조 (처리방침의 변경)");
