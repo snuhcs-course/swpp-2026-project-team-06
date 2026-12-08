@@ -45,11 +45,13 @@ def claude(monkeypatch):
     monkeypatch.setattr(ai, "get_settings", lambda: settings)
     monkeypatch.setattr(ai, "_client", lambda timeout: SimpleNamespace(messages=Messages()))
 
-    def answers(action, answer=None, refs=(), question=None):
+    def answers(action, answer=None, refs=(), question=None, facts=None):
         reply.clear()
         reply.update(action=action, answer=answer, reason="근거", sourceRefs=list(refs))
         if question is not None:
             reply["question"] = question
+        if facts is not None:
+            reply["facts"] = list(facts)  # 배송비 사실 고르기(AC-13-17)
         return sent
 
     return answers
@@ -148,6 +150,74 @@ def test_AC_13_16_fee_follow_up_naming_a_place_keeps_a_complete_rule_answer(
 
     assert result.action == "ANSWER"
     assert result.answer == expected
+
+
+@pytest.mark.parametrize(
+    ("restated", "facts", "expected"),
+    [
+        (
+            "제주도로 배송할 때 배송비는 얼마인가요?",
+            ["shippingFee", "remoteAreaFee"],
+            "배송비는 3,000원이에요. 도서산간은 추가 운임 5,000원이 붙어요.",
+        ),
+        ("서울 배송비는 얼마인가요?", ["shippingFee"], "배송비는 3,000원이에요."),
+    ],
+)
+def test_AC_13_16_AC_13_17_place_follow_up_uses_the_fee_facts_the_model_picked(
+    claude, restated, facts, expected
+):
+    """그럼 제주는요?: 같은 응답에서 모델이 고른 배송비 사실을 서버가 등록 값으로 쓴다."""
+    claude("ANSWER", "제주는 추가 운임이 있어요.", ["product:p-1"], question=restated, facts=facts)
+
+    result = ai.answer_question("그럼 제주는요?", PAID, history=FEE_TALK)
+
+    assert result.action == "ANSWER"
+    assert result.answer == expected
+    assert result.source_refs == ["product:p-1"]
+
+
+def test_AC_13_16_AC_13_17_place_follow_up_with_picked_facts_but_handoff_is_handed_off(claude):
+    """모델이 배송비 사실을 골랐어도 HANDOFF를 냈으면 기본 배송비만 답하지 않고 전달한다."""
+    claude(
+        "HANDOFF",
+        question="제주도로 배송할 때 배송비는 얼마인가요?",
+        facts=["shippingFee", "remoteAreaFee"],
+    )
+
+    result = ai.answer_question("그럼 제주는요?", PAID, history=FEE_TALK)
+
+    assert result.action == "HANDOFF"
+
+
+def test_AC_13_16_AC_13_17_weight_follow_up_keeps_the_base_fee_even_if_surcharge_is_picked(claude):
+    """그럼 10kg는요?: 받는 곳을 말하지 않으면 모델이 추가 운임을 골라도 기본 배송비 규칙 답이다."""
+    claude(
+        "ANSWER",
+        "배송비가 있어요.",
+        ["product:p-1"],
+        question="10kg 배송비는 얼마예요?",
+        facts=["shippingFee", "remoteAreaFee"],
+    )
+
+    result = ai.answer_question("그럼 10kg는요?", PAID, history=FEE_TALK)
+
+    assert result.action == "ANSWER"
+    assert result.answer == "배송비는 3,000원이에요."
+
+
+def test_AC_13_15_AC_13_17_picked_fee_is_handed_off_when_the_page_fee_disagrees(claude):
+    """공개 판매 페이지 배송 글이 등록 배송비와 어긋나면 모델이 고른 배송비 답도 쓰지 않는다."""
+    page = PAID.model_copy(update={"page_modules": {"delivery": "무료배송으로 보내드려요."}})
+    claude("ANSWER", "추가 요금이 있어요.", ["product:p-1"], facts=["shippingFee", "remoteAreaFee"])
+
+    picked = ai._chosen_fee_answer(
+        {"action": "ANSWER", "answer": "", "facts": ["shippingFee", "remoteAreaFee"]}, page
+    )
+    result = ai.answer_question("제주도 사는데 추가 요금 있어요?", page)
+
+    assert picked.action == "HANDOFF"
+    assert picked.reason == ai.CONFLICT_REASON
+    assert result.action == "HANDOFF"
 
 
 def test_AC_13_16_remote_area_follow_up_gets_the_registered_surcharge(claude):
