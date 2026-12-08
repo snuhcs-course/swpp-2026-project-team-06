@@ -61,7 +61,7 @@ function memoryStore() {
 }
 
 const fake = fakeReact();
-const { draftKey, keepDraft, recallDraft, dropDraft, useKeepDraft, RESTORED_MESSAGE } = load("lib/formDraft.ts", (id) => {
+const { draftKey, keepDraft, recallDraft, dropDraft, useKeepDraft, RESTORED_MESSAGE, fileDraftStore, webDraftStore } = load("lib/formDraft.ts", (id) => {
   if (id === "react") return fake.react;
   throw new Error(id);
 });
@@ -163,6 +163,9 @@ test("DEV-589: the registration screens without a leave check keep and restore t
     assert.match(s, /useKeepDraft\(store, /, file);
     assert.match(s, /recallDraft<[^>]+>\(store, /, file);
     assert.match(s, /RESTORED_MESSAGE/, file);
+    // 앱 SecureStore(2KB 넘으면 메모리만)가 아니라 기기 초안 저장소(앱은 파일)를 쓴다
+    assert.match(s, /import \{ draftStore as store \} from "[./]+lib\/draftStore";/, file);
+    assert.doesNotMatch(s, /readStore|writeStore/, file);
     assert.doesNotMatch(s, /addListener\("beforeRemove"/, `${file} would ask instead`);
   }
 });
@@ -204,4 +207,110 @@ test("DEV-589: screens with required-field errors give FieldFeedback their Scrol
     // 자료·판매 설정은 화면 안 Scroll이 문맥의 scrollRef를 단다(<Scroll bottom={BOTTOM_BAR_ROOM}>은 그대로)
     assert.match(s, /<Scroll [^>]*scrollRef=\{scrollRef\}|<UiScroll \{\.\.\.props\} scrollRef=\{scrollRef\}\/>/, file);
   }
+});
+
+// 앱 저장소: 문서 폴더 아래 초안 폴더에 파일로(expo-file-system SDK 57 동기 API 모양)
+function fakeFs() {
+  const files = new Map();
+  const folder = { exists: false };
+  const fs = {
+    files,
+    folder: () => ({
+      get exists() { return folder.exists; },
+      create: (o) => { assert.equal(o.idempotent, true); folder.exists = true; },
+      delete: () => { assert.ok(folder.exists, "deleting a missing folder throws in expo-file-system"); folder.exists = false; files.clear(); },
+    }),
+    file: (name) => ({
+      get exists() { return files.has(name); },
+      textSync: () => { if (!files.has(name)) throw new Error("missing"); return files.get(name); },
+      create: () => { assert.ok(folder.exists, "file needs its folder"); if (files.has(name)) throw new Error("exists"); files.set(name, ""); },
+      write: (v) => { if (!files.has(name)) throw new Error("create first"); files.set(name, v); },
+      delete: () => { if (!files.has(name)) throw new Error("missing"); files.delete(name); },
+    }),
+  };
+  return fs;
+}
+
+test("DEV-589: the app keeps drafts as files, so a large setup form survives the app being closed", () => {
+  const fs = fakeFs();
+  const store = fileDraftStore(fs);
+  const key = draftKey("setup", "p-1");
+  // 판매 조건 줄이 많은 입력(SecureStore 2KB 한도를 넘는 크기)
+  const big = setupForm({ terms: { options: [], rows: Array.from({ length: 10 }, (_, i) => ({ key: `r${i}`, note: "제주 서귀포 남원읍 감귤 ".repeat(20) })) } });
+  keepDraft(store, key, "3", big, false);
+  assert.ok(fs.files.get(key).length > 2000);
+  // 앱을 다시 켠 것처럼 새 저장소로 읽는다(같은 파일)
+  assert.deepEqual(plain(recallDraft(fileDraftStore(fs), key, "3")), big);
+  keepDraft(store, key, "3", big, false); // 이미 있는 파일에 다시 쓴다
+  keepDraft(store, key, "3", big, true);
+  assert.equal(fs.files.size, 0);
+  assert.doesNotThrow(() => store.write(key, null)); // 없는 파일 지우기
+});
+
+test("DEV-589: logging out removes every draft file (the folder)", () => {
+  const fs = fakeFs();
+  const store = fileDraftStore(fs);
+  keepDraft(store, draftKey("setup", "p-1"), "1", setupForm(), false);
+  keepDraft(store, draftKey("manual", "u-kang"), "text", "붙여넣은 글", false);
+  store.clear();
+  assert.equal(fs.files.size, 0);
+  assert.equal(recallDraft(store, draftKey("setup", "p-1"), "1"), null);
+  assert.doesNotThrow(() => store.clear()); // 폴더가 없어도
+});
+
+function fakeLocalStorage(entries) {
+  const map = new Map(entries);
+  return {
+    map,
+    get length() { return map.size; },
+    key: (i) => [...map.keys()][i] ?? null,
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  };
+}
+
+test("DEV-589: on the web, logging out removes only form-draft keys", () => {
+  const ls = fakeLocalStorage([["farmclub-producer:token", "t"], ["farmclub-producer:last-user", "{}"]]);
+  const store = webDraftStore(() => ls, "farmclub-producer.");
+  keepDraft(store, draftKey("setup", "p-1"), "1", setupForm(), false);
+  keepDraft(store, draftKey("sell", "p-2"), "4", { options: [] }, false);
+  assert.ok(ls.map.has("farmclub-producer.form-draft.setup.p-1"));
+  store.clear();
+  assert.deepEqual([...ls.map.keys()], ["farmclub-producer:token", "farmclub-producer:last-user"]);
+  // 저장소가 없는 환경(Node·막힌 브라우저)에서도 화면은 돈다
+  const none = webDraftStore(() => null, "p.");
+  assert.doesNotThrow(() => { none.write("k", "v"); none.clear(); });
+  assert.equal(none.read("k"), null);
+});
+
+test("DEV-589: logout and withdrawal clear drafts before the token goes", () => {
+  const calls = [];
+  const { logOut } = load("lib/logout.ts", (id) => {
+    if (id === "@farmclub/api") return { auth: { logout: () => calls.push("logout") } };
+    if (id === "./draftStore") return { draftStore: { clear: () => calls.push("clear") } };
+    throw new Error(id);
+  });
+  logOut();
+  assert.deepEqual(calls, ["clear", "logout"]);
+  // 생산자 앱의 로그아웃·탈퇴 버튼은 모두 logOut을 부른다(auth.logout을 직접 부르면 초안이 남는다)
+  for (const file of ["app/(tabs)/settings.tsx", "app/pending.tsx", "app/password.tsx", "app/suspended.tsx", "app/apply.tsx", "app/consent.tsx"]) {
+    const s = source(file);
+    assert.doesNotMatch(s, /auth\.logout\(/, file);
+    assert.match(s, /logOut\(\)/, file);
+  }
+  for (const file of ["app/(tabs)/settings.tsx", "app/pending.tsx"])
+    assert.match(source(file), /await auth\.withdraw\(\);[\s\S]{0,120}logOut\(\);/, `${file} withdrawal`);
+});
+
+const { holdLeave } = load("lib/leaveGuard.ts", (id) => { throw new Error(id); });
+test("DEV-589: the composer lets the login screen take over when the login has ended", () => {
+  const base = { allowed: false, signedIn: true, dirty: true, busy: false, guard: false };
+  assert.equal(holdLeave(base), true); // 평소: 임시 저장하고 나간다
+  assert.equal(holdLeave({ ...base, signedIn: false }), false); // 401·로그아웃: 저장할 수 없으니 붙잡지 않는다
+  assert.equal(holdLeave({ ...base, signedIn: false, busy: true, guard: true }), false);
+  assert.equal(holdLeave({ ...base, dirty: false }), false);
+  assert.equal(holdLeave({ ...base, dirty: false, guard: true }), true);
+  assert.equal(holdLeave({ ...base, allowed: true }), false);
+  assert.match(source("lib/NewProductComposer.tsx"), /holdLeave\(\{ allowed: allowLeave\.current, signedIn: !!getToken\(\), dirty, busy, guard \}\)/);
 });
