@@ -1,6 +1,7 @@
 // 약관·처리방침 동의 `/consent` (DEV-113, AC-01-18) — 생산자는 지금 버전의 이용약관·개인정보 처리방침에 동의해야
 // 가입 신청·농가 화면을 쓴다. 관문(session.tsx)이 로그인 다음에 이 화면만 연다. 처음 가입이면 동의 → 가입 신청 순서
 import { ApiError, auth } from "@farmclub/api";
+import { logOut } from "../lib/logout";
 import {
   BottomBar,
   Button,
@@ -70,7 +71,7 @@ export default function Consent() {
           if (signup) {
             auth.clearPendingSignup();
             router.replace("/login");
-          } else auth.logout();
+          } else logOut();
         }}
       />
       <Scroll bottom={140}>
