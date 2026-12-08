@@ -72,6 +72,31 @@ def test_AC_23_19_edits_variety_grade_brix_info_and_note(client, admin_headers):
     assert {"품종", "등급", "예상 당도", "원산지", "보관 방법", "농가 한마디"} <= labels
 
 
+def test_AC_23_19_clear_brix_removes_expected_and_measured(client, admin_headers):
+    assert _product().measured_brix is not None
+    res = _edit(client, admin_headers, clearBrix=True)
+    assert res.status_code == 200, res.text
+    assert set(res.json()["changed"]) == {"expected_brix", "measured_brix"}
+    after = _product()
+    assert (after.expected_brix, after.measured_brix, after.measured_brix_at) == (None, None, None)
+    detail = client.get(f"/api/products/{PRODUCT}").json()
+    assert detail["measuredBrix"] is None and detail["expectedBrix"] is None
+    changes = client.get(f"/admin/products/{PRODUCT}/changes", headers=admin_headers).json()
+    assert {c["label"] for c in changes[0]["changes"]} == {"예상 당도", "측정 당도"}
+    assert changes[0]["pageChanged"] is False
+    # 당도를 지우면서 예상 당도를 적으면 400, 이미 지운 뒤 다시 지우면 변경 없음
+    assert _edit(client, admin_headers, clearBrix=True, expectedBrix=12).status_code == 400
+    again = _edit(client, admin_headers, clearBrix=True)
+    assert again.status_code == 200 and again.json()["changed"] == []
+
+
+def test_AC_23_19_expected_brix_null_clears_only_expected(client, admin_headers):
+    measured = _product().measured_brix
+    res = _edit(client, admin_headers, expectedBrix=None)
+    assert res.status_code == 200, res.text
+    assert _product().expected_brix is None and _product().measured_brix == measured
+
+
 def test_AC_23_19_rejects_bad_info_values_and_measured_brix(client, admin_headers):
     for bad in ({"expectedBrix": 101}, {"expectedBrix": -1}, {"grade": "x" * 21}):
         res = _edit(client, admin_headers, **bad)
