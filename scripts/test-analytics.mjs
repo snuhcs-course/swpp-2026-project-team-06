@@ -17,6 +17,11 @@ import {
   parseHosts,
   personProps,
   maskText,
+  NO_CAPTURE_PROPS,
+  REPLAY_APPS,
+  REPLAY_CONFIG,
+  isReplayMaskedPath,
+  sessionReplayOptions,
   scrubCrashBreadcrumb,
   scrubCrashEvent,
   scrubErrorText,
@@ -527,4 +532,43 @@ test("DEV-504: isTester is true for seeded test accounts and admin-marked accoun
     const src = readFileSync(new URL(`../packages/analytics/src/${file}`, import.meta.url), "utf8");
     assert.match(src, /identify\(userId, personProps\(app, \{ role, isTestAccount, opsTester \}\)\)/, file);
   }
+});
+
+test("DEV-588: replay is set up for the producer app only and never starts on its own", () => {
+  assert.deepEqual(REPLAY_APPS, ["producer"]);
+  assert.deepEqual(sessionReplayOptions("consumer"), { enableSessionReplay: false }, "소비자는 그대로 꺼짐, 설정도 넘기지 않음");
+  const producer = sessionReplayOptions("producer");
+  assert.equal(producer.enableSessionReplay, false, "시작 때 녹화하지 않고 동의하면 startSessionRecording");
+  assert.equal(producer.sessionReplayConfig, REPLAY_CONFIG);
+});
+
+test("DEV-588: replay masks every input, text and image, and sends no logs or network data", () => {
+  assert.deepEqual(REPLAY_CONFIG, {
+    maskAllTextInputs: true,
+    maskAllImages: true,
+    maskAllSandboxedViews: true,
+    captureLog: false,
+    captureNetworkTelemetry: false,
+  });
+});
+
+test("DEV-588: personal-data screens are masked whole in the producer app replay", () => {
+  for (const path of ["/chats", "/chats/u-1", "/ship", "/pending", "/apply", "/farm/account", "/auth/kakao", "/password", "/news/f-1", "/support"])
+    assert.equal(isReplayMaskedPath("producer", path), true, path);
+  for (const path of ["/", "/products", "/products/p-1/detail", "/settings", "/farm"])
+    assert.equal(isReplayMaskedPath("producer", path), false, path);
+  assert.equal(isReplayMaskedPath("consumer", "/news/f-1"), false, "앱 전용 경로는 생산자만");
+  assert.deepEqual(NO_CAPTURE_PROPS, { accessibilityLabel: "ph-no-capture", importantForAccessibility: "no", collapsable: false });
+});
+
+test("DEV-588: the native client starts and stops recording only through useSessionReplay; the web client stays as it was", () => {
+  const native = readFileSync(new URL("../packages/analytics/src/client.native.ts", import.meta.url), "utf8");
+  const web = readFileSync(new URL("../packages/analytics/src/client.ts", import.meta.url), "utf8");
+  assert.match(native, /\.\.\.sessionReplayOptions\(app\)/);
+  assert.doesNotMatch(native, /enableSessionReplay:\s*true/);
+  assert.equal((native.match(/startSessionRecording\(/g) || []).length, 1);
+  assert.match(native, /stopSessionRecording\(/);
+  assert.match(native, /export const privateArea = NO_CAPTURE_PROPS/);
+  assert.doesNotMatch(web, /startSessionRecording|stopSessionRecording/);
+  assert.match(web, /export const privateArea = webPrivateArea/);
 });
