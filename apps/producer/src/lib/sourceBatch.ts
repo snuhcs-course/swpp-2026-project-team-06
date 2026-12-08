@@ -156,7 +156,6 @@ export function sourceError(code: string, phase?: string, rejectedCount = 0) {
   );
 }
 
-
 /** Authoritative unresolved work; optional for older servers. */
 export function processingIssues(review: SourceReview | null, targetId?: string) {
   return (review?.processingIssues ?? []).filter((i) => !targetId || i.targetIds.includes(targetId));
@@ -174,8 +173,9 @@ const UNOPENABLE = new Set(["UNSUPPORTED_TYPE", "UNSUPPORTED_FILE", "INVALID_IMA
 const CHANGED = new Set(["PRIVACY_CHANGED", "SOURCE_CHANGED"]);
 
 /**
- * DEV-594: one row per material that blocks the sale request, so the card can name the file,
- * say why in plain words and offer a way out. `canRetry` = some unfinished part can be re-read.
+ * DEV-594: one row per material that blocks the sale request, so the card can name the file and say
+ * why in plain words. When one material has several gaps, the reason ranked highest is shown: something
+ * the farmer can fix (too large, cannot open, changed) > something only the operator can fix > "read again".
  */
 export function unreadableMaterials(
   issues: ReturnType<typeof processingIssues>,
@@ -183,26 +183,22 @@ export function unreadableMaterials(
   sources: SourceAsset[] = [],
 ) {
   const retry = new Set(retryIds);
-  const rows: { source: SourceAsset; canRetry: boolean; reason: string }[] = [];
+  const rows = new Map<string, { source: SourceAsset; reason: string; rank: number }>();
   for (const issue of issues) {
     const source = sources.find((s) => s.id === issue.sourceId);
     if (!source) continue;
-    let row = rows.find((r) => r.source.id === source.id);
-    if (!row) rows.push((row = { source, canRetry: false, reason: "" }));
-    if (retry.has(issue.itemId)) row.canRetry = true;
     const code = issue.error ?? "";
-    const reason = issue.pagesSkipped || TOO_BIG.has(code)
-      ? "분량이나 크기가 커서 다 읽지 못했어요."
+    const [rank, reason] = issue.pagesSkipped || TOO_BIG.has(code)
+      ? [3, "분량이나 크기가 커서 다 읽지 못했어요."]
       : UNOPENABLE.has(code)
-        ? "파일을 열지 못했어요."
+        ? [3, "파일을 열지 못했어요."]
         : CHANGED.has(code)
-          ? "자료가 바뀌어 다시 분석해야 해요."
+          ? [3, "자료가 바뀌어 다시 분석해야 해요."]
           : retry.has(issue.itemId)
-            ? "읽는 중에 멈췄어요. 다시 읽으면 될 수 있어요."
-            : "운영팀 확인이 필요해요.";
-    // A reason that needs the farmer's action wins over "try again".
-    if (!row.reason || row.reason.startsWith("읽는 중")) row.reason = reason;
+            ? [1, "읽는 중에 멈췄어요. 다시 읽으면 될 수 있어요."]
+            : [2, "운영팀 확인이 필요해요."];
+    const row = rows.get(source.id);
+    if (!row || rank > row.rank) rows.set(source.id, { source, reason, rank });
   }
-  return rows;
+  return [...rows.values()].map(({ source, reason }) => ({ source, reason }));
 }
-

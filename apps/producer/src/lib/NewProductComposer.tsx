@@ -1819,7 +1819,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
       if (readingBlocked)
         throw new Error(readingRetries.length
           ? "자료 일부를 다 읽지 못했어요. 위 ‘다 못 읽은 부분 다시 읽기’를 누르거나 그 자료를 빼 주세요."
-          : "읽지 못한 자료가 있어요. 위 안내에서 ‘이 자료 빼기’를 눌러 주세요.");
+          : unreadable.length
+            ? "읽지 못한 자료가 있어요. 위 안내에서 ‘이 자료 빼기’를 눌러 주세요."
+            : "읽지 못한 자료가 있어요. 위 ‘자료·판매 설정 고치기’에서 그 자료를 빼 주세요.");
       if (nameMismatch) throw new Error("상품명이 자료와 달라요. 위 ‘확인할 것’에서 이름을 확인해 주세요.");
       if (sheetItems) {
         setBuyerPreview(false);
@@ -2206,8 +2208,10 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                 ))}
                 {readingRetries.length ? (
                   <Button compact variant="outline" label="다 못 읽은 부분 다시 읽기" disabled={busy || retryGate.cooling} onPress={retryReading} />
-                ) : (
+                ) : unreadable.length ? (
                   <T variant="caption" muted>필요하면 ‘자료·판매 설정 고치기’에서 다른 파일로 다시 올려 주세요.</T>
+                ) : (
+                  <T variant="caption" muted>‘자료·판매 설정 고치기’에서 읽지 못한 자료를 빼 주세요.</T>
                 )}
               </View>
             ) : null}
