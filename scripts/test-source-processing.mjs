@@ -60,3 +60,42 @@ test('DEV-452 PM preview 11/29: a photo added after the run keeps the page; new 
   assert.equal(helpers.canEditBatch({ sources: [doc, photo] }, [run], [], review, undefined), true);
   assert.equal(helpers.canEditBatch({ sources: [doc, { ...doc, id: 'doc2' }] }, [run], [], review, undefined), false);
 });
+
+// DEV-594: the reading-blocked card names each blocking material and always offers a way out.
+const issue = (itemId, sourceId, more = {}) => ({ itemId, sourceId, runId: 'r', phase: 'PREPARE', status: 'FAILED', error: null, pagesSkipped: 0, targetIds: ['t'], common: true, ...more });
+const sources = [{ id: 'photo', filename: 'IMG_0001.jpg' }, { id: 'pdf', filename: 'farm.pdf' }, { id: 'memo', filename: 'memo.txt' }];
+test('DEV-594: a permanent failure is named with a plain reason and cannot be retried', () => {
+  const rows = helpers.unreadableMaterials([issue('i1', 'photo', { error: 'IMAGE_LIMIT' })], [], sources);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].source.filename, 'IMG_0001.jpg');
+  assert.equal(rows[0].canRetry, false);
+  assert.match(rows[0].reason, /크기가 커서/);
+});
+test('DEV-594: retryable gaps say so; one row per material; farmer-action reasons win', () => {
+  const rows = helpers.unreadableMaterials([
+    issue('a', 'pdf', { phase: 'EXTRACT', error: 'REQUEST_UNCERTAIN' }),
+    issue('b', 'pdf', { phase: 'EXTRACT', error: 'INVALID_OR_ENCRYPTED_PDF' }),
+    issue('c', 'memo', { phase: 'EXTRACT', error: 'REQUEST_UNCERTAIN' }),
+    issue('gone', 'deleted', { error: 'INVALID_IMAGE' }),
+  ], ['a', 'c'], sources);
+  assert.equal(JSON.stringify(rows.map(r => [r.source.id, r.canRetry])), '[["pdf",true],["memo",true]]');
+  assert.match(rows[0].reason, /열지 못했어요/);
+  assert.match(rows[1].reason, /다시 읽으면/);
+});
+test('DEV-594: skipped pages, changed material and operator problems get their own reasons', () => {
+  const rows = helpers.unreadableMaterials([
+    issue('s', 'pdf', { pagesSkipped: 3 }),
+    issue('x', 'memo', { error: 'SOURCE_CHANGED' }),
+    issue('y', 'photo', { error: 'BUDGET_EXCEEDED' }),
+  ], [], sources);
+  assert.equal(JSON.stringify(rows.map(r => r.reason)), JSON.stringify(['분량이나 크기가 커서 다 읽지 못했어요.', '자료가 바뀌어 다시 분석해야 해요.', '운영팀 확인이 필요해요.']));
+  assert.equal(helpers.unreadableMaterials([issue('z', 'photo')], [], undefined).length, 0);
+});
+test('DEV-594: the composer card offers removal per material and never a retry button that can only be disabled', () => {
+  const src = readFileSync(new URL('../apps/producer/src/lib/NewProductComposer.tsx', import.meta.url), 'utf8');
+  const card = src.slice(src.indexOf('testID="reading-blocked"'), src.indexOf('testID="sale-settings-missing"'));
+  assert.match(card, /label="이 자료 빼기"/);
+  assert.match(card, /readingRetries\.length \? \(\s*<Button compact variant="outline" label="다 못 읽은 부분 다시 읽기"/);
+  assert.doesNotMatch(card, /!readingRetries\.length/);
+  assert.match(src, /removeUnreadable = \(source: SourceAsset\) =>\s*mutate\(async \(\) => \{\s*if \(editorDirty && !\(await saveEditorFirst\(\)\)\)/);
+});

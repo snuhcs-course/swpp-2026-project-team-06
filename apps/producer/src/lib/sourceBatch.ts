@@ -1,6 +1,6 @@
 // 자료 작업(batch) 화면 공용 도우미. 예전 2탭 자료 작업 화면(SourceWorkspace)을 지우며(DEV-361 PR C)
 // composer가 쓰던 것만 옮겼다.
-import type { SourceBatch, SourceDraft, SourceReview, SourceRun } from "@farmclub/api";
+import type { SourceAsset, SourceBatch, SourceDraft, SourceReview, SourceRun } from "@farmclub/api";
 import { tokens } from "@farmclub/ui";
 
 export const panel = {
@@ -168,3 +168,41 @@ export function readingRetryItems(run: SourceRun, unresolvedIds?: string[]) {
     ["FAILED", "PARTIAL"].includes(i.status) && (!unresolvedIds || unresolvedIds.includes(i.id)) &&
     !permanent.has(i.error ?? "") && !(i.pagesSkipped ?? 0));
 }
+
+const TOO_BIG = new Set(["IMAGE_LIMIT", "OCR_IMAGE_LIMIT", "PDF_PAGE_LIMIT", "TEXT_LIMIT", "OCR_TEXT_LIMIT"]);
+const UNOPENABLE = new Set(["UNSUPPORTED_TYPE", "UNSUPPORTED_FILE", "INVALID_IMAGE", "INVALID_OR_ENCRYPTED_PDF", "INVALID_TEXT", "INVALID_UTF8", "PAGE_IMAGE_MISSING"]);
+const CHANGED = new Set(["PRIVACY_CHANGED", "SOURCE_CHANGED"]);
+
+/**
+ * DEV-594: one row per material that blocks the sale request, so the card can name the file,
+ * say why in plain words and offer a way out. `canRetry` = some unfinished part can be re-read.
+ */
+export function unreadableMaterials(
+  issues: ReturnType<typeof processingIssues>,
+  retryIds: string[],
+  sources: SourceAsset[] = [],
+) {
+  const retry = new Set(retryIds);
+  const rows: { source: SourceAsset; canRetry: boolean; reason: string }[] = [];
+  for (const issue of issues) {
+    const source = sources.find((s) => s.id === issue.sourceId);
+    if (!source) continue;
+    let row = rows.find((r) => r.source.id === source.id);
+    if (!row) rows.push((row = { source, canRetry: false, reason: "" }));
+    if (retry.has(issue.itemId)) row.canRetry = true;
+    const code = issue.error ?? "";
+    const reason = issue.pagesSkipped || TOO_BIG.has(code)
+      ? "분량이나 크기가 커서 다 읽지 못했어요."
+      : UNOPENABLE.has(code)
+        ? "파일을 열지 못했어요."
+        : CHANGED.has(code)
+          ? "자료가 바뀌어 다시 분석해야 해요."
+          : retry.has(issue.itemId)
+            ? "읽는 중에 멈췄어요. 다시 읽으면 될 수 있어요."
+            : "운영팀 확인이 필요해요.";
+    // A reason that needs the farmer's action wins over "try again".
+    if (!row.reason || row.reason.startsWith("읽는 중")) row.reason = reason;
+  }
+  return rows;
+}
+
