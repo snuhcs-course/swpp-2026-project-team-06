@@ -85,17 +85,32 @@ def test_AC_SRC_8_large_jpeg_is_reduced_below_the_pixel_budget(size):
     assert abs(image.width / image.height - size[0] / size[1]) < 0.01
 
 
+def test_AC_SRC_8_large_jpeg_keeps_the_least_reduction_that_fits():
+    # 41MP needs only half scale; it must not drop to a quarter (OCR reads the result).
+    image = p.open_image(encode(Image.new("L", (7400, 5550), 128), "JPEG"))
+    assert p.IMAGE_MAX_PIXELS / 4 <= image.width * image.height <= p.IMAGE_MAX_PIXELS
+
+
+def test_AC_SRC_8_large_jpeg_still_turns_upright_after_reduced_decode():
+    exif = Image.Exif()
+    exif[0x0112] = 6  # stored landscape, shown rotated 90 degrees
+    data = encode(Image.new("L", (9000, 6000), 128), "JPEG", exif=exif)
+    image = p.open_image(data)
+    assert image.height > image.width
+    assert image.width * image.height <= p.IMAGE_MAX_PIXELS
+
+
 def test_AC_SRC_8_large_hdr_jpeg_is_reduced_too():
     image = p.open_image(hdr_jpeg((8160, 6120)))
     assert image.width * image.height <= p.IMAGE_MAX_PIXELS
 
 
 def test_AC_SRC_8_large_png_is_reduced_until_the_full_decode_cap():
-    image = p.open_image(encode(Image.new("L", (8000, 6250), 9), "PNG"))  # 50MP
+    image = p.open_image(encode(Image.new("L", (8000, 6250), 9), "PNG"))  # exactly 50MP
     assert image.width * image.height <= p.IMAGE_MAX_PIXELS
     # Above the full-decode cap a non-JPEG is still refused before decoding.
     with pytest.raises(p.PreparationError, match="IMAGE_LIMIT"):
-        p.open_image(encode(Image.new("L", (9000, 7000), 9), "PNG"))
+        p.open_image(encode(Image.new("L", (8000, 6251), 9), "PNG"))
 
 
 def test_AC_SRC_8_broken_file_is_still_invalid_image():

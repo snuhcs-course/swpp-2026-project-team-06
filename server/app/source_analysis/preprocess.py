@@ -6,10 +6,12 @@ import io
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
@@ -22,8 +24,9 @@ from app.core.config import get_settings
 # Decoded images are always fit inside IMAGE_MAX_PIXELS first (DEV-591).
 Image.MAX_IMAGE_PIXELS = 130_000_000
 IMAGE_MAX_PIXELS = 40_000_000
-# JPEG decodes at 1/2, 1/4 or 1/8 scale; other formats decode whole, so they stop here.
-FULL_DECODE_MAX_PIXELS = 60_000_000
+# JPEG decodes at 1/2, 1/4 or 1/8 scale; other formats decode whole, so they stop here
+# (a 48-50MP phone HEIC still fits; this also runs in the API process for product photos).
+FULL_DECODE_MAX_PIXELS = 50_000_000
 OCR_TILE_EDGE, OCR_TILE_STEP, OCR_MAX_TILES, OCR_MAX_WIDTH = 960, 832, 40, 2800
 PREPROCESS_VERSION = "source-parser-v4"
 # DEV-452: whole documents are read (the batch total stays capped at 60 PDF pages in the worker).
@@ -125,23 +128,27 @@ def open_image(data):
 
     register_heif_opener()
     try:
-        with Image.open(io.BytesIO(data)) as raw:
-            pixels = raw.width * raw.height
-            if pixels > IMAGE_MAX_PIXELS:
-                if raw.format in ("JPEG", "MPO"):
-                    # Asking for a quarter of the budget lands the 1/2-1/8 scaled decode below it.
-                    ratio = (IMAGE_MAX_PIXELS / 4 / pixels) ** 0.5
-                    raw.draft(
-                        "RGB", (max(1, int(raw.width * ratio)), max(1, int(raw.height * ratio)))
-                    )
-                elif pixels > FULL_DECODE_MAX_PIXELS:
-                    raise PreparationError("IMAGE_LIMIT")
-            raw.load()
-            try:
-                image = ImageOps.exif_transpose(raw)
-            except Exception:
-                image = raw  # A malformed orientation tag does not lose the photo.
-            image = image.convert("RGB")
+        with warnings.catch_warnings():
+            # Headers between MAX_IMAGE_PIXELS and twice it are reduced below, not a bomb.
+            warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(data)) as raw:
+                pixels = raw.width * raw.height
+                if pixels > IMAGE_MAX_PIXELS:
+                    if raw.format in ("JPEG", "MPO"):
+                        # The least reduction (1/2, 1/4 or 1/8) that fits the budget; draft keeps
+                        # the decode at or above the requested size, so request exactly 1/scale.
+                        scale = 2
+                        while pixels / (scale * scale) > IMAGE_MAX_PIXELS and scale < 8:
+                            scale *= 2
+                        raw.draft("RGB", (-(-raw.width // scale), -(-raw.height // scale)))
+                    elif pixels > FULL_DECODE_MAX_PIXELS:
+                        raise PreparationError("IMAGE_LIMIT")
+                raw.load()
+                try:
+                    image = ImageOps.exif_transpose(raw)
+                except (ValueError, TypeError, KeyError, SyntaxError, struct.error):
+                    image = raw  # A malformed orientation tag does not lose the photo.
+                image = image.convert("RGB")
     except PreparationError:
         raise
     except Exception as exc:
