@@ -107,3 +107,16 @@ test('DEV-594: the composer card offers removal per material and never a retry b
   assert.doesNotMatch(card, /!readingRetries\.length/);
   assert.match(src, /removeUnreadable = \(source: SourceAsset\) =>\s*mutate\(async \(\) => \{\s*if \(editorDirty && !\(await saveEditorFirst\(\)\)\)/);
 });
+test('DEV-594: the thumbnail uses the light copy when prepared, the uploaded photo when not, and the file kind otherwise', () => {
+  const exports = {};
+  const code = ts.transpileModule(readFileSync(new URL('../apps/producer/src/lib/UnreadableThumb.tsx', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
+  vm.runInNewContext(code, { exports, require: (id) => ({ 'react/jsx-runtime': { jsx: () => null, jsxs: () => null }, '@farmclub/api': {}, '@farmclub/ui': { tokens: { color: {} } }, react: {}, 'react-native': {}, './sourcePhoto': {} })[id] ?? (() => { throw new Error(id); })() });
+  const from = exports.unreadableThumbSource;
+  assert.equal(from({ mime: 'image/jpeg', pageCount: 0 }), 'original');
+  assert.equal(from({ mime: 'image/heic', pageCount: 0 }), 'original');
+  assert.equal(from({ mime: 'image/jpeg', pageCount: 1 }), 'copy');
+  assert.equal(from({ mime: 'image/jpeg', pageCount: 0, productPhoto: { uri: '/photos/a.jpg' } }), 'copy');
+  assert.equal(from({ mime: 'application/pdf', pageCount: 3 }), 'copy');
+  assert.equal(from({ mime: 'application/pdf', pageCount: 0 }), 'none');
+  assert.equal(from({ mime: 'text/plain', pageCount: 1 }), 'none');
+});

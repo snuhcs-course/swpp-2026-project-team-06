@@ -86,6 +86,7 @@ import { BasicFacts, productPhotos, cleanProductName, PRICE_KEEP_NOTE, PRICE_TRA
 import { toPageData } from "./BuyerPreview";
 import { useHideTabBar, useSession } from "./session";
 import { SourceProcessingNotice } from "./SourceProcessingNotice";
+import { UnreadableThumb } from "./UnreadableThumb";
 import { ACTIVE, canEditBatch, panel, processingIssues, readingRetryItems, sourceError, sourceNotices, states, unreadableMaterials } from "./sourceBatch";
 import { isPreSale } from "./productGroups";
 import { pickMedia } from "./pick";
@@ -2199,6 +2200,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                   : "읽지 못한 자료가 있어요. 그 자료를 빼야 판매를 요청할 수 있어요."}</T>
                 {unreadable.map((row) => (
                   <View key={row.source.id} testID={`reading-blocked-${row.source.id}`} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    {batch ? <UnreadableThumb batch={batch} source={row.source} /> : null}
                     <View style={{ flex: 1, gap: 2 }}>
                       <T variant="caption" numberOfLines={1}>{row.source.filename || "첨부 자료"}</T>
                       <T variant="caption" muted>{row.reason}</T>

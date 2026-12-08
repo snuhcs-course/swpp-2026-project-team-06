@@ -22,7 +22,8 @@
 
 ## DEV-594 못 읽은 자료 안내
 - `lib/sourceBatch.ts` `unreadableMaterials(issues, retryIds, sources)`(순수, `scripts/test-source-processing.mjs`): `processingIssues`를 자료마다 한 줄로 묶는다(파일, `canRetry` = 그 자료에 `readingRetryItems`에 든 항목이 있음, 쉬운 사유). 사유는 오류 코드를 크기·분량 / 열 수 없음 / 자료가 바뀜 / 운영팀 확인 / 다시 읽기로 묶고, 한 자료에 여럿이면 농가가 할 일이 있는 사유를 보인다. 목록에 없는 자료(이미 지움)는 뺀다.
-- composer `reading-blocked` 카드: 줄마다 '이 자료 빼기'(`removeUnreadable`: 편집 저장 → 첨부 flush → `api.get`으로 최신 revision → `removeSource` → `load`). '다 못 읽은 부분 다시 읽기'는 `readingRetries`가 있을 때만 그린다. 판매 시작 요청 안내 문구도 같은 갈래. e2e `scripts/e2e/source-unreadable-material.spec.ts`, 전·후 캡처 `docs/design/proposals/DEV-594/`. 작업 기록 `tasks/DEV-594.md`.
+- `lib/UnreadableThumb.tsx`: 줄 앞 48px 썸네일. `unreadableThumbSource`(순수) = 쪽이 있거나 옮겨 온 사진이면 작은 사본, 준비 전에 실패한 사진이면 올린 파일(`sourceOriginalImage`, `/content`를 자료 mime으로 다시 감싼 blob), 그 밖은 종류 칸. 작은 사본 실패 → 올린 파일 → 종류 칸.
+- composer `reading-blocked` 카드: 줄마다 썸네일·'이 자료 빼기'(`removeUnreadable`: 편집 저장 → 첨부 flush → `api.get`으로 최신 revision → `removeSource` → `load`). '다 못 읽은 부분 다시 읽기'는 `readingRetries`가 있을 때만 그린다. 판매 시작 요청 안내 문구도 같은 갈래. e2e `scripts/e2e/source-unreadable-material.spec.ts`, 전·후 캡처 `docs/design/proposals/DEV-594/`. 작업 기록 `tasks/DEV-594.md`.
 
 ## DEV-367 평가 진입 폐기
 - FEAT-01 AC-01-34: release 실서버는 시드 계정을 요청·표시하지 않는다. 개발 빌드 또는 명시적 앱 Mock만 목록을 쓴다. 개발 실서버는 카카오 비활성·오류 시, 앱 Mock은 카카오와 함께 보인다.
