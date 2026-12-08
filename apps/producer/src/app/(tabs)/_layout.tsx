@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState } from "react-native";
 
 import { chatBadgeCount } from "../../lib/chatBadge";
+import { ReplayConsentPrompt } from "../../lib/ReplayConsentSheet";
 import { useSession } from "../../lib/session";
 import { TabScreenBoundary } from "../../lib/ScreenBoundary";
 
@@ -90,46 +91,50 @@ export default function TabsLayout() {
   if (!ready) return <ActivityIndicator accessibilityLabel="화면을 준비하고 있어요" />;
 
   return (
-    <Tabs
-      // DEV-473: 탭 안 화면이 죽으면 그 화면만 오류 안내로 바꾼다(탭 바는 남는다). 레이아웃 없는 탭 화면(현황·설정)과
-      // 앞으로 (tabs) 바로 아래에 더할 화면도 여기서 받는다. 탭 폴더 Stack은 각자 같은 경계를 다시 둔다
-      unstable_screenErrorBoundary={TabScreenBoundary}
-      key={user?.userId ?? "guest"}
-      backBehavior="history"
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor: "#FFFFFF" },
-      }}
-      tabBar={({ state, navigation }) =>
-        tabBarHidden ? null : (
-          <TabBar
-            items={TABS.map((t) => {
-              const current = state.routes[state.index]?.name;
-              const active =
-                current === t.name ||
-                (t.name === "settings" && current === "farm");
-              return {
-                key: t.name,
-                label: t.label,
-                icon: t.icon,
-                active,
-                badge: t.name === "chats" ? open : undefined,
-                testID: `tab-${t.name}`,
-                onPress: () => {
-                  const idx = state.routes.findIndex((r) => r.name === t.name);
-                  openTabRoot(navigation, state.routes[idx], STACK_TABS.has(t.name));
-                },
-              };
-            })}
-          />
-        )
-      }
-    >
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="products" />
-      <Tabs.Screen name="chats" />
-      <Tabs.Screen name="settings" />
-      <Tabs.Screen name="farm" options={{ href: null }} />
-    </Tabs>
+    <>
+      <Tabs
+        // DEV-473: 탭 안 화면이 죽으면 그 화면만 오류 안내로 바꾼다(탭 바는 남는다). 레이아웃 없는 탭 화면(현황·설정)과
+        // 앞으로 (tabs) 바로 아래에 더할 화면도 여기서 받는다. 탭 폴더 Stack은 각자 같은 경계를 다시 둔다
+        unstable_screenErrorBoundary={TabScreenBoundary}
+        key={user?.userId ?? "guest"}
+        backBehavior="history"
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: { backgroundColor: "#FFFFFF" },
+        }}
+        tabBar={({ state, navigation }) =>
+          tabBarHidden ? null : (
+            <TabBar
+              items={TABS.map((t) => {
+                const current = state.routes[state.index]?.name;
+                const active =
+                  current === t.name ||
+                  (t.name === "settings" && current === "farm");
+                return {
+                  key: t.name,
+                  label: t.label,
+                  icon: t.icon,
+                  active,
+                  badge: t.name === "chats" ? open : undefined,
+                  testID: `tab-${t.name}`,
+                  onPress: () => {
+                    const idx = state.routes.findIndex((r) => r.name === t.name);
+                    openTabRoot(navigation, state.routes[idx], STACK_TABS.has(t.name));
+                  },
+                };
+              })}
+            />
+          )
+        }
+      >
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="products" />
+        <Tabs.Screen name="chats" />
+        <Tabs.Screen name="settings" />
+        <Tabs.Screen name="farm" options={{ href: null }} />
+      </Tabs>
+      {/* DEV-588: 로그인 뒤 탭에 처음 들어오면 화면 사용 기록 동의를 한 번 묻는다(앱·PostHog 키가 있는 빌드만) */}
+      <ReplayConsentPrompt />
+    </>
   );
 }

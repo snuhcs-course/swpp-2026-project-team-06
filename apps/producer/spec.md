@@ -9,6 +9,17 @@
 - 현황(`(tabs)/index.tsx`): 첫 포커스는 다시 읽지 않고(마운트 때 읽음) 돌아올 때만 다시 읽는다. 주문 목록 `useLiveList` 8000ms. 채팅 탭 배지는 경로가 바뀔 때 다시 읽지 않는다(8초 간격·앱 복귀만).
 - e2e `scripts/e2e/producer-first-load.spec.ts`. 작업 기록 `tasks/DEV-578.md`.
 
+## DEV-588 화면 사용 기록(앱 세션 리플레이) 동의
+- 앱(iOS·Android)만. 녹화 자체는 `packages/analytics`(`useSessionReplay`·`ReplayMask`, 그 폴더 spec.md). 이 앱은 켤지만 정한다: 확인한 로그인 사용자(`checked`)가 동의했을 때만(`lib/session.tsx`). 미응답·거절·철회·로그아웃이면 끈다.
+- `lib/replayConsent.ts`(순수, `scripts/test-producer-replay-consent.mjs`): 답은 토큰과 같은 저장소에 회원 ID별로 `replay-consent.<userId>`(`granted`·`denied`). 깨진 값은 미응답. `lib/replayConsentStore.ts`가 저장값을 세션·설정·시트에 함께 알린다.
+- `lib/ReplayConsentSheet.tsx`: 탭 레이아웃(`(tabs)/_layout.tsx`)이 `ReplayConsentPrompt`로 미응답이면 한 번 묻는다(기존 `Sheet`·`Button`). 답 없이 닫으면 이번 실행에는 다시 묻지 않고 다음 실행에 묻는다. 설정 ‘계정’의 ‘화면 사용 기록 수집’(켜짐/꺼짐, `ListRow` value) 줄을 누르면 같은 시트로 바꾼다(철회). `replayAvailable("producer")`가 false인 빌드(웹, PostHog 키 없음)는 둘 다 그리지 않는다.
+- 루트 `_layout.tsx`는 화면을 `ReplayMask`로 감싸 개인정보 화면(채팅·출하·승인 대기·가입 신청·입금 계좌·로그인·비밀번호·소식방·운영팀 채팅)을 녹화에서 화면째 가린다.
+- 작업 기록 `tasks/DEV-588.md`, 주 기록 `packages/analytics/tasks/DEV-588.md`.
+
+## DEV-589 등록 화면 입력 보존·필수 칸 이동
+- `lib/formDraft.ts`(저장 규칙은 순수, `scripts/test-producer-form-draft.mjs`): 나갈 때 묻지 않는 등록 화면(`/product-setup`, `/products/[id]/sell`, `/products/manual`)의 저장하지 않은 입력을 `lib/draftStore`(웹 localStorage, 앱 문서 폴더 `form-drafts/` 파일, SecureStore 2KB 한도를 피함)에 `form-draft.<화면>.<상품 id>`로 둔다(입력이 멈추고 0.4초 뒤, 화면이 사라질 때). 다시 열 때 서버 버전이 같으면 되살리고 토스트 ‘저장하지 않은 입력을 되살렸어요.’, 다르면 지운다. 서버에 저장·생성하면 지운다. 판매·가격은 판매 조건만(총 물량은 요청 때만 보내는 지금 동작 그대로). composer는 `beforeRemove`(판매 전 나가며 임시 저장, 판매 중 확인 시트)를 그대로 쓴다. 로그아웃·탈퇴는 `lib/logout.ts` `logOut`으로 초안을 모두 지운다(401은 지우지 않음). composer 나가기 감시는 토큰이 없으면 붙잡지 않는다(`lib/leaveGuard.ts`, 로그인 만료 때 갇힘 방지).
+- `lib/FieldFeedback.tsx`: 문맥의 선택 값 `scrollRef`(ScrollView)로 앱(iOS·Android)에서도 첫 오류 칸까지 `measureLayout` → `scrollTo`. 웹은 `scrollIntoView`. 자료·판매 설정·판매·가격·composer가 넘긴다. 작업 기록 `tasks/DEV-589.md`.
+
 ## DEV-367 평가 진입 폐기
 - FEAT-01 AC-01-34: release 실서버는 시드 계정을 요청·표시하지 않는다. 개발 빌드 또는 명시적 앱 Mock만 목록을 쓴다. 개발 실서버는 카카오 비활성·오류 시, 앱 Mock은 카카오와 함께 보인다.
 - 평가 query/storage/buildflag 로직을 제거한다. 저장된 표시를 읽거나 새로 저장하지 않는다. 카카오·아이디 인증과 기존 세션/복귀는 유지한다.

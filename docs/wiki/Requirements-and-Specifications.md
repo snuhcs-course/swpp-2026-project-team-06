@@ -296,6 +296,8 @@ Consumer My info identifies accounts with a username as “아이디 계정” (
 
 **Editor follow-up (DEV-287, 8 November 2026).** The producer composer keeps editable fields visually distinct after filling. The origin directly below the product name is editable and shares its value with the product-information row. The buyer-preview toggle remains usable while the AI material sheet is open and preserves unsaved fields. AI analysis accepts text or document material without a representative product photo; a photo is still required before public application. Header page/pencil controls toggle preview without saving, including incomplete sales settings; missing values remain explicitly missing. The composer-only AI control opens a sheet that starts closed and preserves its contents. Submission still validates and saves before requesting approval. The author reviewed the PR diff; release follows required CI and merge-queue checks.
 
+**Unsaved input on registration screens (DEV-589, 8 December 2026).** The producer setup screen (materials and sale settings), the sales and price screen and the paste-text screen do not ask before leaving. Unsaved input is kept on the device (web localStorage, app files) and restored with a short toast when the same product is reopened at the same server version; it is removed after saving or creating, and on logout or account deletion. Required-field errors also scroll to the first missing field in the iOS and Android apps, not only on the web.
+
 ### FEAT-03 extension: Private source-assisted product pages (AC-SRC)
 
 **As a** producer, **I want to** turn my existing documents, sales text and original photos into a private, editable product page, **so that** I can reuse evidence while retaining control over facts and publication.

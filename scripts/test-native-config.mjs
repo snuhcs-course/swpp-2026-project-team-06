@@ -258,3 +258,16 @@ test("DEV-497 Sentry는 네이티브 파일에서만 불러오고, 버전이 같
   for (const [f, c] of all) assert.doesNotMatch(c, /https:\/\/[0-9a-f]+@[^"'\s]*sentry\.io/, `${f}에 DSN 없음`);
 });
 
+
+// DEV-588: PostHog 세션 리플레이 네이티브 플러그인은 생산자 앱에만. npm workspaces가 루트로 끌어올리므로
+// 소비자 Metro가 이 이름을 해석하지 않게 막는다(막지 않으면 링크되지 않은 플러그인 JS가 소비자 번들에 들어간다)
+test("DEV-588: the PostHog replay plugin is a producer-only dependency and is kept out of the consumer bundle", () => {
+  const producer = json("apps/producer/package.json");
+  const consumer = json("apps/consumer/package.json");
+  assert.match(producer.dependencies["@posthog/react-native-plugin"] ?? "", /^~2\./);
+  assert.equal(consumer.dependencies["@posthog/react-native-plugin"], undefined);
+  assert.equal(json("packages/analytics/package.json").dependencies["@posthog/react-native-plugin"], undefined);
+  const metro = read("apps/consumer/metro.config.js");
+  assert.match(metro, /\^@posthog\\\/react-native-plugin\(\\\/\|\$\)/);
+  assert.match(metro, /getDefaultConfig\(__dirname\)/);
+});
