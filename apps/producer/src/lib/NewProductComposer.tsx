@@ -36,7 +36,9 @@ import {
   type SourceField,
   type SourceReview,
   type SourceRun,
+  getToken,
 } from "@farmclub/api";
+import { holdLeave } from "./leaveGuard";
 import {
   BottomBar,
   Button,
@@ -913,7 +915,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
       navigation.addListener("beforeRemove", (event) => {
         // 구매자에게 보이는 상품에 반영 안 한 수정이 있으면 나가기 전에 묻는다(PM 11/18, 배너 대신)
         const guard = leaveGuard.current.live && (leaveGuard.current.unapplied > 0 || dirty);
-        if (allowLeave.current || !(dirty || busy || guard)) return;
+        // 로그인이 끝나 로그인 화면으로 가는 이동은 붙잡지 않는다(DEV-589, holdLeave)
+        if (!holdLeave({ allowed: allowLeave.current, signedIn: !!getToken(), dirty, busy, guard })) return;
         event.preventDefault();
         if (exitSaving.current) return;
         if (busy || lock.current) { setNotice("저장 중이에요. 잠시 후 다시 나가 주세요."); return; }
