@@ -31,6 +31,7 @@ import {
   type ProductDraftView,
   type ProductOption,
   type ProductPatch,
+  type SourceAsset,
   type SourceBatch,
   type SourceDraft,
   type SourceField,
@@ -85,7 +86,8 @@ import { BasicFacts, productPhotos, cleanProductName, PRICE_KEEP_NOTE, PRICE_TRA
 import { toPageData } from "./BuyerPreview";
 import { useHideTabBar, useSession } from "./session";
 import { SourceProcessingNotice } from "./SourceProcessingNotice";
-import { ACTIVE, canEditBatch, panel, processingIssues, readingRetryItems, sourceError, sourceNotices, states } from "./sourceBatch";
+import { UnreadableThumb } from "./UnreadableThumb";
+import { ACTIVE, canEditBatch, panel, processingIssues, readingRetryItems, sourceError, sourceNotices, states, unreadableMaterials } from "./sourceBatch";
 import { isPreSale } from "./productGroups";
 import { pickMedia } from "./pick";
 import { CollapsingFrame, CollapsingSpacer, CollapsingTop, useCollapsingTop } from "./CollapsingTop";
@@ -1664,6 +1666,17 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
       pending.current.clear();
       await load();
     });
+  // DEV-594: name each blocking material and let the farmer take it out right here.
+  const unreadable = unreadableMaterials(unresolvedReading, readingRetries.map((i) => i.id), batch?.sources);
+  const removeUnreadable = (source: SourceAsset) =>
+    mutate(async () => {
+      if (editorDirty && !(await saveEditorFirst()))
+        throw new Error("작성한 내용을 저장하지 못해 자료를 빼지 않았어요.");
+      await flushAttachments.current?.();
+      const latest = await api.get(batch!.id);
+      await api.removeSource(batch!.id, latest.sources.find((s) => s.id === source.id) ?? source);
+      await load();
+    });
   const runPanel = run ? (
     <View key={run.id} style={panel}>
       {working && batch && sheetOpen ? <SourceRunProgress batch={batch} run={run} /> : null}
@@ -1804,7 +1817,12 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
       if (problem) throw new Error(`${problem.message} 위 ‘자료·판매 설정 고치기’에서 채워 주세요.`);
       // Everything that blocks the request is handled one at a time first (DEV-452 redesign).
       if (photoMissing) throw new Error("상품 사진이 없어요. 위 ‘상품 사진 추가’로 대표 사진을 한 장 이상 넣어 주세요.");
-      if (readingBlocked) throw new Error("자료 일부를 다 읽지 못했어요. 위 ‘다 못 읽은 부분 다시 읽기’를 눌러 주세요.");
+      if (readingBlocked)
+        throw new Error(readingRetries.length
+          ? "자료 일부를 다 읽지 못했어요. 위 ‘다 못 읽은 부분 다시 읽기’를 누르거나 그 자료를 빼 주세요."
+          : unreadable.length
+            ? "읽지 못한 자료가 있어요. 위 안내에서 ‘이 자료 빼기’를 눌러 주세요."
+            : "읽지 못한 자료가 있어요. 위 ‘자료·판매 설정 고치기’에서 그 자료를 빼 주세요.");
       if (nameMismatch) throw new Error("상품명이 자료와 달라요. 위 ‘확인할 것’에서 이름을 확인해 주세요.");
       if (sheetItems) {
         setBuyerPreview(false);
@@ -2177,8 +2195,26 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
             ) : null}
             {readingBlocked ? (
               <View testID="reading-blocked" style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#E9B980", gap: 8 }}>
-                <T variant="sub">자료 일부를 다 읽지 못했어요. 그 부분을 다시 읽어야 판매를 요청할 수 있어요.</T>
-                <Button compact variant="outline" label="다 못 읽은 부분 다시 읽기" disabled={busy || !readingRetries.length || retryGate.cooling} onPress={retryReading} />
+                <T variant="sub">{readingRetries.length
+                  ? "자료 일부를 다 읽지 못했어요. 다시 읽거나 그 자료를 빼야 판매를 요청할 수 있어요."
+                  : "읽지 못한 자료가 있어요. 그 자료를 빼야 판매를 요청할 수 있어요."}</T>
+                {unreadable.map((row) => (
+                  <View key={row.source.id} testID={`reading-blocked-${row.source.id}`} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    {batch ? <UnreadableThumb batch={batch} source={row.source} /> : null}
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <T variant="caption" numberOfLines={1}>{row.source.filename || "첨부 자료"}</T>
+                      <T variant="caption" muted>{row.reason}</T>
+                    </View>
+                    <Button compact variant="outline" label="이 자료 빼기" disabled={busy} onPress={() => removeUnreadable(row.source)} />
+                  </View>
+                ))}
+                {readingRetries.length ? (
+                  <Button compact variant="outline" label="다 못 읽은 부분 다시 읽기" disabled={busy || retryGate.cooling} onPress={retryReading} />
+                ) : unreadable.length ? (
+                  <T variant="caption" muted>필요하면 ‘자료·판매 설정 고치기’에서 다른 파일로 다시 올려 주세요.</T>
+                ) : (
+                  <T variant="caption" muted>‘자료·판매 설정 고치기’에서 읽지 못한 자료를 빼 주세요.</T>
+                )}
               </View>
             ) : null}
             {saleProblem ? (
