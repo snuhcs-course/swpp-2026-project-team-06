@@ -20,6 +20,10 @@
 - `lib/formDraft.ts`(저장 규칙은 순수, `scripts/test-producer-form-draft.mjs`): 나갈 때 묻지 않는 등록 화면(`/product-setup`, `/products/[id]/sell`, `/products/manual`)의 저장하지 않은 입력을 `lib/draftStore`(웹 localStorage, 앱 문서 폴더 `form-drafts/` 파일, SecureStore 2KB 한도를 피함)에 `form-draft.<화면>.<상품 id>`로 둔다(입력이 멈추고 0.4초 뒤, 화면이 사라질 때). 다시 열 때 서버 버전이 같으면 되살리고 토스트 ‘저장하지 않은 입력을 되살렸어요.’, 다르면 지운다. 서버에 저장·생성하면 지운다. 판매·가격은 판매 조건만(총 물량은 요청 때만 보내는 지금 동작 그대로). composer는 `beforeRemove`(판매 전 나가며 임시 저장, 판매 중 확인 시트)를 그대로 쓴다. 로그아웃·탈퇴는 `lib/logout.ts` `logOut`으로 초안을 모두 지운다(401은 지우지 않음). composer 나가기 감시는 토큰이 없으면 붙잡지 않는다(`lib/leaveGuard.ts`, 로그인 만료 때 갇힘 방지).
 - `lib/FieldFeedback.tsx`: 문맥의 선택 값 `scrollRef`(ScrollView)로 앱(iOS·Android)에서도 첫 오류 칸까지 `measureLayout` → `scrollTo`. 웹은 `scrollIntoView`. 자료·판매 설정·판매·가격·composer가 넘긴다. 작업 기록 `tasks/DEV-589.md`.
 
+## DEV-594 못 읽은 자료 안내
+- `lib/sourceBatch.ts` `unreadableMaterials(issues, retryIds, sources)`(순수, `scripts/test-source-processing.mjs`): `processingIssues`를 자료마다 한 줄로 묶는다(파일, `canRetry` = 그 자료에 `readingRetryItems`에 든 항목이 있음, 쉬운 사유). 사유는 오류 코드를 크기·분량 / 열 수 없음 / 자료가 바뀜 / 운영팀 확인 / 다시 읽기로 묶고, 한 자료에 여럿이면 농가가 할 일이 있는 사유를 보인다. 목록에 없는 자료(이미 지움)는 뺀다.
+- composer `reading-blocked` 카드: 줄마다 '이 자료 빼기'(`removeUnreadable`: 편집 저장 → 첨부 flush → `api.get`으로 최신 revision → `removeSource` → `load`). '다 못 읽은 부분 다시 읽기'는 `readingRetries`가 있을 때만 그린다. 판매 시작 요청 안내 문구도 같은 갈래. e2e `scripts/e2e/source-unreadable-material.spec.ts`, 전·후 캡처 `docs/design/proposals/DEV-594/`. 작업 기록 `tasks/DEV-594.md`.
+
 ## DEV-367 평가 진입 폐기
 - FEAT-01 AC-01-34: release 실서버는 시드 계정을 요청·표시하지 않는다. 개발 빌드 또는 명시적 앱 Mock만 목록을 쓴다. 개발 실서버는 카카오 비활성·오류 시, 앱 Mock은 카카오와 함께 보인다.
 - 평가 query/storage/buildflag 로직을 제거한다. 저장된 표시를 읽거나 새로 저장하지 않는다. 카카오·아이디 인증과 기존 세션/복귀는 유지한다.
