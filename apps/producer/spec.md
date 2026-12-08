@@ -10,7 +10,7 @@
 - e2e `scripts/e2e/producer-first-load.spec.ts`. 작업 기록 `tasks/DEV-578.md`.
 
 ## DEV-589 등록 화면 입력 보존·필수 칸 이동
-- `lib/formDraft.ts`(저장 규칙은 순수, `scripts/test-producer-form-draft.mjs`): 나갈 때 묻지 않는 등록 화면(`/product-setup`, `/products/[id]/sell`, `/products/manual`)의 저장하지 않은 입력을 토큰과 같은 앱 저장소 `form-draft.<화면>.<상품 id>`에 둔다(입력이 멈추고 0.4초 뒤, 화면이 사라질 때). 다시 열 때 서버 버전이 같으면 되살리고 토스트 ‘저장하지 않은 입력을 되살렸어요.’, 다르면 지운다. 서버에 저장·생성하면 지운다. 판매·가격은 판매 조건만(총 물량은 요청 때만 보내는 지금 동작 그대로). composer는 `beforeRemove`(판매 전 나가며 임시 저장, 판매 중 확인 시트)를 그대로 쓴다.
+- `lib/formDraft.ts`(저장 규칙은 순수, `scripts/test-producer-form-draft.mjs`): 나갈 때 묻지 않는 등록 화면(`/product-setup`, `/products/[id]/sell`, `/products/manual`)의 저장하지 않은 입력을 `lib/draftStore`(웹 localStorage, 앱 문서 폴더 `form-drafts/` 파일, SecureStore 2KB 한도를 피함)에 `form-draft.<화면>.<상품 id>`로 둔다(입력이 멈추고 0.4초 뒤, 화면이 사라질 때). 다시 열 때 서버 버전이 같으면 되살리고 토스트 ‘저장하지 않은 입력을 되살렸어요.’, 다르면 지운다. 서버에 저장·생성하면 지운다. 판매·가격은 판매 조건만(총 물량은 요청 때만 보내는 지금 동작 그대로). composer는 `beforeRemove`(판매 전 나가며 임시 저장, 판매 중 확인 시트)를 그대로 쓴다. 로그아웃·탈퇴는 `lib/logout.ts` `logOut`으로 초안을 모두 지운다(401은 지우지 않음). composer 나가기 감시는 토큰이 없으면 붙잡지 않는다(`lib/leaveGuard.ts`, 로그인 만료 때 갇힘 방지).
 - `lib/FieldFeedback.tsx`: 문맥의 선택 값 `scrollRef`(ScrollView)로 앱(iOS·Android)에서도 첫 오류 칸까지 `measureLayout` → `scrollTo`. 웹은 `scrollIntoView`. 자료·판매 설정·판매·가격·composer가 넘긴다. 작업 기록 `tasks/DEV-589.md`.
 
 ## DEV-367 평가 진입 폐기
