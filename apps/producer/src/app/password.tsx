@@ -2,6 +2,7 @@
 // 운영자 임시 비밀번호로 들어온 뒤 강제 변경을 같이 쓴다. 강제면 뒤로가 없고 관문이 다른 화면을 열지 않는다.
 // 바꾸면 서버가 그 계정의 다른 로그인을 모두 끊고 새 토큰을 준다. 다시 읽으면 관문이 상태별 화면으로 보낸다.
 import { auth } from "@farmclub/api";
+import { logOut } from "../lib/logout";
 import { Button, HeaderBar, PasswordChangeForm, Screen, Scroll, T, tokens } from "@farmclub/ui";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -54,7 +55,7 @@ export default function Password() {
             }}
           />
           {forced ? (
-            <Button label="로그아웃" variant="text" size="producer" onPress={() => auth.logout()} />
+            <Button label="로그아웃" variant="text" size="producer" onPress={() => logOut()} />
           ) : null}
         </View>
       </Scroll>

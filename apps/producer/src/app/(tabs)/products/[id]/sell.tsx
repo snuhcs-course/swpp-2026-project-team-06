@@ -27,7 +27,7 @@ import {
 } from "@farmclub/ui";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { View, type ScrollView } from "react-native";
 
 import { salePage, salePageWarnings } from "../../../../lib/sourceSale";
 import { BuyerPreview } from "../../../../lib/BuyerPreview";
@@ -48,6 +48,11 @@ import {
 } from "../../../../lib/SalesTermsEditor";
 import { CollapsingFrame, CollapsingSpacer, CollapsingTop, useCollapsingTop } from "../../../../lib/CollapsingTop";
 import { track } from "@farmclub/analytics";
+import { draftKey, recallDraft, RESTORED_MESSAGE, useKeepDraft } from "../../../../lib/formDraft";
+import { draftStore as store } from "../../../../lib/draftStore";
+
+// DEV-589: 저장하지 않은 판매 조건은 기기에 두었다가 다시 열 때 되살린다(이 화면은 나갈 때 묻지 않는다).
+// 총 물량은 예전처럼 판매 시작 요청 때만 보낸다(저장해도 남지 않는다는 안내 그대로)
 
 // 서버 missing_fields 중 이 화면에 칸이 없는 상품 정보(판매페이지 ①에서 채움). 나머지는 이 화면 check()가 본다(DEV-361).
 // 서버(server/app/catalog/service.py missing_fields)·Mock(missing())의 표시 문자열과 같아야 한다
@@ -89,6 +94,7 @@ export default function Sell() {
     [stale, setStale] = useState(false),
     [preview, setPreview] = useState(false);
   const [invalidFields, setInvalidFields] = useState<Record<string, string>>({});
+  const scrollRef = useRef<ScrollView>(null);
   // 단계 표시는 대표사진에 붙여 두지 않고 스크롤에 따라 머리 아래로 숨긴다(composer와 같은 부품, PM 11/18)
   const top = useCollapsingTop();
   const actionLock = useRef(false);
@@ -143,15 +149,23 @@ export default function Sell() {
           ? r.pendingCapacityRequest.requestedTotalGrams / 1000
           : (keepRequestedKg ?? null),
       );
+      // 같은 버전에서 저장하지 않고 나간 판매 조건이 기기에 있으면 되살린다(버전이 다르면 recallDraft가 지운다)
+      const restored = recallDraft<Terms>(store, draftKey("sell", id), String(r.version));
+      if (restored && termsKey(restored) !== baseline.current) {
+        setTerms(restored);
+        toast(RESTORED_MESSAGE);
+      }
       return true;
     } catch (e) {
       setLoadError(e);
       return false;
     }
-  }, [id, router]);
+  }, [id, router, toast]);
   useEffect(() => {
     void load();
   }, [load]);
+  const sellEditable = p?.status === "DRAFT" || p?.status === "REJECTED";
+  useKeepDraft(store, draftKey("sell", id), p && terms ? String(p.version) : null, terms, () => !sellEditable || !terms || termsKey(terms) === baseline.current);
   // 입금 계좌를 등록하고 돌아오면 안내를 다시 판단한다.
   // 판매페이지(①)에서 돌아오면 상품을 다시 읽어 빈 칸 안내를 고친다(DEV-361). 새 버전은 이 화면 칸이 그대로일 때만 받는다:
   // 다른 곳에서 옵션·받는 시기·배송비 등이 바뀌었으면, 이 화면에서 아직 고친 게 없을 때는 새 값으로 다시 채우고,
@@ -385,7 +399,7 @@ export default function Sell() {
     </TermsSummary>
   );
   return (
-    <FieldFeedbackContext.Provider value={{ fields: invalidFields, clear: () => {} }}><Screen>
+    <FieldFeedbackContext.Provider value={{ fields: invalidFields, clear: () => {}, scrollRef }}><Screen>
       <HeaderBar title="판매·가격" onBack={() => goBackOr(router, "/products")} right={<EditorActions preview={preview} onPreview={() => preview ? setPreview(false) : run(preparePreview)} />} />
       <CollapsingFrame>
         {editable ? (
@@ -393,7 +407,7 @@ export default function Sell() {
             <PreSaleSteps step={2} />
           </CollapsingTop>
         ) : null}
-        <Scroll bottom={160} onScroll={top.onScroll}>
+        <Scroll bottom={160} onScroll={top.onScroll} scrollRef={scrollRef}>
           {editable ? <CollapsingSpacer height={top.height} /> : null}
           {preview ? <View style={{ padding: tokens.space.gutter, gap: 8 }}>
             <T variant="heading">최종 미리보기</T>

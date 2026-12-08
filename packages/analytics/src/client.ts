@@ -16,7 +16,7 @@ declare const process: {
 
 import { usePathname } from "expo-router";
 import posthog from "posthog-js";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Platform } from "react-native";
 
 import {
@@ -25,6 +25,7 @@ import {
   maskText,
   parseHosts,
   personProps,
+  privateArea as webPrivateArea,
   scrubException,
   scrubUrls,
   type AppEventName,
@@ -149,3 +150,21 @@ export function useAnalytics(
     }
   }, [app, ready, userId, role, isTestAccount, opsTester]);
 }
+
+// 앱 세션 리플레이(DEV-588)는 client.native.ts만. 웹 세션 녹화는 위 init이 그대로 맡고, 아래는 같은 이름의 빈 구현이다.
+
+/** 웹은 앱 리플레이 동의를 묻지 않는다 */
+export function replayAvailable(_app: AppName): boolean {
+  return false;
+}
+
+/** 웹은 아무것도 하지 않는다 */
+export function useSessionReplay(_app: AppName, _on: boolean) {}
+
+/** 웹은 감싸지 않는다(개인정보 경로는 maskText가 가린다) */
+export function ReplayMask({ children }: { app: AppName; children: ReactNode }) {
+  return children;
+}
+
+/** 화면 일부를 녹화에서 가린다: <View {...privateArea}>. 웹은 data-ph-private(DEV-104) */
+export const privateArea = webPrivateArea;

@@ -33,6 +33,11 @@ class Evidence(BaseModel):
     small_order_policy: str = ""
     reservation_shipping_policy: str = ""
     handoff_topics: list[str] = Field(default_factory=list)
+    # 공개 판매 페이지 글(DEV-510): 허용 섹션 ID → 그 섹션 글. 초안·숨긴 섹션·사진은 없다
+    page_modules: dict[str, str] = Field(default_factory=dict)
+    # 페이지 글과 견줄 등록 옵션 중량(kg, ProductOption.weight_kg).
+    # 옵션 이름에 중량이 없어도 견준다. 모델에는 보내지 않는다
+    option_weights: list[float] = Field(default_factory=list)
 
 
 class AiAnswer(BaseModel):

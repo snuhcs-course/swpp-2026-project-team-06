@@ -296,6 +296,8 @@ Consumer My info identifies accounts with a username as “아이디 계정” (
 
 **Editor follow-up (DEV-287, 8 November 2026).** The producer composer keeps editable fields visually distinct after filling. The origin directly below the product name is editable and shares its value with the product-information row. The buyer-preview toggle remains usable while the AI material sheet is open and preserves unsaved fields. AI analysis accepts text or document material without a representative product photo; a photo is still required before public application. Header page/pencil controls toggle preview without saving, including incomplete sales settings; missing values remain explicitly missing. The composer-only AI control opens a sheet that starts closed and preserves its contents. Submission still validates and saves before requesting approval. The author reviewed the PR diff; release follows required CI and merge-queue checks.
 
+**Unsaved input on registration screens (DEV-589, 8 December 2026).** The producer setup screen (materials and sale settings), the sales and price screen and the paste-text screen do not ask before leaving. Unsaved input is kept on the device (web localStorage, app files) and restored with a short toast when the same product is reopened at the same server version; it is removed after saving or creating, and on logout or account deletion. Required-field errors also scroll to the first missing field in the iOS and Android apps, not only on the web.
+
 ### FEAT-03 extension: Private source-assisted product pages (AC-SRC)
 
 **As a** producer, **I want to** turn my existing documents, sales text and original photos into a private, editable product page, **so that** I can reuse evidence while retaining control over facts and publication.
@@ -815,6 +817,12 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **THEN** the AI does not answer or promise anything; the question is handed to the farmer (rule step, M-07) and the consumer sees "forwarded to the farm"
 - **AND** small quantities within the cap ("2박스 주문하면 배송비 있어요?") still get the normal rule answer
 
+**AC-13-15 (DEV-510): Answer from the published sales page**
+- **GIVEN** the farm's AI is on, the room is AUTO, and the evidence product is on sale, not hidden, and has text on its published sales page
+- **WHEN** a consumer asks about something written there (box contents, piece count, size, storage, packing and delivery method, appearance)
+- **THEN** the AI answers from the allowed page sections and records that section as the source (`product:{id}:page:{section}`); taste, quality-evidence and growing-process sections, photos, hidden sections and drafts are not evidence
+- **AND** it hands off when a number or date is not in the cited section, when the answer has a price or a forbidden topic, or when the section the question asks about disagrees with the registered product data (option weight, brix, shipping fee, delivery window); a question that matches no section is answered without the sections that disagree; sweetness is answered only from the registered value
+
 **AC-13-17 (DEV-587): Remote-area fee questions get the surcharge**
 - **GIVEN** the farm's AI is on, the room is AUTO, and the product charges shipping separately with a remote-area surcharge
 - **WHEN** a consumer asks about a remote area without the word "도서산간" ("제주 배송비 얼마예요?", "제주도에 사는데 추가 요금 있어요?")
@@ -826,6 +834,14 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **WHEN** the producer replies quoting that AI answer, or answers the request from the question list
 - **THEN** the request closes as `CORRECTED`; the consumer sees the AI answer dimmed and struck through with a green "the farm corrected this" chip, and the farm's reply quotes the AI answer under "Correcting the AI answer"
 - **AND** a reply without a quote that closes exactly one request is stored quoting that AI answer; a plain reply, or one quoting the consumer's question, does not close the request
+
+**AC-13-16 (DEV-564): Follow-up questions use the recent conversation**
+- **GIVEN** the farm's AI is on, the room is AUTO, and the thread has earlier messages
+- **WHEN** a consumer asks a follow-up ("그럼 10kg는요?", "냉장 보관은요?") that no handoff topic or rule decides
+- **THEN** the model gets the last six text messages of the thread (masked, up to 300 characters each) with the question, answers when the evidence supports it and hands off when it does not
+- **AND** the earlier messages are not evidence: a number that appears only there hands off; the question restated to stand alone is checked again against the handoff topics and the rule answers, so a shipping-fee follow-up gets the registered fee
+- **AND** an earlier message on a handoff topic, and everything before it, is not sent to the model; an answer without the restated question is not used
+- **AND** a restated shipping-fee question that names a place hands off when the rule answer would give only the base fee of a product with a remote-area surcharge; earlier messages stop at an AI answer about another product
 
 **AC-13-8: Taste, quality and damage**
 - **GIVEN** a measured value is on record

@@ -1,5 +1,6 @@
 // SCR-21 승인 대기 · 반려 (FEAT-01, AC-01-3, 결정 29, D-06, DEV-209) — design: p-scr-21, s-21-application, s-21-rejected
 import { auth, type ProducerApplication } from "@farmclub/api";
+import { logOut } from "../lib/logout";
 import {
   Button,
   Icon,
@@ -304,7 +305,7 @@ export default function Pending() {
           {user?.username ? (
             <Button label="비밀번호 변경" variant="text" onPress={() => router.push("/password")} />
           ) : null}
-          <Button label="로그아웃" variant="text" onPress={() => auth.logout()} />
+          <Button label="로그아웃" variant="text" onPress={() => logOut()} />
           {/* 확인 중·반려 상태에서도 탈퇴할 수 있다(DEV-94). 환경설정은 승인 뒤에만 열린다 */}
           {user?.isTestAccount ? null : (
             <Button label="회원 탈퇴" variant="text" onPress={() => setWithdrawing(true)} />
@@ -318,7 +319,7 @@ export default function Pending() {
         onWithdraw={async () => {
           await auth.withdraw();
           setWithdrawing(false);
-          auth.logout();
+          logOut();
         }}
       />
 

@@ -16,13 +16,17 @@ import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, TextInput, View } from "react-native";
 
-import { useHideTabBar } from "../../../lib/session";
+import { useHideTabBar, useSession } from "../../../lib/session";
+import { draftKey, dropDraft, recallDraft, RESTORED_MESSAGE, useKeepDraft } from "../../../lib/formDraft";
+import { draftStore as store } from "../../../lib/draftStore";
 import { errMsg } from "../../../lib/views";
 import { goBackOr } from "../../../lib/nav";
 import { isServerTrouble } from "../../../lib/producerEvents";
 import { track, type DraftResult } from "@farmclub/analytics";
 
 const MAX = 3000;
+// DEV-589: 붙여넣은 글은 상품을 만들기 전까지 기기에 두었다가 다시 열 때 되살린다(서버에 아직 상품이 없다)
+const BASE = "text";
 const LABEL: Record<keyof DraftFields, string> = {
   name: "상품명",
   variety: "품종",
@@ -44,8 +48,18 @@ function shown(k: keyof DraftFields, v: DraftFields[keyof DraftFields]) {
 export default function NewProduct() {
   useHideTabBar();
   const router = useRouter();
+  const { user, toast } = useSession();
+  const key = draftKey("manual", user?.userId ?? "anonymous");
   const operation = useRef(false);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => recallDraft<string>(store, key, BASE) ?? "");
+  // 상품을 만들었으면 글을 더 두지 않는다(화면이 사라질 때 다시 적지 않게)
+  const created = useRef(false);
+  useKeepDraft(store, key, BASE, text, () => created.current || !text.trim());
+  useEffect(() => {
+    if (text.trim()) toast(RESTORED_MESSAGE);
+    // 처음 열 때 되살린 글이 있을 때만 알린다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [failed, setFailed] = useState(false);
@@ -97,6 +111,8 @@ export default function NewProduct() {
     setError(null);
     try {
       const p = await catalog.create(draftId);
+      created.current = true;
+      dropDraft(store, key);
       router.replace(`/products/${p.productId}/detail`);
     } catch (e) {
       if (!isServerTrouble(e)) track("form_error_shown", { screen: "product_new", code: "other" });
