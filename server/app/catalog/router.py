@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.orm import Session
 
 from app.accounts.schemas import KindFilter
+from app.admin.product_page import PageEditInput, PageEditResult, edit_page
 from app.admin.product_visibility import VisibilityInput, VisibilityView, set_visibility
 from app.catalog import service
 from app.catalog.schemas import (
@@ -330,3 +331,11 @@ def admin_product_visibility(
     db: Db, admin: Admin, product_id: str, body: VisibilityInput, key: IdempotencyKey = None
 ):
     return set_visibility(db, admin.id, product_id, body, key)
+
+
+@admin_router.patch("/{product_id}/page", response_model=PageEditResult)
+def admin_product_page(
+    db: Db, admin: Admin, product_id: str, body: PageEditInput, key: IdempotencyKey = None
+):
+    """운영자 상품 페이지 수정(AC-23-16·17, DEV-592). 생산자 동의를 받은 뒤 쓴다."""
+    return edit_page(db, admin.id, product_id, body, key)
