@@ -1,23 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { View, TextInput } from "react-native";
-import { catalog, productWorkspace, sourceAnalysis as api, newIdempotencyKey, type MyProduct, type ProductWorkspace, type SourceBatch, type ProductSetupInputs } from "@farmclub/api";
+import { catalog, productWorkspace, sourceAnalysis as api, newIdempotencyKey, readStore, writeStore, type MyProduct, type ProductWorkspace, type SourceBatch, type ProductSetupInputs } from "@farmclub/api";
 import { HeaderBar, Screen, Scroll, BottomBar, Button, T, tokens } from "@farmclub/ui";
 import { SourceAttachments } from "../lib/SourceAttachments";
 import { SalesTermsEditor, termsFrom, checkTerms, type Terms } from "../lib/SalesTermsEditor";
 import { kgProblem } from "../lib/setupKg";
 import { NumField } from "../lib/fields";
 import { goBackOr } from "../lib/nav";
-import { useHideTabBar } from "../lib/session";
+import { useHideTabBar, useSession } from "../lib/session";
+import { draftKey, dropDraft, recallDraft, RESTORED_MESSAGE, useKeepDraft } from "../lib/formDraft";
 import { FieldFeedback, FieldFeedbackContext } from "../lib/FieldFeedback";
 // 하단 고정 바(요약 줄 + 버튼 + 안전 영역)보다 크게 비워 마지막 입력칸이 가려지지 않게 한다(DEV-452)
 const BOTTOM_BAR_ROOM = 180;
+// DEV-589: 저장하지 않은 입력은 기기에 두었다가 다시 열 때 되살린다(이 화면은 나갈 때 묻지 않는다)
+const store = { read: readStore, write: writeStore };
+type SetupForm = { name: string; hint: string; origin: string; kg: number | null; terms: Terms };
 export default function ProductSetup() {
     useHideTabBar();
     const { id } = useLocalSearchParams<{
         id: string;
     }>();
     const router = useRouter();
+    const { toast } = useSession();
+    // 서버에 저장된 입력(JSON). 지금 입력과 다르면 기기에 적어 둔다
+    const savedForm = useRef("");
     const [workspace, setWorkspace] = useState<ProductWorkspace | null>(null), [batch, setBatch] = useState<SourceBatch | null>(null), [product, setProduct] = useState<MyProduct | null>(null);
     const [terms, setTerms] = useState<Terms | null>(null), [name, setName] = useState(""), [hint, setHint] = useState(""), [origin, setOrigin] = useState(""), [kg, setKg] = useState<number | null>(null);
     const [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false), [message, setMessage] = useState("");
@@ -37,14 +44,27 @@ export default function ProductSetup() {
             setProduct(p);
             setBatch(b);
             const saved = w.snapshot.setupInputs;
-            setName(saved?.productName ?? p.name);
-            setHint(saved?.productHint ?? p.variety);
-            setOrigin(saved?.origin ?? p.info.origin ?? "");
-            setKg(saved?.requestedKg ?? null);
-            setTerms(saved ? { ...saved.terms, rows: saved.terms.rows.map(r => ({ ...r, startsAt: r.startsAt ?? "", endsAt: r.endsAt ?? "" })) } : termsFrom(p));
+            const loaded: SetupForm = {
+                name: saved?.productName ?? p.name,
+                hint: saved?.productHint ?? p.variety,
+                origin: saved?.origin ?? p.info.origin ?? "",
+                kg: saved?.requestedKg ?? null,
+                terms: saved ? { ...saved.terms, rows: saved.terms.rows.map(r => ({ ...r, startsAt: r.startsAt ?? "", endsAt: r.endsAt ?? "" })) } : termsFrom(p),
+            };
+            savedForm.current = JSON.stringify(loaded);
+            const restored = recallDraft<SetupForm>(store, draftKey("setup", id), String(w.version));
+            const form = restored ?? loaded;
+            setName(form.name);
+            setHint(form.hint);
+            setOrigin(form.origin);
+            setKg(form.kg);
+            setTerms(form.terms);
+            if (restored && JSON.stringify(restored) !== savedForm.current) toast(RESTORED_MESSAGE);
         }).catch(e => setMessage(e.message));
         return () => { alive = false; };
     }, [id]);
+    const current: SetupForm | null = terms ? { name, hint, origin, kg, terms } : null;
+    useKeepDraft(store, id ? draftKey("setup", id) : null, workspace ? String(workspace.version) : null, current, () => !current || JSON.stringify(current) === savedForm.current);
     const refresh = async () => { if (workspace)
         setBatch(await api.get(workspace.batchId)); };
     /** Required to generate: product, at least one material, options, prices, dates, total quantity. */
@@ -78,6 +98,9 @@ export default function ProductSetup() {
                 }
             }
             const result = generate ? await productWorkspace.generate(id, workspace.version, latest.version, inputs(), newIdempotencyKey()) : await productWorkspace.saveSetup(id, workspace.version, inputs(), newIdempotencyKey());
+            // 서버에 남았으니 기기에 둔 입력은 지운다
+            savedForm.current = JSON.stringify({ name, hint, origin, kg, terms });
+            dropDraft(store, draftKey("setup", id));
             setWorkspace(result.workspace);
             setProduct(result.product);
             setBatch(await api.get(batch.id));
