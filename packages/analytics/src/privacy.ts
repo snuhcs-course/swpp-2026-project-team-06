@@ -34,8 +34,12 @@ export const privateArea = { dataSet: { phPrivate: "1" } } as Record<
 
 /** 패턴의 칸 수만큼 앞에서부터 맞으면(그 아래 경로 포함) 가린다 */
 export function isPrivatePath(app: AppName, pathname: string): boolean {
+  return matchesPaths(PRIVATE_PATHS[app], pathname);
+}
+
+function matchesPaths(patterns: readonly string[], pathname: string): boolean {
   const parts = pathname.split("/").filter(Boolean);
-  return PRIVATE_PATHS[app].some((pattern) => {
+  return patterns.some((pattern) => {
     const want = pattern.split("/").filter(Boolean);
     return (
       parts.length >= want.length &&
@@ -46,6 +50,57 @@ export function isPrivatePath(app: AppName, pathname: string): boolean {
 
 type MaskTarget =
   { closest?: (selector: string) => unknown } | null | undefined;
+
+/**
+ * 앱(iOS·Android) 세션 리플레이(DEV-588). 생산자 앱만, 사용자가 동의한 경우에만 녹화한다.
+ * 생성자의 `enableSessionReplay`는 두 앱 모두 false(시작 때 한 번만 읽음)로 두고, 동의하면
+ * `startSessionRecording()`, 철회·로그아웃하면 `stopSessionRecording()`으로 켜고 끈다(client.native.ts).
+ */
+export const REPLAY_APPS: readonly AppName[] = ["producer"];
+
+/**
+ * 생산자 앱 리플레이 설정. 입력칸과 글자 전부(`maskAllTextInputs`), 이미지 전부, iOS 시스템 화면(사진 고르기 등)을 가리고,
+ * Android 로그(Logcat)·iOS 네트워크 기록은 보내지 않는다(N-05).
+ */
+export const REPLAY_CONFIG = {
+  maskAllTextInputs: true,
+  maskAllImages: true,
+  maskAllSandboxedViews: true,
+  captureLog: false,
+  captureNetworkTelemetry: false,
+} as const;
+
+/** PostHog 생성자에 펼쳐 넣는 리플레이 옵션. 녹화 대상 앱이 아니면 설정도 넘기지 않는다 */
+export function sessionReplayOptions(app: AppName): {
+  enableSessionReplay: false;
+  sessionReplayConfig?: typeof REPLAY_CONFIG;
+} {
+  return REPLAY_APPS.includes(app)
+    ? { enableSessionReplay: false, sessionReplayConfig: REPLAY_CONFIG }
+    : { enableSessionReplay: false };
+}
+
+/** 녹화 중 앱 화면 전체를 가리는 경로. 웹과 같은 `PRIVATE_PATHS`에 앱 전용 채팅 화면을 더한다(웹은 메시지 영역만 data-ph-private로 가림) */
+export const REPLAY_EXTRA_PRIVATE_PATHS: Record<AppName, readonly string[]> = {
+  consumer: [],
+  // 농가 소식방(소비자 닉네임·댓글), 운영팀 채팅
+  producer: ["/news", "/support"],
+};
+
+export function isReplayMaskedPath(app: AppName, pathname: string): boolean {
+  return isPrivatePath(app, pathname) || matchesPaths(REPLAY_EXTRA_PRIVATE_PATHS[app], pathname);
+}
+
+/**
+ * 앱 리플레이에서 View와 그 아래를 통째로 가리는 속성. posthog-react-native의 `PostHogMaskView`와 같은 값이다:
+ * 라벨 `ph-no-capture`로 가리고, Android에서 감싼 View가 낭독기 대상이 되지 않게 하고, 레이아웃 정리로 View가 빠지지 않게 한다.
+ * Text에는 쓰지 않는다(낭독기가 라벨을 읽는다).
+ */
+export const NO_CAPTURE_PROPS = {
+  accessibilityLabel: "ph-no-capture",
+  importantForAccessibility: "no",
+  collapsable: false,
+} as const;
 
 /** rrweb maskTextFn. 가릴 글자는 길이만 남기고 *로 바꾼다 */
 export function maskText(

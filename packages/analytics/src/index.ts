@@ -1,6 +1,7 @@
 // 공개 API. 전송 구현은 플랫폼별 파일: client.ts(웹, posthog-js) · client.native.ts(iOS·Android, posthog-react-native, DEV-33)
 // 오류·ANR 수집: crash.ts(웹, 아무것도 안 함) · crash.native.ts(iOS·Android, @sentry/react-native, DEV-497)
-export { track, useAnalytics } from "./client";
+// 앱 세션 리플레이(DEV-588): replayAvailable·useSessionReplay·ReplayMask, privateArea는 플랫폼별(앱 ph-no-capture, 웹 data-ph-private)
+export { ReplayMask, privateArea, replayAvailable, track, useAnalytics, useSessionReplay } from "./client";
 export { startCrashReporting } from "./crash";
 export {
   PRIVATE_PATHS,
@@ -8,7 +9,6 @@ export {
   isAllowedHost,
   isPrivatePath,
   parseHosts,
-  privateArea,
   errorArea,
   type AppEventName,
   type AppEvents,
