@@ -9,6 +9,10 @@
 - 현황(`(tabs)/index.tsx`): 첫 포커스는 다시 읽지 않고(마운트 때 읽음) 돌아올 때만 다시 읽는다. 주문 목록 `useLiveList` 8000ms. 채팅 탭 배지는 경로가 바뀔 때 다시 읽지 않는다(8초 간격·앱 복귀만).
 - e2e `scripts/e2e/producer-first-load.spec.ts`. 작업 기록 `tasks/DEV-578.md`.
 
+## DEV-589 등록 화면 입력 보존·필수 칸 이동
+- `lib/formDraft.ts`(저장 규칙은 순수, `scripts/test-producer-form-draft.mjs`): 나갈 때 묻지 않는 등록 화면(`/product-setup`, `/products/[id]/sell`, `/products/manual`)의 저장하지 않은 입력을 토큰과 같은 앱 저장소 `form-draft.<화면>.<상품 id>`에 둔다(입력이 멈추고 0.4초 뒤, 화면이 사라질 때). 다시 열 때 서버 버전이 같으면 되살리고 토스트 ‘저장하지 않은 입력을 되살렸어요.’, 다르면 지운다. 서버에 저장·생성하면 지운다. 판매·가격은 판매 조건만(총 물량은 요청 때만 보내는 지금 동작 그대로). composer는 `beforeRemove`(판매 전 나가며 임시 저장, 판매 중 확인 시트)를 그대로 쓴다.
+- `lib/FieldFeedback.tsx`: 문맥의 선택 값 `scrollRef`(ScrollView)로 앱(iOS·Android)에서도 첫 오류 칸까지 `measureLayout` → `scrollTo`. 웹은 `scrollIntoView`. 자료·판매 설정·판매·가격·composer가 넘긴다. 작업 기록 `tasks/DEV-589.md`.
+
 ## DEV-367 평가 진입 폐기
 - FEAT-01 AC-01-34: release 실서버는 시드 계정을 요청·표시하지 않는다. 개발 빌드 또는 명시적 앱 Mock만 목록을 쓴다. 개발 실서버는 카카오 비활성·오류 시, 앱 Mock은 카카오와 함께 보인다.
 - 평가 query/storage/buildflag 로직을 제거한다. 저장된 표시를 읽거나 새로 저장하지 않는다. 카카오·아이디 인증과 기존 세션/복귀는 유지한다.
