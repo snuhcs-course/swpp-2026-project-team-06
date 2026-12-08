@@ -376,3 +376,14 @@ Local recovery editor uses the actual private workspace endpoints and inline edi
 
 ### DEV-452 combined setup and source-bound decisions
 Setup/generate lock batch→product through workspace ownership, fence workspace and source versions, preserve partial private inputs in server-owned setupInputs, and freeze canonical producerInputs with run.targets. Existing product validators apply complete sale settings; partial inputs cannot borrow older sale values to pass final submission. Review decisions are server-owned passage/context hashes, saved atomically with pending edits. Changed passages reopen review; caption omission retains owned media. sourceProcessingIncomplete is independent of sourceReviewRequired and cannot be cleared by ordinary PUT or confirmation. Saved r006 recovery remains a partial example, not arbitrary-upload generation acceptance.
+
+## DEV-591 휴대폰 사진을 IMAGE_LIMIT로 거절하지 않기 (2026-12-08)
+
+FEAT-03 · AC-SRC-8/9. 작업 기록은 `tasks/DEV-591.md`.
+
+| 날짜 | 구현 결정 | 이유 | 관련 AC |
+| --- | --- | --- | --- |
+| 2026-12-08 | 분석 자료(`preprocess.parse`)와 상품사진(`photos._open`)은 `preprocess.open_image` 하나로 연다 | 두 경로의 거절 조건이 따로 놀아 한쪽만 고쳐지는 일을 막음 | AC-SRC-8/9 |
+| 2026-12-08 | 여러 장이 든 파일(HDR JPEG의 MPF 보조 이미지, 움직이는 WebP, HEIC 묶음)은 첫 장·대표 이미지만 쓴다. HEIC 묶음 brand(heim/heis/hevm/hevs)도 받는다 | 요즘 휴대폰 기본 사진이 `n_frames != 1`로 거절되던 원인 | AC-SRC-8 |
+| 2026-12-08 | 4천만 화소 초과는 줄인다: JPEG는 `draft`로 1/2~1/8 디코딩 후 맞추고, JPEG가 아닌 파일은 6천만 화소까지 통째로 디코딩해 줄인다. Pillow 헤더 상한은 2.6억 화소(`MAX_IMAGE_PIXELS` 1.3억)로 올린다 | 50~200MP 사진 지원과 디코딩 메모리 상한을 함께 지킴 | AC-SRC-8 |
+| 2026-12-08 | 쪽마다 `_upright` 뒤 `fit_for_ocr`로 OCR 줄 수(40)를 넘지 않게 줄인다. `_tiled_ocr`의 `IMAGE_LIMIT`는 직접 호출 보호용으로만 남긴다 | 긴 세로 캡처가 거절되지 않고 읽히게 함. 저장 이미지도 같은 크기라 vision OCR crop 수(60)도 넘지 않음 | AC-SRC-8 |
