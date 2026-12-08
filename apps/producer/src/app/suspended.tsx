@@ -1,6 +1,7 @@
 // SCR-19 하위 · 생산자 정지 안내 `/suspended` (R-24, DEV-209) — design: s-19-suspended, docs/design/proposals/dev-209-suspended-rejected-contact.html
 // 관문이 정지된 생산자를 어느 주소에서든 여기로 보낸다(lib/gate). 정지 중에도 farmclub 운영팀 대화방(/support)은 열린다(AC-34-9).
-import { auth, farms } from "@farmclub/api";
+import { farms } from "@farmclub/api";
+import { logOut } from "../lib/logout";
 import {
   Button,
   Screen,
@@ -90,7 +91,7 @@ export default function Suspended() {
         <Button
           label="로그아웃"
           variant="text"
-          onPress={() => auth.logout()}
+          onPress={() => logOut()}
           style={{ alignSelf: "center" }}
         />
       </View>

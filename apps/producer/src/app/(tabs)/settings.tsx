@@ -1,4 +1,5 @@
 import { auth, farms, isMock, resetDemoData } from "@farmclub/api";
+import { logOut } from "../../lib/logout";
 import {
   Button,
   LargeTitle,
@@ -110,7 +111,7 @@ export default function Settings() {
           ) : null}
           {/* 화면 사용 기록(앱 세션 리플레이) 켜기·끄기(DEV-588). 앱·PostHog 키가 있는 빌드만 */}
           <ReplayConsentRow />
-          <ListRow label="로그아웃" onPress={() => auth.logout()} last={!!user?.isTestAccount} />
+          <ListRow label="로그아웃" onPress={() => logOut()} last={!!user?.isTestAccount} />
           {/* 회원 탈퇴(DEV-94). 테스트 계정은 서버가 막으므로 보이지 않는다 */}
           {user?.isTestAccount ? null : (
             <ListRow label="회원 탈퇴" onPress={() => setWithdrawing(true)} last />
@@ -166,7 +167,7 @@ export default function Settings() {
           await auth.withdraw();
           setWithdrawing(false);
           // 토큰을 지우면 관문이 로그인 화면으로 보낸다
-          auth.logout();
+          logOut();
         }}
       />
     </Screen>
