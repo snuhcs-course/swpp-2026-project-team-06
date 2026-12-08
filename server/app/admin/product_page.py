@@ -1,9 +1,9 @@
 """운영자 상품 페이지 수정(AC-23-16~18, DEV-592; AC-23-19·20, DEV-593).
 
 생산자 동의를 받은 뒤 운영자가 상품명·설명·판매페이지·사진·품종·등급·예상 당도·상품정보 표시·
-농가 한마디를 고친다. 측정 당도는 생산자만 적는다. 검증은 생산자 수정과 같은
-스키마를 쓰고, 가격·옵션·단계·배송·상태·물량은 받지 않는다. 생산자의 composer 비공개 초안은
-바꾸지 않는다.
+농가 한마디를 고친다. 측정 당도는 생산자만 적고, 운영자는 `clearBrix`로 당도 표시를 지울 수만
+있다. 검증은 생산자 수정과 같은 스키마를 쓰고, 가격·옵션·단계·배송·상태·물량은 받지 않는다.
+생산자의 composer 비공개 초안은 바꾸지 않는다.
 """
 
 import hashlib
@@ -80,6 +80,7 @@ class PageEditInput(CamelModel):
     expected_brix: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
     info: ProductInfo | None = None
     farmer_note: str | None = Field(default=None, max_length=2000)
+    clear_brix: StrictBool = False
 
     @field_validator("reason")
     @classmethod
@@ -213,7 +214,11 @@ def edit_page(db: Session, admin_id: str, product_id: str, body: PageEditInput, 
             value = getattr(body, field)
             if field in sent and value is not None:
                 after[field] = value.strip()
-        if "expected_brix" in sent:
+        if body.clear_brix:
+            if "expected_brix" in sent:
+                raise invalid({"clearBrix": "당도를 지우면서 예상 당도를 적을 수는 없어요"})
+            after |= {"expected_brix": None, "measured_brix": None, "measured_brix_at": None}
+        elif "expected_brix" in sent:
             after["expected_brix"] = body.expected_brix
         if "info" in sent and body.info is not None:
             given = body.info.model_dump(by_alias=True, exclude_unset=True)
@@ -229,6 +234,7 @@ def edit_page(db: Session, admin_id: str, product_id: str, body: PageEditInput, 
             "variety": "품종",
             "grade": "등급",
             "expected_brix": "예상 당도",
+            "measured_brix": "측정 당도",
             "farmer_note": "농가 한마디",
         }
         changes: list[dict] = []
@@ -237,6 +243,9 @@ def edit_page(db: Session, admin_id: str, product_id: str, body: PageEditInput, 
         for field, value in after.items():
             before = getattr(p, field)
             if before == value:
+                continue
+            if field == "measured_brix_at":  # 측정 당도와 함께 지우는 시각, 따로 기록하지 않는다
+                setattr(p, field, value)
                 continue
             changed.append(field)
             if field == "info":
@@ -252,7 +261,7 @@ def edit_page(db: Session, admin_id: str, product_id: str, body: PageEditInput, 
                         )
             elif field in labels:
                 entry = {"field": field, "label": labels[field]}
-                if field in ("name", "variety", "grade", "expected_brix"):
+                if field in ("name", "variety", "grade", "expected_brix", "measured_brix"):
                     entry |= {
                         "before": None if before is None else str(before),
                         "after": None if value is None else str(value),
