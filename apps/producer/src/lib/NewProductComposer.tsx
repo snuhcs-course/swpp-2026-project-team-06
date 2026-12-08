@@ -2075,7 +2075,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   // Combined setup keeps errors and the final-preview / request buttons visible on the read-only page.
   const hideEditChrome = buyerPreview && !combinedSetup;
   const render = (basic: ReturnType<typeof useSourceBasicInfo>) => (
-    <FieldFeedbackContext.Provider value={{ fields: validationFields, clear: clearValidation }}><Screen>
+    <FieldFeedbackContext.Provider value={{ fields: validationFields, clear: clearValidation, scrollRef }}><Screen>
       <View style={{ zIndex: 1 }}><HeaderBar title={combinedSetup ? (working ? "페이지 만드는 중" : viewOnly ? "상품 미리보기" : buyerPreview ? "구매자 화면 미리보기" : "페이지 확인") : title} onBack={() => goBackOr(router, "/products")}
         rightWidth={combinedSetup ? (working || viewOnly ? 0 : 88) : 96} right={combinedSetup ? (working || viewOnly ? undefined : <Button compact variant="text" label={buyerPreview ? "닫기" : "미리보기"} onPress={() => setBuyerPreview(!buyerPreview)} />) : <EditorActions preview={pagePreview}
           onPreview={() => { setBuyerPreview(!buyerPreview); setSheetOpen(false); }}

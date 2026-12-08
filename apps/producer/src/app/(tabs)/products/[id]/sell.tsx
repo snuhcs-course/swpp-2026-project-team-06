@@ -29,7 +29,7 @@ import {
 } from "@farmclub/ui";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { View, type ScrollView } from "react-native";
 
 import { salePage, salePageWarnings } from "../../../../lib/sourceSale";
 import { BuyerPreview } from "../../../../lib/BuyerPreview";
@@ -96,6 +96,7 @@ export default function Sell() {
     [stale, setStale] = useState(false),
     [preview, setPreview] = useState(false);
   const [invalidFields, setInvalidFields] = useState<Record<string, string>>({});
+  const scrollRef = useRef<ScrollView>(null);
   // 단계 표시는 대표사진에 붙여 두지 않고 스크롤에 따라 머리 아래로 숨긴다(composer와 같은 부품, PM 11/18)
   const top = useCollapsingTop();
   const actionLock = useRef(false);
@@ -400,7 +401,7 @@ export default function Sell() {
     </TermsSummary>
   );
   return (
-    <FieldFeedbackContext.Provider value={{ fields: invalidFields, clear: () => {} }}><Screen>
+    <FieldFeedbackContext.Provider value={{ fields: invalidFields, clear: () => {}, scrollRef }}><Screen>
       <HeaderBar title="판매·가격" onBack={() => goBackOr(router, "/products")} right={<EditorActions preview={preview} onPreview={() => preview ? setPreview(false) : run(preparePreview)} />} />
       <CollapsingFrame>
         {editable ? (
@@ -408,7 +409,7 @@ export default function Sell() {
             <PreSaleSteps step={2} />
           </CollapsingTop>
         ) : null}
-        <Scroll bottom={160} onScroll={top.onScroll}>
+        <Scroll bottom={160} onScroll={top.onScroll} scrollRef={scrollRef}>
           {editable ? <CollapsingSpacer height={top.height} /> : null}
           {preview ? <View style={{ padding: tokens.space.gutter, gap: 8 }}>
             <T variant="heading">최종 미리보기</T>
