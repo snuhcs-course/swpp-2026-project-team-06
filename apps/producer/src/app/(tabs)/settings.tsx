@@ -19,6 +19,7 @@ import {
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
+import { ReplayConsentRow } from "../../lib/ReplayConsentSheet";
 import { HelpButton } from "../../lib/Tour";
 import { useSession } from "../../lib/session";
 import { consumerFarmTarget } from "../../lib/consumerFarmLink";
@@ -108,6 +109,8 @@ export default function Settings() {
               onPress={() => void openConsumerFarm(consumerFarm)}
             />
           ) : null}
+          {/* 화면 사용 기록(앱 세션 리플레이) 켜기·끄기(DEV-588). 앱·PostHog 키가 있는 빌드만 */}
+          <ReplayConsentRow />
           <ListRow label="로그아웃" onPress={() => logOut()} last={!!user?.isTestAccount} />
           {/* 회원 탈퇴(DEV-94). 테스트 계정은 서버가 막으므로 보이지 않는다 */}
           {user?.isTestAccount ? null : (

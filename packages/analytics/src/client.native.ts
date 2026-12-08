@@ -1,6 +1,7 @@
 // PostHog 화면 이벤트(ADR 0005) — iOS·Android(posthog-react-native, DEV-33). 웹은 client.ts(posthog-js).
 // - EXPO_PUBLIC_POSTHOG_KEY가 비면 아무것도 하지 않는다. 키는 EAS 환경 변수로 빌드 때 넣는다.
-// - 세션 녹화·히트맵은 켜지 않는다(네이티브 녹화는 별도 검토). 허용 호스트 검사(DEV-125)는 웹 전용이라 여기엔 없다.
+// - 세션 리플레이(DEV-588): 생산자 앱만, 사용자가 동의한 경우에만 `useSessionReplay`가 켠다. 입력칸·글자·이미지를 가리고
+//   개인정보 화면은 `ReplayMask`가 화면째 가린다. 히트맵은 없다. 허용 호스트 검사(DEV-125)는 웹 전용이라 여기엔 없다.
 // - 사용자 구분은 내부 userId만(N-05). 이름·연락처·주소·메시지 본문은 보내지 않는다.
 // - 오류 추적(DEV-496): 잡히지 않은 JS 예외·Promise 거부를 `$exception`으로 보낸다. 메시지의 개인정보는 before_send가 지운다.
 // - 앱 멈춤(DEV-496): JS 스레드가 5초 이상 멈추면 `app_not_responding`(anr.ts).
@@ -14,16 +15,20 @@ declare const process: {
 
 import { usePathname } from "expo-router";
 import { PostHog } from "posthog-react-native";
-import { useEffect } from "react";
-import { AppState } from "react-native";
+import { createElement, useEffect, type ReactNode } from "react";
+import { AppState, View } from "react-native";
 
 import { ANR_TICK_MS, createStallDetector } from "./anr";
 import { setCrashUser } from "./crash";
 import {
+  NO_CAPTURE_PROPS,
+  REPLAY_APPS,
   cleanProps,
+  isReplayMaskedPath,
   personProps,
   scrubException,
   scrubUrls,
+  sessionReplayOptions,
   type AppEventName,
   type AppEvents,
   type AppName,
@@ -46,7 +51,8 @@ function start(app: AppName): PostHog | null {
     host: HOST,
     // 앱 설치·열기·백그라운드 이벤트. 화면 전환은 Expo Router 경로로 직접 보낸다(useAnalytics)
     captureAppLifecycleEvents: true,
-    enableSessionReplay: false,
+    // 시작 때는 녹화하지 않는다. 생산자 앱만 가림 설정을 넘기고, 동의하면 useSessionReplay가 켠다(DEV-588)
+    ...sessionReplayOptions(app),
     disableSurveys: true,
     // 오류 추적(DEV-496). 콘솔 오류는 보내지 않는다. PostHog 프로젝트 설정에서 Exception autocapture가 켜져 있어야 실제로 보낸다
     errorTracking: {
@@ -156,3 +162,47 @@ export function useAnalytics(
     }
   }, [app, ready, userId, role, isTestAccount, opsTester]);
 }
+
+/** 생산자 앱처럼 리플레이를 켤 수 있는 빌드인가(앱 + PostHog 키 + 대상 앱). 아니면 동의를 묻지 않는다(DEV-588) */
+export function replayAvailable(app: AppName): boolean {
+  return !!KEY && REPLAY_APPS.includes(app);
+}
+
+/** 지금 녹화를 켜 두었는가. 켠 적이 없으면 멈춤도 부르지 않는다 */
+let recording = false;
+
+/**
+ * 세션 리플레이를 켜고 끈다(DEV-588). `on`은 앱이 정한다: 확인한 로그인 사용자가 동의했을 때만 true.
+ * 대상 앱이 아니거나 키가 없으면 아무것도 하지 않는다. 실패해도 화면 흐름을 바꾸지 않게 삼킨다.
+ */
+export function useSessionReplay(app: AppName, on: boolean) {
+  useEffect(() => {
+    if (!REPLAY_APPS.includes(app)) return;
+    const ph = start(app);
+    if (!ph) return;
+    if (on && !recording) {
+      recording = true;
+      ph.startSessionRecording().catch(() => undefined);
+    } else if (!on && recording) {
+      recording = false;
+      ph.stopSessionRecording().catch(() => undefined);
+    }
+  }, [app, on]);
+}
+
+/**
+ * 앱 화면 전체를 감싼다. 개인정보 화면(`isReplayMaskedPath`)이면 리플레이에서 화면째 가린다(DEV-588).
+ * 녹화하지 않을 때는 아무 효과가 없다. 시트(Modal)는 다른 창이라 여기에 닿지 않는다(시트 글자는 maskAllTextInputs가 가림).
+ */
+export function ReplayMask({ app, children }: { app: AppName; children: ReactNode }) {
+  const pathname = usePathname();
+  const masked = REPLAY_APPS.includes(app) && isReplayMaskedPath(app, pathname);
+  return createElement(
+    View,
+    { style: { flex: 1 }, collapsable: false, ...(masked ? NO_CAPTURE_PROPS : null) },
+    children,
+  );
+}
+
+/** 화면 일부를 녹화에서 가린다: <View {...privateArea}>. 앱은 ph-no-capture(DEV-588), 웹은 client.ts가 data-ph-private */
+export const privateArea = NO_CAPTURE_PROPS as Record<string, unknown>;

@@ -14,7 +14,7 @@ import {
   writeStore,
   type User,
 } from "@farmclub/api";
-import { useAnalytics } from "@farmclub/analytics";
+import { useAnalytics, useSessionReplay } from "@farmclub/analytics";
 import { Toast } from "@farmclub/ui";
 import { useFocusEffect, usePathname, useRouter } from "expo-router";
 import {
@@ -29,6 +29,8 @@ import {
 
 import { PUBLIC_PATHS, homeFor } from "./gate";
 import { forgetUser, lastUserFor, rememberUser, type UserStore } from "./lastUser";
+import { replayOn } from "./replayConsent";
+import { useReplayConsent } from "./replayConsentStore";
 import { dismissToast, withToastId, type Identified } from "./toastIdentity";
 
 configureApi({ namespace: "producer" });
@@ -174,6 +176,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // 화면 전환 pageview, 로그인 identify(내부 userId만), 로그아웃 reset (DEV-71)
   // identify는 확인한 사용자로만(DEV-578: 저장값으로 먼저 그린 동안은 기다린다)
   useAnalytics("producer", user, checked);
+  // 화면 사용 기록(앱 세션 리플레이, DEV-588): 확인한 로그인 사용자가 동의했을 때만 켠다. 미응답·거절·철회·로그아웃이면 끈다
+  const replayUserId = checked ? (user?.userId ?? null) : null;
+  const { consent: replayConsent } = useReplayConsent(replayUserId);
+  useSessionReplay("producer", replayOn(replayUserId, replayConsent));
 
   const value = useMemo<Session>(
     () => ({
