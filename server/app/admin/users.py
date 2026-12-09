@@ -18,6 +18,13 @@ from app.accounts.models import User
 from app.accounts.schemas import IdCredentialsProvisionInput, KindFilter, TemporaryPasswordView
 from app.accounts.service import account_kind, kind_clause
 from app.admin.models import ManagerEvent
+from app.admin.operator_login import (
+    OperatorLoginInput,
+    OperatorLoginRevoked,
+    OperatorLoginRevokeInput,
+    grant,
+    revoke,
+)
 from app.admin.schemas import AdminUserPage, AdminUserView
 from app.admin.service import run_manager_action
 from app.core.clock import now
@@ -244,3 +251,22 @@ def provision_id_credentials(
         username=user.username,
         temporary_password=value,
     )
+
+
+@router.post("/{user_id}/operator-login", response_model=TemporaryPasswordView)
+def grant_operator_login(
+    db: Db, admin: Admin, user_id: str, body: OperatorLoginInput, response: Response
+):
+    """카카오 가입 생산자 계정에 운영자용 임시 아이디 로그인을 붙인다(AC-23-22, DEV-597).
+
+    비밀번호는 이 응답에만 나간다. 생산자의 카카오 로그인은 그대로 쓸 수 있다.
+    """
+    view = grant(db, admin.id, user_id, body)
+    response.headers["Cache-Control"] = "no-store"
+    return view
+
+
+@router.post("/{user_id}/operator-login/revoke", response_model=OperatorLoginRevoked)
+def revoke_operator_login(db: Db, admin: Admin, user_id: str, body: OperatorLoginRevokeInput):
+    """붙였던 운영자 아이디 로그인을 떼고 그 세션을 끝낸다(AC-23-23, DEV-597)."""
+    return revoke(db, admin.id, user_id, body)
