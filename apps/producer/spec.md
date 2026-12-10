@@ -370,3 +370,8 @@ New source-enabled products enter `/product-setup`: sources/pasted text and Sale
 
 ## DEV-543 상품 수정은 합친 편집기 하나 (2026-12-02)
 `products/[id]/detail.tsx`는 자료 분석이 켜진 서버에서 모든 상품을 `from=setup`으로 합친 편집기에 보낸다(설정 답 없는 직접 입력·예전 상품도). '상품만 열기'는 없다. 서버가 composer로 열지 못하면 오류와 '다시 열기'만 보인다. `NewProductComposer`의 `combinedSetup`은 batch composer 전부(`!fixedProductId`)이고, 상품만 여는 composer는 Mock·자료 분석이 꺼진 서버(로컬·CI)에서만 쓴다. 합친 편집기는 예전 'AI 시트'를 저절로 열지 않고 자료는 설정 화면에서 넣는다. 판매 종료 상품은 사진·섹션·내용 추가 버튼을 숨기고 '✎ 정보 보기'(읽기 전용 시트)만 둔다(C-11). 판매 중·승인 대기 상품의 다 마친 안내는 '상품에 반영', 판매 전은 '판매 시작 요청'.
+
+## DEV-604 정지 안내 문장·운영팀이 숨긴 상품 (2026-12-10)
+- `lib/suspendReason.ts`(순수): `farmerSuspendReason`가 서버의 테스트 숨김 고정 사유(`TEST_HIDDEN_REASON`, 서버 `retire_test_farm.RETIRE_REASON`과 같은 값)만 ‘운영팀이 확인 중이라 잠시 숨겼어요’로 바꾸고 나머지는 그대로 둔다. 서버 문구는 종류 구분에 쓰여 바꾸지 않는다. 두 값이 같은지는 `scripts/test-producer-suspended.mjs`가 서버 파일을 읽어 검사한다.
+- `suspended.tsx` 본문·문의 안내는 보드 6 문장(AC-23-24).
+- 상품 탭 카드: `operatorHidden`이면 상태 글자 옆 ‘운영팀이 숨김’ 라벨, 카드 상품 줄 아래 사유 줄(누르면 `supportPathFor(user)`). 예전 서버(칸 없음)는 표시 없음. 작업 기록 `tasks/DEV-604.md`.
