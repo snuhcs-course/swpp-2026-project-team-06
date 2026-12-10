@@ -93,7 +93,7 @@ td .sub { display: block; font-size: 13px; color: var(--muted); }
                   <tr><td>11월 23일</td><td>내년 고구마 밭을 갈아엎었어요. 모종은 4월에 심어요. <span class="sub">사진 2 · 좋아요 0 · 답장 0</span></td><td>모두</td><td><span class="badge s-APPROVED">보임</span></td><td class="act"><span class="sbtn">상태 ▾</span></td></tr>
                   <tr><td>11월 21일</td><td>고구마 저장고 사진이에요. <span class="sub">사진 1 · 좋아요 0 · 답장 0</span></td><td>팔로워만</td><td><span class="badge s-SUSPENDED">운영자가 숨김</span><span class="sub">11월 22일 · 사진에 전화번호가 보여요</span></td><td class="act"><span class="btn sm">다시 보이기</span></td></tr>
                   <tr><td>11월 20일</td><td>첫 소식이에요. 반가워요. <span class="sub">좋아요 0 · 답장 0</span></td><td>모두</td><td><span class="badge s-APPROVED">보임</span></td><td class="act"><span class="sbtn">상태 ▾</span></td></tr>
-                  <tr class="dim"><td>11월 19일</td><td>테스트 글 <span class="sub">농가가 11월 19일에 지움</span></td><td>모두</td><td><span class="badge s-WITHDRAWN">농가가 지움</span></td><td class="act"><span class="btn text">복구 ›</span></td></tr>
+                  <tr class="dim"><td>11월 19일</td><td>테스트 글 <span class="sub">농가가 11월 19일에 지움</span></td><td>모두</td><td><span class="badge s-WITHDRAWN">농가가 지움</span></td><td class="act"><span class="hint">보기만</span></td></tr>
                 </tbody>
               </table>
             </div>
@@ -148,7 +148,7 @@ td .sub { display: block; font-size: 13px; color: var(--muted); }
     <div><i class="pin">1</i><h3>지금 상태는 한 문장</h3><p>종류 · 언제 · 누가를 한 줄로, 사유는 농가가 보는 그대로 크게. 주황 버튼은 이 화면에 ‘정지 풀기’ 하나예요.</p></div>
     <div><i class="pin">2</i><h3>‘소비자에게 보이나요?’를 이유째</h3><p>네 겹(농가 정지·테스트 계정·판매 중 상품·숨김)을 따로 찾지 않게, 막는 이유와 푸는 버튼을 한 상자에 모아요.</p></div>
     <div><i class="pin">3</i><h3>상품 줄 끝 ‘상태 ▾’ 하나</h3><p>지금 바꿀 수 있는 것만 메뉴에 넣어요. 승인 대기는 메뉴 대신 갈 곳(공급 물량 승인)만. 그 옆 글자 버튼 ‘내용 고치기’는 판매 종료 상품만 빼고 모든 줄에(서버가 판매 종료를 막아요). 가격·옵션·물량은 관리 API가 없어 대리 로그인으로 해요. 판매 일시 중지는 운영자용 API가 없어 메뉴에 넣지 않아요(12/10).</p></div>
-    <div><i class="pin">4</i><h3>소식도 같은 줄 모양</h3><p>공개 범위·상태·사진 수만 보여요. 운영자가 숨긴 소식은 사유와 ‘다시 보이기’, 농가가 지운 소식은 흐리게(복구는 결정 필요).</p></div>
+    <div><i class="pin">4</i><h3>소식도 같은 줄 모양</h3><p>공개 범위·상태·사진 수만 보여요. 운영자가 숨긴 소식은 사유와 ‘다시 보이기’, 농가가 지운 소식은 흐리게, 보기만(Q5).</p></div>
     <div><i class="pin">5</i><h3>계정 정보는 옆으로</h3><p>테스트 표시·출하 전 주문처럼 조치에 영향 주는 값만. 주문·결제 처리는 지금처럼 사용자 찾기로 링크해요.</p></div>
     <div><i class="pin">6</i><h3>기록은 한 줄 시간표</h3><p>정지·숨김(빨강), 승인(초록·주황)을 점 색과 글자로 함께 알려요. 서버 이력 API(<code>/history</code>)에 상품·소식 감사를 더해요.</p></div>
     <div><i class="pin">7</i><h3>운영자 대신 고치기는 진입 자리만 <span class="newmark">새</span></h3><p>상품 ‘내용 고치기’, 농가 ‘프로필 고치기’, ‘대리 로그인 붙이기·떼기’(DEV-592·593·597). 고치는 편집 화면 자체는 이번 보드 범위 밖이에요. 붙이기·떼기 확인 창은 보드 5E. 정지 농가는 생산자 앱이 정지 안내·문의만 열어서 대리 로그인이 쓸모없어요. 그래서 정지 중엔 버튼을 회색으로 두고 누르면 ‘정지를 푼 뒤에 붙일 수 있어요’라고 알려요(서버는 막지 않아요).</p></div>
