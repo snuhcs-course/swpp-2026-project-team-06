@@ -108,6 +108,23 @@ export const NO_CAPTURE_PROPS = {
   collapsable: false,
 } as const;
 
+/**
+ * 가림을 푼 상태의 속성(DEV-599). 라벨을 떼지 않고 다른 값으로 덮어쓴다: React Native Android는 라벨이 비면
+ * `setContentDescription`을 부르지 않아 예전 `ph-no-capture`가 View에 남고, 그 뒤 모든 화면이 가려진다.
+ * 낭독기가 이 라벨을 읽지 않게 `importantForAccessibility`는 가린 상태와 같이 둔다.
+ */
+export const REPLAY_OPEN_PROPS = {
+  accessibilityLabel: "ph-capture",
+  importantForAccessibility: "no",
+  collapsable: false,
+} as const;
+
+/** `ReplayMask`가 루트 View에 줄 속성. 개인정보 화면이면 가리고, 아니면 가림을 푼다 */
+export function replayMaskProps(app: AppName, pathname: string) {
+  if (!REPLAY_APPS.includes(app)) return { collapsable: false } as const;
+  return isReplayMaskedPath(app, pathname) ? NO_CAPTURE_PROPS : REPLAY_OPEN_PROPS;
+}
+
 /** rrweb maskTextFn. 가릴 글자는 길이만 남기고 *로 바꾼다 */
 export function maskText(
   app: AppName,

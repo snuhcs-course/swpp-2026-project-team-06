@@ -21,6 +21,7 @@ import {
   REPLAY_APPS,
   REPLAY_CONFIG,
   isReplayMaskedPath,
+  replayMaskProps,
   sessionReplayOptions,
   scrubCrashBreadcrumb,
   scrubCrashEvent,
@@ -574,6 +575,22 @@ test("DEV-590: personal-data screens are masked whole in the consumer app replay
   for (const path of ["/", "/farms", "/products/p-1", "/welcome", "/terms", "/privacy"])
     assert.equal(isReplayMaskedPath("consumer", path), false, path);
   assert.equal(isReplayMaskedPath("producer", "/orders"), false, "소비자 앱 전용 경로는 생산자에 번지지 않는다");
+});
+
+test("DEV-599: leaving a masked screen swaps the mask label instead of removing it", () => {
+  // Android는 라벨이 사라지면 contentDescription을 지우지 않는다. 풀 때도 비지 않은 다른 라벨을 줘야 한다
+  for (const [app, masked, open] of [["consumer", "/orders", "/"], ["producer", "/chats", "/products"]]) {
+    assert.equal(replayMaskProps(app, masked).accessibilityLabel, "ph-no-capture", app);
+    const label = replayMaskProps(app, open).accessibilityLabel;
+    assert.ok(typeof label === "string" && label.length > 0, `${app}: 푼 상태에도 라벨이 있어야 한다`);
+    assert.ok(!label.toLowerCase().includes("ph-no-capture"), `${app}: 푼 라벨에 가림 표시가 들어가면 안 된다`);
+    for (const path of [masked, open]) {
+      assert.equal(replayMaskProps(app, path).importantForAccessibility, "no", "낭독기가 라벨을 읽지 않는다");
+      assert.equal(replayMaskProps(app, path).collapsable, false);
+    }
+  }
+  const native = readFileSync(new URL("../packages/analytics/src/client.native.ts", import.meta.url), "utf8");
+  assert.match(native, /createElement\(View, \{ style: \{ flex: 1 \}, \.\.\.replayMaskProps\(app, pathname\) \}, children\)/);
 });
 
 test("DEV-588: the native client starts and stops recording only through useSessionReplay; the web client stays as it was", () => {
