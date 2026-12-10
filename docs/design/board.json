@@ -87,6 +87,20 @@
 
     "proposal-boards/dev-583-producer-loading.html": {"x":19940,"y":16400,"w":1724,"h":7990,"title":"DEV-583 생산자 앱 기다리는 화면: 지금 | 안 A 모양 먼저(추천)·B 마지막 값 먼저·C 틀 + 한 줄 (제안)"},
 
+    "proposal-boards/dev-600-admin-farm-01-now.html": {"x":21784,"y":16400,"w":1440,"h":1963,"title":"DEV-600 관리자 농가 관리 1 지금: 메뉴 세 곳과 콘솔, 새 운영자 API 화면 없음 (12/10 승인)"},
+
+    "proposal-boards/dev-600-admin-farm-02-flow.html": {"x":23344,"y":16400,"w":1440,"h":1129,"title":"DEV-600 관리자 농가 관리 2 흐름: 농가 화면 한 곳에서 9번 (12/10 승인)"},
+
+    "proposal-boards/dev-600-admin-farm-03-farm-list.html": {"x":24904,"y":16400,"w":1440,"h":1418,"title":"DEV-600 관리자 농가 관리 3 농가 목록 (12/10 승인)"},
+
+    "proposal-boards/dev-600-admin-farm-04-farm-detail.html": {"x":26464,"y":16400,"w":1440,"h":2251,"title":"DEV-600 관리자 농가 관리 4 농가 상세(새: 내용·프로필 고치기, 대리 로그인 자리) (12/10 승인)"},
+
+    "proposal-boards/dev-600-admin-farm-05-actions.html": {"x":28024,"y":16400,"w":1440,"h":2326,"title":"DEV-600 관리자 농가 관리 5 상태 바꾸기의 세부(새: E 대리 로그인 붙이기·떼기) (12/10 승인)"},
+
+    "proposal-boards/dev-600-admin-farm-06-producer-view.html": {"x":29584,"y":16400,"w":1440,"h":1665,"title":"DEV-600 관리자 농가 관리 6 농가에게 보이는 모습 (12/10 승인)"},
+
+    "proposal-boards/dev-600-admin-farm-07-decisions.html": {"x":31144,"y":16400,"w":1440,"h":1710,"title":"DEV-600 관리자 농가 관리 7 설계 결정·정해진 것 Q1~Q6 (12/10 승인)"},
+
     "proposal-boards/soldout-on-home-b.html": {"x":16820,"y":16400,"w":1440,"h":8490,"title":"홈 판매 완료 B안: 표시 (가)·(나)·(다) · 네 상태 · 많을 때 · 범위 · 결정 (12/02 대표 (가) 확정·품절도 (가), DEV-541)"},
 
     "proposal-boards/soldout-on-home.html": {"x":15260,"y":16400,"w":1440,"h":6760,"title":"홈 판매 완료 상품: 지금 | 안 A(추천)·B·C · 상세 · 경계 · 결정 (제안, 이슈 키 전)"},
@@ -342,6 +356,13 @@
     "proposal-boards/soldout-on-home-b.html",
     "proposal-boards/dev-570-first-screen.html",
     "proposal-boards/dev-583-producer-loading.html",
+    "proposal-boards/dev-600-admin-farm-01-now.html",
+    "proposal-boards/dev-600-admin-farm-02-flow.html",
+    "proposal-boards/dev-600-admin-farm-03-farm-list.html",
+    "proposal-boards/dev-600-admin-farm-04-farm-detail.html",
+    "proposal-boards/dev-600-admin-farm-05-actions.html",
+    "proposal-boards/dev-600-admin-farm-06-producer-view.html",
+    "proposal-boards/dev-600-admin-farm-07-decisions.html",
     "proposal-boards/dev-532-home-farm-row.html"
   ],
   "notes": {
@@ -358,6 +379,8 @@
     "t570": {"kind":"title","x":18380,"y":16290,"maxW":1440,"text":"DEV-570 farmclub.kr 첫 화면 ‘팜클럽’·사업자 정보 (12/04 적용본)"},
 
     "t583": {"kind":"title","x":19940,"y":16290,"maxW":1724,"text":"DEV-583 생산자 앱 기다리는 화면 (제안, 승인 전)"},
+
+    "t600": {"kind":"title","x":21784,"y":16290,"maxW":10800,"text":"DEV-600 관리자 웹 ‘농가’ 메뉴: 정지·해제와 상품·소식 관리를 한 화면으로 (12/10 승인, 구현 DEV-601~604)"},
 
     "tb": {"kind":"title","x":0,"y":-320,"maxW":6970,"text":"소비자 앱 · 15화면 + 소식방 + 옵션 시트"},
 

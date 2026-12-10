@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>DEV-600 관리자 농가 관리 · 2 흐름</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.task { background: var(--panel); border-radius: 16px; padding: 20px 24px; border: 1px solid var(--rule); font-size: 18px; line-height: 28px; font-weight: 600; }
+.task span { color: var(--ink-2); font-weight: 400; font-size: 15px; display: block; }
+.lane { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: start; }
+.lane .lh { display: grid; gap: 6px; padding-top: 8px; }
+.lane .big { font-size: 44px; line-height: 50px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.lane .big small { font-size: 18px; font-weight: 600; margin-left: 4px; }
+.steps { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.step { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; width: 152px; display: grid; gap: 4px; align-content: start; }
+.step .where { font-size: 13px; color: var(--ink-2); font-weight: 700; }
+.step .what { font-size: 15px; line-height: 21px; }
+.step .n { font-size: 13px; color: var(--ink-2); }
+.step.menu { border-top: 4px solid var(--bad); }
+.step.dead { background: #FBEAE8; border-color: #F1C9C5; }
+.step.good { border-top: 4px solid var(--good); }
+.arrow { align-self: center; color: var(--ink-2); font-size: 18px; }
+.legend { display: flex; gap: 20px; font-size: 14px; color: var(--ink-2); }
+.legend i { display: inline-block; width: 24px; height: 4px; vertical-align: middle; margin-right: 6px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.box2 { background: var(--panel); border-radius: 16px; padding: 20px 24px; border: 1px solid var(--rule); display: grid; gap: 8px; }
+.box2 li { margin-bottom: 4px; }
+.box2 ul { margin: 0; padding-left: 18px; }
+</style>
+<body>
+<div class="bd">
+  <header class="bd-head">
+    <span class="bd-eyebrow">DEV-600 관리자 농가 관리 · 2 / 7 · 흐름</span>
+    <h1 class="bd-title">같은 일을 농가 화면 한 곳에서 9번 누름으로</h1>
+    <p class="bd-lede">화면을 그리기 전에 과업 하나로 길이를 쟀어요. 누름은 클릭·칩 고르기를 셌고, 글자 입력은 따로 적었어요.</p>
+  </header>
+
+  <div class="task">서울증류소 정지를 풀고, 그 농가가 올린 상품·소식을 훑어보고, 문제 있는 상품 하나를 숨긴다
+    <span>예시 과업. 서울증류소는 테스트로 숨겨졌고 생산자 계정에 테스트 표시가 켜져 있다고 가정해요(가장 가능성 높은 경우).</span></div>
+
+  <div class="legend"><span><i style="background:var(--bad)"></i>메뉴를 옮김</span><span><i style="background:var(--good)"></i>같은 화면 안</span><span><i style="background:#F1C9C5"></i>화면으로 할 수 없음</span></div>
+
+  <section class="lane">
+    <div class="lh"><span class="tag before"><i></i>지금</span><div class="big">14<small>번 + 콘솔</small></div><p class="bd-note">메뉴 4곳, 검색 2번<br>소식은 볼 수 없어요</p></div>
+    <div class="steps">
+      <div class="step menu"><span class="where">사용자</span><span class="what">‘서울증류소’ 입력 → 찾기</span><span class="n">1 · 2</span></div>
+      <div class="step"><span class="where">사용자</span><span class="what">카드에 ‘정지’만 보임. 사유·종류 없음</span><span class="n">—</span></div>
+      <div class="step dead"><span class="where">생산자 앱 또는 콘솔</span><span class="what">정지 사유를 읽어 종류를 알아냄</span><span class="n">화면 밖</span></div>
+      <div class="step menu"><span class="where">테스트 농가</span><span class="what">숨김 탭 → 서울증류소 찾기</span><span class="n">3 · 4</span></div>
+      <div class="step"><span class="where">테스트 농가</span><span class="what">다시 공개 → 미리보기 → 한 번 더</span><span class="n">5 · 6</span></div>
+      <div class="step dead"><span class="where">운영자 정지였다면</span><span class="what">화면 없음. 콘솔에서 <code>unsuspend</code></span><span class="n">화면 밖</span></div>
+      <div class="step menu"><span class="where">사용자</span><span class="what">다시 찾기 → 테스트 해제 → 한 번 더</span><span class="n">7 · 8 · 9 + 입력</span></div>
+      <div class="step menu"><span class="where">사용자 찾기</span><span class="what">상세(상품) 열기</span><span class="n">10</span></div>
+      <div class="step"><span class="where">사용자 찾기</span><span class="what">상품 카드 숨기기 → 사유 입력 → 확인</span><span class="n">11 · 12 + 입력</span></div>
+      <div class="step dead"><span class="where">소식</span><span class="what">볼 곳이 없어요</span><span class="n">—</span></div>
+      <div class="step"><span class="where">이력</span><span class="what">정지가 언제 왜 걸렸는지 볼 곳 없음</span><span class="n">13 · 14 (가입 신청 › 결정 이력)</span></div>
+    </div>
+  </section>
+
+  <section class="lane">
+    <div class="lh"><span class="tag after"><i></i>제안</span><div class="big">9<small>번</small></div><p class="bd-note">메뉴 1곳, 검색 0번<br>글자 입력 없이도 끝나요</p></div>
+    <div class="steps">
+      <div class="step menu"><span class="where">농가</span><span class="what">정지 탭(숫자 2)</span><span class="n">1 · 2</span></div>
+      <div class="step good"><span class="where">농가 목록</span><span class="what">줄에 사유·종류가 보임 → 서울증류소 줄</span><span class="n">3</span></div>
+      <div class="step good"><span class="where">농가 상세</span><span class="what">‘소비자에게 안 보여요’ 이유 2개 확인 → 정지 풀기</span><span class="n">4</span></div>
+      <div class="step good"><span class="where">확인 창</span><span class="what">사유 칩 고르기. ‘테스트 표시도 끄기’는 미리 켜짐 → 정지 풀기</span><span class="n">5 · 6</span></div>
+      <div class="step good"><span class="where">농가 상세</span><span class="what">상품 3 · 소식 4를 같은 화면에서 훑음</span><span class="n">—</span></div>
+      <div class="step good"><span class="where">상품 줄</span><span class="what">상태 ▾ → 소비자에게서 숨기기</span><span class="n">7 · 8</span></div>
+      <div class="step good"><span class="where">줄 안 확인</span><span class="what">사유 칩 → 숨기기. 10초 되돌리기</span><span class="n">9 (+1)</span></div>
+    </div>
+  </section>
+
+  <div class="split">
+    <div class="box2"><h3>줄인 곳</h3>
+      <ul>
+        <li>정지 종류를 몰라도 돼요. ‘정지 풀기’ 하나가 종류에 맞게 풀어요.</li>
+        <li>테스트 표시 끄기를 정지 풀기 확인 창 안으로 옮겼어요.</li>
+        <li>상품과 소식을 농가 상세에 함께 둬서 사용자 찾기로 다시 가지 않아요.</li>
+        <li>사유는 자주 쓰는 칩으로 고르고, 필요하면 직접 써요.</li>
+      </ul></div>
+    <div class="box2"><h3>일부러 남긴 곳</h3>
+      <ul>
+        <li>정지·정지 풀기·숨기기는 확인 창이나 줄 안 확인을 한 번 거쳐요. 사유가 비면 버튼이 꺼져요.</li>
+        <li>목록 줄에서 바로 ‘정지 풀기’도 돼요(4번을 건너뜀). 정지는 상세에서만 해요. 영향(상품 수·주문)을 먼저 보게요.</li>
+      </ul></div>
+  </div>
+</div>
+</body>
+</html>
