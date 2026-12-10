@@ -3,7 +3,7 @@
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING
 
@@ -541,6 +541,8 @@ def operator_hidden_reasons(db: Session, products: list[Product]) -> dict[str, s
 
     사유는 상품 행에 없고 운영자 감사 기록(`manager_events`)의 요청 본문에만 있다(AC-23-14).
     상품마다 가장 최근에 성공한 `product.hide`의 `reason`을 쓴다.
+    '가장 최근'은 그 숨기기 뒤의 상품 버전(감사 결과 `version`)이 큰 것, 같으면 늦게 만든 것이다.
+    시각만 보면 같은 시각(고정 시계 등)에 순서가 갈리지 않는다.
     재시도로 복구된 행은 본문이 지워지고, 감사 없이 숨긴 상품도 있을 수 있어 그때는 None.
     숨기지 않은 상품은 결과에 없다.
     """
@@ -549,26 +551,30 @@ def operator_hidden_reasons(db: Session, products: list[Product]) -> dict[str, s
     hidden = [p.id for p in products if p.is_hidden]
     if not hidden:
         return {}
-    reasons: dict[str, str | None] = dict.fromkeys(hidden)
-    seen: set[str] = set()
+    latest: dict[str, tuple[tuple[int, datetime, str], str | None]] = {}
     rows = db.execute(
-        select(ManagerEvent.target_id, ManagerEvent.original_body)
-        .where(
+        select(
+            ManagerEvent.id,
+            ManagerEvent.target_id,
+            ManagerEvent.original_body,
+            ManagerEvent.result,
+            ManagerEvent.created_at,
+        ).where(
             ManagerEvent.event_type == "product.hide",
             ManagerEvent.target_type == "product",
             ManagerEvent.target_id.in_(hidden),
             ManagerEvent.status.in_(("SUCCEEDED", "RECOVERED")),
         )
-        .order_by(ManagerEvent.created_at.desc(), ManagerEvent.id.desc())
     )
-    for target_id, body in rows:
-        if target_id in seen:
+    for event_id, target_id, body, result, created_at in rows:
+        version = result.get("version") if isinstance(result, dict) else None
+        order = (version if isinstance(version, int) else 0, created_at, event_id)
+        if target_id in latest and latest[target_id][0] >= order:
             continue
-        seen.add(target_id)
         reason = body.get("reason") if isinstance(body, dict) else None
-        if isinstance(reason, str) and reason.strip():
-            reasons[target_id] = reason.strip()
-    return reasons
+        text = reason.strip() if isinstance(reason, str) and reason.strip() else None
+        latest[target_id] = (order, text)
+    return {pid: latest[pid][1] if pid in latest else None for pid in hidden}
 
 
 def my_product_card(
