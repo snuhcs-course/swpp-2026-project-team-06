@@ -167,7 +167,7 @@ const PRODUCER_REPLAY_EFFECTIVE = "2026년 12월 8일";
 const PRODUCER_REPLAY_SETTING = "생산자 앱 ‘설정’의 ‘화면 사용 기록 수집’";
 /** 소비자 앱 세션 녹화(DEV-590) 변경분의 고지일 = 시행일(배포일). 생산자 앱(DEV-588)과 같은 규칙. 머지·배포가 늦어지면 배포일로 고치고
  * scripts/test-legal.mjs의 같은 날짜도 고친다. 녹화는 새 스토어 빌드부터 되지만, 동의 없이는 녹화하지 않으므로 고지는 배포일부터 한다 */
-const CONSUMER_REPLAY_EFFECTIVE = "2026년 12월 8일";
+const CONSUMER_REPLAY_EFFECTIVE = "2026년 12월 10일";
 /** 소비자 앱 세션 녹화의 이름·위치(‘내 정보’ 탭의 ‘설정’ 묶음) */
 const CONSUMER_REPLAY_SETTING = "소비자 앱 ‘내 정보’의 ‘화면 사용 기록 수집’";
 

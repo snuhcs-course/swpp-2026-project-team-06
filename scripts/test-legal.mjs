@@ -554,7 +554,7 @@ test("DEV-588: privacy policy covers producer-app session replay, only with cons
 
 test("DEV-590: privacy policy covers consumer-app session replay, only with consent after login and withdrawable, without a version bump", () => {
   // legalContent.ts의 CONSUMER_REPLAY_EFFECTIVE와 같아야 한다. 배포가 밀리면 둘을 함께 고친다(DEV-436과 같은 PM 규칙)
-  const EFFECTIVE = "2026년 12월 8일";
+  const EFFECTIVE = "2026년 12월 10일";
   const SETTING = "소비자 앱 ‘내 정보’의 ‘화면 사용 기록 수집’";
   const html = pages.pageHtml(content.privacyPolicy);
   const article = (title) => html.split(title)[1].split("<h2")[0];
