@@ -123,6 +123,9 @@ HistoryKind = Literal[
     "HIDDEN",
     "RESTORED",
     "WITHDRAWN",
+    # 그 농가 상품의 운영자 숨김·다시 공개(DEV-479 감사, DEV-601부터 이력에 넣는다)
+    "PRODUCT_HIDDEN",
+    "PRODUCT_RESTORED",
 ]
 
 
@@ -133,6 +136,9 @@ class FarmHistoryEntry(CamelModel):
     actor_id: str | None
     source: Literal["decision", "manager_event", "farm", "user"]
     ref_id: str | None
+    # 상품 숨김·다시 공개 줄에만 채운다
+    product_id: str | None = None
+    product_name: str | None = None
 
 
 class FarmHistory(CamelModel):
@@ -458,8 +464,44 @@ HIDE_EVENTS = {
 _TIE = {"APPLIED": 0}
 
 
-def farm_history(db: Session, farm: Farm) -> list[FarmHistoryEntry]:
-    """신청·승인·반려·되돌림·정지·풀기·숨김·복구·탈퇴를 오래된 순으로."""
+PRODUCT_EVENTS = {"product.hide": "PRODUCT_HIDDEN", "product.restore": "PRODUCT_RESTORED"}
+
+
+def _product_history(db: Session, farm: Farm) -> list[FarmHistoryEntry]:
+    """그 농가 상품의 운영자 숨김·다시 공개 감사(DEV-479). 사유 원문은 감사 저장소에만 두므로
+    (AC-23-14) 사유는 비운다."""
+    rows = db.execute(
+        select(ManagerEvent, Product.id, Product.name)
+        .join(Product, Product.id == ManagerEvent.target_id)
+        .where(
+            ManagerEvent.target_type == "product",
+            Product.farm_id == farm.id,
+            ManagerEvent.event_type.in_(tuple(PRODUCT_EVENTS)),
+            ManagerEvent.status.in_(("SUCCEEDED", "RECOVERED")),
+        )
+        .order_by(ManagerEvent.created_at, ManagerEvent.id)
+    ).all()
+    return [
+        FarmHistoryEntry(
+            kind=PRODUCT_EVENTS[e.event_type],
+            at=e.created_at,
+            reason=None,
+            actor_id=e.actor_id,
+            source="manager_event",
+            ref_id=e.id,
+            product_id=product_id,
+            product_name=name,
+        )
+        for e, product_id, name in rows
+    ]
+
+
+def farm_history(db: Session, farm: Farm, products: bool = False) -> list[FarmHistoryEntry]:
+    """신청·승인·반려·되돌림·정지·풀기·숨김·복구·탈퇴를 오래된 순으로.
+
+    products면 그 농가 상품의 운영자 숨김·다시 공개도 넣는다(/history, DEV-601). 활동 로그는
+    상품을 따로 모으므로 넣지 않는다.
+    """
     items: list[FarmHistoryEntry] = []
     decisions = list(
         db.scalars(
@@ -524,6 +566,8 @@ def farm_history(db: Session, farm: Farm) -> list[FarmHistoryEntry]:
                 ref_id=None,
             )
         )
+    if products:
+        items += _product_history(db, farm)
     # 같은 시각이면 신청을 먼저, 나머지는 출처별로 읽은 순서(시각·ID)를 지켜 결과가 늘 같다.
     # 운영 시계는 마이크로초라 같은 시각의 결정은 사실상 없다
     items.sort(key=lambda e: (e.at, _TIE.get(e.kind, 1)))
@@ -533,4 +577,6 @@ def farm_history(db: Session, farm: Farm) -> list[FarmHistoryEntry]:
 @router.get("/{farm_id}/history", response_model=FarmHistory)
 def history(db: Db, _: Admin, farm_id: str):
     farm = _get_farm(db, farm_id)
-    return FarmHistory(farm_id=farm.id, status=farm.approval_status, items=farm_history(db, farm))
+    return FarmHistory(
+        farm_id=farm.id, status=farm.approval_status, items=farm_history(db, farm, products=True)
+    )
