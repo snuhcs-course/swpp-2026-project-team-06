@@ -32,6 +32,7 @@ import { OptionBoxRow } from "../../../lib/OptionBoxRow";
 import { optionBoxesFromCard } from "../../../lib/optionBoxes";
 import { HelpButton } from "../../../lib/Tour";
 import { useSession } from "../../../lib/session";
+import { supportPathFor } from "../../../lib/ScreenBoundary";
 import { productPhotoUrl } from "../../../lib/sourcePhoto";
 import { ProgressBar, runPercent } from "../../../lib/SourceRunProgress";
 import {
@@ -641,6 +642,23 @@ export default function Products() {
                   >
                     {productStatus(product)}
                   </T>
+                  {/* DEV-604: 운영자가 숨긴 상품(AC-23-25). 상품 상태 글자는 그대로 두고 옆에 둔다(숨김은 상태와 별개, AC-23-15) */}
+                  {product.operatorHidden ? (
+                    <View
+                      testID="operator-hidden-label"
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 2,
+                        borderRadius: 999,
+                        // 연한 오류 바탕(기존 화면들과 같은 값, 토큰 없음)
+                        backgroundColor: "#FDECEA",
+                      }}
+                    >
+                      <T variant="caption" weight="bold" color={tokens.color.error}>
+                        운영팀이 숨김
+                      </T>
+                    </View>
+                  ) : null}
                   {/* DEV-361 PR C: 상품 수정에서 '상품에 반영'하지 않은 비공개 수정이 있다(구매자는 이전 내용을 봄) */}
                   {product.hasUnappliedChanges ? (
                     <View
@@ -681,6 +699,23 @@ export default function Products() {
                 ) : null}
               </View>
             </Pressable>
+            {/* DEV-604: 숨긴 사유와 운영팀 대화방으로 가는 길(AC-23-25). 사유를 못 찾으면 묻는 길만 */}
+            {product.operatorHidden ? (
+              <Pressable
+                testID="operator-hidden-reason"
+                accessibilityRole="link"
+                accessibilityLabel={`운영팀이 숨긴 사유${product.operatorHiddenReason ? `: ${product.operatorHiddenReason}` : ""}. 운영팀 대화방 열기`}
+                onPress={() => router.push(supportPathFor(user) as never)}
+                hitSlop={8}
+                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+              >
+                <T variant="sub" muted>
+                  {product.operatorHiddenReason
+                    ? `${product.operatorHiddenReason} · 고친 뒤 운영팀에 알려 주세요 ›`
+                    : "소비자에게 보이지 않아요 · 운영팀에 물어봐 주세요 ›"}
+                </T>
+              </Pressable>
+            ) : null}
             {product.rejectReason && product.status === "REJECTED" ? (
               <T variant="sub" color={tokens.color.error}>
                 {product.rejectReason}
