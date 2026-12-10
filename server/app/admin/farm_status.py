@@ -5,6 +5,9 @@
   그대로 두고, 공개 경로가 승인 농가만 보여 주므로 상품이 함께 숨는다.
 - 정지 풀기: 운영자가 정지한 농가만 APPROVED로 되돌린다(상품 상태 그대로라 바로 판매 재개).
   탈퇴한 농가와 테스트로 숨긴 농가(DEV-93·98)는 거부한다. 숨긴 농가는 /admin/farms/{id}/restore.
+- 종류 상관없는 정지 풀기(DEV-601): 운영자 정지와 테스트 숨김을 한 진입(lift-suspension)으로
+  푼다. 종류는 잠근 뒤 다시 보고, 탈퇴만 거부한다. 두 종류 모두 결정 이력에
+  UNSUSPENDED(사유)를 남긴다.
 - 되돌리기: 반려(REJECTED) → 확인 중(PENDING). 사유 필수.
 
 결정은 producer_decisions에 SUSPENDED·UNSUSPENDED·REVERTED로 남기고(사유·운영자), 실행은
@@ -103,6 +106,11 @@ class FarmStatusResult(CamelModel):
     reject_reason: str | None
     decision_id: str
     decided_at: datetime
+
+
+class FarmLiftResult(FarmStatusResult):
+    # 푼 정지 종류(운영자 정지·테스트 숨김). 탈퇴는 풀지 않는다
+    lifted_kind: Literal["ADMIN", "TEST_HIDDEN"]
 
 
 HistoryKind = Literal[
@@ -218,12 +226,13 @@ def _suspend_refusal(db: Session, farm: Farm) -> tuple[Refusal | None, list[Bloc
     return None, []
 
 
-def _unsuspend_refusal(db: Session, farm: Farm) -> Refusal | None:
+def _unsuspend_refusal(db: Session, farm: Farm, any_kind: bool = False) -> Refusal | None:
+    """any_kind면 테스트 숨김도 풀 수 있다(DEV-601 lift-suspension). 탈퇴는 늘 거부."""
     if farm.approval_status != "SUSPENDED":
         return Refusal(reason="INVALID_TRANSITION", message="정지된 농가만 정지를 풀 수 있어요.")
     if _withdrawn(db, farm):
         return Refusal(reason="FARM_WITHDRAWN", message="탈퇴한 농가는 정지를 풀 수 없어요.")
-    if farm.suspend_reason == RETIRE_REASON:
+    if not any_kind and farm.suspend_reason == RETIRE_REASON:
         return Refusal(
             reason="TEST_FARM_HIDDEN",
             message="테스트 농가로 숨긴 농가예요. 테스트 농가 되돌리기로 다시 공개해 주세요.",
@@ -340,6 +349,35 @@ def unsuspend_farm(db: Session, farm_id: str, raw_reason: str, manager_id: str) 
     return _result(farm, row)
 
 
+def lift_suspension(db: Session, farm_id: str, raw_reason: str, manager_id: str) -> FarmLiftResult:
+    """종류 상관없는 정지 풀기(DEV-601). 잠근 뒤 종류를 다시 보고 그 종류의 풀기와 같게 바꾼다.
+
+    - 운영자 정지: unsuspend_farm과 같다.
+    - 테스트 숨김: 테스트 농가 되돌리기(restore_in)와 같다. 감사는 이 요청(farm.lift)이 남기므로
+      CLI 감사는 끈다.
+    둘 다 운영자 사유를 결정 이력 UNSUSPENDED로 남겨 /history에서 사유까지 보인다.
+    """
+    from app.admin.retire_test_farm import restore_in
+
+    reason = _reason(raw_reason)
+    farm = _get_farm(db, farm_id, lock=True)
+    refusal = _unsuspend_refusal(db, farm, any_kind=True)
+    if refusal is not None:
+        _refuse(refusal)
+    kind = suspension_kind(farm)
+    if kind == "TEST_HIDDEN":
+        restore_in(db, farm.id, commit=True, audit=False)
+    else:
+        farm.approval_status = "APPROVED"
+        farm.suspend_reason = None
+        from app.messaging.support import ensure_support_thread
+
+        ensure_support_thread(db, farm.id)
+    row = _record(db, farm, "UNSUSPENDED", reason, manager_id)
+    db.flush()
+    return FarmLiftResult(**_result(farm, row).model_dump(), lifted_kind=kind)
+
+
 def revert_rejection(
     db: Session, farm_id: str, raw_reason: str, manager_id: str
 ) -> FarmStatusResult:
@@ -361,7 +399,12 @@ def _act(db: Session, admin_id: str, farm_id: str, body: FarmReasonInput, key, v
     # 상태는 run 안에서 잠그고 다시 본다
     if db.get(Farm, farm_id) is None:
         raise not_found("농가를 찾을 수 없어요.")
-    run = {"suspend": suspend_farm, "unsuspend": unsuspend_farm, "revert": revert_rejection}[verb]
+    run = {
+        "suspend": suspend_farm,
+        "unsuspend": unsuspend_farm,
+        "lift": lift_suspension,
+        "revert": revert_rejection,
+    }[verb]
     return run_manager_action(
         db,
         actor_id=admin_id,
@@ -387,6 +430,15 @@ def unsuspend(
 ):
     """정지 풀기. 탈퇴 농가 409 FARM_WITHDRAWN, 테스트로 숨긴 농가 409 TEST_FARM_HIDDEN."""
     return _act(db, admin.id, farm_id, body, key, "unsuspend")
+
+
+@router.post("/{farm_id}/lift-suspension", response_model=FarmLiftResult)
+def lift(db: Db, admin: Admin, farm_id: str, body: FarmReasonInput, key: IdempotencyKey = None):
+    """종류 상관없는 정지 풀기(DEV-601). 운영자 정지·테스트 숨김을 같은 진입으로 푼다.
+
+    탈퇴 농가 409 FARM_WITHDRAWN, 정지가 아니면 409 INVALID_TRANSITION. 감사 farm.lift.
+    """
+    return _act(db, admin.id, farm_id, body, key, "lift")
 
 
 @producers_router.post("/{farm_id}/revert", response_model=FarmStatusResult)
