@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>DEV-600 관리자 농가 관리 · 4 농가 상세</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.status { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; }
+.status .reason { font-size: 16px; font-weight: 600; line-height: 24px; }
+.verdict .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.verdict .line span { display: inline-flex; gap: 8px; align-items: center; }
+.sec { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 0 8px; }
+td .sub { display: block; font-size: 13px; color: var(--muted); }
+.dim td { color: var(--muted); }
+.dim td b { color: var(--muted); }
+.sbtn { font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px; min-height: 32px; padding: 0 12px; border: 1px solid var(--border); background: var(--white); display: inline-flex; align-items: center; gap: 4px; }
+.sbtn.open { border-color: var(--text); }
+.legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.legend div { background: var(--panel); border: 1px solid var(--rule); border-radius: 16px; padding: 18px 20px; display: grid; grid-template-columns: 32px 1fr; gap: 4px 10px; }
+.legend p { grid-column: 2; color: var(--ink-2); font-size: 14px; line-height: 21px; }
+.kv { display: grid; grid-template-columns: 84px 1fr; gap: 6px 10px; font-size: 14px; margin: 10px 0 0; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }
+</style>
+<body>
+<div class="bd">
+  <header class="bd-head">
+    <span class="bd-eyebrow">DEV-600 관리자 농가 관리 · 4 / 7 · 농가 상세</span>
+    <h1 class="bd-title">한 화면에 상태, 막는 이유, 올린 것, 기록</h1>
+    <p class="bd-lede">위에서 아래로 읽으면 끝나요. 지금 상태와 소비자에게 보이는지, 그다음 상품·소식, 오른쪽에 계정과 기록. 상세는 표 두 개가 들어가도록 지금(960)보다 넓게 써요.</p>
+  </header>
+
+  <div class="adm">
+    <div class="shell">
+      <aside class="side">
+        <div class="head"><span class="brandw">farmclub</span><span class="tagw">관리자</span></div>
+        <nav>
+          <a>가입 신청</a><a class="on">농가</a><a>공급 물량 승인</a><a>사용자</a><a>사용자 찾기</a><a>문의함</a><a>아이디 계정</a><a>AI 비용</a>
+        </nav>
+      </aside>
+      <main class="content"><div class="wrap wide" style="position:relative">
+        <p class="hint" style="margin:0 0 6px">‹ 농가 · 정지</p>
+        <div class="row sp" style="margin-bottom:4px">
+          <div class="row"><h1>서울증류소</h1><span class="badge s-SUSPENDED">정지</span></div>
+          <div class="row"><span class="btn sm">프로필 고치기 <span class="newmark">새</span></span><span class="btn sm" style="color:var(--muted); background:var(--surface)">대리 로그인 붙이기 <span class="newmark">새</span></span><i class="pin sm" style="margin-left:0">7</i></div>
+        </div>
+        <p class="hint" style="margin:0 0 16px">농가 ID <code style="font-size:12px;background:var(--surface);padding:2px 6px;border-radius:6px">f-…</code> · 승인 11월 18일</p>
+
+        <div class="card">
+          <div class="status">
+            <div style="display:grid; gap:6px">
+              <span class="hint">정지 중 · 테스트로 숨김 · 11월 24일 오후 3:10 · 운영자<i class="pin sm">1</i></span>
+              <p class="reason">운영 테스트 농가라 숨겼어요 (DEV-93)</p>
+              <span class="hint">농가는 생산자 앱 정지 화면에서 이 사유를 봐요.</span>
+            </div>
+            <span class="btn primary">정지 풀기</span>
+          </div>
+          <div class="verdict no" style="margin-top:14px">
+            <div class="line"><b class="error">소비자에게 안 보여요 · 이유 2개<i class="pin sm">2</i></b></div>
+            <div class="line"><span>① 농가가 정지돼 있어요</span><span class="hint">정지 풀기로 해결</span></div>
+            <div class="line"><span>② 생산자 계정이 테스트로 표시돼 있어요 <span class="hint">(R-29)</span></span><span class="btn sm">테스트 표시 끄기</span></div>
+          </div>
+        </div>
+
+        <div class="cols">
+          <div>
+            <div class="sec"><h2>상품 3<i class="pin sm">3</i></h2><span class="hint">상태·내용을 바꾸면 기록에 남아요. 가격·옵션·물량은 대리 로그인으로 생산자 앱에서.</span></div>
+            <div class="box" style="overflow:visible">
+              <table class="fixed">
+                <colgroup><col style="width:212px"><col style="width:100px"><col style="width:108px"><col style="width:56px"><col style="width:84px"><col></colgroup>
+                <thead><tr><th>상품</th><th>상태</th><th>소비자에게</th><th class="num">주문</th><th>바뀐 날</th><th style="text-align:right">고치기 <span class="newmark">새</span> · 상태</th></tr></thead>
+                <tbody>
+                  <tr class="sel"><td><b>호박고구마 3kg</b><span class="sub">3kg 32,000원 · 5kg 49,000원</span></td><td><span class="badge s-APPROVED">판매 중</span></td><td><b class="error">안 보여요</b><span class="sub">농가 정지</span></td><td class="num">0</td><td>11월 20일</td><td class="act" style="position:relative"><span class="btn text" style="padding:0 8px 0 0">내용 고치기</span><span class="sbtn open">상태 ▾</span>
+                    <div class="menu" style="right:0; top:calc(50% + 22px); text-align:left">
+                      <div class="hl"><span><b>소비자에게서 숨기기</b><span class="sub">승인·기존 주문은 그대로</span></span></div>
+                      <hr>
+                      <div><span>공급 물량 승인에서 보기</span><span>›</span></div>
+                      <div><span>변경 기록</span><span>›</span></div>
+                    </div></td></tr>
+                  <tr><td><b>꿀고구마 10kg</b><span class="sub">10kg 가격 입력 전</span></td><td><span class="badge s-PENDING">승인 대기</span></td><td><span class="hint">—</span></td><td class="num">0</td><td>11월 22일</td><td class="act"><span class="btn text" style="padding:0 8px 0 0">내용 고치기</span><span class="btn text" style="padding:0">승인 ›</span></td></tr>
+                  <tr><td><b>밤고구마 5kg</b><span class="sub">2027년 가을 수확</span></td><td><span class="badge s-WITHDRAWN">작성 중</span></td><td><span class="hint">—</span></td><td class="num">0</td><td>11월 23일</td><td class="act"><span class="btn text" style="padding:0">내용 고치기</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="sec" style="margin-top:64px"><h2>소식 4<i class="pin sm">4</i></h2><span class="hint">농가가 지운 소식도 흐리게 보여요. 소비자 답장 내용은 보이지 않아요.</span></div>
+            <div class="box">
+              <table class="fixed">
+                <colgroup><col style="width:96px"><col><col style="width:96px"><col style="width:120px"><col style="width:120px"></colgroup>
+                <thead><tr><th>올린 날</th><th>내용</th><th>공개 범위</th><th>상태</th><th style="text-align:right">상태 바꾸기</th></tr></thead>
+                <tbody>
+                  <tr><td>11월 23일</td><td>내년 고구마 밭을 갈아엎었어요. 모종은 4월에 심어요. <span class="sub">사진 2 · 좋아요 0 · 답장 0</span></td><td>모두</td><td><span class="badge s-APPROVED">보임</span></td><td class="act"><span class="sbtn">상태 ▾</span></td></tr>
+                  <tr><td>11월 21일</td><td>고구마 저장고 사진이에요. <span class="sub">사진 1 · 좋아요 0 · 답장 0</span></td><td>팔로워만</td><td><span class="badge s-SUSPENDED">운영자가 숨김</span><span class="sub">11월 22일 · 사진에 전화번호가 보여요</span></td><td class="act"><span class="btn sm">다시 보이기</span></td></tr>
+                  <tr><td>11월 20일</td><td>첫 소식이에요. 반가워요. <span class="sub">좋아요 0 · 답장 0</span></td><td>모두</td><td><span class="badge s-APPROVED">보임</span></td><td class="act"><span class="sbtn">상태 ▾</span></td></tr>
+                  <tr class="dim"><td>11월 19일</td><td>테스트 글 <span class="sub">농가가 11월 19일에 지움</span></td><td>모두</td><td><span class="badge s-WITHDRAWN">농가가 지움</span></td><td class="act"><span class="hint">보기만</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <aside>
+            <div class="card" style="margin-top:22px">
+              <h2>계정<i class="pin sm">5</i></h2>
+              <dl class="kv">
+                <dt>생산자</dt><dd>카카오 가입 <span class="hint">· 사용자 상세 ›</span></dd>
+                <dt>테스트 표시</dt><dd><b class="error">켜짐</b> <span class="hint">· 운영 검증</span></dd>
+                <dt>출하 전 주문</dt><dd>0건</dd>
+                <dt>대리 로그인</dt><dd>붙지 않음 <span class="newmark">새</span></dd>
+                <dt>문의방</dt><dd>farmclub 대화 1 <span class="hint">· 문의함 ›</span></dd>
+              </dl>
+            </div>
+            <div class="card">
+              <h2 style="margin-bottom:12px">기록<i class="pin sm">6</i></h2>
+              <ul class="history">
+                <li><i class="r"></i><div><b>테스트로 숨김</b><span class="hint" style="display:block">11월 24일 오후 3:10 · 운영자</span>운영 테스트 농가라 숨겼어요 (DEV-93)</div></li>
+                <li><i class="r"></i><div><b>소식 숨김</b> · 11월 21일 소식<span class="hint" style="display:block">11월 22일 · 운영자</span>사진에 전화번호가 보여요</div></li>
+                <li><i class="o"></i><div><b>상품 승인</b> · 호박고구마 3kg<span class="hint" style="display:block">11월 20일 · 운영자</span></div></li>
+                <li><i class="g"></i><div><b>농가 승인</b><span class="hint" style="display:block">11월 18일 · 운영자</span></div></li>
+                <li><i></i><div><b>가입 신청</b><span class="hint" style="display:block">11월 17일</span></div></li>
+              </ul>
+              <p class="hint" style="margin-top:12px">농가·상품·소식에 한 일을 한 줄로 모아요. 가입 신청의 ‘결정 이력’과 같은 출처예요.</p>
+            </div>
+          </aside>
+        </div>
+      </div></main>
+    </div>
+  </div>
+
+  <section style="display:grid; gap:12px">
+    <span class="tag after"><i></i>새 · 대리 로그인이 붙어 있는 동안의 머리 (예: 승인 농가 한라네 과수원)</span>
+    <div class="adm" style="padding:20px 24px">
+      <div class="row sp" style="margin-bottom:12px">
+        <div class="row"><h1>한라네 과수원</h1><span class="badge s-APPROVED">승인</span></div>
+        <div class="row"><span class="btn sm">프로필 고치기</span><span class="btn danger sm">대리 로그인 떼기</span></div>
+      </div>
+      <div class="card" style="background:#FFF3E8; border-color:#F5D9C2; margin:0">
+        <div class="row sp">
+          <div style="display:grid; gap:2px"><b>대리 로그인 붙어 있음 · 아이디 halla-help</b><span class="hint">12월 10일 오후 2:00 붙임 · 운영자 · 사유: 상품 등록 도움(농가 동의, 전화)</span></div>
+          <span class="hint">끝나면 꼭 떼요. 떼면 농가도 카카오로 다시 로그인해요.</span>
+        </div>
+      </div>
+    </div>
+    <p class="bd-note">붙어 있는 동안은 머리 버튼이 ‘대리 로그인 떼기’로 바뀌고 그 밑에 띠가 남아요. <b>지금 서버는 붙어 있는지·아이디·붙인 때를 읽어 주는 API가 없어요</b>(감사 기록으로만 판단). 이 띠를 그리려면 상세 API가 이 값을 내려 줘야 해요.</p>
+  </section>
+
+  <div class="legend">
+    <div><i class="pin">1</i><h3>지금 상태는 한 문장</h3><p>종류 · 언제 · 누가를 한 줄로, 사유는 농가가 보는 그대로 크게. 주황 버튼은 이 화면에 ‘정지 풀기’ 하나예요.</p></div>
+    <div><i class="pin">2</i><h3>‘소비자에게 보이나요?’를 이유째</h3><p>네 겹(농가 정지·테스트 계정·판매 중 상품·숨김)을 따로 찾지 않게, 막는 이유와 푸는 버튼을 한 상자에 모아요.</p></div>
+    <div><i class="pin">3</i><h3>상품 줄 끝 ‘상태 ▾’ 하나</h3><p>지금 바꿀 수 있는 것만 메뉴에 넣어요. 승인 대기는 메뉴 대신 갈 곳(공급 물량 승인)만. 그 옆 글자 버튼 ‘내용 고치기’는 판매 종료 상품만 빼고 모든 줄에(서버가 판매 종료를 막아요). 가격·옵션·물량은 관리 API가 없어 대리 로그인으로 해요. 판매 일시 중지는 운영자용 API가 없어 메뉴에 넣지 않아요(12/10).</p></div>
+    <div><i class="pin">4</i><h3>소식도 같은 줄 모양</h3><p>공개 범위·상태·사진 수만 보여요. 운영자가 숨긴 소식은 사유와 ‘다시 보이기’, 농가가 지운 소식은 흐리게, 보기만(Q5).</p></div>
+    <div><i class="pin">5</i><h3>계정 정보는 옆으로</h3><p>테스트 표시·출하 전 주문처럼 조치에 영향 주는 값만. 주문·결제 처리는 지금처럼 사용자 찾기로 링크해요.</p></div>
+    <div><i class="pin">6</i><h3>기록은 한 줄 시간표</h3><p>정지·숨김(빨강), 승인(초록·주황)을 점 색과 글자로 함께 알려요. 서버 이력 API(<code>/history</code>)에 상품·소식 감사를 더해요.</p></div>
+    <div><i class="pin">7</i><h3>운영자 대신 고치기는 진입 자리만 <span class="newmark">새</span></h3><p>상품 ‘내용 고치기’, 농가 ‘프로필 고치기’, ‘대리 로그인 붙이기·떼기’(DEV-592·593·597). 고치는 편집 화면 자체는 이번 보드 범위 밖이에요. 붙이기·떼기 확인 창은 보드 5E. 정지 농가는 생산자 앱이 정지 안내·문의만 열어서 대리 로그인이 쓸모없어요. 그래서 정지 중엔 버튼을 회색으로 두고 누르면 ‘정지를 푼 뒤에 붙일 수 있어요’라고 알려요(서버는 막지 않아요).</p></div>
+  </div>
+  <p class="bd-note">서울증류소의 상품·소식·날짜는 화면을 설명하려고 지어낸 예시예요. 실제 계정 내용이 아니에요.</p>
+</div>
+</body>
+</html>

@@ -257,6 +257,7 @@ screens.md 1.0과 다르게 정한 것이다. SWPP-81에서 스펙 1.1에 반영
 | 소비자 환영 화면(`/welcome`): 지금 \| 시안 A 주황 + 아치 사진(추천) · B 사진 전면 · C 크림 + 일러스트, 흐름·규칙 (DEV-525) | [proposals/dev-525-welcome-screen.html](proposals/dev-525-welcome-screen.html) | 1440×4504 |
 | 소비자 홈 ‘농가 둘러보기’ 가로 목록: 지금 \| 시안 A 사진 카드 · B 동그란 사진(결정 12/2), 구현 캡처 (DEV-532) | [proposals/dev-532-home-farm-row.html](proposals/dev-532-home-farm-row.html) | 1440×3300 |
 | 생산자 앱 기다리는 화면(첫 실행·현황·주문 목록·채팅): 지금 캡처 \| 안 A 모양 먼저(추천) · B 마지막 값 먼저 · C 틀 + 한 줄 (DEV-583) | [proposals/DEV-583/dev-583-producer-loading.html](proposals/DEV-583/dev-583-producer-loading.html) | 1724×7990 |
+| 관리자 웹 ‘농가’ 메뉴: 지금 · 흐름 · 농가 목록 · 농가 상세(운영자 내용·프로필 고치기와 대리 로그인 진입 자리) · 상태 바꾸기 확인 창 · 농가에게 보이는 문장 · 결정 Q1~Q6(12/10 승인, 운영자 판매 일시 중지는 뺌), 7장 (DEV-600) | [proposals/DEV-600/01-now.html](proposals/DEV-600/01-now.html) ~ [07-decisions.html](proposals/DEV-600/07-decisions.html) | 1440×1963 · 1129 · 1418 · 2251 · 2326 · 1665 · 1710 |
 
 ## 스펙 1.2~1.5 반영 (SWPP-83)
 
