@@ -143,6 +143,9 @@ export type ProductRec = {
   rejectReason: string | null;
   reservedCount: number;
   updatedAt: string;
+  /** DEV-604: 운영자 숨김(서버 `is_hidden`)과 그 사유(서버는 운영자 감사 기록). Mock에는 숨기는 API가 없어 상태로만 둔다 */
+  isHidden?: boolean;
+  hiddenReason?: string | null;
 };
 export type NewsRec = {
   emoticonId?: import("../emoticons").EmoticonId | null;

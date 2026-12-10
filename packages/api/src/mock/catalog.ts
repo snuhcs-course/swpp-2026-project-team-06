@@ -249,6 +249,9 @@ register({
               (ctx.db as { productDrafts?: Record<string, { values: object }> })
                 .productDrafts?.[p.productId]?.values ?? {},
             ).length > 0,
+          // DEV-604: 서버 my_product_card와 같다(숨긴 상품만 사유, 없으면 null)
+          operatorHidden: !!p.isHidden,
+          operatorHiddenReason: p.isHidden ? (p.hiddenReason ?? null) : null,
         };
       });
     return paginate(list, ctx.query);
