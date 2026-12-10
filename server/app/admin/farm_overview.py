@@ -1,4 +1,4 @@
-"""관리자 농가 목록·상세(DEV-601, FEAT-23 AC-23-24~26).
+"""관리자 농가 목록·상세(DEV-601, FEAT-23 AC-23-26~28).
 
 관리자 웹 '농가' 메뉴(DEV-600 보드 3·4)가 쓰는 읽기 API다. 모든 상태의 농가를 한 표로 보고,
 정지 종류·사유·정지 시각과 '소비자에게 보이나요?'의 답과 막는 이유를 함께 준다.
@@ -36,6 +36,7 @@ from app.admin.farm_status import (
     suspension_kind,
 )
 from app.admin.models import ManagerEvent
+from app.admin.product_visibility import audit_reason, latest_hides
 from app.catalog import service as catalog
 from app.catalog.models import Product
 from app.catalog.schemas import MyProductCardOption, ProductStatus
@@ -139,9 +140,11 @@ class AdminFarmProduct(CamelModel):
     name: str
     status: ProductStatus
     is_hidden: bool
-    # 숨김이면 마지막 운영자 숨김 감사의 시각·운영자. 사유 원문은 감사 저장소에만 둔다(AC-23-14)
+    # 숨김이면 가장 최근에 성공한 운영자 숨김 감사의 시각·운영자·사유(AC-23-27). 사유는 감사
+    # 저장소에만 저장되고 여기서 읽는다(AC-23-14). 찾지 못하면 null
     hidden_at: datetime | None
     hidden_by: str | None
+    hidden_reason: str | None
     version: int
     reject_reason: str | None
     options: list[MyProductCardOption]
@@ -400,7 +403,7 @@ def list_all_farms(
     status: Annotated[FarmStatusFilter, Query()] = "ALL",
     kind: Annotated[KindFilter, Query()] = "real",
 ):
-    """모든 상태의 농가(AC-23-24). 기존 GET /admin/farms(테스트 농가 화면)는 그대로다.
+    """모든 상태의 농가(AC-23-26). 기존 GET /admin/farms(테스트 농가 화면)는 그대로다.
 
     q는 농가 이름·농가 ID·생산자 이름·생산자 ID. kind는 생산자 계정 필터(기본 real, AC-23-12).
     status는 ALL(기본)·APPROVED·SUSPENDED·PENDING·REJECTED. 정지 → 승인 → 확인 중 → 반려, 이름순.
@@ -434,7 +437,6 @@ def _products(db: Session, farm: Farm, owner: User) -> list[AdminFarmProduct]:
     products.sort(key=lambda p: (PRODUCT_ORDER.get(p.status, 99), -p.updated_at.timestamp(), p.id))
     ids = [p.id for p in products]
     orders: dict[str, tuple[int, int]] = {}
-    hidden: dict[str, ManagerEvent] = {}
     if ids:
         open_ = case((Order.status.in_(PRE_SHIPMENT_STATUSES), 1), else_=0)
         for pid, n, open_n in db.execute(
@@ -443,17 +445,7 @@ def _products(db: Session, farm: Farm, owner: User) -> list[AdminFarmProduct]:
             .group_by(Order.product_id)
         ):
             orders[pid] = (n, open_n or 0)
-        for e in db.scalars(
-            select(ManagerEvent)
-            .where(
-                ManagerEvent.target_type == "product",
-                ManagerEvent.target_id.in_(ids),
-                ManagerEvent.event_type == "product.hide",
-                ManagerEvent.status.in_(("SUCCEEDED", "RECOVERED")),
-            )
-            .order_by(ManagerEvent.created_at, ManagerEvent.id)
-        ):
-            hidden[e.target_id] = e  # 마지막 숨김이 남는다
+    hidden = latest_hides(db, [p.id for p in products if p.is_hidden])
     rows = []
     for item in catalog.load_products(db, products):
         p = item.product
@@ -467,6 +459,7 @@ def _products(db: Session, farm: Farm, owner: User) -> list[AdminFarmProduct]:
                 is_hidden=p.is_hidden,
                 hidden_at=event.created_at if event else None,
                 hidden_by=event.actor_id if event else None,
+                hidden_reason=audit_reason(event) if event else None,
                 version=p.version,
                 reject_reason=p.reject_reason,
                 options=catalog.card_options(item, catalog.current_stage(item)),
@@ -527,7 +520,7 @@ def _support(db: Session, farm: Farm) -> FarmSupport:
 
 @router.get("/{farm_id}/detail", response_model=FarmDetail)
 def farm_detail(db: Db, _: Admin, farm_id: str):
-    """농가 상세(AC-23-25): 목록 한 줄 + 상품·계정·문의방. 소식은 넣지 않는다."""
+    """농가 상세(AC-23-27): 목록 한 줄 + 상품·계정·문의방. 소식은 넣지 않는다."""
     pair = db.execute(
         select(Farm, User).join(User, User.id == Farm.producer_id).where(Farm.id == farm_id)
     ).first()

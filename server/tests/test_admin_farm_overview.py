@@ -1,4 +1,4 @@
-"""DEV-601 관리자 농가 목록·상세, 종류 상관없는 정지 풀기, 이력의 상품 숨김(FEAT-23 AC-23-24~28).
+"""DEV-601 관리자 농가 목록·상세, 종류 상관없는 정지 풀기, 이력의 상품 숨김(FEAT-23 AC-23-26~30).
 
 시드: 실사용자 생산자 농가는 f-halla(판매 중 p-noji)·f-hyodon(판매 중 p-hyodon)·f-namwon(상품 없음).
 시드 테스트 계정 농가는 f-kang(승인)·f-wimi(확인 중)·f-reject(반려)·f-stop(운영자 정지).
@@ -59,7 +59,9 @@ def lift(client, admin_headers, farm_id: str, body=None, headers=None):
     )
 
 
-def hide(client, admin_headers, product_id: str, hidden: bool = True):
+def hide(
+    client, admin_headers, product_id: str, hidden: bool = True, reason="사진에 전화번호가 보여요"
+):
     with get_sessionmaker()() as session:
         from app.catalog.models import Product
 
@@ -67,7 +69,7 @@ def hide(client, admin_headers, product_id: str, hidden: bool = True):
     response = client.post(
         f"/admin/products/{product_id}/visibility",
         headers=admin_headers | key(),
-        json={"isHidden": hidden, "version": version, "reason": "사진에 전화번호가 보여요"},
+        json={"isHidden": hidden, "version": version, "reason": reason},
     )
     assert response.status_code == 200, response.text
 
@@ -110,7 +112,7 @@ def events(farm_id: str, event_type: str) -> list[str]:
 # ---------------- 권한 ----------------
 
 
-def test_AC_23_24_admin_only(client, login):
+def test_AC_23_26_admin_only(client, login):
     producer = login("u-kang")
     for path in ("/admin/farms/overview", "/admin/farms/f-kang/detail"):
         assert client.get(path).status_code == 401
@@ -126,7 +128,7 @@ def test_AC_23_24_admin_only(client, login):
 # ---------------- 목록 ----------------
 
 
-def test_AC_23_24_lists_every_status_with_filters_and_counts(client, admin_headers):
+def test_AC_23_26_lists_every_status_with_filters_and_counts(client, admin_headers):
     body = overview(client, admin_headers, kind="all")
     ids = [r["farmId"] for r in body["items"]]
     # 정지 → 승인(이름순) → 확인 중 → 반려
@@ -169,7 +171,7 @@ def test_AC_23_24_lists_every_status_with_filters_and_counts(client, admin_heade
     assert isinstance(client.get("/admin/farms", headers=admin_headers).json(), list)
 
 
-def test_AC_23_24_row_shows_suspension_kind_reason_time_and_action(
+def test_AC_23_26_row_shows_suspension_kind_reason_time_and_action(
     client, admin_headers, monkeypatch
 ):
     from app.core.config import get_settings
@@ -221,7 +223,7 @@ def test_AC_23_24_row_shows_suspension_kind_reason_time_and_action(
     assert hyodon["refusal"]["reason"] == "FARM_WITHDRAWN"
 
 
-def test_AC_23_24_open_order_count_matches_suspend_refusal(client, admin_headers):
+def test_AC_23_26_open_order_count_matches_suspend_refusal(client, admin_headers):
     by_id = rows(client, admin_headers, kind="all")
     for farm_id in ("f-kang", "f-halla", "f-namwon"):
         preview = client.get(f"/admin/farms/{farm_id}/suspend-preview", headers=admin_headers)
@@ -234,7 +236,7 @@ def test_AC_23_24_open_order_count_matches_suspend_refusal(client, admin_headers
 # ---------------- 소비자에게 보이나요 ----------------
 
 
-def test_AC_23_26_visibility_reasons_for_each_case(client, admin_headers):
+def test_AC_23_28_visibility_reasons_for_each_case(client, admin_headers):
     hide(client, admin_headers, "p-hyodon")
     by_id = rows(client, admin_headers, kind="all")
 
@@ -265,7 +267,7 @@ def test_AC_23_26_visibility_reasons_for_each_case(client, admin_headers):
     assert halla["accountKind"] == "OPS_TESTER"
 
 
-def test_AC_23_26_judgement_matches_public_paths(client, admin_headers, production):  # noqa: F811
+def test_AC_23_28_judgement_matches_public_paths(client, admin_headers, production):  # noqa: F811
     """운영과 같은 조건(시드 선택 로그인 꺼짐)에서 비로그인 소비자가 실제로 보는 것과 같다."""
     hide(client, admin_headers, "p-hyodon")
     with get_sessionmaker()() as session, session.begin():
@@ -279,7 +281,7 @@ def test_AC_23_26_judgement_matches_public_paths(client, admin_headers, producti
             assert product["consumer"]["visible"] is shown, product["productId"]
 
 
-def test_AC_23_24_list_queries_do_not_grow_with_farms(client, admin_headers):
+def test_AC_23_26_list_queries_do_not_grow_with_farms(client, admin_headers):
     def count_queries() -> int:
         seen = []
 
@@ -318,7 +320,7 @@ def test_AC_23_24_list_queries_do_not_grow_with_farms(client, admin_headers):
 # ---------------- 상세 ----------------
 
 
-def test_AC_23_25_detail_has_products_account_and_support(client, admin_headers):
+def test_AC_23_27_detail_has_products_account_and_support(client, admin_headers):
     hide(client, admin_headers, "p-redhyang")
     body = detail(client, admin_headers, "f-kang")
     assert body["farmId"] == "f-kang"
@@ -332,9 +334,11 @@ def test_AC_23_25_detail_has_products_account_and_support(client, admin_headers)
     assert red["isHidden"] is True
     assert red["hiddenBy"] == "u-admin"
     assert red["hiddenAt"]
+    assert red["hiddenReason"] == "사진에 전화번호가 보여요"
     assert red["consumer"]["reasons"] == ["TEST_ACCOUNT", "HIDDEN"]
     assert products["p-hallabong"]["consumer"]["reasons"] == ["TEST_ACCOUNT", "NOT_PUBLISHED"]
     assert products["p-house"]["hiddenAt"] is None
+    assert products["p-house"]["hiddenReason"] is None
     assert products["p-house"]["options"]
     assert sum(p["openOrderCount"] for p in body["products"]) == body["openOrderCount"]
     assert products["p-house"]["orderCount"] >= products["p-house"]["openOrderCount"]
@@ -358,7 +362,7 @@ def test_AC_23_25_detail_has_products_account_and_support(client, admin_headers)
     assert client.get("/admin/farms/f-404/detail", headers=admin_headers).status_code == 404
 
 
-def test_AC_23_25_detail_shows_operator_login_attached_and_removed(client, admin_headers):
+def test_AC_23_27_detail_shows_operator_login_attached_and_removed(client, admin_headers):
     _kakao("u-kang")
     granted = _grant(client, admin_headers, username="kanghelp")
     assert granted.status_code == 200, granted.text
@@ -411,7 +415,7 @@ def test_N_05_farm_overview_and_detail_have_no_consumer_personal_data(client, ad
 # ---------------- 정지 풀기 하나 ----------------
 
 
-def test_AC_23_27_lift_admin_suspension(client, admin_headers):
+def test_AC_23_29_lift_admin_suspension(client, admin_headers):
     response = lift(client, admin_headers, "f-stop")
     assert response.status_code == 200, response.text
     body = response.json()
@@ -431,7 +435,7 @@ def test_AC_23_27_lift_admin_suspension(client, admin_headers):
     assert client.get("/admin/support/f-stop/messages", headers=admin_headers).status_code == 200
 
 
-def test_AC_23_27_lift_test_hidden_farm(client, admin_headers, monkeypatch):
+def test_AC_23_29_lift_test_hidden_farm(client, admin_headers, monkeypatch):
     from app.core.config import get_settings
 
     monkeypatch.setattr(get_settings(), "fixed_now", "2026-10-07T10:00:01+09:00")
@@ -456,7 +460,7 @@ def test_AC_23_27_lift_test_hidden_farm(client, admin_headers, monkeypatch):
     assert tail == [("HIDDEN", RETIRE_REASON), ("UNSUSPENDED", LIFT_REASON["reason"])]
 
 
-def test_AC_23_27_lift_refuses_withdrawn_and_not_suspended(client, admin_headers):
+def test_AC_23_29_lift_refuses_withdrawn_and_not_suspended(client, admin_headers):
     not_suspended = lift(client, admin_headers, "f-halla")
     assert not_suspended.status_code == 409
     assert not_suspended.json()["details"]["reason"] == "INVALID_TRANSITION"
@@ -477,7 +481,7 @@ def test_AC_23_27_lift_refuses_withdrawn_and_not_suspended(client, admin_headers
     assert lift(client, admin_headers, "f-404").status_code == 404
 
 
-def test_AC_23_27_lift_needs_reason_and_idempotency_key(client, admin_headers):
+def test_AC_23_29_lift_needs_reason_and_idempotency_key(client, admin_headers):
     for body in ({}, {"reason": "   "}, {"reason": RETIRE_REASON}, {"reason": "가" * 501}):
         response = lift(client, admin_headers, "f-stop", body=body)
         assert response.status_code in (400, 422), body
@@ -498,7 +502,7 @@ def test_AC_23_27_lift_needs_reason_and_idempotency_key(client, admin_headers):
 # ---------------- 이력에 상품 숨김 ----------------
 
 
-def test_AC_23_28_history_includes_product_hide_and_restore(client, admin_headers, monkeypatch):
+def test_AC_23_30_history_includes_product_hide_and_restore(client, admin_headers, monkeypatch):
     from app.core.config import get_settings
 
     monkeypatch.setattr(get_settings(), "fixed_now", "2026-10-07T10:00:01+09:00")
@@ -516,8 +520,8 @@ def test_AC_23_28_history_includes_product_hide_and_restore(client, admin_header
         assert item["productName"]
         assert item["actorId"] == "u-admin"
         assert item["source"] == "manager_event"
-        # 사유 원문은 감사 저장소에만(AC-23-14)
-        assert item["reason"] is None
+    # 사유는 감사에 저장된 본문에서 읽는다(AC-23-14·30)
+    assert [i["reason"] for i in product_items] == ["사진에 전화번호가 보여요"] * 2
     assert [i["at"] for i in items] == sorted(i["at"] for i in items)
 
     # 활동 로그는 상품을 따로 보여 주므로 농가 이력에 상품 줄을 넣지 않는다
@@ -525,7 +529,7 @@ def test_AC_23_28_history_includes_product_hide_and_restore(client, admin_header
     assert not any("PRODUCT_HIDDEN" in a["kind"] for a in activity["items"])
 
 
-def test_AC_23_28_rejected_product_hide_is_not_in_history(client, admin_headers):
+def test_AC_23_30_rejected_product_hide_is_not_in_history(client, admin_headers):
     with get_sessionmaker()() as session, session.begin():
         session.add(
             ManagerEvent(
@@ -547,3 +551,37 @@ def test_AC_23_28_rejected_product_hide_is_not_in_history(client, admin_headers)
         )
     items = client.get("/admin/farms/f-halla/history", headers=admin_headers).json()["items"]
     assert not any(i["kind"].startswith("PRODUCT_") for i in items)
+
+
+def test_AC_23_27_hidden_reason_is_latest_successful_hide(client, admin_headers, monkeypatch):
+    """숨김 사유는 가장 최근에 성공한 숨기기(버전이 큰 것)의 사유. 다시 공개하면 없고, 거부된
+    시도의 사유는 쓰지 않는다(생산자 카드 AC-23-25와 같은 규칙)."""
+    from app.core.config import get_settings
+
+    # 고정 시계라 감사 시각이 같아도 버전으로 순서가 정해진다
+    monkeypatch.setattr(get_settings(), "fixed_now", "2026-10-07T10:00:01+09:00")
+    hide(client, admin_headers, "p-noji", reason="  처음 숨긴 사유  ")
+    hide(client, admin_headers, "p-noji", hidden=False, reason="확인 끝")
+    hide(client, admin_headers, "p-noji", reason="두 번째 숨긴 사유")
+    stale = client.post(
+        "/admin/products/p-noji/visibility",
+        headers=admin_headers | key(),
+        json={"isHidden": True, "version": 1, "reason": "버전이 낡은 시도"},
+    )
+    assert stale.status_code == 409
+    product = detail(client, admin_headers, "f-halla")["products"][0]
+    assert product["productId"] == "p-noji"
+    assert product["hiddenReason"] == "두 번째 숨긴 사유"
+    assert product["hiddenBy"] == "u-admin"
+
+    items = client.get("/admin/farms/f-halla/history", headers=admin_headers).json()["items"]
+    reasons = [(i["kind"], i["reason"]) for i in items if i["kind"].startswith("PRODUCT_")]
+    assert reasons == [
+        ("PRODUCT_HIDDEN", "처음 숨긴 사유"),
+        ("PRODUCT_RESTORED", "확인 끝"),
+        ("PRODUCT_HIDDEN", "두 번째 숨긴 사유"),
+    ]
+
+    hide(client, admin_headers, "p-noji", hidden=False, reason="다시 공개")
+    after = detail(client, admin_headers, "f-halla")["products"][0]
+    assert (after["isHidden"], after["hiddenReason"], after["hiddenAt"]) == (False, None, None)

@@ -468,8 +468,10 @@ PRODUCT_EVENTS = {"product.hide": "PRODUCT_HIDDEN", "product.restore": "PRODUCT_
 
 
 def _product_history(db: Session, farm: Farm) -> list[FarmHistoryEntry]:
-    """그 농가 상품의 운영자 숨김·다시 공개 감사(DEV-479). 사유 원문은 감사 저장소에만 두므로
-    (AC-23-14) 사유는 비운다."""
+    """그 농가 상품의 운영자 숨김·다시 공개 감사(DEV-479). 사유는 감사 원 요청 본문에서 읽는다
+    (AC-23-14·30, 재시도로 복구돼 본문이 지워진 줄은 None)."""
+    from app.admin.product_visibility import audit_reason
+
     rows = db.execute(
         select(ManagerEvent, Product.id, Product.name)
         .join(Product, Product.id == ManagerEvent.target_id)
@@ -479,13 +481,20 @@ def _product_history(db: Session, farm: Farm) -> list[FarmHistoryEntry]:
             ManagerEvent.event_type.in_(tuple(PRODUCT_EVENTS)),
             ManagerEvent.status.in_(("SUCCEEDED", "RECOVERED")),
         )
-        .order_by(ManagerEvent.created_at, ManagerEvent.id)
     ).all()
+
+    def order(row) -> tuple:
+        # 같은 시각이면 숨기기·다시 공개 뒤의 상품 버전 순(숨김 사유 고르기와 같은 기준)
+        e = row[0]
+        version = e.result.get("version") if isinstance(e.result, dict) else None
+        return (e.created_at, version if isinstance(version, int) else 0, e.id)
+
+    rows.sort(key=order)
     return [
         FarmHistoryEntry(
             kind=PRODUCT_EVENTS[e.event_type],
             at=e.created_at,
-            reason=None,
+            reason=audit_reason(e),
             actor_id=e.actor_id,
             source="manager_event",
             ref_id=e.id,
