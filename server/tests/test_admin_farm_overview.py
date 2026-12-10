@@ -6,6 +6,7 @@
 
 import json
 import uuid
+from datetime import datetime
 
 from sqlalchemy import event, select, update
 
@@ -23,6 +24,11 @@ from tests.test_admin_operator_login import _grant, _kakao
 from tests.test_test_farm_visibility import production  # noqa: F401  fixture
 
 LIFT_REASON = {"reason": "대표 확인, 다시 판매해요"}
+
+
+def at(value: str) -> datetime:
+    """DB 세션 시간대(CI는 UTC, 로컬은 KST일 수 있음)와 상관없이 같은 순간인지 본다."""
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 def key() -> dict[str, str]:
@@ -192,7 +198,7 @@ def test_AC_23_24_row_shows_suspension_kind_reason_time_and_action(
     assert suspended.status_code == 200, suspended.text
     namwon = rows(client, admin_headers)["f-namwon"]
     assert namwon["suspensionKind"] == "ADMIN"
-    assert namwon["suspendedAt"].startswith("2026-10-07T11:00:00")
+    assert at(namwon["suspendedAt"]) == at("2026-10-07T11:00:00+09:00")
     assert namwon["suspendedBy"] == "u-admin"
     assert namwon["lastChange"]["kind"] == "SUSPENDED"
     assert namwon["lastChange"]["actorId"] == "u-admin"
@@ -203,7 +209,7 @@ def test_AC_23_24_row_shows_suspension_kind_reason_time_and_action(
     halla = rows(client, admin_headers)["f-halla"]
     assert halla["suspensionKind"] == "TEST_HIDDEN"
     assert halla["suspendReason"] == RETIRE_REASON
-    assert halla["suspendedAt"].startswith("2026-10-07T12:00:00")
+    assert at(halla["suspendedAt"]) == at("2026-10-07T12:00:00+09:00")
     assert halla["lastChange"]["kind"] == "HIDDEN"
     assert halla["action"] == "lift"
 
