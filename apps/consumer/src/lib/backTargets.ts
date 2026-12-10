@@ -134,3 +134,51 @@ export function leaveTabSafely(ref: NavRefLike | null | undefined, fallback: str
     // expo-router 내부가 바뀌었다: 정리 없이 replace만(상품 ↔ 농가 고리는 다시 생길 수 있지만 뒤로는 멈추지 않는다)
   }
 }
+
+/** 하단 탭에 없는 탭(농가·상품·소식). 다른 탭에서 화면을 밀어 넣어 열고, 뒤로로 빠져나간다. */
+const PUSHED_TABS = new Set(["farms", "products", "news"]);
+
+type StackLike = { key?: unknown; index?: unknown; routes?: unknown };
+
+/**
+ * 숨은 탭에 다시 들어왔을 때 남아 있던 화면을 버린 스택 상태. 뒤로로 홈에 돌아오면 그 탭 스택에는 마지막 화면이 남아서,
+ * 다음 농가가 그 위에 쌓이고 뒤로가 홈이 아니라 앞 농가를 열었다(홈 → 농가 A → 뒤로 → 농가 B → 뒤로 = 농가 A).
+ * prev에서 그 탭이 보이지 않았고 탭 기록에도 없었으면(뒤로로 떠났거나 처음 연다) 방금 연 맨 위 화면만 남긴다.
+ * 탭 기록에 있으면(상품 → 뒤로로 농가에 돌아옴) 스택을 그대로 둔다. 모양이 다르거나 버릴 게 없으면 null.
+ */
+export function freshPushedStack(
+  prev: (TabHistoryState & { key: string }) | null,
+  next: (TabHistoryState & { key: string }) | null,
+): { target: string; state: { index: number; routes: unknown[] } } | null {
+  if (!prev || !next || prev.key !== next.key || !prev.history) return null;
+  const here = next.routes[next.index] as { key: string; name: string; state?: StackLike } | undefined;
+  if (!here || !PUSHED_TABS.has(here.name)) return null;
+  if (prev.routes[prev.index]?.key === here.key) return null; // 이미 이 탭 안이었다
+  if (prev.history.some((h) => h.key === here.key)) return null; // 기록에 있던 탭으로 돌아왔다
+  const stack = here.state;
+  if (!stack || typeof stack.key !== "string" || !Array.isArray(stack.routes)) return null;
+  if (typeof stack.index !== "number" || stack.routes.length < 2) return null;
+  const top = stack.routes[stack.index];
+  if (!isObj(top)) return null;
+  return { target: stack.key, state: { ...(stack as object), index: 0, routes: [top] } };
+}
+
+/**
+ * 내비게이션 상태가 바뀔 때마다 부른다. 숨은 탭에 다시 들어왔으면 남은 화면을 버린다(freshPushedStack).
+ * 상태를 못 읽거나 dispatch가 던지면 아무것도 하지 않는다(예전 동작).
+ */
+export function dropStalePushedScreens(
+  ref: NavRefLike | null | undefined,
+  prev: (TabHistoryState & { key: string }) | null,
+  reset: (state: object) => object,
+): (TabHistoryState & { key: string }) | null {
+  try {
+    if (!ref) return null;
+    const next = focusedTabState(ref.getRootState());
+    const fresh = freshPushedStack(prev, next);
+    if (fresh) ref.dispatch({ ...reset(fresh.state), target: fresh.target });
+    return next;
+  } catch {
+    return null;
+  }
+}

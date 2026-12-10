@@ -3,7 +3,7 @@
 import hashlib
 import io
 
-from PIL import Image, ImageOps
+from PIL import Image
 from sqlalchemy import select
 
 from app.ai.source_analysis import ExtractionError, ExtractionResponse, extract
@@ -38,20 +38,10 @@ VARIANT_VERSION = 1
 
 
 def _open(data):
-    from pillow_heif import register_heif_opener
+    """Same reading as source material (DEV-591): HDR, 50MP+ and multi-picture photos open."""
+    from app.source_analysis.preprocess import open_image
 
-    from app.source_analysis.preprocess import PreparationError
-
-    register_heif_opener()
-    try:
-        with Image.open(io.BytesIO(data)) as raw:
-            if raw.width * raw.height > 40_000_000 or getattr(raw, "n_frames", 1) != 1:
-                raise PreparationError("IMAGE_LIMIT")
-            return ImageOps.exif_transpose(raw).convert("RGB")
-    except PreparationError:
-        raise
-    except Exception as exc:
-        raise PreparationError("INVALID_IMAGE") from exc
+    return open_image(data)
 
 
 def _jpeg(image, long_edge):

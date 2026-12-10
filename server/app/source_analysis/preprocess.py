@@ -6,10 +6,12 @@ import io
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
@@ -18,7 +20,14 @@ from PIL import Image, ImageDraw, ImageOps
 
 from app.core.config import get_settings
 
-Image.MAX_IMAGE_PIXELS = 40_000_000
+# Pillow refuses a header above twice this (260MP, above a 200MP phone photo) before decoding.
+# Decoded images are always fit inside IMAGE_MAX_PIXELS first (DEV-591).
+Image.MAX_IMAGE_PIXELS = 130_000_000
+IMAGE_MAX_PIXELS = 40_000_000
+# JPEG decodes at 1/2, 1/4 or 1/8 scale; other formats decode whole, so they stop here
+# (a 48-50MP phone HEIC still fits; this also runs in the API process for product photos).
+FULL_DECODE_MAX_PIXELS = 50_000_000
+OCR_TILE_EDGE, OCR_TILE_STEP, OCR_MAX_TILES, OCR_MAX_WIDTH = 960, 832, 40, 2800
 PREPROCESS_VERSION = "source-parser-v4"
 # DEV-452: whole documents are read (the batch total stays capped at 60 PDF pages in the worker).
 PDF_PAGE_CAP = 60
@@ -78,7 +87,9 @@ def identify(data, filename):
     if (
         len(data) > 12
         and data[4:8] == b"ftyp"
-        and data[8:12] in (b"heic", b"heix", b"hevc", b"hevx", b"mif1")
+        # heim/heis/hevm/hevs: HEIC with several pictures; the primary one is read (DEV-591).
+        and data[8:12]
+        in (b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"hevm", b"hevs", b"mif1")
     ):
         return "image/heic"
     if suffix == ".txt":
@@ -96,6 +107,68 @@ def _png(image):
     out = io.BytesIO()
     image.convert("RGB").save(out, "PNG")
     return out.getvalue()
+
+
+def _fit(image, max_pixels):
+    if image.width * image.height <= max_pixels:
+        return image
+    scale = (max_pixels / (image.width * image.height)) ** 0.5
+    size = (max(1, int(image.width * scale)), max(1, int(image.height * scale)))
+    return image.resize(size, Image.Resampling.LANCZOS)
+
+
+def open_image(data):
+    """Upright RGB picture of an uploaded image, fit inside IMAGE_MAX_PIXELS (DEV-591).
+
+    Phone photos are read instead of refused: an HDR JPEG (gain map as a second MPF picture),
+    an animated WebP or a multi-picture HEIC keeps its first/primary picture, and a 50-200MP
+    photo is reduced. Only non-JPEG files above FULL_DECODE_MAX_PIXELS stay IMAGE_LIMIT.
+    """
+    from pillow_heif import register_heif_opener
+
+    register_heif_opener()
+    try:
+        with warnings.catch_warnings():
+            # Headers between MAX_IMAGE_PIXELS and twice it are reduced below, not a bomb.
+            warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(data)) as raw:
+                pixels = raw.width * raw.height
+                if pixels > IMAGE_MAX_PIXELS:
+                    if raw.format in ("JPEG", "MPO"):
+                        # The least reduction (1/2, 1/4 or 1/8) that fits the budget; draft keeps
+                        # the decode at or above the requested size, so request exactly 1/scale.
+                        scale = 2
+                        while pixels / (scale * scale) > IMAGE_MAX_PIXELS and scale < 8:
+                            scale *= 2
+                        raw.draft("RGB", (-(-raw.width // scale), -(-raw.height // scale)))
+                    elif pixels > FULL_DECODE_MAX_PIXELS:
+                        raise PreparationError("IMAGE_LIMIT")
+                raw.load()
+                try:
+                    image = ImageOps.exif_transpose(raw)
+                except (ValueError, TypeError, KeyError, SyntaxError, struct.error):
+                    image = raw  # A malformed orientation tag does not lose the photo.
+                image = image.convert("RGB")
+    except PreparationError:
+        raise
+    except Exception as exc:
+        raise PreparationError("INVALID_IMAGE") from exc
+    return _fit(image, IMAGE_MAX_PIXELS)
+
+
+def _ocr_strip_height(width, height):
+    """Height of the working copy `_tiled_ocr` reads (full width, at most OCR_MAX_WIDTH)."""
+    return height if width <= OCR_MAX_WIDTH else round(height * OCR_MAX_WIDTH / width)
+
+
+def fit_for_ocr(image):
+    """Shrink a long capture until OCR reads it in at most OCR_MAX_TILES strips (DEV-591)."""
+    limit = OCR_MAX_TILES * OCR_TILE_STEP
+    while _ocr_strip_height(image.width, image.height) > limit:
+        scale = limit / _ocr_strip_height(image.width, image.height)
+        size = (max(1, int(image.width * scale)), max(1, int(image.height * scale) - 1))
+        image = image.resize(size, Image.Resampling.LANCZOS)
+    return image
 
 
 def redact(image_data, spans, regions=(), ids=()):
@@ -304,12 +377,13 @@ def _lines(spans, aspect=1):
 def _tiled_ocr(image):
     # Keep one page/coordinate system for privacy review even when OCR uses tiles.
     spans = []
-    edge, step = 960, 832
+    edge, step = OCR_TILE_EDGE, OCR_TILE_STEP
     # Full-width strips avoid cutting Korean sentences at horizontal tile seams.
     working = image.copy()
-    if working.width > 2800:
-        working = working.resize((2800, round(working.height * 2800 / working.width)))
-    if (working.height + step - 1) // step > 40:
+    if working.width > OCR_MAX_WIDTH:
+        working = working.resize((OCR_MAX_WIDTH, _ocr_strip_height(working.width, working.height)))
+    # Images reach here through fit_for_ocr; this stays as a guard for direct callers.
+    if (working.height + step - 1) // step > OCR_MAX_TILES:
         raise PreparationError("IMAGE_LIMIT")
     for y in range(0, max(1, working.height - edge + step), step):
         tile = working.crop((0, y, working.width, min(y + edge, working.height)))
@@ -448,6 +522,8 @@ def parse(data, mime, emit=None):
         angle = 0
         if spans is None:
             image, angle = _upright(image)
+        # After turning upright, so a sideways long capture is measured the way it is read.
+        image = fit_for_ocr(image)
         ocr_spans = _tiled_ocr(image)
         if spans is not None:
             # Native text is authoritative where it covers the same visible text.
@@ -503,20 +579,7 @@ def parse(data, mime, emit=None):
                 finish(image, spans or None, page)
                 page.close()
     else:
-        from pillow_heif import register_heif_opener
-
-        register_heif_opener()
-        try:
-            with Image.open(io.BytesIO(data)) as raw:
-                if raw.width * raw.height > 40_000_000 or getattr(raw, "n_frames", 1) != 1:
-                    raise PreparationError("IMAGE_LIMIT")
-                raw.load()
-                image = ImageOps.exif_transpose(raw).convert("RGB")
-        except PreparationError:
-            raise
-        except Exception as exc:
-            raise PreparationError("INVALID_IMAGE") from exc
-        finish(image, None)
+        finish(open_image(data), None)
     meta = (
         {"pagesAnalysed": count, "pagesSkipped": pages_skipped} if mime == "application/pdf" else {}
     )

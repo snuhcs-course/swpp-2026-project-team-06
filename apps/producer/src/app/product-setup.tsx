@@ -1,23 +1,36 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { View, TextInput } from "react-native";
+import { View, TextInput, type ScrollView } from "react-native";
 import { catalog, productWorkspace, sourceAnalysis as api, newIdempotencyKey, type MyProduct, type ProductWorkspace, type SourceBatch, type ProductSetupInputs } from "@farmclub/api";
-import { HeaderBar, Screen, Scroll, BottomBar, Button, T, tokens } from "@farmclub/ui";
+import { HeaderBar, Screen, Scroll as UiScroll, BottomBar, Button, T, tokens } from "@farmclub/ui";
 import { SourceAttachments } from "../lib/SourceAttachments";
 import { SalesTermsEditor, termsFrom, checkTerms, type Terms } from "../lib/SalesTermsEditor";
 import { kgProblem } from "../lib/setupKg";
 import { NumField } from "../lib/fields";
 import { goBackOr } from "../lib/nav";
-import { useHideTabBar } from "../lib/session";
+import { useHideTabBar, useSession } from "../lib/session";
+import { draftKey, dropDraft, recallDraft, RESTORED_MESSAGE, useKeepDraft } from "../lib/formDraft";
+import { draftStore as store } from "../lib/draftStore";
 import { FieldFeedback, FieldFeedbackContext } from "../lib/FieldFeedback";
 // 하단 고정 바(요약 줄 + 버튼 + 안전 영역)보다 크게 비워 마지막 입력칸이 가려지지 않게 한다(DEV-452)
 const BOTTOM_BAR_ROOM = 180;
+// DEV-589: 저장하지 않은 입력은 기기에 두었다가 다시 열 때 되살린다(이 화면은 나갈 때 묻지 않는다)
+type SetupForm = { name: string; hint: string; origin: string; kg: number | null; terms: Terms };
+/** 이 화면의 Scroll: 앱에서도 필수 칸 오류가 그 칸까지 내려가게 FieldFeedback 문맥의 ScrollView를 단다(DEV-589) */
+function Scroll(props: Omit<Parameters<typeof UiScroll>[0], "scrollRef">) {
+    const { scrollRef } = useContext(FieldFeedbackContext);
+    return <UiScroll {...props} scrollRef={scrollRef}/>;
+}
 export default function ProductSetup() {
     useHideTabBar();
     const { id } = useLocalSearchParams<{
         id: string;
     }>();
     const router = useRouter();
+    const { toast } = useSession();
+    const scrollRef = useRef<ScrollView>(null);
+    // 서버에 저장된 입력(JSON). 지금 입력과 다르면 기기에 적어 둔다
+    const savedForm = useRef("");
     const [workspace, setWorkspace] = useState<ProductWorkspace | null>(null), [batch, setBatch] = useState<SourceBatch | null>(null), [product, setProduct] = useState<MyProduct | null>(null);
     const [terms, setTerms] = useState<Terms | null>(null), [name, setName] = useState(""), [hint, setHint] = useState(""), [origin, setOrigin] = useState(""), [kg, setKg] = useState<number | null>(null);
     const [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false), [message, setMessage] = useState("");
@@ -37,14 +50,27 @@ export default function ProductSetup() {
             setProduct(p);
             setBatch(b);
             const saved = w.snapshot.setupInputs;
-            setName(saved?.productName ?? p.name);
-            setHint(saved?.productHint ?? p.variety);
-            setOrigin(saved?.origin ?? p.info.origin ?? "");
-            setKg(saved?.requestedKg ?? null);
-            setTerms(saved ? { ...saved.terms, rows: saved.terms.rows.map(r => ({ ...r, startsAt: r.startsAt ?? "", endsAt: r.endsAt ?? "" })) } : termsFrom(p));
+            const loaded: SetupForm = {
+                name: saved?.productName ?? p.name,
+                hint: saved?.productHint ?? p.variety,
+                origin: saved?.origin ?? p.info.origin ?? "",
+                kg: saved?.requestedKg ?? null,
+                terms: saved ? { ...saved.terms, rows: saved.terms.rows.map(r => ({ ...r, startsAt: r.startsAt ?? "", endsAt: r.endsAt ?? "" })) } : termsFrom(p),
+            };
+            savedForm.current = JSON.stringify(loaded);
+            const restored = recallDraft<SetupForm>(store, draftKey("setup", id), String(w.version));
+            const form = restored ?? loaded;
+            setName(form.name);
+            setHint(form.hint);
+            setOrigin(form.origin);
+            setKg(form.kg);
+            setTerms(form.terms);
+            if (restored && JSON.stringify(restored) !== savedForm.current) toast(RESTORED_MESSAGE);
         }).catch(e => setMessage(e.message));
         return () => { alive = false; };
     }, [id]);
+    const current: SetupForm | null = terms ? { name, hint, origin, kg, terms } : null;
+    useKeepDraft(store, id ? draftKey("setup", id) : null, workspace ? String(workspace.version) : null, current, () => !current || JSON.stringify(current) === savedForm.current);
     const refresh = async () => { if (workspace)
         setBatch(await api.get(workspace.batchId)); };
     /** Required to generate: product, at least one material, options, prices, dates, total quantity. */
@@ -78,6 +104,9 @@ export default function ProductSetup() {
                 }
             }
             const result = generate ? await productWorkspace.generate(id, workspace.version, latest.version, inputs(), newIdempotencyKey()) : await productWorkspace.saveSetup(id, workspace.version, inputs(), newIdempotencyKey());
+            // 서버에 남았으니 기기에 둔 입력은 지운다
+            savedForm.current = JSON.stringify({ name, hint, origin, kg, terms });
+            dropDraft(store, draftKey("setup", id));
             setWorkspace(result.workspace);
             setProduct(result.product);
             setBatch(await api.get(batch.id));
@@ -97,7 +126,7 @@ export default function ProductSetup() {
     if (!workspace || !batch || !product || !terms)
         return <Screen><HeaderBar title="자료·판매 설정" onBack={() => goBackOr(router, "/products")}/><T>{message || "불러오는 중이에요"}</T></Screen>;
     const field = (label: string, value: string, set: (v: string) => void, placeholder: string, key?: string) => <FieldFeedback field={key ?? label} outline={false}><View style={{ gap: 8 }}><T weight="semibold">{label}</T><TextInput accessibilityLabel={label} value={value} onChangeText={(v) => { set(v); if (key) clearField(key); }} editable={!off} placeholder={placeholder} style={{ padding: 14, borderWidth: 1, borderColor: key && fields[key] ? tokens.color.error : tokens.color.border, borderRadius: 10, fontSize: 16 }}/>{key && fields[key] ? <T variant="caption" color={tokens.color.error}>{fields[key]}</T> : null}</View></FieldFeedback>;
-    return <FieldFeedbackContext.Provider value={{ fields, clear: clearField, attempt }}><Screen><HeaderBar title="자료·판매 설정" onBack={() => goBackOr(router, "/products")}/><Scroll bottom={BOTTOM_BAR_ROOM}><View style={{ padding: 20, gap: 24 }}>
+    return <FieldFeedbackContext.Provider value={{ fields, clear: clearField, attempt, scrollRef }}><Screen><HeaderBar title="자료·판매 설정" onBack={() => goBackOr(router, "/products")}/><Scroll bottom={BOTTOM_BAR_ROOM}><View style={{ padding: 20, gap: 24 }}>
  <T>가지고 있는 자료와 현재 판매할 조건을 함께 넣어 주세요. 이 정보로 페이지를 만든 뒤, 마음에 들지 않거나 틀린 부분을 고칠 수 있어요. * 표시는 페이지를 만들 때 꼭 필요해요.</T>
  {field("어떤 상품인가요? *", hint, setHint, "예: 카라향 · 여러 상품 자료라면 하나를 지정해 주세요", "hint")}
  {field("상품명 (선택)", name, setName, "자료에서 상품명을 찾을 수도 있어요")}

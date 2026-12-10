@@ -1557,9 +1557,14 @@ def build_evidence(
     handoff_topics: list[str],
     product_id: str | None = None,
 ):
-    """AI 근거(M-18: 개인정보 없음). 주문 > 지정 상품 > 판매 중 상품이 하나뿐이면 그 상품."""
+    """AI 근거(M-18: 개인정보 없음). 주문 > 지정 상품 > 판매 중 상품이 하나뿐이면 그 상품.
+
+    그 상품이 공개 중(게시·숨김 아님)이면 공개 판매 페이지의 허용 섹션 글도 담는다(DEV-510).
+    """
+    from app.ai import grounding
     from app.ai.schemas import Evidence
     from app.catalog import service as catalog
+    from app.catalog.models import ProductOption
     from app.orders import service as orders
 
     order = orders.get_any_order(db, order_id) if order_id else None
@@ -1578,6 +1583,15 @@ def build_evidence(
     order_window = None
     if order is not None:
         order_window = (order.delivery_start.isoformat(), order.delivery_end.isoformat())
+    page_modules: dict[str, str] = {}
+    option_weights: list[float] = []
+    if product and product.status == "PUBLISHED" and not product.is_hidden:
+        # 소비자가 지금 보는 공개 페이지만 근거다. 초안·적용 전 자료 분석 후보는 읽지 않는다
+        page_modules = grounding.page_module_texts(product.module_detail)
+        if page_modules:
+            # 옵션 이름("가정용 소과")에는 중량이 없을 수 있어 등록 중량 칸을 쓴다
+            weights = select(ProductOption.weight_kg).where(ProductOption.product_id == product.id)
+            option_weights = list(db.scalars(weights))
     return Evidence(
         product_id=product.id if product else None,
         product_name=product.name if product else None,
@@ -1594,6 +1608,8 @@ def build_evidence(
         small_order_policy=small_order_policy,
         reservation_shipping_policy=reservation_shipping_policy,
         handoff_topics=handoff_topics,
+        page_modules=page_modules,
+        option_weights=option_weights,
     )
 
 
@@ -1610,6 +1626,46 @@ def _evidence(
         settings.handoff_topics,
         product_id=product_id,
     )
+
+
+_HISTORY_SPEAKERS = {"CONSUMER": "소비자", "AI": "AI 안내", "PRODUCER": "농가"}
+
+
+def _recent_history(
+    db: Session, thread: Thread, limit: int, product_id: str | None = None
+) -> list[dict]:
+    """AI에 함께 보낼 같은 방의 앞선 대화(오래된 순, DEV-564). 글이 있는 메시지만 담는다.
+
+    이모티콘, 사진만 보낸 메시지, 'AI가 답하기 어려운 질문이라…' 전달 안내는 뺀다.
+    지금 묻는 상품과 다른 상품을 근거로 답한 AI 메시지가 있으면 그 메시지와 그 앞은 뺀다.
+    다른 상품 이야기로 이번 질문을 다시 쓰지 않게 한다(리뷰 반영).
+    """
+    rows = db.scalars(
+        select(ThreadMessage)
+        .where(
+            ThreadMessage.thread_id == thread.id,
+            ThreadMessage.sender_type.in_(tuple(_HISTORY_SPEAKERS)),
+            ThreadMessage.emoticon_id.is_(None),
+            ThreadMessage.handoff_status.is_(None),
+            ThreadMessage.body != "",
+        )
+        .order_by(ThreadMessage.seq.desc())
+        .limit(limit)
+    ).all()
+    kept = []
+    for row in rows:  # 최근 것부터
+        if product_id and _cites_other_product(row, product_id):
+            break
+        kept.append(row)
+    return [
+        {"speaker": _HISTORY_SPEAKERS[row.sender_type], "text": row.body} for row in reversed(kept)
+    ]
+
+
+def _cites_other_product(row: ThreadMessage, product_id: str) -> bool:
+    """AI 답의 근거(`product:{id}`, `product:{id}:page:…`)가 다른 상품을 가리키는가."""
+    products = {ref.split(":")[1] for ref in row.source_refs or [] if ref.startswith("product:")}
+    return row.sender_type == "AI" and bool(products - {product_id})
 
 
 def authorize_chat_send(db: Session, consumer, farm_id: str, body: SendInput) -> None:
@@ -1670,7 +1726,8 @@ def consumer_send(db: Session, consumer, farm_id: str, body: SendInput) -> Consu
     answer = None
     if _effective_mode(thread) == "AUTO" and settings.enabled and text:
         evidence = _evidence(db, farm_id, body.order_id, settings, body.product_id)
-        answer = ai.answer_question(text, evidence)
+        history = _recent_history(db, thread, ai.HISTORY_MESSAGES, evidence.product_id)
+        answer = ai.answer_question(text, evidence, history=history)
         if not body.order_id and evidence.product_id:
             # AI 호출 중 숨김이 확정됐으면 답을 버린다. 명시 지정·자동 선택 모두 검사한다.
             # 상품 → 대화 순서로 잠가, 최종 저장 뒤까지 공개 제어와 순서를 보장한다.

@@ -300,3 +300,43 @@ test("AC-10-10: if expo-router's internal state shape changes, the cleanup does 
   const layout = readFileSync("apps/consumer/src/app/_layout.tsx", "utf8");
   assert.match(layout, /useBackNavigationRef\(\);/);
 });
+
+test("hidden tab stack keeps only the new screen when re-entered after Back", async () => {
+  const { freshPushedStack, dropStalePushedScreens } = await import("../apps/consumer/src/lib/backTargets.ts");
+  const stack = (...ids) => ({ key: "farms-stack", index: ids.length - 1, routes: ids.map((id) => ({ key: id, name: "[farmId]/info" })) });
+  const tabs = (focus, history, farmsState) => ({
+    key: "tabs",
+    index: ["index", "farms", "products"].indexOf(focus),
+    routes: [
+      { key: "index-k", name: "index" },
+      { key: "farms-k", name: "farms", state: farmsState },
+      { key: "products-k", name: "products" },
+    ],
+    history: history.map((k) => ({ key: k })),
+  });
+  // 홈 → 농가 A → 뒤로(farms가 기록에서 빠짐) → 농가 B: B만 남긴다
+  const home = tabs("index", ["index-k"], stack("A"));
+  const fresh = freshPushedStack(home, tabs("farms", ["index-k", "farms-k"], stack("A", "B")));
+  assert.deepEqual(fresh, { target: "farms-stack", state: { key: "farms-stack", index: 0, routes: [{ key: "B", name: "[farmId]/info" }] } });
+  // 처음 연 탭(화면 하나)·이미 그 탭 안·기록에 있던 탭으로 돌아옴은 그대로
+  assert.equal(freshPushedStack(home, tabs("farms", ["index-k", "farms-k"], stack("B"))), null);
+  assert.equal(freshPushedStack(tabs("farms", ["index-k", "farms-k"], stack("A")), tabs("farms", ["index-k", "farms-k"], stack("A", "B"))), null);
+  assert.equal(freshPushedStack(tabs("products", ["index-k", "farms-k", "products-k"], stack("A")), tabs("farms", ["index-k", "farms-k"], stack("A", "B"))), null);
+  // 하단 탭(내 주문 등)은 대상이 아니고, 모양이 다르거나 탭이 새로 만들어졌으면 null
+  assert.equal(freshPushedStack(null, tabs("farms", [], stack("A", "B"))), null);
+  assert.equal(freshPushedStack({ ...home, key: "other" }, tabs("farms", ["index-k", "farms-k"], stack("A", "B"))), null);
+  assert.equal(freshPushedStack(home, tabs("farms", ["index-k", "farms-k"], { routes: [] })), null);
+  // dropStalePushedScreens: 버릴 게 있으면 그 스택에 reset을 보내고, 던지면 삼킨다
+  const dispatched = [];
+  const root = (t) => ({ key: "root", index: 0, routes: [{ key: "tabs-route", name: "(tabs)", state: { ...t, type: "tab" } }] });
+  const ref = { getRootState: () => root(tabs("farms", ["index-k", "farms-k"], stack("A", "B"))), dispatch: (a) => dispatched.push(a) };
+  const prev = { ...home, type: "tab" };
+  dropStalePushedScreens(ref, prev, (s) => ({ type: "RESET", payload: s }));
+  assert.equal(dispatched.length, 1);
+  assert.equal(dispatched[0].target, "farms-stack");
+  assert.deepEqual(dispatched[0].payload.routes.map((r) => r.key), ["B"]);
+  assert.doesNotThrow(() => dropStalePushedScreens({ getRootState: () => { throw new Error("x"); }, dispatch() {} }, prev, (s) => s));
+  assert.equal(dropStalePushedScreens(null, prev, (s) => s), null);
+  const nav = readFileSync("apps/consumer/src/lib/nav.ts", "utf8");
+  assert.match(nav, /addListener\("state"/);
+});

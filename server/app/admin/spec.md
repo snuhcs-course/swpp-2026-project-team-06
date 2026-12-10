@@ -38,3 +38,16 @@
 ### DEV-452 원문 보존 검토의 정리 범위 (2026-11-25)
 `purge_except.RULES`의 `source_copy_decisions`는 소유 batch가 남는 농가에 속할 때만 보존한다. 생산자 수정 문구·확인 이유·근거 version/인용·actor 감사 정보는 하나의 비공개 검토 기록으로 함께 남거나 지워진다. actor가 운영자 등 보존 계정이어도 지울 batch의 결정을 구제하지 않는다. 기존 농가 선택·미리보기·명시 실행·백업 확인 정책은 그대로다. FEAT-03/04/07 · AC-SRC-6/11 · M-18.
 | 2026-11-24 | `ops_tester`의 뜻을 넓힌다(DEV-472): 테스트 농가 숨기기의 주문 검사에 더해 공개 범위(R-29)에서도 테스트 계정이다. 켠 생산자의 농가와 상품·소식은 테스트 계정에게만 공개 경로에 나오고(생산자 앱은 그대로, 공유 링크는 비움), 켠 소비자는 테스트 농가를 보고 주문할 수 있다. 관리자 API·화면은 바뀌지 않는다. 조건은 `farms.public_farm_clause` | 원스토어 심사 반려(11/23): 심사용 생산자 농가를 정지하지 않고 숨기려고(R-29) |
+
+## DEV-592 운영자 상품 페이지 수정
+
+| 날짜 | 결정 | 이유 |
+| -- | -- | -- |
+| 2026-12-08 | `PATCH /admin/products/{productId}/page`는 catalog admin router → `product_page.edit_page`로 위임한다. 상품명·설명·`detailContent`·`photos`와 기존 `moduleDetail`의 문구 값(`moduleTexts`)·모듈 사진(`modulePhotos`)·모듈 페이지 지우기(`clearModuleDetail`)만 받는다. 검증 스키마는 생산자 수정과 같다(`ProductPhotos`·`DetailContent`·`valid_media_uri`). 상품 잠금 → 버전 409 `VERSION_MISMATCH` → 판매 종료 409. 상태는 바꾸지 않고 판매 중이면 `check_listed`. 바뀐 칸이 있을 때만 version +1, `catalog.record_change`(actor = 운영자), 문의 대화방 안내(`support.operator_send`, 승인·정지·반려 농가만). 멱등·감사는 `run_manager_action`(`product.page_edit`, 사유 원문은 감사에만). 생산자 composer 비공개 초안은 건드리지 않고 `producerDraftPending`으로 알린다. `POST /admin/farms/{farmId}/media`는 `media.service.save`로 생산자 업로드와 같은 검사·저장, 감사 `media.upload`(본문 대신 크기·sha256) | DEV-592, FEAT-23 AC-23-16~18. 소비자 화면은 `moduleDetail`이 있으면 그것만 보여서 모듈 페이지도 고칠 수 있어야 했다 |
+| 2026-12-08 | (DEV-593) 같은 `edit_page`가 품종·등급·예상 당도(0~100)·상품정보 표시(보낸 칸만 병합)·농가 한마디도 받는다. 측정 당도 값은 받지 않고 `clearBrix`로 예상·측정 당도·측정 시각을 비우기만 한다. 모듈 페이지는 `_module`이 기존 모듈을 찾고, 없으면 `MODULE_FIELDS` 18개만 표준 순서 자리에 만든다. 문구 fieldKey는 기존 항목이거나 그 모듈의 표준 fieldKey만, `hiddenSectionIds`(SectionId)·`moduleIllustrations`(`ILLUSTRATIONS`)도 받는다. `PATCH /admin/farms/{farmId}/profile`(`farm_profile.edit_profile`): 이름·지역·소개·사진·농가 페이지, 행 잠금(농가에 버전 없음), 감사 `farm.profile_edit`, 바뀌면 문의방 안내. 계좌·연락처·승인 상태는 받지 않는다 | DEV-593, FEAT-23 AC-23-19~21 |
+
+## DEV-597 운영자 대리 로그인
+
+| 날짜 | 결정 | 이유 |
+| -- | -- | -- |
+| 2026-12-09 | `operator_login.grant`·`revoke`(라우트는 `users.py`). 카카오 가입·농가 있는 생산자에 아이디·임시 비밀번호를 붙이되 `must_change_password=False`, 토큰 버전 유지(생산자 카카오 세션 유지). 평문은 응답에만(`no-store`), 감사 `user.operator_login_granted`의 `request_summary`에 사유·아이디만. 떼기는 마지막 기록이 붙이기일 때만, 아이디·해시를 지우고 토큰 버전 +1. 둘 다 승인·정지·반려 농가 문의방에 안내. 멱등 저장소는 쓰지 않는다(DEV-439와 같음, 다시 부르면 409) | DEV-597, FEAT-23 AC-23-22·23. 칸마다 관리 API를 만드는 대신 생산자 앱의 검사를 그대로 쓴다 |

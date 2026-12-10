@@ -8,6 +8,9 @@
 - 루트 `_layout.tsx`가 `ReplayMask app="consumer"`로 감싸 개인정보 화면을 화면째 가린다: 웹과 같은 채팅·내 정보 고치기·배송지·주문서 배송지·주문 문의·온보딩·카카오 로그인·비밀번호 + 앱만 내 정보 전체·내 주문(목록·상세·주문 완료)·주문서 전체·소식 목록·농가 페이지(소식방, 그 아래 정보·이야기 포함)·로그인.
 - 작업 기록 `tasks/DEV-590.md`, 주 기록 `packages/analytics/tasks/DEV-590.md`.
 
+## DEV-595 숨은 탭에 다시 들어오면 남은 화면 버리기
+- 농가·상품·소식(`farms`·`products`·`news`)은 하단 탭에 없는 숨은 탭 스택이다. 뒤로로 홈에 돌아와도 그 스택에 마지막 화면이 남아, 다음 농가가 그 위에 쌓이고 뒤로가 앞 농가를 열었다. `lib/nav.ts` `useBackNavigationRef()`가 컨테이너 `state` 변화를 구독하고, `backTargets.ts` `freshPushedStack`이 숨은 탭에 새로 들어왔으면(앞 상태에서 안 보였고 탭 기록에도 없음) 그 스택을 맨 위 화면 하나로 reset한다(`dropStalePushedScreens`, 모양이 다르거나 던지면 아무것도 안 함). 탭 기록에 있던 탭으로 돌아오면(농가 → 상품 → 뒤로) 그대로 둔다. 떠날 때 비우기·`dangerouslySingular`·blur 때 비우기를 고르지 않은 이유는 `tasks/DEV-595.md`.
+
 ## DEV-513 Android 뒤로 버튼(주문 상세·주문 완료·주문 문의·1:1 방·상품 상세·농가 소식방)
 - `lib/nav.ts` `useHardwareBack(fallback?)`: 화면이 보이는 동안(`useFocusEffect`) Android `hardwareBackPress`를 받아 `backTargets.ts` `handleHardwareBack`(헤더의 `goBackOr`와 같은 판단, 늘 `true`)을 부른다. fallback을 안 주면 `useGoBack`과 같은 `parentOf`. 웹·iOS는 아무것도 하지 않는다. 시트·메뉴(RN `Modal`)는 `onRequestClose`가, 키보드는 IME가 먼저 받는다. 건 화면: 주문 상세(`/orders`), 주문 완료·주문 문의(인자 없음 = parentOf), 1:1 방(`roomBackTarget(params) ?? "/chats"`), 상품 상세(`/farms/:farmId`, 못 불러왔으면 `/`), `FarmRoom`(농가·소식방 `/`). 입금 안내는 루트 스택에서 늘 탭 위라 걸지 않는다. 기록이 없어 다른 탭으로 fallback할 때는 헤더 `goBackOr`(호출 22곳)와 Android 뒤로 모두 replace 전에 탭 navigator를 `CommonActions.reset`으로 지금 탭이 빠진 기록(`withoutCurrentTab`)으로 바꾼다. 컨테이너 ref는 루트 `_layout`의 `useBackNavigationRef()`가 `nav.ts`에 넣고, 내부 상태 읽기·dispatch는 `leaveTabSafely`가 모양 검사와 try/catch로 감싸 모양이 다르면 정리 없이 replace만 한다. expo-router의 `replace`가 탭 사이에서는 JUMP_TO라 탭 기록에 떠난 탭이 남고, 그 탭으로 되돌아와 상품 ↔ 농가를 돌았다(에뮬레이터). 화면별 진입 길 점검은 `tasks/DEV-513.md`(AC-10-10).
 

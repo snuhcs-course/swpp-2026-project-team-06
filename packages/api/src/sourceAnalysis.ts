@@ -482,3 +482,13 @@ export async function sourcePageImage(
     ),
   );
 }
+
+/**
+ * DEV-594: the uploaded file itself as an image address, for material that failed before the light copies
+ * (DEV-341) were made. The server sends it as octet-stream, so the blob is re-typed with the source's mime.
+ * Only for small previews of a few failed files: the file can be up to 20MB.
+ */
+export async function sourceOriginalImage(bid: string, source: Pick<SourceAsset, "id" | "mime" | "revision">) {
+  const blob = await privatePhotoBlob(`${apiUrl}${at(bid)}/sources/${source.id}/content?v=${source.revision}`);
+  return blobUrl(new Blob([blob], { type: source.mime }));
+}

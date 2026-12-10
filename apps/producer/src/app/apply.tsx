@@ -1,5 +1,6 @@
 // SCR-20 가입 신청 (FEAT-01, R-22) — design: p-scr-20
 import { auth, type ProducerApplicationInput } from "@farmclub/api";
+import { logOut } from "../lib/logout";
 import {
   BottomBar,
   Button,
@@ -144,7 +145,7 @@ export default function Apply() {
         onBack={
           user?.farmStatus === "REJECTED"
             ? () => router.replace("/pending")
-            : () => auth.logout()
+            : () => logOut()
         }
       />
       <Scroll bottom={140}>

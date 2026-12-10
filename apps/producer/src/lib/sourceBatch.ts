@@ -1,6 +1,6 @@
 // 자료 작업(batch) 화면 공용 도우미. 예전 2탭 자료 작업 화면(SourceWorkspace)을 지우며(DEV-361 PR C)
 // composer가 쓰던 것만 옮겼다.
-import type { SourceBatch, SourceDraft, SourceReview, SourceRun } from "@farmclub/api";
+import type { SourceAsset, SourceBatch, SourceDraft, SourceReview, SourceRun } from "@farmclub/api";
 import { tokens } from "@farmclub/ui";
 
 export const panel = {
@@ -156,7 +156,6 @@ export function sourceError(code: string, phase?: string, rejectedCount = 0) {
   );
 }
 
-
 /** Authoritative unresolved work; optional for older servers. */
 export function processingIssues(review: SourceReview | null, targetId?: string) {
   return (review?.processingIssues ?? []).filter((i) => !targetId || i.targetIds.includes(targetId));
@@ -167,4 +166,39 @@ export function readingRetryItems(run: SourceRun, unresolvedIds?: string[]) {
   return run.items.filter((i) => ["PREPARE", "EXTRACT"].includes(i.phase) &&
     ["FAILED", "PARTIAL"].includes(i.status) && (!unresolvedIds || unresolvedIds.includes(i.id)) &&
     !permanent.has(i.error ?? "") && !(i.pagesSkipped ?? 0));
+}
+
+const TOO_BIG = new Set(["IMAGE_LIMIT", "OCR_IMAGE_LIMIT", "PDF_PAGE_LIMIT", "TEXT_LIMIT", "OCR_TEXT_LIMIT"]);
+const UNOPENABLE = new Set(["UNSUPPORTED_TYPE", "UNSUPPORTED_FILE", "INVALID_IMAGE", "INVALID_OR_ENCRYPTED_PDF", "INVALID_TEXT", "INVALID_UTF8", "PAGE_IMAGE_MISSING"]);
+const CHANGED = new Set(["PRIVACY_CHANGED", "SOURCE_CHANGED"]);
+
+/**
+ * DEV-594: one row per material that blocks the sale request, so the card can name the file and say
+ * why in plain words. When one material has several gaps, the reason ranked highest is shown: something
+ * the farmer can fix (too large, cannot open, changed) > something only the operator can fix > "read again".
+ */
+export function unreadableMaterials(
+  issues: ReturnType<typeof processingIssues>,
+  retryIds: string[],
+  sources: SourceAsset[] = [],
+) {
+  const retry = new Set(retryIds);
+  const rows = new Map<string, { source: SourceAsset; reason: string; rank: number }>();
+  for (const issue of issues) {
+    const source = sources.find((s) => s.id === issue.sourceId);
+    if (!source) continue;
+    const code = issue.error ?? "";
+    const [rank, reason] = issue.pagesSkipped || TOO_BIG.has(code)
+      ? [3, "분량이나 크기가 커서 다 읽지 못했어요."]
+      : UNOPENABLE.has(code)
+        ? [3, "파일을 열지 못했어요."]
+        : CHANGED.has(code)
+          ? [3, "자료가 바뀌어 다시 분석해야 해요."]
+          : retry.has(issue.itemId)
+            ? [1, "읽는 중에 멈췄어요. 다시 읽으면 될 수 있어요."]
+            : [2, "운영팀 확인이 필요해요."];
+    const row = rows.get(source.id);
+    if (!row || rank > row.rank) rows.set(source.id, { source, reason, rank });
+  }
+  return [...rows.values()].map(({ source, reason }) => ({ source, reason }));
 }
