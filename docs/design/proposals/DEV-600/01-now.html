@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>DEV-600 관리자 농가 관리 · 1 지금</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.grid2 { display: grid; grid-template-columns: 300px 1fr; gap: 32px; align-items: start; }
+.mat { background: var(--panel); border-radius: 16px; overflow: hidden; border: 1px solid var(--rule); }
+.mat table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.mat th, .mat td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.mat th { font-size: 13px; color: var(--ink-2); font-weight: 700; background: #F7F6F3; }
+.mat tr:last-child td { border-bottom: 0; }
+.mat td:first-child { font-weight: 600; width: 250px; }
+.mat .where { color: var(--ink-2); }
+.have { display: inline-flex; font-size: 13px; font-weight: 700; color: var(--good); background: #E7F1E8; border-radius: 999px; padding: 2px 10px; }
+.part { display: inline-flex; font-size: 13px; font-weight: 700; color: #8A5A00; background: #FFF1D6; border-radius: 999px; padding: 2px 10px; }
+.mat tr.grp td { background: #F7F6F3; font-size: 13px; font-weight: 700; color: var(--ink-2); padding: 8px 16px; }
+.navmock { height: 420px; }
+.navmock .side { height: 100%; }
+.navmock nav a .n { font-size: 13px; color: var(--muted); font-weight: 600; }
+.navmock nav a.touch { box-shadow: inset 3px 0 0 var(--bad); background: #FBEAE8; }
+.kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.kind { background: var(--panel); border-radius: 16px; padding: 20px; display: grid; gap: 8px; border: 1px solid var(--rule); }
+.kind .q { font-size: 14px; color: var(--ink-2); }
+.kind .r { font-size: 14px; font-weight: 600; background: #F5F5F3; padding: 8px 10px; border-radius: 8px; }
+</style>
+<body>
+<div class="bd">
+  <header class="bd-head">
+    <span class="bd-eyebrow">DEV-600 관리자 농가 관리 · 1 / 7 · 지금</span>
+    <h1 class="bd-title">정지 하나 풀려면 메뉴 세 곳과 콘솔이 필요해요</h1>
+    <p class="bd-lede">지금 관리자 웹은 기능을 만든 순서대로 화면이 나뉘어 있어요. 농가 하나의 상태·상품·소식·이력을 한곳에서 볼 수 없고, 정지는 종류에 따라 푸는 곳이 달라요.</p>
+  </header>
+
+  <div class="grid2">
+    <div style="display:grid; gap:12px">
+      <span class="tag before"><i></i>지금 메뉴 (이번 일에 들르는 곳은 빨간 줄)</span>
+      <div class="adm navmock">
+        <aside class="side">
+          <div class="head"><span class="brandw">farmclub</span><span class="tagw">관리자</span></div>
+          <nav>
+            <a class="touch">가입 신청 <span class="n">정지 탭</span></a>
+            <a>아이디 계정</a>
+            <a>공급 물량 승인</a>
+            <a class="touch">테스트 농가 <span class="n">숨김·공개</span></a>
+            <a class="touch">사용자 <span class="n">테스트 해제</span></a>
+            <a class="touch">사용자 찾기 <span class="n">상품</span></a>
+            <a>문의함</a>
+            <a>AI 비용</a>
+          </nav>
+        </aside>
+      </div>
+      <p class="bd-note">메뉴에 <b>농가</b>가 없어요. 농가는 가입 신청·테스트 농가·사용자 찾기 세 곳에 나뉘어 보여요.</p>
+    </div>
+
+    <div class="mat">
+      <table>
+        <thead><tr><th>할 일</th><th>지금 어디서</th><th>있나요</th></tr></thead>
+        <tbody>
+          <tr class="grp"><td colspan="3">계정 상태</td></tr>
+          <tr><td>정지된 농가 찾기</td><td class="where">가입 신청 › 정지 탭, 사용자 › 검색</td><td><span class="part">있지만 사유가 안 보여요</span></td></tr>
+          <tr><td>정지 종류·사유 보기</td><td class="where">생산자 앱 정지 화면에서만</td><td><span class="missing">없음</span></td></tr>
+          <tr><td>운영자가 정지한 농가 풀기</td><td class="where">서버 API만 있어요(콘솔·Swagger)</td><td><span class="missing">없음</span></td></tr>
+          <tr><td>테스트로 숨긴 농가 다시 공개</td><td class="where">테스트 농가 › 숨김 › 다시 공개</td><td><span class="have">있음</span></td></tr>
+          <tr><td>농가 정지하기</td><td class="where">테스트 농가 › 숨기기를 대신 써요</td><td><span class="part">대용만</span></td></tr>
+          <tr><td>계정의 테스트 표시 끄기</td><td class="where">사용자 › 테스트 해제 (따로)</td><td><span class="have">있음</span></td></tr>
+          <tr class="grp"><td colspan="3">올린 것</td></tr>
+          <tr><td>상품 목록과 상태</td><td class="where">사용자 찾기 › 생산자 상세</td><td><span class="have">있음</span></td></tr>
+          <tr><td>상품 숨기기·다시 공개</td><td class="where">사용자 찾기 › 상품 카드</td><td><span class="have">있음</span></td></tr>
+          <tr><td>상품 판매 일시 중지</td><td class="where">농가만 할 수 있어요</td><td><span class="missing">없음</span></td></tr>
+          <tr><td>소식 목록 보기</td><td class="where">—</td><td><span class="missing">없음</span></td></tr>
+          <tr><td>소식 숨기기·농가가 지운 소식 복구</td><td class="where">— (지운 소식은 서버에 남아 있어요)</td><td><span class="missing">없음</span></td></tr>
+          <tr class="grp"><td colspan="3">기록</td></tr>
+          <tr><td>누가 언제 왜 바꿨는지</td><td class="where">가입 신청 › 결정 이력 (승인·반려만)</td><td><span class="part">정지 이력은 API만</span></td></tr>
+          <tr><td>소비자에게 보이는지와 그 이유</td><td class="where">—</td><td><span class="missing">없음</span></td></tr>
+          <tr class="grp"><td colspan="3">운영자가 대신 고치기 (12/8~12/9 서버에 생김, 생산자 동의 뒤)</td></tr>
+          <tr><td>상품 페이지 내용 고치기<br><span class="where" style="font-weight:400">상품명·설명·사진·품종·등급·예상 당도·상품정보·농가 한마디</span></td><td class="where">서버 API만 <code>PATCH /admin/products/{id}/page</code> (DEV-592·593)</td><td><span class="missing">화면·중계 없음</span></td></tr>
+          <tr><td>농가 사진 올리기</td><td class="where">서버 API만 <code>POST /admin/farms/{id}/media</code> (DEV-592)</td><td><span class="missing">화면·중계 없음</span></td></tr>
+          <tr><td>농가 프로필 고치기<br><span class="where" style="font-weight:400">이름·지역·소개·사진·농가 페이지(계좌·연락처는 안 받음)</span></td><td class="where">서버 API만 <code>PATCH /admin/farms/{id}/profile</code> (DEV-593)</td><td><span class="missing">화면·중계 없음</span></td></tr>
+          <tr><td>대리 로그인 붙이기·떼기</td><td class="where">서버 API만 <code>POST /admin/users/{id}/operator-login</code>, <code>…/revoke</code> (DEV-597)</td><td><span class="missing">화면·중계 없음</span></td></tr>
+          <tr><td>가격·옵션·물량 고치기</td><td class="where">관리 API는 없어요. 대리 로그인을 붙여 생산자 앱에서 해요</td><td><span class="part">대리 로그인으로만</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <section style="display:grid; gap:16px">
+    <h2>같은 ‘정지’가 세 종류예요</h2>
+    <p class="bd-note">서버는 셋 다 <code>SUSPENDED</code> 하나로 저장하고 사유 문장으로만 구분해요. 그래서 관리자는 사유를 보기 전에는 어디서 풀어야 할지 알 수 없어요.</p>
+    <div class="kinds">
+      <div class="kind"><h3>테스트로 숨김</h3><p class="q">테스트 농가 › 숨기기, UAT 정리 명령</p><p class="r">운영 테스트 농가라 숨겼어요 (DEV-93)</p><p class="bd-note">풀기: 테스트 농가 › <b>다시 공개</b></p></div>
+      <div class="kind"><h3>운영자 정지</h3><p class="q">서버 API(화면 없음)</p><p class="r">운영자가 적은 사유</p><p class="bd-note">풀기: <b>화면 없음</b>, 콘솔에서 API</p></div>
+      <div class="kind"><h3>탈퇴</h3><p class="q">농가가 회원 탈퇴</p><p class="r">농가가 탈퇴했어요</p><p class="bd-note">풀기: 안 돼요(로그인도 안 돼요)</p></div>
+    </div>
+    <p class="bd-note">정지가 풀려도 생산자 계정이 <b>테스트로 표시</b>돼 있으면 소비자에게 계속 안 보여요(R-29). 이건 사용자 메뉴에서 따로 꺼야 해요.</p>
+  </section>
+
+  <section style="display:grid; gap:12px">
+    <h2>새 운영자 기능(DEV-592·593·597)은 관리자 웹에서 부를 수 없어요</h2>
+    <p class="bd-note">관리자 웹 중계(<code>scripts/admin-web/api/proxy.js</code>)는 허용 목록 경로만, 그것도 <b>GET·POST만</b> 넘겨요. 위 네 줄의 경로는 허용 목록에 없고, 상품 페이지·농가 프로필 수정은 <b>PATCH</b>라 경로를 더해도 지금 중계로는 못 불러요. 지금은 Swagger에서만 써요(FEAT-23 ‘화면은 없다’).</p>
+    <p class="bd-note">대리 로그인이 지금 붙어 있는지 읽는 API도 없어요. 서버는 감사 기록의 마지막 줄(붙이기·떼기)로만 판단해요(<code>server/app/admin/operator_login.py</code> <code>_granted</code>).</p>
+  </section>
+</div>
+</body>
+</html>

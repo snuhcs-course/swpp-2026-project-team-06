@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>DEV-600 관리자 농가 관리 · 5 상태 바꾸기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.quad { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 24px; }
+.cell { display: grid; gap: 12px; align-content: start; }
+.cell .cap { font-size: 14px; line-height: 21px; color: var(--ink-2); }
+.stage { height: 600px; } .stage.r2 { height: 480px; }
+.ghostpage { position: absolute; inset: 0; padding: 24px; display: grid; gap: 12px; align-content: start; }
+.ghostpage i { display: block; height: 14px; border-radius: 6px; background: var(--border); }
+.ghostpage .blk { height: 120px; border-radius: 16px; background: var(--white); border: 1px solid var(--border); }
+.adm .dialog { left: 50%; transform: translateX(-50%); top: 40px; width: 560px; }
+.adm .dialog .who { font-size: 13px; color: var(--muted); }
+.ta { min-height: 64px; align-items: flex-start; line-height: 1.5; }
+.preview { border: 1px dashed var(--border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+.preview .pbox { background: var(--surface); border-radius: 12px; padding: 12px 14px; font-size: 15px; line-height: 22px; }
+.preview .pbox b { color: var(--error); font-size: 13px; display: block; }
+.check { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; background: #FFF3E8; border-radius: 12px; padding: 10px 12px; }
+.check .bx { width: 20px; height: 20px; border-radius: 6px; background: var(--text); color: #fff; display: grid; place-items: center; font-size: 13px; margin-top: 1px; }
+.foot { display: flex; justify-content: flex-end; gap: 8px; }
+.orders li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.orders li:last-child { border-bottom: 0; }
+.inline { background: #FFF8F2; }
+.inline td { padding: 14px 16px !important; }
+.rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.rules div { background: var(--panel); border: 1px solid var(--rule); border-radius: 16px; padding: 18px 20px; display: grid; gap: 6px; }
+.rules p { color: var(--ink-2); font-size: 14px; line-height: 21px; }
+.toggle { width: 36px; height: 20px; border-radius: 999px; background: var(--border); position: relative; display: inline-block; vertical-align: middle; }
+.toggle::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 999px; background: #fff; }
+</style>
+<body>
+<div class="bd">
+  <header class="bd-head">
+    <span class="bd-eyebrow">DEV-600 관리자 농가 관리 · 5 / 7 · 상태 바꾸기의 세부</span>
+    <h1 class="bd-title">확인은 한 번, 버튼에 대상 이름, 사유 없으면 꺼짐</h1>
+    <p class="bd-lede">지금 관리자 웹의 ‘두 번 누르기’ 대신 영향이 보이는 확인 창 하나로 바꿔요. 실수를 막는 건 버튼 수가 아니라 대상 이름과 영향 문장이에요.</p>
+  </header>
+
+  <div class="quad">
+    <!-- A 정지 -->
+    <div class="cell">
+      <span class="tag after"><i></i>A · 정지할 때</span>
+      <div class="adm stage">
+        <div class="ghostpage"><i style="width:30%"></i><i style="width:55%"></i><div class="blk"></div><div class="blk"></div></div>
+        <div class="scrim"></div>
+        <div class="dialog">
+          <div><p class="who">농가 정지</p><h2>한라네 과수원을 정지할까요?</h2></div>
+          <ul class="impact plain">
+            <li>소비자에게 농가와 상품 2개가 안 보여요.</li>
+            <li>농가는 생산자 앱에서 정지 안내와 운영팀 대화방만 써요.</li>
+            <li class="ok">출하 전 주문 0건 · 정지할 수 있어요</li>
+          </ul>
+          <div class="fx"><label>사유 종류</label>
+            <div class="chips"><span class="on">허위 정보</span><span>직거래 유도</span><span>경고 뒤 반복</span><span>그 밖</span></div>
+            <span class="hint">허위 정보·직거래 유도는 바로 정지, 나머지는 먼저 경고해요(운영 정책 3장).</span></div>
+          <div class="fx"><label>농가에게 보일 사유</label>
+            <div class="input filled ta focus">상품 설명의 중량이 실제 보낸 상자와 달라요 (12월 2일)</div></div>
+          <div class="preview"><span class="hint">생산자 앱에 이렇게 보여요</span>
+            <div class="pbox"><b>정지 사유</b>상품 설명의 중량이 실제 보낸 상자와 달라요 (12월 2일)</div></div>
+          <div class="foot"><span class="btn">취소</span><span class="btn danger solid">한라네 과수원 정지</span></div>
+        </div>
+      </div>
+      <p class="cap"><b>사유는 농가가 그대로 읽어요.</b> 입력칸 바로 아래 미리보기로 확인하고 보내요. 칩은 기록을 모으는 분류이고, 농가에게는 적은 문장만 보여요.</p>
+    </div>
+
+    <!-- B 거부 -->
+    <div class="cell">
+      <span class="tag alt"><i></i>B · 정지할 수 없을 때 (출하 전 주문)</span>
+      <div class="adm stage">
+        <div class="ghostpage"><i style="width:30%"></i><i style="width:55%"></i><div class="blk"></div><div class="blk"></div></div>
+        <div class="scrim"></div>
+        <div class="dialog">
+          <div><p class="who">농가 정지</p><h2>강씨네 귤밭은 지금 정지할 수 없어요</h2></div>
+          <p>출하 전 주문 10건이 남아 있어요. 계좌이체라 farmclub이 대신 돌려줄 수 없어서, 주문을 먼저 정리한 뒤 정지해요(R-24 11/10 예외).</p>
+          <ul class="orders plain">
+            <li><span><b>FC-1007-0042</b> · 예약 완료 · 58,000원</span><span class="hint">사용자 찾기 ›</span></li>
+            <li><span><b>FC-1006-0039</b> · 출하 준비 · 29,000원</span><span class="hint">사용자 찾기 ›</span></li>
+            <li><span><b>FC-1006-0031</b> · 입금 대기 · 기한 지남</span><span class="hint">사용자 찾기 ›</span></li>
+            <li><span class="hint">외 7건</span><span class="hint">모두 보기 ›</span></li>
+          </ul>
+          <p class="hint">기한 지난 입금 대기는 주문을 열면 자동으로 취소돼요.</p>
+          <div class="foot"><span class="btn">닫기</span><span class="btn danger solid off">정지</span></div>
+        </div>
+      </div>
+      <p class="cap"><b>막힐 때도 같은 창.</b> 왜 막혔는지와 다음에 할 일(주문 열기)을 바로 보여 줘요. 서버가 이미 주는 목록(<code>blockingOrders</code>)이에요.</p>
+    </div>
+
+    <!-- C 정지 풀기 -->
+    <div class="cell">
+      <span class="tag after"><i></i>C · 정지를 풀 때</span>
+      <div class="adm stage r2">
+        <div class="ghostpage"><i style="width:30%"></i><i style="width:55%"></i><div class="blk"></div><div class="blk"></div></div>
+        <div class="scrim"></div>
+        <div class="dialog">
+          <div><p class="who">정지 풀기</p><h2>서울증류소 정지를 풀까요?</h2></div>
+          <ul class="impact plain">
+            <li>테스트로 숨긴 농가예요. 숨기기 전처럼 다시 공개돼요.</li>
+            <li>판매 중 상품 1개가 바로 소비자에게 보여요.</li>
+            <li>농가는 다음에 앱을 열면 현황 화면으로 가요.</li>
+          </ul>
+          <div class="check"><span class="bx">✓</span><div><b>생산자 계정의 테스트 표시도 끄기</b><span class="hint" style="display:block">켜 두면 정지가 풀려도 소비자에게 계속 안 보여요(R-29).</span></div></div>
+          <div class="fx"><label>사유</label>
+            <div class="chips"><span class="on">확인 결과 문제 없음</span><span>이의를 받아들임</span><span>잘못 정지함</span><span>직접 쓰기</span></div></div>
+          <div class="foot"><span class="btn">취소</span><span class="btn primary">서울증류소 정지 풀기</span></div>
+        </div>
+      </div>
+      <p class="cap"><b>종류를 몰라도 풀려요.</b> 운영자 정지면 <code>unsuspend</code>, 테스트 숨김이면 <code>restore</code>를 화면이 대신 골라요. 탈퇴한 농가는 버튼 대신 ‘탈퇴한 농가는 풀 수 없어요’.</p>
+    </div>
+
+    <!-- D 상품 숨기기 + 되돌리기 -->
+    <div class="cell">
+      <span class="tag after"><i></i>D · 상품·소식을 숨길 때와 되돌리기</span>
+      <div class="adm stage r2">
+        <div style="padding:24px">
+          <div class="box">
+            <table class="fixed">
+              <colgroup><col style="width:190px"><col style="width:100px"><col><col style="width:120px"></colgroup>
+              <thead><tr><th>상품</th><th>상태</th><th>소비자에게</th><th style="text-align:right">상태 바꾸기</th></tr></thead>
+              <tbody>
+                <tr class="sel"><td><b>호박고구마 3kg</b></td><td><span class="badge s-APPROVED">판매 중</span></td><td><b class="ok">보여요</b></td><td class="act"><span class="btn sm">상태 ▾</span></td></tr>
+                <tr class="inline"><td colspan="4">
+                  <div style="display:grid; gap:12px">
+                    <b>호박고구마 3kg를 소비자에게서 숨겨요</b>
+                    <span>목록·검색·상세에서 빠지고 새 주문을 받지 않아요. 승인 상태와 기존 주문 0건은 그대로예요.</span>
+                    <div class="fx"><label>사유</label><div class="chips"><span class="on">설명과 실제가 달라요</span><span>판매할 수 없는 품목</span><span>테스트 상품</span><span>직접 쓰기</span></div></div>
+                    <div class="row sp"><span><span class="toggle"></span> 농가에게 사유 보여 주기 <span class="missing" style="color:#8A5A00;background:#FFF1D6">대표 결정</span></span>
+                      <span class="row"><span class="btn">취소</span><span class="btn danger solid">호박고구마 3kg 숨기기</span></span></div>
+                  </div></td></tr>
+                <tr><td><b>꿀고구마 10kg</b></td><td><span class="badge s-PENDING">승인 대기</span></td><td><span class="hint">—</span></td><td class="act"><span class="btn text">공급 물량 ›</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="hint" style="margin-top:12px">상품·소식은 창 없이 그 줄 아래에서 확인해요(지금 DEV-479 숨기기와 같은 자리).</p>
+        </div>
+        <div class="toast">호박고구마 3kg를 숨겼어요 <b>되돌리기</b></div>
+      </div>
+      <p class="cap"><b>되돌리기는 10초, 그 뒤엔 기록에서.</b> 토스트의 ‘되돌리기’는 같은 사유로 반대 조치를 보내요. 10초가 지나면 그 줄의 ‘다시 공개’나 기록에서 해요. 정지·정지 풀기는 토스트 되돌리기를 두지 않아요(농가 화면이 바로 바뀌어서).</p>
+    </div>
+    <!-- E 대리 로그인 -->
+    <div class="cell" style="grid-column: 1 / -1">
+      <span class="tag after"><i></i>E · 대리 로그인을 붙이고 뗄 때 <span class="newmark">새</span> (DEV-597, 농가 머리의 버튼에서)</span>
+      <div class="adm stage" style="height:484px">
+        <div class="ghostpage"><i style="width:30%"></i><i style="width:55%"></i><div class="blk"></div><div class="blk"></div></div>
+        <div class="scrim"></div>
+        <div class="dialog" style="left:24px; transform:none; width:430px">
+          <div><p class="who">대리 로그인 붙이기</p><h2>한라네 과수원에 대리 로그인을 붙일까요?</h2></div>
+          <ul class="impact plain">
+            <li>운영자가 생산자 앱에 이 계정으로 들어가 옵션·가격·물량·계좌를 대신 넣어요.</li>
+            <li>농가 문의방에 운영팀 안내가 바로 가요.</li>
+            <li>농가의 카카오 로그인은 그대로예요.</li>
+          </ul>
+          <div class="fx"><label>붙일 아이디</label><div class="input filled">halla-help</div></div>
+          <div class="fx"><label>사유 (동의 받은 경로)</label>
+            <div class="input filled ta focus">상품 등록 도움, 12월 10일 전화로 농가 동의</div></div>
+          <div class="foot"><span class="btn">취소</span><span class="btn primary">한라네 과수원에 붙이기</span></div>
+        </div>
+        <div class="dialog" style="left:470px; transform:none; width:420px">
+          <div><p class="who">붙인 뒤 · 한 번만 보여요</p><h2>임시 비밀번호를 지금 적어 두세요</h2></div>
+          <dl class="meta"><dt>아이디</dt><dd><b>halla-help</b></dd><dt>임시 비밀번호</dt><dd><b>xxxx-xxxx</b> <span class="btn sm">복사</span></dd></dl>
+          <p>이 창을 닫으면 다시 볼 수 없어요. 잊으면 떼고 다시 붙여요.</p>
+          <p class="hint">서버도 평문을 남기지 않아요(응답 한 번, 저장 안 함).</p>
+          <div class="foot"><span class="btn primary">적어 뒀어요, 닫기</span></div>
+        </div>
+        <div class="dialog" style="left:906px; transform:none; width:430px">
+          <div><p class="who">대리 로그인 떼기</p><h2>한라네 과수원 대리 로그인을 뗄까요?</h2></div>
+          <ul class="impact plain">
+            <li>붙인 아이디·비밀번호를 지우고 운영자 세션을 끝내요.</li>
+            <li>같은 계정이라 농가도 카카오로 다시 로그인해야 해요.</li>
+            <li>농가 문의방에 ‘도움이 끝났어요’ 안내가 가요.</li>
+          </ul>
+          <div class="fx"><label>사유</label>
+            <div class="chips"><span class="on">등록을 마침</span><span>농가가 그만두길 원함</span><span>직접 쓰기</span></div></div>
+          <div class="foot"><span class="btn">취소</span><span class="btn danger solid">한라네 과수원 대리 로그인 떼기</span></div>
+        </div>
+      </div>
+      <p class="cap"><b>정지·해제와 같은 틀.</b> 대상 이름이 버튼에, 사유가 비면 버튼이 꺼져요(서버도 사유 1~500자 필수, AC-23-22·23). 붙이기는 비밀번호가 한 번만 나와서 결과 창을 따로 두고, 떼면 농가 세션도 끊기니 영향 문장에 적어요. 토스트 되돌리기는 두지 않아요(문의방 안내가 이미 나가서).</p>
+    </div>
+  </div>
+
+  <div class="rules">
+    <div><h3>대상 이름이 버튼에</h3><p>‘정지’ 대신 ‘한라네 과수원 정지’. 다른 줄을 고른 실수를 마지막에 잡아요.</p></div>
+    <div><h3>사유가 비면 꺼짐</h3><p>칩 하나만 골라도 돼요. 서버 규칙(1~500자, 고정 문구 불가, AC-23-7)과 같아요.</p></div>
+    <div><h3>되돌릴 수 있는 건 가볍게</h3><p>상품·소식 숨기기는 줄 안 확인 + 토스트. 농가 전체를 바꾸는 정지·해제와 농가에 안내가 가는 대리 로그인만 창을 띄워요.</p></div>
+    <div><h3>빨강은 멈추는 일에만</h3><p>정지·숨기기 버튼만 오류색, 푸는 일은 주황(주요) 하나. 지금 관리자 웹 버튼 그대로예요.</p></div>
+  </div>
+</div>
+</body>
+</html>

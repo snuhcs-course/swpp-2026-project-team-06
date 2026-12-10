@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>DEV-600 관리자 농가 관리 · 6 농가에게 보이는 모습</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.frames { display: flex; gap: 40px; align-items: flex-start; }
+.col { width: 390px; display: grid; gap: 12px; }
+.cap { font-size: 14px; line-height: 21px; color: var(--ink-2); }
+.cap b { color: var(--ink); }
+.cap ul { margin: 6px 0 0; padding-left: 18px; }
+.bad { background: #FBEAE8; outline: 2px solid var(--bad); outline-offset: 2px; border-radius: 6px; }
+.lbl { display: inline-flex; font-size: 12px; font-weight: 700; color: #6B6B6B; background: #F5F5F3; border-radius: 999px; padding: 2px 8px; line-height: 16px; }
+.lbl.o { color: #B42318; background: #FDECEA; }
+.copy { background: var(--panel); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; }
+.copy table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.copy th, .copy td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.copy th { font-size: 13px; color: var(--ink-2); background: #F7F6F3; }
+.copy tr:last-child td { border-bottom: 0; }
+.copy td:first-child { width: 200px; font-weight: 600; }
+</style>
+<body>
+<div class="bd">
+  <header class="bd-head">
+    <span class="bd-eyebrow">DEV-600 관리자 농가 관리 · 6 / 7 · 농가에게 보이는 모습 (생산자 앱)</span>
+    <h1 class="bd-title">농가가 읽는 문장이 실제 일어난 일과 같아야 해요</h1>
+    <p class="bd-lede">지금 정지 안내는 일어나지 않는 일(주문 취소·환불)을 말하고, 테스트로 숨긴 농가에게는 내부 작업 번호가 보여요. 화면 모양은 그대로 두고 문장만 바꿔요.</p>
+  </header>
+
+  <div class="frames">
+    <div class="col">
+      <span class="tag before"><i></i>지금 · 정지 안내 (/suspended)</span>
+      <div class="phone">
+        <div class="sbar"><span>9:41</span><span>●●●</span></div>
+        <div class="pad" style="padding-top:16px; display:grid; gap:12px">
+          <span class="t-sub">서울증류소</span>
+          <span class="t-title">계정이 정지됐어요</span>
+          <span class="t-body bad">판매 중이던 상품은 내려졌고, 출하 전 주문은 취소돼요. 소비자에게는 입금액을 모두 돌려드려요.</span>
+        </div>
+        <div class="pad" style="margin-top:32px"><div class="reason"><span class="t-sub" style="color:#B42318;font-weight:600">정지 사유</span><span class="t-body bad">운영 테스트 농가라 숨겼어요 (DEV-93)</span></div></div>
+        <div class="pad" style="margin-top:24px"><span class="t-sub">사유가 사실과 다르거나 궁금한 점이 있으면 운영팀에 문의해 주세요. 정지된 동안에도 farmclub 대화방은 열려 있어요.</span></div>
+        <div class="bar"><div class="pbtn">운영팀에 문의하기</div><div class="tbtn">로그아웃</div></div>
+      </div>
+      <div class="cap"><b>어긋나는 곳 두 군데</b>
+        <ul><li>출하 전 주문이 있으면 정지가 거부되므로 취소·환불은 일어나지 않아요(R-24 11/10 예외, screens.md에도 ‘후속에서 고친다’).</li>
+        <li>테스트 숨김이면 사유 칸에 작업 번호가 보여요.</li></ul></div>
+    </div>
+
+    <div class="col">
+      <span class="tag after"><i></i>제안 · 정지 안내</span>
+      <div class="phone">
+        <div class="sbar"><span>9:41</span><span>●●●</span></div>
+        <div class="pad" style="padding-top:16px; display:grid; gap:12px">
+          <span class="t-sub">한라네 과수원</span>
+          <span class="t-title">계정이 정지됐어요</span>
+          <span class="t-body">지금은 소비자에게 농가와 상품이 보이지 않아요. 정지가 풀리면 그대로 다시 보여요.</span>
+        </div>
+        <div class="pad" style="margin-top:32px"><div class="reason"><span class="t-sub" style="color:#B42318;font-weight:600">정지 사유</span><span class="t-body">상품 설명의 중량이 실제 보낸 상자와 달라요 (12월 2일)</span></div></div>
+        <div class="pad" style="margin-top:24px"><span class="t-sub">사유가 사실과 다르면 운영팀에 알려 주세요. 정지된 동안에도 farmclub 대화방은 열려 있어요.</span></div>
+        <div class="bar"><div class="pbtn">운영팀에 문의하기</div><div class="tbtn">로그아웃</div></div>
+      </div>
+      <div class="cap"><b>테스트로 숨긴 경우</b> 사유 칸에 작업 번호 대신 ‘운영팀이 확인 중이라 잠시 숨겼어요’를 보여요. 서버가 <code>/api/auth/me</code>에 정지 종류(<code>suspensionKind</code>)를 더 내려 주면 앱이 문장을 골라요(accounts, 고위험).</div>
+    </div>
+
+    <div class="col">
+      <span class="tag after"><i></i>제안 · 풀린 뒤 상품 탭</span>
+      <div class="phone">
+        <div class="sbar"><span>9:41</span><span>●●●</span></div>
+        <div class="pad" style="height:56px; display:flex; align-items:center"><span class="t-title">상품</span></div>
+        <div class="pad"><div class="strip">정지가 풀렸어요. 판매 중 상품이 다시 소비자에게 보여요.</div></div>
+        <div class="pad" style="margin-top:8px">
+          <div class="prow"><div class="thumb">사진</div><div style="display:grid; gap:4px"><span class="t-body" style="font-weight:600">호박고구마 3kg</span><span class="t-sub">판매 중 · 3kg 32,000원</span><span><span class="lbl o">운영팀이 숨김</span></span><span class="t-sub">설명과 실제가 달라요 · 고친 뒤 운영팀에 알려 주세요 ›</span></div></div>
+          <div class="prow"><div class="thumb">사진</div><div style="display:grid; gap:4px"><span class="t-body" style="font-weight:600">꿀고구마 10kg</span><span class="t-sub">승인 대기</span></div></div>
+          <div class="prow" style="border-bottom:0"><div class="thumb">사진</div><div style="display:grid; gap:4px"><span class="t-body" style="font-weight:600">밤고구마 5kg</span><span class="t-sub">작성 중 · 11월 23일 오후 4:12 저장</span></div></div>
+        </div>
+        <div class="tabbar"><span>현황</span><span class="on">상품</span><span>채팅</span><span>설정</span></div>
+      </div>
+      <div class="cap"><b>숨긴 상품 표시는 대표 결정이에요.</b> 지금 생산자 앱은 운영자가 숨긴 걸 몰라서 ‘판매 중’으로만 보여요. 표시하면 농가가 고칠 수 있고, 안 하면 운영팀이 대화방으로 따로 알려야 해요.</div>
+    </div>
+  </div>
+
+  <section style="display:grid; gap:12px">
+    <h2>바꿀 문장</h2>
+    <div class="copy">
+      <table>
+        <thead><tr><th>자리</th><th>지금</th><th>제안</th></tr></thead>
+        <tbody>
+          <tr><td>정지 안내 본문</td><td>판매 중이던 상품은 내려졌고, 출하 전 주문은 취소돼요. 소비자에게는 입금액을 모두 돌려드려요.</td><td>지금은 소비자에게 농가와 상품이 보이지 않아요. 정지가 풀리면 그대로 다시 보여요.</td></tr>
+          <tr><td>정지 사유(테스트 숨김)</td><td>운영 테스트 농가라 숨겼어요 (DEV-93)</td><td>운영팀이 확인 중이라 잠시 숨겼어요</td></tr>
+          <tr><td>문의 안내</td><td>사유가 사실과 다르거나 궁금한 점이 있으면 운영팀에 문의해 주세요. …</td><td>사유가 사실과 다르면 운영팀에 알려 주세요. 정지된 동안에도 farmclub 대화방은 열려 있어요.</td></tr>
+          <tr><td>풀린 뒤 상품 탭 띠(한 번)</td><td>없음</td><td>정지가 풀렸어요. 판매 중 상품이 다시 소비자에게 보여요.</td></tr>
+          <tr><td>운영팀이 숨긴 상품</td><td>없음(판매 중으로만 보임)</td><td>라벨 ‘운영팀이 숨김’ + 사유 한 줄(결정 시)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+</body>
+</html>

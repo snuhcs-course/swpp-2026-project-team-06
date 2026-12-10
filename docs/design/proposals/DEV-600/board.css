@@ -1,0 +1,137 @@
+/* 관리자 농가 정지·해제·올린 것 관리 제안 보드 공용 스타일(DEV-600, 2026-12-02 처음, 2026-12-10 main 기준 갱신).
+   보드 바깥(.bd-*)은 기존 제안 보드(dev-525) 결을 따르고, 관리자 화면 안(.adm)은
+   scripts/admin-web/assets/admin.css 값을 그대로 옮겼다(새 색·크기 없음). 생산자 앱 안(.app)은 packages/ui/src/tokens.ts 값. */
+:root {
+  --bg: #EFEEEA; --panel: #FFFFFF; --ink: #111111; --ink-2: #5E5D59; --rule: #DAD9D4;
+  --mark: #C94F0C; --bad: #B42318; --good: #2F6B3A;
+  /* admin.css */
+  --text: #111111; --muted: #6B6B6B; --surface: #F5F5F3; --border: #E8E8E6;
+  --accent: #C94F0C; --error: #B42318; --ok: #1F7A3A; --white: #FFFFFF;
+  --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); }
+body { word-break: keep-all; color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 22px; padding: 48px 40px 72px; width: 1440px; }
+.bd { display: flex; flex-direction: column; gap: 32px; }
+.bd-head { display: flex; flex-direction: column; gap: 10px; max-width: 1100px; }
+.bd-eyebrow { font-size: 13px; line-height: 18px; letter-spacing: 0.04em; color: var(--ink-2); font-weight: 700; }
+.bd-title { font-size: 36px; line-height: 46px; letter-spacing: -0.02em; margin: 0; font-weight: 700; }
+.bd-lede { font-size: 17px; line-height: 26px; color: var(--ink-2); margin: 0; max-width: 78ch; }
+.bd-note { font-size: 14px; line-height: 21px; color: var(--ink-2); }
+.bd-note b { color: var(--ink); }
+.bd h2 { font-size: 22px; line-height: 30px; margin: 0; letter-spacing: -0.01em; }
+.bd h3 { font-size: 17px; line-height: 25px; margin: 0; }
+p { margin: 0; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: max(13px, 0.86em); background: var(--rule); padding: 1px 5px; border-radius: 4px; }
+.tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 700; letter-spacing: 0.04em; }
+.tag i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+.tag.before i { background: var(--bad); } .tag.after i { background: var(--good); } .tag.alt i { background: var(--ink-2); }
+/* 번호 붙인 설계 결정 표식(보드 위 핀) */
+.pin { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--mark); color: #fff; font-size: 14px; font-weight: 700; flex-shrink: 0; font-style: normal; }
+.pin.abs { position: absolute; box-shadow: 0 0 0 3px #fff; z-index: 3; }
+.missing { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--bad); background: #FBEAE8; border-radius: 999px; padding: 2px 10px; }
+.newmark { display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; color: var(--good); background: #E7F1E8; border-radius: 999px; padding: 1px 8px; }
+
+/* ---------- 관리자 화면 틀(admin.css 값) ---------- */
+.adm { font-family: var(--font); font-size: 14px; line-height: 1.5; color: var(--text); background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; position: relative; }
+.adm .shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100%; }
+.adm .side { background: var(--white); border-right: 1px solid var(--border); padding: 24px 12px; display: flex; flex-direction: column; gap: 24px; }
+.adm .side .head { padding: 0 8px; display: flex; align-items: baseline; gap: 8px; }
+.adm .side .brandw { font-weight: 800; font-size: 20px; letter-spacing: -0.02em; }
+.adm .side .tagw { font-size: 13px; color: var(--muted); }
+.adm .side nav { display: flex; flex-direction: column; gap: 2px; }
+.adm .side nav a { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 12px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 14px; }
+.adm .side nav a.on { background: var(--surface); }
+.adm .side nav a.gone { color: var(--muted); text-decoration: line-through; font-weight: 400; }
+.adm .content { min-width: 0; }
+.adm .wrap { padding: 24px 24px 40px; max-width: 960px; }
+.adm .wrap.wide { max-width: 1180px; }
+.adm h1 { font-size: 22px; margin: 0; letter-spacing: -0.02em; line-height: 30px; }
+.adm h2 { font-size: 16px; margin: 0; letter-spacing: -0.01em; line-height: 24px; }
+.adm .hint { font-size: 13px; color: var(--muted); }
+.adm .card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
+.adm .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.adm .sp { justify-content: space-between; }
+.adm .btn { font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px; min-height: 36px; padding: 0 16px; white-space: nowrap; border: 1px solid var(--border); background: var(--white); color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
+.adm .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.adm .btn.danger { color: var(--error); border-color: #F1C9C5; }
+.adm .btn.danger.solid { background: var(--error); border-color: var(--error); color: #fff; }
+.adm .btn.text { border: 0; background: transparent; padding: 0 6px; color: var(--muted); }
+.adm .btn.off { opacity: .5; }
+.adm .btn.sm { min-height: 32px; padding: 0 12px; }
+.adm .input { font: inherit; font-size: 14px; border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; min-height: 36px; background: var(--white); display: flex; align-items: center; color: var(--muted); }
+.adm .input.filled { color: var(--text); }
+.adm .input.focus { outline: 2px solid var(--text); outline-offset: -1px; color: var(--text); }
+.adm .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.adm .tabs span { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--white); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.adm .tabs span.on { background: var(--text); border-color: var(--text); color: #fff; }
+.adm .badge { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; white-space: nowrap; display: inline-block; line-height: 18px; }
+.adm .s-PENDING { background: #FFF3E8; color: var(--accent); }
+.adm .s-APPROVED { background: #E9F5EE; color: var(--ok); }
+.adm .s-WITHDRAWN { background: var(--surface); color: var(--muted); }
+.adm .s-REJECTED, .adm .s-SUSPENDED { background: #FDECEA; color: var(--error); }
+.adm .meta { display: grid; grid-template-columns: 96px 1fr; gap: 2px 12px; margin: 10px 0; }
+.adm .meta dt { color: var(--muted); }
+.adm .meta dd { margin: 0; }
+.adm .box { background: var(--white); border: 1px solid var(--border); border-radius: 16px; margin-bottom: 12px; overflow: hidden; }
+.adm .box table { width: 100%; border-collapse: collapse; }
+.adm .box th, .adm .box td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; vertical-align: middle; }
+.adm .box th { font-size: 13px; font-weight: 600; color: var(--muted); }
+.adm .box tbody tr:last-child td { border-bottom: 0; }
+.adm .box tr.sel td { background: #FFF8F2; }
+.adm .num { text-align: right; font-variant-numeric: tabular-nums; }
+.adm .error { color: var(--error); }
+.adm .ok { color: var(--ok); }
+.adm .toast { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: #fff; border-radius: 999px; padding: 10px 18px; font-size: 14px; display: inline-flex; gap: 14px; align-items: center; white-space: nowrap; }
+.adm .toast b { text-decoration: underline; text-underline-offset: 3px; }
+.adm .history { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.adm .history li { display: grid; grid-template-columns: 10px 1fr; gap: 10px; font-size: 14px; }
+.adm .history li i { width: 8px; height: 8px; border-radius: 999px; background: var(--border); margin-top: 7px; }
+.adm .history li i.r { background: var(--error); } .adm .history li i.g { background: var(--ok); } .adm .history li i.o { background: var(--accent); }
+.adm .scrim { position: absolute; inset: 0; background: rgba(17,17,17,0.4); }
+.adm .dialog { position: absolute; background: var(--white); border-radius: 16px; padding: 24px; width: 520px; box-shadow: 0 12px 40px rgba(0,0,0,.18); display: grid; gap: 16px; }
+.adm .dialog h2 { font-size: 18px; line-height: 26px; }
+.adm .fx { display: grid; gap: 6px; }
+.adm .fx label { font-weight: 600; }
+.adm .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.adm .chips span { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); display: inline-flex; align-items: center; font-weight: 600; }
+.adm .chips span.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.adm .impact { background: var(--surface); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+.adm .impact li { margin: 0; }
+.adm ul.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.adm .menu { position: absolute; background: var(--white); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 6px; width: 260px; display: grid; z-index: 2; }
+.adm .menu div { padding: 9px 12px; border-radius: 8px; display: flex; justify-content: space-between; gap: 8px; }
+.adm .menu div.hl { background: var(--surface); }
+.adm .menu .sub { font-size: 13px; color: var(--muted); }
+.adm .menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+.adm .verdict { border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
+.adm .verdict.no { background: #FDECEA; }
+.adm .verdict.yes { background: #E9F5EE; }
+
+/* ---------- 생산자 앱 틀(tokens.ts 값) ---------- */
+.phone { width: 390px; height: 844px; border-radius: 32px; overflow: hidden; position: relative; border: 1px solid var(--rule); background: #fff; font-family: var(--font); color: #111; display: flex; flex-direction: column; }
+.phone .sbar { height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; font-size: 14px; font-weight: 600; }
+.phone .pad { padding: 0 16px; }
+.phone .t-title { font-size: 22px; line-height: 30px; font-weight: 700; letter-spacing: -0.01em; }
+.phone .t-head { font-size: 18px; line-height: 26px; font-weight: 700; }
+.phone .t-body { font-size: 16px; line-height: 24px; }
+.phone .t-sub { font-size: 14px; line-height: 20px; color: #6B6B6B; }
+.phone .t-cap { font-size: 12px; line-height: 16px; color: #6B6B6B; }
+.phone .reason { background: #F5F5F3; border-radius: 16px; padding: 20px 16px; display: grid; gap: 8px; }
+.phone .bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 28px; display: grid; gap: 4px; background: #fff; }
+.phone .pbtn { height: 56px; border-radius: 16px; background: #C94F0C; color: #fff; font-size: 17px; font-weight: 600; display: grid; place-items: center; }
+.phone .tbtn { height: 48px; display: grid; place-items: center; font-size: 16px; font-weight: 600; color: #6B6B6B; }
+.phone .strip { background: #E9F5EE; color: #1F7A3A; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.phone .prow { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid #E8E8E6; }
+.phone .thumb { width: 64px; height: 64px; border-radius: 12px; background: #F5F5F3; display: grid; place-items: center; color: #6B6B6B; font-size: 12px; }
+.phone .tabbar { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 64px; border-radius: 999px; background: #fff; border: 1px solid #E8E8E6; display: grid; grid-template-columns: repeat(4,1fr); align-items: center; text-align: center; font-size: 15px; font-weight: 600; color: #6B6B6B; padding: 0 6px; }
+.phone .tabbar .on { background: #F5F5F3; color: #111; border-radius: 999px; height: 48px; display: grid; place-items: center; }
+.strike { text-decoration: line-through; text-decoration-color: var(--bad); text-decoration-thickness: 2px; }
+.callout { position: absolute; background: #FFF8D6; border: 1px solid #E9D98A; border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 19px; color: #3D3A2A; max-width: 300px; }
+.pin.sm { width: 20px; height: 20px; font-size: 12px; vertical-align: -4px; margin-left: 6px; }
+.adm td .hint { display: block; }
+.adm .box table.fixed { table-layout: fixed; }
+.adm .box td { white-space: normal; }
+.adm .box th.num, .adm .box td.num { text-align: right; }
+.adm .box td.act { text-align: right; }

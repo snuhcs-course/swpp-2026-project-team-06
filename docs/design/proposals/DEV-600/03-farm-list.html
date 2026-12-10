@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>DEV-600 관리자 농가 관리 · 3 농가 목록</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.frame { }
+.frame .shell { height: 100%; }
+.frame nav a .n { font-size: 12px; font-weight: 700; color: var(--accent); }
+.farm b { font-weight: 700; }
+.farm .hint { display: block; }
+.why { display: block; font-size: 13px; color: var(--error); }
+.why.m { color: var(--muted); }
+td.act { text-align: right; }
+.legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.legend div { background: var(--panel); border: 1px solid var(--rule); border-radius: 16px; padding: 18px 20px; display: grid; grid-template-columns: 32px 1fr; gap: 4px 10px; }
+.legend p { grid-column: 2; color: var(--ink-2); font-size: 14px; line-height: 21px; }
+</style>
+<body>
+<div class="bd">
+  <header class="bd-head">
+    <span class="bd-eyebrow">DEV-600 관리자 농가 관리 · 3 / 7 · 농가 목록</span>
+    <h1 class="bd-title">상태 옆에 이유, 줄 끝에 할 수 있는 일 하나</h1>
+    <p class="bd-lede">새 메뉴 ‘농가’는 모든 상태의 농가를 한 표에 보여요. ‘테스트 농가’ 메뉴는 여기로 합쳐요(테스트 숨김은 정지 종류 하나로 보여요).</p>
+  </header>
+
+  <div style="position:relative">
+    <div class="adm frame">
+      <div class="shell">
+        <aside class="side">
+          <div class="head"><span class="brandw">farmclub</span><span class="tagw">관리자</span></div>
+          <nav>
+            <a>가입 신청 <span class="n">1</span></a>
+            <a class="on"><span>농가<i class="pin sm">1</i></span> <span class="newmark">새</span></a>
+            <a>공급 물량 승인 <span class="n">2</span></a>
+            <a>사용자</a>
+            <a>사용자 찾기</a>
+            <a>문의함 <span class="n">3</span></a>
+            <a>아이디 계정</a>
+            <a>AI 비용</a>
+            <a class="gone">테스트 농가</a>
+          </nav>
+        </aside>
+        <main class="content"><div class="wrap wide">
+          <header style="margin-bottom:16px">
+            <h1>농가</h1>
+            <p class="hint" style="margin:4px 0 0">농가 상태를 보고 정지하거나 풀어요. 이름을 누르면 상품·소식·기록을 한 화면에서 봐요.</p>
+          </header>
+          <div class="row" style="margin-bottom:12px">
+            <div class="input" style="flex:1">농가 이름, 생산자 이름, 농가 ID</div>
+            <span class="btn primary">찾기</span>
+          </div>
+          <div class="row sp" style="margin-bottom:12px">
+            <div class="tabs"><span>전체 10</span><span>승인 6</span><span class="on">정지 2</span><span>확인 중 1</span><span>반려 1</span></div>
+            <div class="tabs"><span class="on">모든 계정</span><span>실사용자</span><span>테스트</span></div>
+          </div>
+          <div class="box">
+            <table class="fixed"><colgroup><col style="width:230px"><col style="width:220px"><col style="width:120px"><col style="width:64px"><col style="width:64px"><col style="width:104px"><col style="width:104px"><col></colgroup>
+              <thead><tr><th>농가</th><th>상태<i class="pin sm">2</i></th><th>소비자에게<i class="pin sm">3</i></th><th class="num">상품</th><th class="num">소식</th><th class="num">출하 전 주문</th><th>바뀐 날</th><th style="text-align:right">할 일<i class="pin sm">4</i></th></tr></thead>
+              <tbody>
+                <tr class="sel">
+                  <td class="farm"><b>서울증류소</b><span class="hint">생산자 계정 · 테스트 표시 켜짐</span></td>
+                  <td><span class="badge s-SUSPENDED">정지</span><span class="why">테스트로 숨김</span></td>
+                  <td><b class="error">안 보여요</b><span class="why m">이유 2개</span></td>
+                  <td class="num">3</td><td class="num">4</td><td class="num">0</td>
+                  <td>11월 24일<span class="hint">운영자</span></td>
+                  <td class="act"><span class="btn primary sm">정지 풀기</span></td>
+                </tr>
+                <tr>
+                  <td class="farm"><b>신례 감귤원</b><span class="hint">제주 서귀포</span></td>
+                  <td><span class="badge s-SUSPENDED">정지</span><span class="why">직거래를 유도했어요</span></td>
+                  <td><b class="error">안 보여요</b><span class="why m">농가 정지</span></td>
+                  <td class="num">2</td><td class="num">1</td><td class="num">0</td>
+                  <td>10월 6일<span class="hint">운영자</span></td>
+                  <td class="act"><span class="btn sm">정지 풀기</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="hint" style="margin:20px 0 8px">아래는 ‘전체’ 탭을 골랐을 때 이어지는 줄이에요.</p>
+          <div class="box">
+            <table class="fixed"><colgroup><col style="width:230px"><col style="width:220px"><col style="width:120px"><col style="width:64px"><col style="width:64px"><col style="width:104px"><col style="width:104px"><col></colgroup>
+              <thead><tr><th>농가</th><th>상태</th><th>소비자에게</th><th class="num">상품</th><th class="num">소식</th><th class="num">출하 전 주문</th><th>바뀐 날</th><th></th></tr></thead>
+              <tbody>
+                <tr><td class="farm"><b>강씨네 귤밭</b><span class="hint">제주 서귀포</span></td><td><span class="badge s-APPROVED">승인</span></td><td><b class="ok">보여요</b></td><td class="num">4</td><td class="num">12</td><td class="num">10</td><td>10월 1일<span class="hint">운영자</span></td><td class="act"><span class="btn danger sm">정지</span></td></tr>
+                <tr><td class="farm"><b>한라네 과수원</b><span class="hint">제주 제주시</span></td><td><span class="badge s-APPROVED">승인</span></td><td><b class="ok">보여요</b></td><td class="num">2</td><td class="num">5</td><td class="num">0</td><td>9월 28일<span class="hint">운영자</span></td><td class="act"><span class="btn danger sm">정지</span></td></tr>
+                <tr><td class="farm"><b>효돈 하우스농원</b><span class="hint">제주 서귀포</span></td><td><span class="badge s-APPROVED">승인</span></td><td><b class="error">안 보여요</b><span class="why m">판매 중 상품 없음</span></td><td class="num">1</td><td class="num">2</td><td class="num">0</td><td>9월 30일<span class="hint">운영자</span></td><td class="act"><span class="btn danger sm">정지</span></td></tr>
+                <tr><td class="farm"><b>위미 감귤농장</b><span class="hint">제주 서귀포시 남원읍</span></td><td><span class="badge s-PENDING">확인 중</span></td><td><span class="hint">—</span></td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>10월 5일<span class="hint">신청</span></td><td class="act"><span class="btn text">가입 신청에서 보기 ›</span></td></tr>
+                <tr><td class="farm"><b>하례 귤밭</b><span class="hint">제주 서귀포</span></td><td><span class="badge s-REJECTED">반려</span><span class="why">연락이 닿지 않았어요</span></td><td><span class="hint">—</span></td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>10월 4일<span class="hint">운영자</span></td><td class="act"><span class="btn text">가입 신청에서 보기 ›</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div></main>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div><i class="pin">1</i><h3>‘농가’ 메뉴 하나로 모아요</h3><p>가입 신청은 들어오는 문, 농가는 승인 뒤 관리하는 곳이에요. 테스트 농가 메뉴는 없애고 ‘테스트로 숨김’은 정지 종류로 보여요.</p></div>
+    <div><i class="pin">2</i><h3>정지 종류와 사유를 상태 바로 밑에</h3><p>사유 한 줄이 곧 어디서 왜 막혔는지예요. 긴 사유는 한 줄로 자르고 상세에서 전부 보여요.</p></div>
+    <div><i class="pin">3</i><h3>‘소비자에게’ 칸으로 결과를 먼저</h3><p>농가 정지·테스트 계정·판매 중 상품 없음·전부 숨김 네 겹을 합친 결과예요. 이유 수를 적고 상세에서 하나씩 풀어요.</p></div>
+    <div><i class="pin">4</i><h3>줄 끝 버튼은 지금 할 수 있는 일 하나</h3><p>정지 중이면 ‘정지 풀기’, 승인이면 ‘정지’, 확인 중·반려면 가입 신청으로 가는 글자 링크. 주황 버튼은 고른 줄에만.</p></div>
+    <div><i class="pin" style="background:var(--ink-2)">·</i><h3>출하 전 주문 수를 목록에</h3><p>강씨네 귤밭처럼 주문이 있으면 정지 버튼을 눌러도 확인 창에서 막혀요(R-24 11/10 예외). 숫자를 미리 보이게 했어요.</p></div>
+    <div><i class="pin" style="background:var(--ink-2)">·</i><h3>계정 필터는 지금 화면과 같게</h3><p>모든 계정 · 실사용자 · 테스트(<code>kind</code>, DEV-307). 테스트 표시가 켜진 계정은 이름 밑에 적어요.</p></div>
+  </div>
+  <p class="bd-note">농가 이름은 목업 시드(<code>server/app/core/seed.py</code>)와 대표가 든 예 ‘서울증류소’만 썼어요. 숫자·날짜는 예시예요.</p>
+</div>
+</body>
+</html>
