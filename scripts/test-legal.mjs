@@ -182,11 +182,11 @@ test("DEV-122: PostHog transfer lists every item of Article 28-8(2) and the basi
   assert.doesNotMatch(row, /무료 요금제/);
   assert.doesNotMatch(row, /보관 설정 기간/);
   assert.ok(html.includes("이전 시기와 방법: 서비스를 이용할 때마다"));
-  // DEV-588: 생산자 앱 세션 녹화는 동의·철회가 있어, 끄는 설정이 없는 것은 이용 통계·웹 세션 녹화다
+  // DEV-588·DEV-590: 앱 세션 녹화는 동의·철회가 있어, 끄는 설정이 없는 것은 이용 통계·웹 세션 녹화다
   assert.match(html, /PostHog로의 이전\(이용 통계·웹 화면의 세션 녹화\)은 서비스 안에 따로 끄는 설정이 아직 없습니다/);
   assert.ok(html.includes("막아도 서비스 이용에는 지장이 없습니다"));
   // 처리위탁 표에도 PostHog가 있다(제26조 제2항)
-  assert.ok(html.includes("<td>PostHog, Inc.</td><td>이용 통계 분석(웹·앱)과 세션 녹화 분석(웹, 동의한 경우 생산자 앱)</td>")); // DEV-588
+  assert.ok(html.includes("<td>PostHog, Inc.</td><td>이용 통계 분석(웹·앱)과 세션 녹화 분석(웹, 동의한 경우 소비자 앱·생산자 앱)</td>")); // DEV-588, DEV-590
   // 자동 수집 장치: 공식 주소에서만, 세션 녹화 포함, 쿠키 차단만으로 전송이 멈추지 않을 수 있음
   assert.match(html, /공식 주소\(farmclub\.kr, farm\.farmclub\.kr\)의 웹 화면에서는 이용 통계 도구 PostHog/);
   assert.ok(html.includes("쿠키·저장소를 막아도 PostHog 전송은 이어질 수 있으니"));
@@ -407,17 +407,18 @@ test("DEV-436: privacy policy covers PostHog analytics in the store apps, effect
   // legalContent.ts의 APP_ANALYTICS_EFFECTIVE와 같아야 한다. 배포가 밀리면 둘을 함께 고친다(PM 11/26: 사전 고지 기간 없이 바로 시행)
   const EFFECTIVE = "2026년 11월 27일";
   const html = pages.pageHtml(content.privacyPolicy);
-  // 제2조: 이용 통계는 웹·앱, 세션 녹화는 웹과 동의한 경우의 생산자 앱(DEV-588)
-  assert.ok(html.includes("이용 통계는 공식 주소의 웹 화면과 정식 배포한 iOS·Android 앱에서, 세션 녹화는 웹 화면과 이용자가 동의한 경우의 생산자 앱에서, 제10조"));
+  // 제2조: 이용 통계는 웹·앱, 세션 녹화는 웹과 동의한 경우의 두 앱(DEV-588, DEV-590)
+  assert.ok(html.includes("이용 통계는 공식 주소의 웹 화면과 정식 배포한 iOS·Android 앱에서, 세션 녹화는 웹 화면과 이용자가 동의한 경우의 소비자 앱·생산자 앱에서, 제10조"));
   // 제6조: 앱에서 보내는 항목과 거부 방법
   const row = html.match(/<tr><td>PostHog, Inc\. \(privacy@posthog\.com\)<\/td>(.*?)<\/tr>/s)?.[1];
   assert.ok(row, "PostHog row in the transfer table");
-  for (const item of ["앱 버전", "앱 설치·열기·백그라운드 전환", "세션 녹화(웹 화면과, 이용자가 동의한 경우 생산자 앱.", "테스트 계정의 기록은 분석에서 뺌"]) assert.ok(row.includes(item), item);
+  for (const item of ["앱 버전", "앱 설치·열기·백그라운드 전환", "세션 녹화(웹 화면과, 이용자가 동의한 경우 소비자 앱·생산자 앱.", "테스트 계정의 기록은 분석에서 뺌"]) assert.ok(row.includes(item), item);
   assert.ok(html.includes("앱에는 전송을 막는 설정이 아직 없으니, 원하지 않으면 웹 화면을 이용하세요."));
   // 원스토어 앱은 preview 채널 빌드라 "미리보기·테스트 빌드는 보내지 않음"이라고 쓰지 않는다
   assert.ok(!row.includes("미리보기·테스트 빌드에서는 보내지 않음"));
-  // 제10조: 앱의 자동 수집 장치, 소비자 앱은 세션 녹화 없음(생산자 앱은 동의한 경우만, DEV-588)
-  assert.ok(html.includes(`소비자 앱에서는 세션 녹화를 하지 않습니다(${EFFECTIVE}부터 시행).`));
+  // 제10조: 앱의 자동 수집 장치. 앱 세션 녹화는 동의한 경우만(DEV-588 생산자 앱, DEV-590 소비자 앱)
+  assert.ok(html.includes("로그인하면 기록을 서비스 내부 회원 ID로 묶습니다. 앱의 세션 녹화는 아래처럼 동의한 경우에만 합니다."));
+  assert.ok(!html.includes("소비자 앱에서는 세션 녹화를 하지 않습니다"), "DEV-590 뒤 옛 문장은 남지 않는다");
   // 제14조: 변경 기록과 시행일
   assert.match(html, new RegExp(`${EFFECTIVE} 변경: PostHog 이용 통계를 웹 화면뿐 아니라[^<]*다시 동의를 받지 않습니다`));
   assert.ok(html.includes(`${EFFECTIVE} 변경분(앱 이용 통계)은 ${EFFECTIVE}부터`));
@@ -520,32 +521,61 @@ test("DEV-588: privacy policy covers producer-app session replay, only with cons
   const SETTING = "생산자 앱 ‘설정’의 ‘화면 사용 기록 수집’";
   const html = pages.pageHtml(content.privacyPolicy);
   const article = (title) => html.split(title)[1].split("<h2")[0];
-  // 제2조: 수집 방법과 근거(동의)
+  // 제2조: 수집 방법과 근거(동의). DEV-590에서 두 앱으로 넓힘
   const items = article("제2조 (처리하는 개인정보 항목과 수집 방법)");
-  assert.ok(items.includes("세션 녹화는 웹 화면과 이용자가 동의한 경우의 생산자 앱에서"));
-  assert.ok(items.includes("다만 생산자 앱의 세션 녹화는 이용자의 동의(제15조 제1항 제1호)"));
+  assert.ok(items.includes("세션 녹화는 웹 화면과 이용자가 동의한 경우의 소비자 앱·생산자 앱에서"));
+  assert.ok(items.includes("다만 앱(소비자 앱·생산자 앱)의 세션 녹화는 이용자의 동의(제15조 제1항 제1호)"));
   // 제5조: 위탁 업무
-  assert.ok(article("제5조 (개인정보 처리의 위탁)").includes("세션 녹화 분석(웹, 동의한 경우 생산자 앱)"));
+  assert.ok(article("제5조 (개인정보 처리의 위탁)").includes("세션 녹화 분석(웹, 동의한 경우 소비자 앱·생산자 앱)"));
   // 제6조: 보내는 항목과 가리는 범위, 앱 로그·네트워크 기록은 안 보냄, 철회 방법
   const row = html.match(/<tr><td>PostHog, Inc\. \(privacy@posthog\.com\)<\/td>(.*?)<\/tr>/s)?.[1];
   assert.ok(row, "PostHog row in the transfer table");
-  assert.ok(row.includes("생산자 앱은 화면을 찍은 이미지와 누른 위치를 보내며 입력칸·글자·사진 전부와 채팅·출하·입금 계좌·가입 신청 등 개인정보 화면 전체를 가려 보내고, 앱 로그·네트워크 기록은 보내지 않음"));
+  assert.ok(row.includes("앱은 화면을 찍은 이미지와 누른 위치를 보내며 입력칸·글자·사진 전부와 개인정보 화면 전체("));
+  assert.ok(row.includes("생산자 앱은 채팅·출하·입금 계좌·가입 신청 등)를 가려 보내고, 앱 로그·네트워크 기록은 보내지 않음"));
   const transfer = article("제6조 (개인정보의 국외 이전)");
-  assert.ok(transfer.includes(`생산자 앱의 세션 녹화는 이용자가 동의한 경우에만 PostHog로 보내고, 동의하지 않아도 서비스 이용에는 지장이 없습니다. ${SETTING}에서 언제든 동의를 철회할 수 있고, 철회하면 그때부터 보내지 않습니다(${EFFECTIVE}부터 시행).`));
+  assert.ok(transfer.includes("앱(소비자 앱·생산자 앱)의 세션 녹화는 이용자가 동의한 경우에만 PostHog로 보내고, 동의하지 않아도 서비스 이용에는 지장이 없습니다."));
+  assert.ok(transfer.includes(`${SETTING}에서 언제든 동의를 철회할 수 있고, 철회하면 그때부터 보내지 않습니다(생산자 앱은 ${EFFECTIVE}부터,`));
   // 제10조: 처음 들어올 때 묻고, 기기에 저장, 철회
   const devices = article("제10조 (자동 수집 장치의 설치·운영과 거부)");
-  assert.ok(devices.includes("생산자 앱은 처음 들어올 때 세션 녹화(화면 사용 기록) 동의를 묻고, 동의한 경우에만"));
-  assert.ok(devices.includes(`동의 여부는 기기 저장소에 저장하고, ${SETTING}에서 언제든 철회할 수 있습니다(${EFFECTIVE}부터 시행).`));
-  assert.ok(devices.includes("소비자 앱에서는 세션 녹화를 하지 않습니다("));
+  assert.ok(devices.includes("소비자 앱과 생산자 앱은 로그인한 뒤 처음 들어올 때 세션 녹화(화면 사용 기록) 동의를 묻고, 동의한 경우에만"));
+  assert.ok(devices.includes(`${SETTING}에서 언제든 철회할 수 있습니다(생산자 앱은 ${EFFECTIVE}부터,`));
   assert.ok(!devices.includes("기록을 서비스 내부 회원 ID로 묶습니다. 앱에서는 세션 녹화를 하지 않습니다"), "옛 문장(앱 전체 녹화 없음)은 남지 않는다");
-  // 앱 화면의 줄 이름과 처리방침이 같다
-  const sheet = readFileSync("apps/producer/src/lib/ReplayConsentSheet.tsx", "utf8");
+  // 앱 화면의 줄 이름과 처리방침이 같다(DEV-590에서 두 앱 공용 시트로 옮김)
+  const sheet = readFileSync("packages/ui/src/ReplayConsentSheet.tsx", "utf8");
   assert.ok(sheet.includes('label="화면 사용 기록 수집"'));
   // 제14조: 변경 기록과 시행일
   const history = article("제14조 (처리방침의 변경)");
   assert.match(history, new RegExp(`${EFFECTIVE} 변경: 생산자 앱에서 이용자가 동의한 경우에만 세션 녹화[^<]*다시 동의를 받지 않습니다`));
-  assert.ok(history.includes(`${EFFECTIVE} 변경분(생산자 앱 세션 녹화)은 ${EFFECTIVE}부터 시행합니다.`));
+  assert.ok(history.includes(`${EFFECTIVE} 변경분(생산자 앱 세션 녹화)은 ${EFFECTIVE}부터,`));
   // 동의는 앱에서 따로 받아 문서 시행일·동의 버전은 그대로
+  assert.equal(content.privacyPolicy.effective, "2026년 11월 20일");
+  assert.equal(content.LEGAL_VERSION, "2026-11-20");
+});
+
+test("DEV-590: privacy policy covers consumer-app session replay, only with consent after login and withdrawable, without a version bump", () => {
+  // legalContent.ts의 CONSUMER_REPLAY_EFFECTIVE와 같아야 한다. 배포가 밀리면 둘을 함께 고친다(DEV-436과 같은 PM 규칙)
+  const EFFECTIVE = "2026년 12월 10일";
+  const SETTING = "소비자 앱 ‘내 정보’의 ‘화면 사용 기록 수집’";
+  const html = pages.pageHtml(content.privacyPolicy);
+  const article = (title) => html.split(title)[1].split("<h2")[0];
+  // 제6조: 소비자 앱이 가리는 화면, 철회 위치와 시행일
+  const row = html.match(/<tr><td>PostHog, Inc\. \(privacy@posthog\.com\)<\/td>(.*?)<\/tr>/s)?.[1];
+  assert.ok(row.includes("소비자 앱은 채팅·내 정보·배송지·내 주문·주문서·소식방·로그인 등"));
+  const transfer = article("제6조 (개인정보의 국외 이전)");
+  assert.ok(transfer.includes(`${SETTING}, 생산자 앱 ‘설정’의 ‘화면 사용 기록 수집’에서 언제든 동의를 철회할 수 있고`));
+  assert.ok(transfer.includes(`소비자 앱은 ${EFFECTIVE}부터 시행).`));
+  // 제10조: 로그인 뒤 묻고, 둘러보기 중에는 묻지도 녹화하지도 않음, 앱마다 회원별 저장, 철회
+  const devices = article("제10조 (자동 수집 장치의 설치·운영과 거부)");
+  assert.ok(devices.includes("로그인하지 않고 둘러보는 동안에는 묻지도 녹화하지도 않습니다."));
+  assert.ok(devices.includes("동의 여부는 앱마다 회원별로 기기 저장소에 저장하고"));
+  assert.ok(devices.includes(SETTING));
+  assert.ok(!devices.includes("소비자 앱에서는 세션 녹화를 하지 않습니다"));
+  // 앱 화면: 소비자 ‘내 정보’에 같은 줄
+  assert.ok(readFileSync("apps/consumer/src/app/(tabs)/me/index.tsx", "utf8").includes("<ReplayConsentRow "));
+  // 제14조: 변경 기록과 시행일
+  const history = article("제14조 (처리방침의 변경)");
+  assert.match(history, new RegExp(`${EFFECTIVE} 변경: 소비자 앱에서도 로그인한 이용자가 동의한 경우에만 세션 녹화[^<]*다시 동의를 받지 않습니다`));
+  assert.ok(history.includes(`${EFFECTIVE} 변경분(소비자 앱 세션 녹화)은 ${EFFECTIVE}부터 시행합니다.`));
   assert.equal(content.privacyPolicy.effective, "2026년 11월 20일");
   assert.equal(content.LEGAL_VERSION, "2026-11-20");
 });

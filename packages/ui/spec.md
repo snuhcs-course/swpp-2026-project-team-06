@@ -1,5 +1,9 @@
 # packages/ui spec
 
+## DEV-590 화면 사용 기록 동의 시트(두 앱 공용)
+- `ReplayConsentSheet({visible, onAnswer, onClose})`: 제목 ‘화면 사용 기록을 수집해도 될까요?’, 본문 ‘문제가 생겼을 때 원인을 찾는 데만 써요. 입력한 내용과 사진은 가려져요.’, 버튼 ‘동의 안 함’(secondary)·‘동의’를 한 줄에 반씩(DEV-588 승인 문구). `ReplayConsentRow({consent, onAnswer, last})`: ‘화면 사용 기록 수집’ 켜짐/꺼짐 `ListRow`, 누르면 같은 시트.
+- 모양만 둔다. 언제 묻고 무엇을 저장할지는 `@farmclub/analytics`(`useReplayConsentPrompt`·`useReplayConsent`)가 정하고 앱이 잇는다. `@farmclub/ui`가 `@farmclub/analytics`를 부르지 않게 하려는 것.
+
 ## DEV-549 입력줄 Enter 전송 (FEAT-12 AC-12-25)
 - `Composer`의 `sendOnEnter`는 1:1 채팅(`ChatThread`)과 소식방(`NewsRoom`, 웹에서만 켬)이 같이 쓴다. 웹 Enter 전송은 마우스·실물 키보드가 있는 기기에서만 한다: `matchMedia("(hover: hover) and (pointer: fine)")`를 키를 누를 때마다 다시 본다(PM 12/2). 폰·태블릿 브라우저는 리턴 키가 줄바꿈, 보내기 버튼이 전송이고 `enterKeyHint`도 `enter`다. matchMedia가 없으면 데스크톱으로 본다. 앱(네이티브)은 그대로다(1:1은 보내기 키, 소식방은 줄바꿈).
 - 데스크톱에서 Shift+Enter는 브라우저 줄바꿈, Cmd/Ctrl+Enter는 keydown을 막고 `execCommand("insertText", "\n")`로 커서 자리에 넣는다(되돌리기·maxLength를 브라우저가 처리, 실패하면 값을 이어 붙이고 커서를 옮김). Safari는 이 삽입을 `insertParagraph` beforeinput으로 알리므로 넣는 동안 `allowNewline`을 켜 전송을 건너뛴다.

@@ -1,12 +1,12 @@
+import { useReplayConsentPrompt } from "@farmclub/analytics";
 import { accountGated, messaging } from "@farmclub/api";
-import { TabBar, inBackground, type IconName } from "@farmclub/ui";
+import { ReplayConsentSheet, TabBar, inBackground, type IconName } from "@farmclub/ui";
 import { Tabs } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState } from "react-native";
 
 import { chatBadgeCount } from "../../lib/chatBadge";
-import { ReplayConsentPrompt } from "../../lib/ReplayConsentSheet";
 import { useSession } from "../../lib/session";
 import { TabScreenBoundary } from "../../lib/ScreenBoundary";
 
@@ -61,6 +61,8 @@ export default function TabsLayout() {
   // 403 → 내 정보 다시 읽기 → effect 다시 실행 → 또 403의 고리를 끊는다
   const uid = user?.userId ?? null;
   const badgeOn = user?.farmStatus === "APPROVED" && !accountGated(user);
+  // DEV-588: 로그인 뒤 탭에 처음 들어오면 화면 사용 기록 동의를 한 번 묻는다(앱·PostHog 키가 있는 빌드만)
+  const replay = useReplayConsentPrompt("producer", uid);
 
   useEffect(() => {
     if (!uid || !badgeOn) return;
@@ -133,8 +135,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="settings" />
         <Tabs.Screen name="farm" options={{ href: null }} />
       </Tabs>
-      {/* DEV-588: 로그인 뒤 탭에 처음 들어오면 화면 사용 기록 동의를 한 번 묻는다(앱·PostHog 키가 있는 빌드만) */}
-      <ReplayConsentPrompt />
+      <ReplayConsentSheet visible={replay.visible} onAnswer={replay.answer} onClose={replay.dismiss} />
     </>
   );
 }

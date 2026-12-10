@@ -1,4 +1,5 @@
 // SCR-17 내 정보 (FEAT-06, 08, 10) — design: scr-17
+import { replayAvailable, useReplayConsent } from "@farmclub/analytics";
 import { auth, farms, isMock, resetDemoData } from "@farmclub/api";
 import {
   Button,
@@ -7,6 +8,7 @@ import {
   LegalFooter,
   ListRow,
   Notice,
+  ReplayConsentRow,
   Screen,
   Scroll,
   Section,
@@ -34,6 +36,7 @@ const PRODUCER_URL =
 export default function Me() {
   const router = useRouter();
   const { user, logout } = useSession();
+  const replay = useReplayConsent(user?.userId);
   const following = useAsync(
     () =>
       user
@@ -196,6 +199,10 @@ export default function Me() {
               sub="생산자 앱에서 따로 가입해요"
               onPress={() => setProducerSheet(true)}
             />
+            {/* 화면 사용 기록(앱 세션 리플레이) 켜기·끄기(DEV-590). 앱·PostHog 키가 있는 빌드만 */}
+            {replayAvailable("consumer") ? (
+              <ReplayConsentRow consent={replay.consent} onAnswer={replay.save} />
+            ) : null}
             <ListRow
               label="로그아웃"
               chevron={false}

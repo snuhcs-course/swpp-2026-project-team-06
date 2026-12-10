@@ -4,7 +4,7 @@
 // - 공용 패키지(packages/*)에 window·document·localStorage·sessionStorage의 멤버 접근이 웹 전용 파일 밖에 없는지
 //   (URL.createObjectURL·FileReader·globalThis 경유는 보지 않는다. RN에서 revokeObjectURL은 no-op, FileReader는 지원)
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
@@ -259,15 +259,11 @@ test("DEV-497 Sentry는 네이티브 파일에서만 불러오고, 버전이 같
 });
 
 
-// DEV-588: PostHog 세션 리플레이 네이티브 플러그인은 생산자 앱에만. npm workspaces가 루트로 끌어올리므로
-// 소비자 Metro가 이 이름을 해석하지 않게 막는다(막지 않으면 링크되지 않은 플러그인 JS가 소비자 번들에 들어간다)
-test("DEV-588: the PostHog replay plugin is a producer-only dependency and is kept out of the consumer bundle", () => {
-  const producer = json("apps/producer/package.json");
-  const consumer = json("apps/consumer/package.json");
-  assert.match(producer.dependencies["@posthog/react-native-plugin"] ?? "", /^~2\./);
-  assert.equal(consumer.dependencies["@posthog/react-native-plugin"], undefined);
+// DEV-588·DEV-590: PostHog 세션 리플레이 네이티브 플러그인은 두 앱이 함께 쓴다. DEV-588 때 소비자 Metro에 두었던
+// 막기(metro.config.js)는 지웠고, 소비자 앱도 같은 버전을 직접 의존한다
+test("DEV-590: both apps depend on the PostHog replay plugin and the consumer Metro block is gone", () => {
+  for (const app of ["producer", "consumer"])
+    assert.match(json(`apps/${app}/package.json`).dependencies["@posthog/react-native-plugin"] ?? "", /^~2\.13\./, app);
   assert.equal(json("packages/analytics/package.json").dependencies["@posthog/react-native-plugin"], undefined);
-  const metro = read("apps/consumer/metro.config.js");
-  assert.match(metro, /\^@posthog\\\/react-native-plugin\(\\\/\|\$\)/);
-  assert.match(metro, /getDefaultConfig\(__dirname\)/);
+  assert.equal(existsSync(new URL("../apps/consumer/metro.config.js", import.meta.url)), false);
 });

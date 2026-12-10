@@ -10,7 +10,7 @@ import {
   type Recipient,
   type User,
 } from "@farmclub/api";
-import { useAnalytics } from "@farmclub/analytics";
+import { replayOn, useAnalytics, useReplayConsent, useSessionReplay } from "@farmclub/analytics";
 import { Button, Sheet, T, tokens, useAsync, useSheetLeave, withTimeout, type ChatViewScope } from "@farmclub/ui";
 import { useFocusEffect, usePathname, useRouter } from "expo-router";
 import { Pressable } from "react-native";
@@ -315,6 +315,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // 화면 전환 pageview, 로그인 identify(내부 userId만), 로그아웃 reset (DEV-71)
   useAnalytics("consumer", user, ready);
+  // 화면 사용 기록(앱 세션 리플레이, DEV-590): 확인한 로그인 사용자가 동의했을 때만 켠다. 둘러보기(로그아웃)·미응답·거절·철회면 끈다
+  const replayUserId = ready ? (user?.userId ?? null) : null;
+  const { consent: replayConsent } = useReplayConsent(replayUserId);
+  useSessionReplay("consumer", replayOn(replayUserId, replayConsent));
 
   // 가입 온보딩이 남았거나 온보딩 화면(1/2, 2/2)에 있는 동안에는 이어서 할 행동을 숨긴다.
   // 스택 아래의 원래 화면이 먼저 행동을 실행하지 않게 하고, 온보딩을 마치고 돌아가면 보인다

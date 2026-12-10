@@ -7,8 +7,9 @@
 두 웹앱(소비자·생산자)이 PostHog로 화면 이벤트·세션 녹화·히트맵을 보내는 공용 패키지. 확정 사실(결제·취소 등)은 서버(`server/app/analytics`)가 보낸다.
 
 ## 구조
-- `src/index.ts`: 공개 API. `src/client.ts`(웹, posthog-js 초기화·pageview·identify·reset·`track`) / `src/client.native.ts`(iOS·Android, posthog-react-native: `screen`·identify·reset·`track`, 생산자 앱만 동의하면 세션 리플레이(`useSessionReplay`·`ReplayMask`, DEV-588), 허용 호스트 검사 없음, DEV-33)
+- `src/index.ts`: 공개 API. `src/client.ts`(웹, posthog-js 초기화·pageview·identify·reset·`track`) / `src/client.native.ts`(iOS·Android, posthog-react-native: `screen`·identify·reset·`track`, 두 앱 모두 동의하면 세션 리플레이(`useSessionReplay`·`ReplayMask`, DEV-588 생산자·DEV-590 소비자), 허용 호스트 검사 없음, DEV-33)
 - `src/privacy.ts`: posthog-js 없이 도는 개인정보 규칙(가릴 경로, 녹화 글자 가리기, 속성 허용 목록, URL 쿼리 지우기, Sentry 옵션·이벤트 정리). `scripts/test-analytics.mjs`가 검사한다
+- `src/replayConsent.ts`(순수, `scripts/test-replay-consent.mjs`)·`src/replayConsentStore.ts`(`useReplayConsent`·`useReplayConsentPrompt`): 화면 사용 기록 동의 규칙과 저장(두 앱 공용, DEV-590에서 생산자 앱 `lib/`에서 옮김). 시트·설정 줄 모양은 `@farmclub/ui` `ReplayConsentSheet`
 - `src/crash.ts`(웹, 아무것도 안 함) / `src/crash.native.ts`(iOS·Android, `@sentry/react-native`: `startCrashReporting`·`setCrashUser`, DEV-497)
 
 ## 계약
@@ -17,7 +18,7 @@
 - 앱은 `SessionProvider`에서 `useAnalytics`를 한 번 부르고, 화면은 `track`만 쓴다
 - Sentry(DEV-497): 빌드 변수 `EXPO_PUBLIC_SENTRY_DSN`(EAS 환경 변수, 없으면 꺼짐). 앱 루트 `_layout.tsx`가 모듈을 읽을 때 `startCrashReporting(app)`을 한 번 부르고, 사용자는 `useAnalytics`가 `setCrashUser(userId)`로 넣는다
 - 화면 일부만 녹화에서 가릴 때는 글자에 `<T masked>`(packages/ui), 영역에 `data-ph-private` 속성(`privateArea`를 View에 펼침). `privateArea`는 플랫폼별이라 앱에서는 `ph-no-capture`가 된다(DEV-588)
-- 앱 세션 리플레이(DEV-588): 앱은 루트 레이아웃을 `ReplayMask`로 감싸고(개인정보 화면을 화면째 가림), 녹화를 켤지는 앱이 정해 `useSessionReplay(app, on)`에 넘긴다(생산자: 확인한 로그인 사용자가 동의했을 때만). `replayAvailable(app)`이 false면(웹, 키 없음, 대상 앱 아님) 동의를 묻지 않는다. 녹화 대상 앱·설정·가림 경로는 `privacy.ts`(`REPLAY_APPS`·`REPLAY_CONFIG`·`isReplayMaskedPath`)
+- 앱 세션 리플레이(DEV-588): 앱은 루트 레이아웃을 `ReplayMask`로 감싸고(개인정보 화면을 화면째 가림), 녹화를 켤지는 앱이 정해 `useSessionReplay(app, on)`에 넘긴다(두 앱 모두 확인한 로그인 사용자가 동의했을 때만. 소비자 앱 둘러보기(로그아웃)는 꺼짐). `replayAvailable(app)`이 false면(웹, 키 없음, 대상 앱 아님) 동의를 묻지 않는다. 녹화 대상 앱·설정·가림 경로는 `privacy.ts`(`REPLAY_APPS`·`REPLAY_CONFIG`·`isReplayMaskedPath`)
 
 ## 구현 결정
 | 날짜 | 결정 | 이유 | 관련 |
@@ -40,3 +41,4 @@
 | 2026-11-29 | PostHog 오류 추적과 `app_not_responding`(DEV-496)은 그대로 둔다 | 베타 백업(새 빌드 심사가 12/5까지 안 끝나면 이 값으로 보고), 웹 오류는 PostHog만 | DEV-497 |
 | 2026-12-02 | identify 사람 속성에 `isTester`(`isTestAccount` 또는 `opsTester`)를 더한다. 계산은 `privacy.ts` `personProps` 한곳이고 `isTestAccount`는 그대로 보낸다. 서버 사용자 응답에 `opsTester`가 생겼다 | 팀원은 일반 카카오·아이디 계정이라 시드 테스트 표시로는 빠지지 않는다. 손으로 넣던 ID 목록 대신 관리자 표시 하나로 뺀다. 기존 필터를 베타 직전에 끊지 않는다 | DEV-504 |
 | 2026-12-08 | 앱 세션 리플레이는 생산자 앱만, 이용자가 동의한 경우에만 켠다. 생성자 `enableSessionReplay`는 두 앱 모두 false, 생산자만 `sessionReplayConfig`(`maskAllTextInputs`·`maskAllImages`·`maskAllSandboxedViews` true, `captureLog`·`captureNetworkTelemetry` false)를 넘기고 `startSessionRecording`/`stopSessionRecording`으로 켜고 끈다. 네이티브 플러그인 `@posthog/react-native-plugin` ~2.13.3은 생산자 앱 의존성(소비자는 Metro에서 막음). 개인정보 화면(`PRIVATE_PATHS.producer` + `/news`·`/support`)은 `ReplayMask`가 `ph-no-capture`로 화면째 가리고, `privateArea`는 앱에서 `ph-no-capture`. Text에는 라벨을 넣지 않는다 | 화면 흐름으로 생산자 앱 문제 원인을 찾는다. 동의 없이 녹화하지 않는다(N-05, 애플 심사 지침 2.5.14). `enableSessionReplay`는 시작 때 한 번만 읽혀 동의 뒤 켜는 데 못 쓴다. 3.0 플러그인은 posthog-react-native 4.88.4 이상 필요. 라벨은 낭독기가 읽어 Text 대신 감싼 View에만 | DEV-588 |
+| 2026-12-08 | 소비자 앱도 세션 리플레이를 켠다(`REPLAY_APPS` 두 앱, 같은 `REPLAY_CONFIG`). 소비자 앱에 `@posthog/react-native-plugin` ~2.13.3을 넣고 소비자 Metro 막기를 지운다. 동의 규칙·저장·묻기 상태는 이 패키지(`replayConsent.ts`·`replayConsentStore.ts`), 시트·설정 줄은 `@farmclub/ui`로 옮겨 두 앱이 같이 쓴다(앱은 잇기만). 소비자 가림 경로는 웹 `PRIVATE_PATHS.consumer` + `/me`·`/orders`·`/checkout`·`/news`·`/farms/*`·`/login`. 묻기는 탭 레이아웃이 로그인·관문 없음·탭 포커스일 때만 | 같은 문구·동작을 두 벌로 두지 않는다. `@farmclub/ui`가 `@farmclub/analytics`를 부르지 않게(새 패키지 의존 없음) 시트는 모양만 받는다. 앱에서는 웹처럼 글자만 가리는 대신 개인정보가 섞인 화면을 통째로 가리는 편이 빠뜨림이 적다. 농가 페이지 `/farms/<id>`가 소식방이라 그 아래 정보·이야기까지 함께 가린다 | DEV-590 |

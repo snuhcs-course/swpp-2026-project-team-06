@@ -1,6 +1,12 @@
+import { useReplayConsentPrompt } from "@farmclub/analytics";
 import { accountGated, allPages, messaging } from "@farmclub/api";
-import { TabBar, inBackground, type IconName } from "@farmclub/ui";
-import { Tabs } from "expo-router";
+import {
+  ReplayConsentSheet,
+  TabBar,
+  inBackground,
+  type IconName,
+} from "@farmclub/ui";
+import { Tabs, useIsFocused } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
@@ -83,6 +89,13 @@ export default function TabsLayout() {
   // 403 → 내 정보 다시 읽기 → effect 다시 실행 → 또 403의 고리가 돌았다. 관문 중엔 읽지 않고, 의존값은 원시값만 쓴다
   const uid = user?.userId ?? null;
   const badgeOn = !!user && !accountGated(user);
+  // DEV-590: 로그인 뒤 탭 화면에 처음 들어오면 화면 사용 기록 동의를 한 번 묻는다(앱·PostHog 키가 있는 빌드만).
+  // 둘러보기(로그아웃)·관문(비밀번호 변경·온보딩·재동의) 중·탭 위에 연 화면(주문서 등)에서는 묻지 않는다
+  const tabsFocused = useIsFocused();
+  const replay = useReplayConsentPrompt(
+    "consumer",
+    badgeOn && tabsFocused ? uid : null,
+  );
 
   useEffect(() => {
     if (!uid || !badgeOn) {
@@ -115,59 +128,66 @@ export default function TabsLayout() {
   }, [uid, badgeOn]);
 
   return (
-    <Tabs
-      // DEV-473: 탭 안 화면이 죽으면 그 화면만 오류 안내로 바꾼다(탭 바는 남는다). 레이아웃 없는 탭 화면(홈)과
-      // 앞으로 (tabs) 바로 아래에 더할 화면도 여기서 받는다. 탭 폴더 Stack은 각자 같은 경계를 다시 둔다
-      unstable_screenErrorBoundary={TabScreenBoundary}
-      // 계정이 바뀌면(로그인·로그아웃·토큰 교체) 탭 아래 화면 상태를 버린다. 저장된 토큰을 auth/me로 확인하는 동안
-      // 누른 동작은 남긴다(DEV-481: 전 key `user?.userId ?? "guest"`는 답이 오는 순간 탭을 다시 만들어 그 동작을 지웠다)
-      key={tabsKey}
-      backBehavior="history"
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor: "#FFFFFF" },
-      }}
-      tabBar={({ state, navigation }) =>
-        tabBarHidden ? null : (
-          <TabBar
-            items={TABS.map((t) => {
-              const idx = state.routes.findIndex((r) => r.name === t.name);
-              const current = state.routes[state.index]?.name;
-              // 농가 목록·농가 페이지·농가 소식(소식 목록·소식방)은 발견 탭 안. 소식은 채팅 탭에서 떼었다(DEV-518)
-              const active =
-                current === t.name ||
-                (t.name === "index" &&
-                  (current === "farms" || current === "products" || current === "news"));
-              return {
-                key: t.name,
-                label: t.label,
-                icon: t.icon,
-                active,
-                badge: t.name === "chats" ? unread : undefined,
-                onPress: () => {
-                  const go = () =>
-                    openTabRoot(
-                      navigation,
-                      state.routes[idx],
-                      STACK_TABS.has(t.name),
-                    );
-                  // 내 주문·채팅·내 정보 탭은 관문 시트(로그인 / 나중에)를 먼저 띄운다(screens.md 3장)
-                  if (t.needsLogin && !user) requireLogin("tab", t.href);
-                  else go();
-                },
-              };
-            })}
-          />
-        )
-      }
-    >
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="orders" />
-      <Tabs.Screen name="news" options={{ href: null }} />
-      <Tabs.Screen name="chats" />
-      <Tabs.Screen name="me" />
-      <Tabs.Screen name="farms" options={{ href: null }} />
-      <Tabs.Screen name="products" options={{ href: null }} />
-    </Tabs>
+    <>
+      <Tabs
+        // DEV-473: 탭 안 화면이 죽으면 그 화면만 오류 안내로 바꾼다(탭 바는 남는다). 레이아웃 없는 탭 화면(홈)과
+        // 앞으로 (tabs) 바로 아래에 더할 화면도 여기서 받는다. 탭 폴더 Stack은 각자 같은 경계를 다시 둔다
+        unstable_screenErrorBoundary={TabScreenBoundary}
+        // 계정이 바뀌면(로그인·로그아웃·토큰 교체) 탭 아래 화면 상태를 버린다. 저장된 토큰을 auth/me로 확인하는 동안
+        // 누른 동작은 남긴다(DEV-481: 전 key `user?.userId ?? "guest"`는 답이 오는 순간 탭을 다시 만들어 그 동작을 지웠다)
+        key={tabsKey}
+        backBehavior="history"
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: { backgroundColor: "#FFFFFF" },
+        }}
+        tabBar={({ state, navigation }) =>
+          tabBarHidden ? null : (
+            <TabBar
+              items={TABS.map((t) => {
+                const idx = state.routes.findIndex((r) => r.name === t.name);
+                const current = state.routes[state.index]?.name;
+                // 농가 목록·농가 페이지·농가 소식(소식 목록·소식방)은 발견 탭 안. 소식은 채팅 탭에서 떼었다(DEV-518)
+                const active =
+                  current === t.name ||
+                  (t.name === "index" &&
+                    (current === "farms" || current === "products" || current === "news"));
+                return {
+                  key: t.name,
+                  label: t.label,
+                  icon: t.icon,
+                  active,
+                  badge: t.name === "chats" ? unread : undefined,
+                  onPress: () => {
+                    const go = () =>
+                      openTabRoot(
+                        navigation,
+                        state.routes[idx],
+                        STACK_TABS.has(t.name),
+                      );
+                    // 내 주문·채팅·내 정보 탭은 관문 시트(로그인 / 나중에)를 먼저 띄운다(screens.md 3장)
+                    if (t.needsLogin && !user) requireLogin("tab", t.href);
+                    else go();
+                  },
+                };
+              })}
+            />
+          )
+        }
+      >
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="orders" />
+        <Tabs.Screen name="news" options={{ href: null }} />
+        <Tabs.Screen name="chats" />
+        <Tabs.Screen name="me" />
+        <Tabs.Screen name="farms" options={{ href: null }} />
+        <Tabs.Screen name="products" options={{ href: null }} />
+      </Tabs>
+      <ReplayConsentSheet
+        visible={replay.visible}
+        onAnswer={replay.answer}
+        onClose={replay.dismiss}
+      />
+    </>
   );
 }

@@ -123,6 +123,7 @@ export { PriceStair, StairMark, stairBasisOptionId } from "./PriceStair";
 export { priceHoldsUntil, priceStair, type Stair, type StairInput } from "./stairSteps";
 export { LegalFooter, LegalDocument } from "./Legal";
 export { WithdrawSheet } from "./WithdrawSheet";
+export { ReplayConsentRow, ReplayConsentSheet, type ReplayConsentAnswer } from "./ReplayConsentSheet";
 export {
   LEGAL_VERSION,
   ORIGIN_NOTICE_VERSION,

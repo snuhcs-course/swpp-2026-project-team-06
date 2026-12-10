@@ -1,5 +1,13 @@
 # apps/consumer spec
 
+## DEV-590 화면 사용 기록(앱 세션 리플레이) 동의
+- 앱(iOS·Android)만, 생산자 앱(DEV-588)과 같은 문구·동작. 녹화·가림은 `packages/analytics`, 동의 규칙·저장은 `@farmclub/analytics`(`useReplayConsent`·`useReplayConsentPrompt`), 시트·설정 줄은 `@farmclub/ui` `ReplayConsentSheet`. 이 앱은 잇기만 한다.
+- 켤지(`lib/session.tsx`): 확인한 로그인 사용자(`ready`)가 동의했을 때만 `useSessionReplay("consumer", …)`. 로그인 없이 둘러보는 동안·미응답·거절·철회·로그아웃이면 끈다.
+- 묻기(`(tabs)/_layout.tsx`): 로그인했고 관문(비밀번호 변경·온보딩·재동의)이 없고(`badgeOn`) 탭 화면이 앞에 있을 때(`useIsFocused`, 주문서 등 탭 위 화면에서는 묻지 않음) 미응답이면 한 번. 답 없이 닫으면 다음 실행에 다시 묻는다.
+- 철회: ‘내 정보’ ‘설정’ 묶음의 ‘화면 사용 기록 수집’(켜짐/꺼짐) 줄, 로그아웃 위. `replayAvailable("consumer")`가 false인 빌드(웹, PostHog 키 없음)는 묻지도 그리지도 않는다.
+- 루트 `_layout.tsx`가 `ReplayMask app="consumer"`로 감싸 개인정보 화면을 화면째 가린다: 웹과 같은 채팅·내 정보 고치기·배송지·주문서 배송지·주문 문의·온보딩·카카오 로그인·비밀번호 + 앱만 내 정보 전체·내 주문(목록·상세·주문 완료)·주문서 전체·소식 목록·농가 페이지(소식방, 그 아래 정보·이야기 포함)·로그인.
+- 작업 기록 `tasks/DEV-590.md`, 주 기록 `packages/analytics/tasks/DEV-590.md`.
+
 ## DEV-595 숨은 탭에 다시 들어오면 남은 화면 버리기
 - 농가·상품·소식(`farms`·`products`·`news`)은 하단 탭에 없는 숨은 탭 스택이다. 뒤로로 홈에 돌아와도 그 스택에 마지막 화면이 남아, 다음 농가가 그 위에 쌓이고 뒤로가 앞 농가를 열었다. `lib/nav.ts` `useBackNavigationRef()`가 컨테이너 `state` 변화를 구독하고, `backTargets.ts` `freshPushedStack`이 숨은 탭에 새로 들어왔으면(앞 상태에서 안 보였고 탭 기록에도 없음) 그 스택을 맨 위 화면 하나로 reset한다(`dropStalePushedScreens`, 모양이 다르거나 던지면 아무것도 안 함). 탭 기록에 있던 탭으로 돌아오면(농가 → 상품 → 뒤로) 그대로 둔다. 떠날 때 비우기·`dangerouslySingular`·blur 때 비우기를 고르지 않은 이유는 `tasks/DEV-595.md`.
 

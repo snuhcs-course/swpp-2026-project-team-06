@@ -52,14 +52,14 @@ type MaskTarget =
   { closest?: (selector: string) => unknown } | null | undefined;
 
 /**
- * 앱(iOS·Android) 세션 리플레이(DEV-588). 생산자 앱만, 사용자가 동의한 경우에만 녹화한다.
+ * 앱(iOS·Android) 세션 리플레이(DEV-588 생산자 앱, DEV-590 소비자 앱). 두 앱 모두 사용자가 동의한 경우에만 녹화한다.
  * 생성자의 `enableSessionReplay`는 두 앱 모두 false(시작 때 한 번만 읽음)로 두고, 동의하면
  * `startSessionRecording()`, 철회·로그아웃하면 `stopSessionRecording()`으로 켜고 끈다(client.native.ts).
  */
-export const REPLAY_APPS: readonly AppName[] = ["producer"];
+export const REPLAY_APPS: readonly AppName[] = ["consumer", "producer"];
 
 /**
- * 생산자 앱 리플레이 설정. 입력칸과 글자 전부(`maskAllTextInputs`), 이미지 전부, iOS 시스템 화면(사진 고르기 등)을 가리고,
+ * 앱 리플레이 설정(두 앱 같음). 입력칸과 글자 전부(`maskAllTextInputs`), 이미지 전부, iOS 시스템 화면(사진 고르기 등)을 가리고,
  * Android 로그(Logcat)·iOS 네트워크 기록은 보내지 않는다(N-05).
  */
 export const REPLAY_CONFIG = {
@@ -80,9 +80,15 @@ export function sessionReplayOptions(app: AppName): {
     : { enableSessionReplay: false };
 }
 
-/** 녹화 중 앱 화면 전체를 가리는 경로. 웹과 같은 `PRIVATE_PATHS`에 앱 전용 채팅 화면을 더한다(웹은 메시지 영역만 data-ph-private로 가림) */
+/**
+ * 녹화 중 앱 화면 전체를 가리는 경로. 웹과 같은 `PRIVATE_PATHS`에 앱에서만 통째로 가릴 화면을 더한다
+ * (웹은 그 화면의 개인정보 글자만 `T masked`·data-ph-private로 가림).
+ */
 export const REPLAY_EXTRA_PRIVATE_PATHS: Record<AppName, readonly string[]> = {
-  consumer: [],
+  // DEV-590 소비자 앱: 내 정보 전체(닉네임·아이디·배송지·내 정보 고치기), 내 주문 전체(목록·상세·주문 완료의 받는 사람·
+  // 주소·입금 계좌·입금자명), 주문서 전체(받는 사람·입금자명·입금 안내), 소식 목록과 농가 소식방(다른 소비자 닉네임·댓글,
+  // 농가 페이지 `/farms/<id>`가 소식방이라 그 아래 정보·이야기도 함께), 로그인(아이디)
+  consumer: ["/me", "/orders", "/checkout", "/news", "/farms/*", "/login"],
   // 농가 소식방(소비자 닉네임·댓글), 운영팀 채팅
   producer: ["/news", "/support"],
 };
