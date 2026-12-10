@@ -237,6 +237,10 @@ class MyProductCard(SalesState):
     # DEV-361 PR C: 구매자에게 보이는 상품(판매 중·승인 대기)에 '상품에 반영'하지 않은
     # 비공개 수정이 있다(상품 초안, 예전 편집기 수정본, 반영한 것과 내용이 다른 composer 초안)
     has_unapplied_changes: bool = False
+    # DEV-604: 운영자가 숨긴 상품(AC-23-13~15, 상품 상태와 별개).
+    # 사유는 운영자 감사 기록의 가장 최근 숨기기 요청에서 읽고, 못 찾으면 None(AC-23-25)
+    operator_hidden: bool = False
+    operator_hidden_reason: str | None = None
 
 
 # DEV-361 PM 11/18: a product has at most 10 photos, cover included (1 + 9).

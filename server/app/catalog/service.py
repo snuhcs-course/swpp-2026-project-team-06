@@ -536,8 +536,50 @@ def unapplied_changes(db: Session, products: list[Product]) -> set[str]:
     return found
 
 
-def my_product_card(db: Session, item: Loaded, unapplied: bool = False) -> MyProductCard:
+def operator_hidden_reasons(db: Session, products: list[Product]) -> dict[str, str | None]:
+    """운영자가 숨긴 상품의 숨김 사유(DEV-604, AC-23-25).
+
+    사유는 상품 행에 없고 운영자 감사 기록(`manager_events`)의 요청 본문에만 있다(AC-23-14).
+    상품마다 가장 최근에 성공한 `product.hide`의 `reason`을 쓴다.
+    재시도로 복구된 행은 본문이 지워지고, 감사 없이 숨긴 상품도 있을 수 있어 그때는 None.
+    숨기지 않은 상품은 결과에 없다.
+    """
+    from app.admin.models import ManagerEvent
+
+    hidden = [p.id for p in products if p.is_hidden]
+    if not hidden:
+        return {}
+    reasons: dict[str, str | None] = dict.fromkeys(hidden)
+    seen: set[str] = set()
+    rows = db.execute(
+        select(ManagerEvent.target_id, ManagerEvent.original_body)
+        .where(
+            ManagerEvent.event_type == "product.hide",
+            ManagerEvent.target_type == "product",
+            ManagerEvent.target_id.in_(hidden),
+            ManagerEvent.status.in_(("SUCCEEDED", "RECOVERED")),
+        )
+        .order_by(ManagerEvent.created_at.desc(), ManagerEvent.id.desc())
+    )
+    for target_id, body in rows:
+        if target_id in seen:
+            continue
+        seen.add(target_id)
+        reason = body.get("reason") if isinstance(body, dict) else None
+        if isinstance(reason, str) and reason.strip():
+            reasons[target_id] = reason.strip()
+    return reasons
+
+
+def my_product_card(
+    db: Session,
+    item: Loaded,
+    unapplied: bool = False,
+    hidden_reasons: dict[str, str | None] | None = None,
+) -> MyProductCard:
     p = item.product
+    if hidden_reasons is None:
+        hidden_reasons = operator_hidden_reasons(db, [p])
     cur = current_stage(item)
     return MyProductCard(
         **sales_state(db, item).model_dump(),
@@ -552,6 +594,8 @@ def my_product_card(db: Session, item: Loaded, unapplied: bool = False) -> MyPro
         updated_at=p.updated_at,
         options=card_options(item, cur),
         has_unapplied_changes=unapplied,
+        operator_hidden=p.is_hidden,
+        operator_hidden_reason=hidden_reasons.get(p.id) if p.is_hidden else None,
     )
 
 
@@ -575,8 +619,9 @@ def my_product_cards(db: Session, farm_id: str, status: str | None = None) -> li
         )
     )
     unapplied = unapplied_changes(db, products)
+    hidden_reasons = operator_hidden_reasons(db, products)
     return [
-        my_product_card(db, item, item.product.id in unapplied)
+        my_product_card(db, item, item.product.id in unapplied, hidden_reasons)
         for item in load_products(db, products)
     ]
 
