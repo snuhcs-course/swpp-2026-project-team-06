@@ -545,6 +545,12 @@ export type MyProductCard = SalesState & {
    * (상품 초안·반영한 것과 다른 판매페이지 초안). 예전 서버는 이 칸이 없을 수 있다
    */
   hasUnappliedChanges?: boolean;
+  /**
+   * DEV-604: 운영자가 숨긴 상품(AC-23-13~15, 상품 상태와 별개). 소비자에게 보이지 않는다.
+   * 사유는 운영자 감사 기록의 가장 최근 숨기기 사유이고, 못 찾으면 null(AC-23-25). 예전 서버는 이 칸이 없을 수 있다
+   */
+  operatorHidden?: boolean;
+  operatorHiddenReason?: string | null;
 };
 
 export type MyProduct = Omit<

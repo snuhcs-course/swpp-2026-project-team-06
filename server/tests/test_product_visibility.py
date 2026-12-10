@@ -482,3 +482,44 @@ def test_AC_23_15_hide_committed_during_ai_discards_general_answer_but_keeps_pai
         assert stored_question["needsHuman"] is True
         assert new_ai_messages == []
         assert all(message["body"] != answer for message in reloaded["items"])
+
+
+def _my_card(client, login, product_id=PRODUCT):
+    items = _ok(client.get("/api/products/mine", headers=login("u-kang")))["items"]
+    return next(row for row in items if row["productId"] == product_id)
+
+
+def test_AC_23_25_producer_card_shows_operator_hide_and_latest_reason(client, admin_headers, login):
+    card = _my_card(client, login)
+    assert card["operatorHidden"] is False and card["operatorHiddenReason"] is None
+    _ok(_visibility(client, admin_headers, reason="  첫 사유  "))
+    card = _my_card(client, login)
+    # 상품 상태는 그대로이고(AC-23-15) 숨김은 따로 보인다. 사유는 감사 기록의 앞뒤 공백 뺀 원문
+    assert card["status"] == "PUBLISHED"
+    assert card["operatorHidden"] is True and card["operatorHiddenReason"] == "첫 사유"
+    # 다른 상품은 영향 없음
+    other = _my_card(client, login, "p-redhyang")
+    assert other["operatorHidden"] is False and other["operatorHiddenReason"] is None
+    # 다시 공개하면 사라지고, 다시 숨기면 가장 최근 사유를 보인다
+    _ok(_visibility(client, admin_headers, False, reason="다시 공개 사유"))
+    card = _my_card(client, login)
+    assert card["operatorHidden"] is False and card["operatorHiddenReason"] is None
+    _ok(_visibility(client, admin_headers, reason="설명과 실제가 달라요"))
+    assert _my_card(client, login)["operatorHiddenReason"] == "설명과 실제가 달라요"
+
+
+def test_AC_23_25_rejected_hide_attempt_does_not_replace_the_reason(client, admin_headers, login):
+    _ok(_visibility(client, admin_headers, reason="받아들인 사유"))
+    stale = _visibility(
+        client, admin_headers, version=_product()["version"] + 5, reason="거부된 사유"
+    )
+    assert stale.status_code == 409, stale.text
+    assert _my_card(client, login)["operatorHiddenReason"] == "받아들인 사유"
+
+
+def test_AC_23_25_hidden_without_audit_reason_has_null_reason(client, login):
+    # 감사 없이 숨긴 상품(옛 데이터·운영 명령)은 숨김만 보이고 사유는 없다
+    with get_sessionmaker()() as db, db.begin():
+        db.get(Product, PRODUCT).is_hidden = True
+    card = _my_card(client, login)
+    assert card["operatorHidden"] is True and card["operatorHiddenReason"] is None
