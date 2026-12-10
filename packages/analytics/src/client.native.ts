@@ -24,7 +24,7 @@ import {
   NO_CAPTURE_PROPS,
   REPLAY_APPS,
   cleanProps,
-  isReplayMaskedPath,
+  replayMaskProps,
   personProps,
   scrubException,
   scrubUrls,
@@ -196,12 +196,8 @@ export function useSessionReplay(app: AppName, on: boolean) {
  */
 export function ReplayMask({ app, children }: { app: AppName; children: ReactNode }) {
   const pathname = usePathname();
-  const masked = REPLAY_APPS.includes(app) && isReplayMaskedPath(app, pathname);
-  return createElement(
-    View,
-    { style: { flex: 1 }, collapsable: false, ...(masked ? NO_CAPTURE_PROPS : null) },
-    children,
-  );
+  // 가림을 풀 때 속성을 떼지 않고 바꿔 끼운다(Android는 뗀 라벨을 지우지 않는다, DEV-599)
+  return createElement(View, { style: { flex: 1 }, ...replayMaskProps(app, pathname) }, children);
 }
 
 /** 화면 일부를 녹화에서 가린다: <View {...privateArea}>. 앱은 ph-no-capture(DEV-588), 웹은 client.ts가 data-ph-private */

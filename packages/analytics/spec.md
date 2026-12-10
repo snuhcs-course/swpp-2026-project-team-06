@@ -18,7 +18,7 @@
 - 앱은 `SessionProvider`에서 `useAnalytics`를 한 번 부르고, 화면은 `track`만 쓴다
 - Sentry(DEV-497): 빌드 변수 `EXPO_PUBLIC_SENTRY_DSN`(EAS 환경 변수, 없으면 꺼짐). 앱 루트 `_layout.tsx`가 모듈을 읽을 때 `startCrashReporting(app)`을 한 번 부르고, 사용자는 `useAnalytics`가 `setCrashUser(userId)`로 넣는다
 - 화면 일부만 녹화에서 가릴 때는 글자에 `<T masked>`(packages/ui), 영역에 `data-ph-private` 속성(`privateArea`를 View에 펼침). `privateArea`는 플랫폼별이라 앱에서는 `ph-no-capture`가 된다(DEV-588)
-- 앱 세션 리플레이(DEV-588): 앱은 루트 레이아웃을 `ReplayMask`로 감싸고(개인정보 화면을 화면째 가림), 녹화를 켤지는 앱이 정해 `useSessionReplay(app, on)`에 넘긴다(두 앱 모두 확인한 로그인 사용자가 동의했을 때만. 소비자 앱 둘러보기(로그아웃)는 꺼짐). `replayAvailable(app)`이 false면(웹, 키 없음, 대상 앱 아님) 동의를 묻지 않는다. 녹화 대상 앱·설정·가림 경로는 `privacy.ts`(`REPLAY_APPS`·`REPLAY_CONFIG`·`isReplayMaskedPath`)
+- 앱 세션 리플레이(DEV-588): 앱은 루트 레이아웃을 `ReplayMask`로 감싸고(개인정보 화면을 화면째 가림), 녹화를 켤지는 앱이 정해 `useSessionReplay(app, on)`에 넘긴다(두 앱 모두 확인한 로그인 사용자가 동의했을 때만. 소비자 앱 둘러보기(로그아웃)는 꺼짐). `replayAvailable(app)`이 false면(웹, 키 없음, 대상 앱 아님) 동의를 묻지 않는다. 녹화 대상 앱·설정·가림 경로는 `privacy.ts`(`REPLAY_APPS`·`REPLAY_CONFIG`·`isReplayMaskedPath`) 가림을 풀 때는 라벨을 떼지 않고 `REPLAY_OPEN_PROPS`로 바꿔 끼운다(`replayMaskProps`): Android는 뗀 라벨을 View에서 지우지 않아 가림이 남는다(DEV-599).
 
 ## 구현 결정
 | 날짜 | 결정 | 이유 | 관련 |
