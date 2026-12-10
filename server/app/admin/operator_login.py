@@ -82,10 +82,10 @@ def _locked_producer(db: Session, user_id: str) -> tuple[User, Farm]:
     return user, farm
 
 
-def _granted(db: Session, user_id: str) -> bool:
-    """이 계정의 아이디 로그인이 이 기능으로 붙인 것인지(마지막 기록이 붙이기인지)."""
-    last = db.scalar(
-        select(ManagerEvent.event_type)
+def last_event(db: Session, user_id: str) -> ManagerEvent | None:
+    """이 계정의 마지막 붙이기·떼기 감사. 관리자 농가 상세(DEV-601)도 이것으로 붙은 때를 읽는다."""
+    return db.scalar(
+        select(ManagerEvent)
         .where(
             ManagerEvent.target_type == "user",
             ManagerEvent.target_id == user_id,
@@ -94,7 +94,12 @@ def _granted(db: Session, user_id: str) -> bool:
         .order_by(ManagerEvent.created_at.desc(), ManagerEvent.id.desc())
         .limit(1)
     )
-    return last == GRANTED
+
+
+def _granted(db: Session, user_id: str) -> bool:
+    """이 계정의 아이디 로그인이 이 기능으로 붙인 것인지(마지막 기록이 붙이기인지)."""
+    last = last_event(db, user_id)
+    return last is not None and last.event_type == GRANTED
 
 
 def _audit(db: Session, admin_id: str, user_id: str, event_type: str, summary: dict) -> None:
