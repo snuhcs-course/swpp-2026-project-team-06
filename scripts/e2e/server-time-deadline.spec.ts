@@ -36,7 +36,7 @@ test("DEV-229 R-28: a fresh reported order is not shown as late on either app", 
     expect(res.ok()).toBeTruthy();
   }
 
-  // 소비자 미확정 탭: 농가 차례 문구, '늦어짐' 아님
+  // 소비자 진행 중 탭: 농가 차례 문구, '늦어짐' 아님
   const consumer = await browser.newContext();
   const page = await consumer.newPage();
   const consumerClean = monitor(page);

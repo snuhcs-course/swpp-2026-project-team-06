@@ -16,22 +16,25 @@ export const STATUS_LABEL: Record<Order["status"], string> = {
   PARTIALLY_REFUNDED: "일부 환불",
 };
 
-/** SCR-14 단계 막대 */
+/** SCR-14 단계 막대. 입금 확인과 구매 확정을 양 끝에 둬, 입금이 확인된 주문이 어디쯤인지와
+ *  배송 완료 뒤 구매 확정이 남았다는 것을 보인다(베타 피드백 12/11) */
 export const STEPS = [
+  "입금 확인",
   STATUS_LABEL.PREPARING,
   STATUS_LABEL.SHIPPED,
   STATUS_LABEL.DELIVERED,
+  STATUS_LABEL.COMPLETED,
 ] as const;
 
-/** 단계 막대에서 지금 몇 번째까지 찼는지(0이면 막대 없음) */
+/** 단계 막대에서 지금 몇 번째까지 찼는지(0이면 막대 없음, 입금 대기는 화면이 빈 막대를 그린다) */
 export const stepIndex = (o: Pick<Order, "status">) =>
   (
     ({
-      RESERVED: 1,
-      PREPARING: 1,
-      SHIPPED: 2,
-      DELIVERED: 3,
-      COMPLETED: 3,
+      RESERVED: 2,
+      PREPARING: 2,
+      SHIPPED: 3,
+      DELIVERED: 4,
+      COMPLETED: 5,
     }) as Record<string, number>
   )[o.status] ?? 0;
 

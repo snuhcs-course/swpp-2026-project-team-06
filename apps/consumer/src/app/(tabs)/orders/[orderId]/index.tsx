@@ -256,7 +256,7 @@ export default function OrderDetail() {
                 accessibilityLabel={
                   stepIndex(o) > 0
                     ? `주문 단계 ${STEPS.length}개 중 ${stepIndex(o)}번째, 지금 ${STEPS[stepIndex(o) - 1]}`
-                    : "입금 확인 전, 아직 예약 완료가 아니에요"
+                    : "입금 확인 전이에요. 농가가 입금을 확인하면 배송 대기로 바뀌어요"
                 }
               >
                 {STEPS.map((s, i) => {

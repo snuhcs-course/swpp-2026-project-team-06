@@ -47,7 +47,7 @@ test("DEV-379 AC-07-10: statuses that count as already reserved", () => {
   for (const s of ["AWAITING_DEPOSIT", "RESERVED", "PREPARING", "SHIPPED", "DELIVERED", "COMPLETED"])
   {
     assert.equal(isReservedOrder({ status: s }), true, s);
-    // 목록 탭 고르기는 orderGroups와 같아야 한다(구매 확정만 '확정')
+    // 목록 탭 고르기는 orderGroups와 같아야 한다(구매 확정만 '완료' 탭)
     assert.equal(orderGroup({ status: s }), s === "COMPLETED" ? "confirmed" : "pending", s);
   }
   // 취소(입금 전 종료·기한 만료 포함)·환불·옛 일부 환불·입금 안내 전은 'n번째' 그대로
@@ -65,7 +65,7 @@ test("DEV-379 AC-07-10: no order or only canceled/refunded orders keep the 'n번
 test("DEV-379 AC-07-10: one order opens its detail, two or more open my orders", () => {
   assert.equal(myReservationHref([o("AWAITING_DEPOSIT", "o-1")], "p-house"), "/orders/o-1");
   assert.equal(myReservationHref([o("RESERVED", "o-1"), o("CANCELED", "o-2")], "p-house"), "/orders/o-1");
-  // 같은 탭(미확정)이면 그 탭, 둘 다 구매 확정이면 '확정' 탭, 탭이 갈리면 기본 탭
+  // 같은 탭(진행 중)이면 그 탭, 둘 다 구매 확정이면 '완료' 탭, 탭이 갈리면 기본 탭
   assert.equal(myReservationHref([o("RESERVED", "o-1"), o("AWAITING_DEPOSIT", "o-2")], "p-house"), "/orders?filter=pending");
   assert.equal(myReservationHref([o("COMPLETED", "o-1"), o("COMPLETED", "o-2")], "p-house"), "/orders?filter=confirmed");
   assert.equal(myReservationHref([o("RESERVED", "o-1"), o("COMPLETED", "o-2")], "p-house"), "/orders");

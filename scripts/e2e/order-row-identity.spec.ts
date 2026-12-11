@@ -1,5 +1,5 @@
 // DEV-226 (FEAT-10 AC-10-8 · SCR-13, FEAT-17 AC-17-10 · SCR-29, SCR-23 HE-X5): 주문 줄만 보고 주문을 가른다.
-// 같은 상품을 두 번 주문하고 둘 다 입금을 알린 뒤, 소비자 미확정 탭 두 줄이 번호·주문일로 갈리고
+// 같은 상품을 두 번 주문하고 둘 다 입금을 알린 뒤, 소비자 진행 중 탭 두 줄이 번호·주문일로 갈리고
 // 생산자 입금 대기 줄·승인 시트에 상품명이 보이는지, 이름 없는 초안 카드마다 저장 시각이 붙는지 본다.
 import { expect, test } from "./fixtures";
 
@@ -62,7 +62,7 @@ test("DEV-226 AC-10-8/AC-17-10: repeated orders are told apart by number, date a
   }
   expect(placed[0].orderNo).not.toBe(placed[1].orderNo);
 
-  // 소비자: 미확정 탭의 두 줄. DEV-207 굵은 줄·부제는 같고 맨 아래 줄(번호 · 주문일)만 다르다
+  // 소비자: 진행 중 탭의 두 줄. DEV-207 굵은 줄·부제는 같고 맨 아래 줄(번호 · 주문일)만 다르다
   const consumer = await browser.newContext();
   const page = await consumer.newPage();
   const consumerClean = monitor(page);

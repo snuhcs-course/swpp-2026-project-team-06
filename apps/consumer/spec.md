@@ -53,7 +53,7 @@
 - FEAT-01 AC-01-38: SCR-17의 계정 출처는 `lib/meSummary.ts`의 accountLabel에서 username 우선, 없을 때 isTestAccount로 결정한다. ID 발급 뒤 시드 테스트 분류를 유지하는 AC-01-37과 맞춘다. 역할 접미사·프로필·비밀번호 메뉴 조건은 바꾸지 않는다.
 
 ## DEV-379 이미 예약한 사람의 '알아 둘 세 줄' 첫 줄
-상품 상세는 로그인했을 때만 `orders.list({ productId })`를 `allPages`로 끝까지 읽어 `lib/myReservation.ts`의 `myReservationHref`로 이동 대상을 정한다(이미 예약 상태가 없으면 null → 'n번째'). 앱이 다시 productId로 거르므로 거르기를 모르는 서버여도 맞다. `useFocusedAsync`라 화면에 돌아오면 다시 읽고, 답에 `사용자:상품` 키를 붙여 옛 답으로 그리지 않는다. 첫 답 전은 `myReservation={ state: "checking" }`(보조 줄 높이만), 실패는 넘기지 않음('n번째'). 하나면 주문 상세, 둘 이상이면 내 주문(모두 구매 확정이면 확정 탭). FEAT-07 AC-07-10, `scripts/test-my-reservation.mjs`.
+상품 상세는 로그인했을 때만 `orders.list({ productId })`를 `allPages`로 끝까지 읽어 `lib/myReservation.ts`의 `myReservationHref`로 이동 대상을 정한다(이미 예약 상태가 없으면 null → 'n번째'). 앱이 다시 productId로 거르므로 거르기를 모르는 서버여도 맞다. `useFocusedAsync`라 화면에 돌아오면 다시 읽고, 답에 `사용자:상품` 키를 붙여 옛 답으로 그리지 않는다. 첫 답 전은 `myReservation={ state: "checking" }`(보조 줄 높이만), 실패는 넘기지 않음('n번째'). 하나면 주문 상세, 둘 이상이면 내 주문(모두 구매 확정이면 완료 탭). FEAT-07 AC-07-10, `scripts/test-my-reservation.mjs`.
 
 ## DEV-367 평가 진입 폐기
 - FEAT-01 AC-01-34: release 실서버는 시드 계정을 요청·표시하지 않는다. 개발 빌드 또는 명시적 앱 Mock만 목록을 쓴다. 개발 실서버는 카카오 비활성·오류 시, 앱 Mock은 카카오와 함께 보인다.
@@ -159,7 +159,7 @@ PR #38의 contracts-1.2.md와 디자인 README를 따른다. 판매 설정/날�
 
 Mock 스키마 7은 단일 판매값·capacityRequests·주문 unitWeightGrams/releasedQuantity를 사용한다. 예전 승인 복제값·publish-request·박스 총 한도·런타임 마이그레이션은 제거한다. 로컬 공유 서버와 독립 브라우저 저장소를 지원하며 실제 서버는 DEV-4 범위다. 로그인 변경 시 탭 상태를 새로 만들고 비동기 이전 응답을 폐기한다.
 
-소비자 주문은 구매 확정 기준의 확정/미확정/취소·환불 탭, 생산자 상품 그룹은 판매 중/심사 중/작성 중/판매 중지/판매 종료다. 배송 기간 변경은 미출하 결제 주문의 동의·환불 선택을 보존한다(R-21). 일반 상품 변경·가격 변경에 재승인을 요구하지 않는다.
+소비자 주문은 구매 확정 기준의 진행 중/완료/취소·환불 탭(DEV-606 전 이름 확정/미확정), 생산자 상품 그룹은 판매 중/심사 중/작성 중/판매 중지/판매 종료다. 배송 기간 변경은 미출하 결제 주문의 동의·환불 선택을 보존한다(R-21). 일반 상품 변경·가격 변경에 재승인을 요구하지 않는다.
 
 
 ## DEV-3 주문 탭 구현
