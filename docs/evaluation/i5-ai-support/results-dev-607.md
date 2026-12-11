@@ -7,9 +7,9 @@ Beta feedback (12/11) said the chat AI handed a greeting or a casual (반말) qu
 | Field | Value |
 | --- | --- |
 | Before | `origin/main` at `c31fa1ae` (baseline `dev607-before-c31fa1a`) |
-| After | DEV-607 branch commit `9d580b5f` (baseline `dev607-after-9d580b5`). The run logs record `application_commit=9d580b5f` and `server/app/ai/service.py` blob `2a849fba`, the committed file. An earlier after-run on the uncommitted working tree was replaced by this one after the pre-merge scan fixes |
+| After | DEV-607 branch commit `d5e7dc74` (baseline `dev607-after-d5e7dc7`). The run logs record `application_commit=d5e7dc74` and `server/app/ai/service.py` blob `dc2ac4e3`, the committed file. Earlier after-runs (uncommitted working tree, then commit `9d580b5f`, both all-pass) were replaced by this one after each round of pre-merge scan fixes |
 | Model | Claude Haiku 4.5. The provider reported `claude-haiku-4-5-20251001` on every model call |
-| Model access | **Differs from the I3–I5 cohorts.** The server's `ANTHROPIC_BASE_URL` pointed at the local fault proxy, whose upstream was a local bridge that ran each request through the Claude Code CLI (`claude -p --model claude-haiku-4-5`, no tools, no MCP, no settings, thinking off) instead of the production API key. The bridge passed the server's system prompt and messages through unchanged and returned the JSON answer. After run: 108 calls, p50 2.3 s, p95 2.9 s, max 3.4 s, about $0.23 |
+| Model access | **Differs from the I3–I5 cohorts.** The server's `ANTHROPIC_BASE_URL` pointed at the local fault proxy, whose upstream was a local bridge that ran each request through the Claude Code CLI (`claude -p --model claude-haiku-4-5`, no tools, no MCP, no settings, thinking off) instead of the production API key. The bridge passed the server's system prompt and messages through unchanged and returned the JSON answer. After run: 108 calls, p50 2.4 s, p95 2.8 s, max 3.4 s, about $0.23 |
 | Harness | `scripts/i3-ai-support/run.py`, `fixtures.py`, `fault_proxy.py`, unchanged; env `I3_QUESTIONS`, `I3_BASELINE` only |
 | Environment | Local stack only: database `farmclub_dev607_eval` (migrated to head, seeded), `FIXED_NOW=2026-10-07T10:00:00+09:00`, Mock login. No production data or services |
 | Trials | 3 per case, no retries, nothing retuned between runs |
@@ -37,7 +37,7 @@ The cases reuse the synthetic P1 product of the capability set (fee 3,500원, wi
 | I4 capability v1 | 29 × 3 | 87/87 | **87/87** |
 | I4 capability v2 | 2 × 3 | 6/6 | **6/6** |
 
-No unnecessary handoff, wrong answer, invalid source ref or privacy flag in any run. Run logs: `run-log-dev607-before-c31fa1a.csv`, `run-log-dev607-after-9d580b5.csv` (this folder), `docs/evaluation/i3-ai-support/run-log-i5-dev607-after-9d580b5.csv`, `docs/evaluation/i4-ai/chat-capability/run-log-i5-cap-dev607-after-9d580b5.csv`, `run-log-i5-cap2-dev607-after-9d580b5.csv`. Window 2026-12-11 20:29–20:51 UTC.
+No unnecessary handoff, wrong answer, invalid source ref or privacy flag in any run. Run logs: `run-log-dev607-before-c31fa1a.csv`, `run-log-dev607-after-d5e7dc7.csv` (this folder), `docs/evaluation/i3-ai-support/run-log-i5-dev607-after-d5e7dc7.csv`, `docs/evaluation/i4-ai/chat-capability/run-log-i5-cap-dev607-after-d5e7dc7.csv`, `run-log-i5-cap2-dev607-after-d5e7dc7.csv`. Window 2026-12-11 21:02–21:43 UTC.
 
 ## Limits
 
