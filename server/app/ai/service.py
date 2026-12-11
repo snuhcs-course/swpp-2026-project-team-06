@@ -214,11 +214,13 @@ def detail_draft(
 # ---------------- 문의 응답 (FEAT-13, M-05~M-09·M-15·M-18·M-20) ----------------
 
 # 항상 농가에 넘기는 주제(M-07): 농약·재배, 환불·보상, 항의, 흥정, 배송 약속, 주관적 맛·품질·파손,
-# 보장 요구. "빼 주세요"(배송비 빼 달라)는 흥정이다. "셔요"(시다)는 낱말일 때만 — "보내주셔요" 같은
+# 보장 요구. "빼 주세요"(배송비 빼 달라)는 흥정이다. "냉장고에서 빼줘야"는 아니지만, 금액 낱말과
+# 함께면 "배송비 빼줘야지"도 흥정이다(DEV-607). "셔요"(시다)는 낱말일 때만 — "보내주셔요" 같은
 # 존댓말 끝은 아니다. "달아요?"·"너무 달아요"는 맛 판단이라 전달하지만,
 # "얼마나 달아요?"는 당도 수치를 묻는 말이라 등록 당도로 답한다(DEV-265, PM 11/15).
 _HANDOFF = re.compile(
-    r"농약|재배|유기농|환불|보상|항의|불만|흥정|깎|할인|빼\s*(?:주|줘|줄|달|드)(?!야)|파손|상했|썩|맛|신가"
+    r"농약|재배|유기농|환불|보상|항의|불만|흥정|깎|할인|빼\s*(?:주|줘|줄|달|드)(?!야)"
+    r"|(?:배송비|택배비|배송료|운임|가격|값|금액).{0,8}빼\s*(?:주|줘|줄|달|드)|파손|상했|썩|맛|신가"
     r"|(?<![가-힣])셔요|안\s*셔요|(?<!얼마나)(?<!얼마나\s)달(?:아|까)|보장|날짜.*변경|미뤄|당겨|약속"
 )
 # 대량 주문(M-07, DEV-542 PM 12/2): 한 주문은 10박스까지라(R-23) 11박스 이상·대량·단체·도매 주문은
@@ -284,15 +286,15 @@ def _handoff(reason: str) -> AiAnswer:
 # 인사·감사만 담은 짧은 말(DEV-607, AC-13-18). 모델을 부르지 않고 정해진 소개 답을 낸다.
 # 질문이 하나라도 섞이면("안녕하세요, 배송 언제 돼요?") 여기 걸리지 않고 지금 흐름 그대로다
 _GREETING = re.compile(
-    r"안녕(?:하세요|하십니까|하셨어요|하신가요)?|안뇽|반가(?:워요|워|웡)|반갑(?:습니다|네요|아요)"
-    r"|처음\s*뵙겠습니다|좋은\s*(?:아침|하루)(?:\s*(?:되세요|보내세요|이에요|입니다|예요|요))?"
+    r"안녕\s*(?:하세요|하십니까|하셨어요|하신가요)?|안뇽|반가(?:워요|워|웡)|반갑(?:습니다|네요|아요)"
+    r"|처음\s*뵙겠습니다|좋은\s*아침(?:\s*(?:이에요|입니다|예요|요))?"
     r"|잘\s*부탁(?:드려요|드립니다|해요)|hi|hello|하이|ㅎㅇ",
     re.IGNORECASE,
 )
 _THANKS = re.compile(
-    r"감사(?:합니다|해요|드려요|드립니다|해)?|고마(?:워용|워요|워|웡|와)|고맙(?:습니다|네요|아요)"
+    r"감사\s*(?:합니다|합니당|해요|드려요|드립니다|해|요)?|고마(?:워용|워요|워|웡|와)|고맙(?:습니다|네요|아요)"
     r"|땡큐|thank\s*you|thanks?|thx"
-    r"|수고(?:하세요|하셨습니다|하셨어요|많으세요|많으셨어요)",
+    r"|수고(?:하셨습니다|하셨어요|많으세요|많으셨어요)",
     re.IGNORECASE,
 )
 # 남겨도 되는 것: 부호·웃음, 호칭, 이모지·하트, 괄호 속 몸짓("(꾸벅)")
@@ -301,6 +303,11 @@ _SMALL_TALK_FILLER = re.compile(
     r"|[\u2600-\u27bf\U0001f300-\U0001faff\ufe0f]"
     r"|님|사장님|농부님|팜클럽|네|넵|네네"
 )
+# 작별 인사: 첫인사 안내 대신 마무리 답을 낸다
+_FAREWELL = re.compile(
+    r"안녕히\s*(?:계세요|가세요|계십시오|가십시오)|좋은\s*(?:하루|밤|저녁|주말)\s*(?:되세요|보내세요)"
+    r"|수고하세요|들어가세요"
+)
 _SMALL_TALK_LIMIT = 40
 GREETING_REPLY = (
     "안녕하세요! 이 채팅은 AI가 농가가 등록한 정보로 먼저 답하고, "
@@ -308,6 +315,7 @@ GREETING_REPLY = (
     "수확 시기, 배송, 배송비, 보관 방법처럼 궁금한 점을 물어보세요."
 )
 THANKS_REPLY = "도움이 됐다니 다행이에요. 더 궁금한 점이 있으면 언제든 물어보세요."
+FAREWELL_REPLY = "네, 좋은 하루 보내세요. 궁금한 점이 생기면 언제든 물어보세요."
 
 
 def _small_talk(question: str) -> AiAnswer | None:
@@ -318,14 +326,21 @@ def _small_talk(question: str) -> AiAnswer | None:
     q = question.strip()
     if not q or len(q) > _SMALL_TALK_LIMIT:
         return None
-    greeted = bool(_GREETING.search(q))
-    thanked = bool(_THANKS.search(q))
-    if not (greeted or thanked):
-        return None
-    rest = _SMALL_TALK_FILLER.sub("", _THANKS.sub("", _GREETING.sub("", q)))
-    if rest:
+    left = q
+    found = set()
+    # 작별을 먼저 지운다("안녕히"의 "안녕"이 첫인사로 읽히지 않게)
+    for kind, pattern in (("bye", _FAREWELL), ("thanks", _THANKS), ("hello", _GREETING)):
+        if pattern.search(left):
+            found.add(kind)
+            left = pattern.sub("", left)
+    if not found or _SMALL_TALK_FILLER.sub("", left):
         return None  # 인사 말고 다른 말(질문)이 남았다
-    text = THANKS_REPLY if thanked and not greeted else GREETING_REPLY
+    if "thanks" in found:
+        text = THANKS_REPLY
+    elif "bye" in found:
+        text = FAREWELL_REPLY
+    else:
+        text = GREETING_REPLY
     return AiAnswer(action="ANSWER", answer=text, reason="", source_refs=[])
 
 
@@ -360,7 +375,9 @@ _FEE_STATEMENT = re.compile(r"배송비|택배비|배송료|운임|무료\s*배�
 # "언제 오픈해요?"·"입금 언제 보내면 돼요?"는 받는 시기가 아니므로 동사 꼴을 좁힌다(PR #591 리뷰)
 _DELIVERY_QUESTION = re.compile(
     r"배송|도착|수령|받는|받을|출하"
-    r"|언제.{0,4}(?:와|오(?:나|니|는|죠)|올|보내\s*(?:주|줘|요|나|니|시)|받)|며칠\s*걸"
+    r"|(?<!입금)(?<!입금\s)(?<!송금)(?<!송금\s)(?<!사진)(?<!사진\s)(?<!돈)(?<!돈\s)"
+    r"언제.{0,4}(?:와|오(?:나|니|는|죠)|올|보내\s*(?:주|줘(?!야)|요|나|니|시)|받)"
+    r"|며칠\s*걸"
 )
 _RESERVATION_QUESTION = re.compile(r"예약.*(?:배송|출하|보내)|(?:배송|출하).*예약")
 # 당도 수치를 묻는 말. "얼마나 달아요?"도 등록 당도로 답하고 맛 판단은 하지 않는다(DEV-265)

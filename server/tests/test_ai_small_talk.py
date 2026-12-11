@@ -56,6 +56,7 @@ def claude(monkeypatch):
         "Hello!",
         "안녕하세요🙂",
         "잘 부탁드려요",
+        "안녕 하세요",
     ],
 )
 def test_AC_13_18_greeting_gets_the_intro_without_calling_the_model(claude, text):
@@ -73,13 +74,15 @@ def test_AC_13_18_greeting_gets_the_intro_without_calling_the_model(claude, text
         "감사합니다",
         "고마워요!",
         "감사해",
-        "수고하세요 ^^",
         "감사합니다😊",
         "감사합니다♡",
         "감사합니다 :)",
         "감사합니다 (꾸벅)",
         "Thank you",
         "고마워용",
+        "감사 합니다",
+        "감사합니당",
+        "감사합니다 좋은 하루 되세요",
     ],
 )
 def test_AC_13_18_thanks_gets_a_short_reply(claude, text):
@@ -141,6 +144,18 @@ def test_AC_13_18_greeting_does_not_create_a_farmer_inquiry(client, login):
     assert sent.json()["message"]["needsHuman"] is False
 
 
+@pytest.mark.parametrize(
+    "text", ["안녕히 계세요", "네 안녕히가세요", "좋은 하루 되세요", "수고하세요 ^^", "들어가세요~"]
+)
+def test_AC_13_18_farewell_gets_a_closing_reply(claude, text):
+    # 작별 인사에는 첫인사 안내가 아니라 마무리 답
+    result = ai.answer_question(text, PAID)
+    assert result.action == "ANSWER"
+    assert result.answer == ai.FAREWELL_REPLY
+    assert result.reason == ""
+    assert claude.calls == []
+
+
 # ---- AC-13-19: casual (반말) questions ----
 
 
@@ -168,6 +183,23 @@ def test_AC_13_19_casual_bargaining_is_still_handed_off(claude):
 def test_AC_13_19_taking_it_out_of_the_fridge_is_not_haggling():
     # "빼줘야"는 냉장고에서 꺼내는 말이지 배송비를 빼 달라는 흥정이 아니다
     assert ai._HANDOFF.search("냉장고에서 빼줘야 돼?") is None
+
+
+@pytest.mark.parametrize(
+    "text", ["배송비 빼줘야지", "배송비 좀 빼줘야 하는 거 아니에요?", "택배비 빼줘야 되는 거 아냐?"]
+)
+def test_AC_13_19_casual_fee_haggling_is_handed_off(claude, text):
+    # 금액 낱말과 함께면 "빼줘야"도 흥정이다. 배송비 금액으로 답하지 않는다
+    assert ai.answer_question(text, PAID).action == "HANDOFF"
+    assert claude.calls == []
+
+
+@pytest.mark.parametrize(
+    "text", ["입금 언제 보내줘야 돼요?", "사진 언제 보내줘?", "돈 언제 보내줘?"]
+)
+def test_AC_13_19_sending_money_or_photos_is_not_a_delivery_question(text):
+    # 소비자가 보내는 것(입금·사진)을 묻는 말에 받는 시기 규칙 답을 내지 않는다
+    assert ai._DELIVERY_QUESTION.search(text) is None
 
 
 def test_AC_13_19_prompt_tells_the_model_to_ignore_tone(claude):
@@ -206,6 +238,23 @@ def test_AC_13_19_prompt_tells_the_model_to_ignore_tone(claude):
 )
 def test_AC_13_20_tidy_answer(raw, tidy):
     assert ai.tidy_answer(raw) == tidy
+
+
+def test_AC_13_20_model_answers_are_tidied_before_they_are_returned(claude):
+    # 검증을 통과한 모델 답은 tidy_answer를 거쳐 나간다(문장 중간 줄바꿈이 붙는다)
+    faq = Evidence(
+        faqs=[{"question": "보관은 어떻게 해요?", "answer": "서늘한 곳에 보관해 주세요."}]
+    )
+    claude.reply = {
+        "action": "ANSWER",
+        "answer": "서늘한 곳에\n보관해 주세요.",
+        "reason": "FAQ",
+        "sourceRefs": ["farm:faq"],
+    }
+    result = ai.answer_question("보관 어떻게 해?", faq)
+    assert result.action == "ANSWER"
+    assert result.answer == "서늘한 곳에 보관해 주세요."
+    assert len(claude.calls) == 1
 
 
 def test_AC_13_20_tidy_answer_keeps_every_character():

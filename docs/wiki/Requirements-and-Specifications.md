@@ -831,8 +831,8 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 
 **AC-13-18 (DEV-607): Greetings get the chat intro**
 - **GIVEN** the farm's AI is on and the room is AUTO
-- **WHEN** a consumer sends only a greeting or thanks ("안녕하세요", "감사합니다")
-- **THEN** the AI answers with a fixed intro (the AI answers first from what the farm registered; harder questions go to the farm) or a short thank-you, without calling the model
+- **WHEN** a consumer sends only a greeting, thanks or goodbye ("안녕하세요", "감사합니다", "안녕히 계세요")
+- **THEN** the AI answers with a fixed intro (the AI answers first from what the farm registered; harder questions go to the farm), a short thank-you or a short goodbye, without calling the model
 - **AND** the message is not forwarded to the farm's question list; a greeting with a question in it ("안녕하세요, 배송 언제 돼요?") takes the normal path
 
 **AC-13-19 (DEV-607): Casual questions are treated like polite ones**
