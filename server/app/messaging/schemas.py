@@ -82,6 +82,10 @@ class NewsRoomMessage(CamelModel):
     reply_count: int | None = None
     # 소비자 답장의 비공개 사진(DEV-467). 답장 쓴 소비자와 그 농가 생산자만 받는다. 방송은 빈 배열
     attachment_ids: list[str] = []
+    # 운영자가 숨긴 방송(DEV-602, AC-23-34). 숨긴 방송은 소유 생산자에게만 오므로 소비자·비로그인과
+    # 답장 행은 늘 False·None. 사유는 운영자가 적은 그대로(상품 operatorHidden·Reason과 같은 이름)
+    operator_hidden: bool = False
+    operator_hidden_reason: str | None = None
 
 
 class NewsRoomPage(CamelModel):
