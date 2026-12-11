@@ -1080,3 +1080,30 @@ test("DEV-603 메뉴 '농가'는 상세(/farms/<id>)에서도 켜지고 되돌�
   assert.equal(button.disabled, true);
   assert.equal(undone, 1);
 });
+
+test("AC-23-2 R-24 미리보기 뒤 그 사이 주문이 들어와 정지가 409 CONFLICT(details.reason FARM_HAS_OPEN_ORDERS)면 막는 주문 창으로 바꾼다 (DEV-603)", async () => {
+  // 서버 conflict(): code "CONFLICT", details { reason, orders } (server/app/core/errors.py)
+  const orders = [{ orderId: "o-1", orderNo: "FC-1211-0001", status: "RESERVED", consumerId: "u-c1", totalAmount: 29000, depositExpired: false }];
+  const s = farmScreen(null, { reply: (route, method) => {
+    if (route.endsWith("/suspend-preview")) return { action: "suspend", refusal: null, blockingOrders: [], products: [{ status: "PUBLISHED" }] };
+    if (method === "POST" && route.endsWith("/suspend")) {
+      throw Object.assign(new Error("출하 전 주문이 1건 있어 정지할 수 없어요."), { status: 409, code: "CONFLICT", details: { reason: "FARM_HAS_OPEN_ORDERS", orders } });
+    }
+    return {};
+  } });
+  const runs = [];
+  s.context.wireDialog = (d, run) => runs.push(run);
+  let closed = false;
+  s.context.openDialog = (html) => { s.dialogs.push(html); return { close() { closed = true; } }; };
+  await s.context.openSuspend("f-kang", "강씨네 귤밭", () => {});
+  assert.equal(runs.length, 1, "정지 창이 열려야 한다");
+  const form = { outerHTML: "" };
+  await runs[0]("허위 정보", form);
+  assert.equal(closed, false, "거부되면 창을 닫지 않는다");
+  assert.match(form.outerHTML, /강씨네 귤밭은 지금 정지할 수 없어요/);
+  assert.match(form.outerHTML, /FC-1211-0001/);
+  assert.equal(runs.length, 2); // 막는 주문 창은 버튼이 꺼진 채 다시 연결된다
+  // 다른 409(예: 탈퇴 농가)는 창 오류로 그대로 던진다
+  s.context.call = async () => { throw Object.assign(new Error("탈퇴한 농가예요."), { status: 409, code: "CONFLICT", details: { reason: "FARM_WITHDRAWN" } }); };
+  await assert.rejects(runs[0]("허위 정보", { outerHTML: "" }), /탈퇴한 농가예요/);
+});
