@@ -843,7 +843,7 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 **AC-13-20 (DEV-607): Tidy line breaks in model answers**
 - **GIVEN** a model answer passed every check
 - **WHEN** it has a line break in the middle of a sentence or several blank lines
-- **THEN** the break is joined and blank lines collapse to one before it is stored; list items and short lines stay, and no characters change
+- **THEN** before it is stored, lines within a paragraph flow together with the same rule as the sales-page preview and blank lines collapse to one; label lines ("보관: …"), list items and number rows stay, and no characters change
 
 **AC-13-13 (DEV-296): Correct it**
 - **GIVEN** a check request is open

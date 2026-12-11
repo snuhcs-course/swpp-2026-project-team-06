@@ -46,7 +46,17 @@ def claude(monkeypatch):
 
 @pytest.mark.parametrize(
     "text",
-    ["안녕하세요", "안녕하세요!", "안녕하세요~ 반갑습니다 ㅎㅎ", "사장님 안녕하세요", "안녕", "하이", "Hello!"],
+    [
+        "안녕하세요",
+        "안녕하세요!",
+        "안녕하세요~ 반갑습니다 ㅎㅎ",
+        "사장님 안녕하세요",
+        "안녕",
+        "하이",
+        "Hello!",
+        "안녕하세요🙂",
+        "잘 부탁드려요",
+    ],
 )
 def test_AC_13_18_greeting_gets_the_intro_without_calling_the_model(claude, text):
     result = ai.answer_question(text, PAID)
@@ -57,7 +67,21 @@ def test_AC_13_18_greeting_gets_the_intro_without_calling_the_model(claude, text
     assert claude.calls == []
 
 
-@pytest.mark.parametrize("text", ["감사합니다", "고마워요!", "감사해", "수고하세요 ^^"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "감사합니다",
+        "고마워요!",
+        "감사해",
+        "수고하세요 ^^",
+        "감사합니다😊",
+        "감사합니다♡",
+        "감사합니다 :)",
+        "감사합니다 (꾸벅)",
+        "Thank you",
+        "고마워용",
+    ],
+)
 def test_AC_13_18_thanks_gets_a_short_reply(claude, text):
     result = ai.answer_question(text, PAID)
     assert result.action == "ANSWER"
@@ -112,7 +136,7 @@ def test_AC_13_18_greeting_does_not_create_a_farmer_inquiry(client, login):
     open_questions = client.get(
         "/api/messaging/questions", headers=producer, params={"status": "OPEN"}
     ).json()
-    rows = open_questions["items"] if isinstance(open_questions, dict) else open_questions
+    rows = open_questions["items"]
     assert all(q.get("question") != "안녕하세요" for q in rows)
     assert sent.json()["message"]["needsHuman"] is False
 
@@ -141,6 +165,11 @@ def test_AC_13_19_casual_bargaining_is_still_handed_off(claude):
     assert claude.calls == []
 
 
+def test_AC_13_19_taking_it_out_of_the_fridge_is_not_haggling():
+    # "빼줘야"는 냉장고에서 꺼내는 말이지 배송비를 빼 달라는 흥정이 아니다
+    assert ai._HANDOFF.search("냉장고에서 빼줘야 돼?") is None
+
+
 def test_AC_13_19_prompt_tells_the_model_to_ignore_tone(claude):
     claude.reply = {"action": "HANDOFF", "answer": None, "reason": "근거 없음", "sourceRefs": []}
     ai.answer_question("이거 냉장고에 넣어야 돼?", PAID)
@@ -156,12 +185,20 @@ def test_AC_13_19_prompt_tells_the_model_to_ignore_tone(claude):
     [
         # a break in the middle of a sentence is joined
         ("받으신 뒤에는 서늘한 곳에\n보관해 주세요.", "받으신 뒤에는 서늘한 곳에 보관해 주세요."),
-        # sentence-ending lines keep their break
-        ("서늘한 곳에 두세요.\n냉장은 피해 주세요.", "서늘한 곳에 두세요.\n냉장은 피해 주세요."),
+        # sentences in one paragraph flow together, as on the sales-page preview (reflow_prose)
+        ("서늘한 곳에 두세요.\n냉장은 피해 주세요.", "서늘한 곳에 두세요. 냉장은 피해 주세요."),
         # blank lines between paragraphs collapse to one
         ("첫 문단이에요.\n\n\n\n둘째 문단이에요.", "첫 문단이에요.\n\n둘째 문단이에요."),
         # list items and short lines are left alone
-        ("구성은 이래요:\n- 5kg 한 상자\n- 10kg 한 상자", "구성은 이래요:\n- 5kg 한 상자\n- 10kg 한 상자"),
+        (
+            "구성은 이래요:\n- 5kg 한 상자\n- 10kg 한 상자",
+            "구성은 이래요:\n- 5kg 한 상자\n- 10kg 한 상자",
+        ),
+        # label lines (보관:, 세척:) stay on their own lines
+        (
+            "보관: 서늘한 곳 냉장 보관\n세척: 먹기 전 흐르는 물",
+            "보관: 서늘한 곳 냉장 보관\n세척: 먹기 전 흐르는 물",
+        ),
         ("5kg\n10kg", "5kg\n10kg"),
         # stray spaces around lines go away
         ("  서늘한 곳에 두세요.  \n  ", "서늘한 곳에 두세요."),
@@ -171,7 +208,7 @@ def test_AC_13_20_tidy_answer(raw, tidy):
     assert ai.tidy_answer(raw) == tidy
 
 
-def test_AC_13_20_tidy_answer_keeps_every_character(claude):
+def test_AC_13_20_tidy_answer_keeps_every_character():
     raw = "하우스에서 키운 감귤이라\n껍질이 얇아요.\n\n\n상자는 완충재로 감싸서 보내요."
     assert ai.tidy_answer(raw).replace(" ", "").replace("\n", "") == raw.replace(" ", "").replace(
         "\n", ""

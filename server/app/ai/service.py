@@ -15,6 +15,7 @@ from app.core.detail import (
     TextDetailBlock,
 )
 from app.core.errors import invalid
+from app.source_analysis.source_reflow import reflow_prose
 
 _PRICE = re.compile(r"(\d+(?:\.\d+)?\s*만\s*원|\d[\d,]*(?:\.\d+)?\s*원)")
 _ADDRESS = re.compile(
@@ -217,7 +218,7 @@ def detail_draft(
 # 존댓말 끝은 아니다. "달아요?"·"너무 달아요"는 맛 판단이라 전달하지만,
 # "얼마나 달아요?"는 당도 수치를 묻는 말이라 등록 당도로 답한다(DEV-265, PM 11/15).
 _HANDOFF = re.compile(
-    r"농약|재배|유기농|환불|보상|항의|불만|흥정|깎|할인|빼\s*(?:주|줘|줄|달|드)|파손|상했|썩|맛|신가"
+    r"농약|재배|유기농|환불|보상|항의|불만|흥정|깎|할인|빼\s*(?:주|줘|줄|달|드)(?!야)|파손|상했|썩|맛|신가"
     r"|(?<![가-힣])셔요|안\s*셔요|(?<!얼마나)(?<!얼마나\s)달(?:아|까)|보장|날짜.*변경|미뤄|당겨|약속"
 )
 # 대량 주문(M-07, DEV-542 PM 12/2): 한 주문은 10박스까지라(R-23) 11박스 이상·대량·단체·도매 주문은
@@ -280,20 +281,26 @@ def _handoff(reason: str) -> AiAnswer:
     return AiAnswer(action="HANDOFF", answer=None, reason=reason)
 
 
-# 인사·감사만 담은 짧은 말(DEV-607, AC-13-18). 모델을 부르지 않고 정해진 소개 답을 낸다. 질문이 하나라도
-# 섞이면("안녕하세요, 배송 언제 돼요?") 여기 걸리지 않고 지금 흐름 그대로다
+# 인사·감사만 담은 짧은 말(DEV-607, AC-13-18). 모델을 부르지 않고 정해진 소개 답을 낸다.
+# 질문이 하나라도 섞이면("안녕하세요, 배송 언제 돼요?") 여기 걸리지 않고 지금 흐름 그대로다
 _GREETING = re.compile(
     r"안녕(?:하세요|하십니까|하셨어요|하신가요)?|안뇽|반가(?:워요|워|웡)|반갑(?:습니다|네요|아요)"
     r"|처음\s*뵙겠습니다|좋은\s*(?:아침|하루)(?:\s*(?:되세요|보내세요|이에요|입니다|예요|요))?"
-    r"|hi|hello|하이|ㅎㅇ",
+    r"|잘\s*부탁(?:드려요|드립니다|해요)|hi|hello|하이|ㅎㅇ",
     re.IGNORECASE,
 )
 _THANKS = re.compile(
-    r"감사(?:합니다|해요|드려요|드립니다|해)?|고마(?:워요|워|웡|와)|고맙(?:습니다|네요|아요)|땡큐|thanks?|thx"
-    r"|수고(?:하세요|하셨습니다|하셨어요|많으세요|많으셨어요)|잘\s*부탁(?:드려요|드립니다|해요)",
+    r"감사(?:합니다|해요|드려요|드립니다|해)?|고마(?:워용|워요|워|웡|와)|고맙(?:습니다|네요|아요)"
+    r"|땡큐|thank\s*you|thanks?|thx"
+    r"|수고(?:하세요|하셨습니다|하셨어요|많으세요|많으셨어요)",
     re.IGNORECASE,
 )
-_SMALL_TALK_FILLER = re.compile(r"[\s.,!?~^*ㅎㅋㅠㅜ:;\-]|님|사장님|농부님|팜클럽|네|넵|네네")
+# 남겨도 되는 것: 부호·웃음, 호칭, 이모지·하트, 괄호 속 몸짓("(꾸벅)")
+_SMALL_TALK_FILLER = re.compile(
+    r"\((?:꾸벅|_\s*_)\)|[\s.,!?~^*ㅎㅋㅠㅜ:;()\-♡♥❤]"
+    r"|[\u2600-\u27bf\U0001f300-\U0001faff\ufe0f]"
+    r"|님|사장님|농부님|팜클럽|네|넵|네네"
+)
 _SMALL_TALK_LIMIT = 40
 GREETING_REPLY = (
     "안녕하세요! 이 채팅은 AI가 농가가 등록한 정보로 먼저 답하고, "
@@ -304,7 +311,10 @@ THANKS_REPLY = "도움이 됐다니 다행이에요. 더 궁금한 점이 있으
 
 
 def _small_talk(question: str) -> AiAnswer | None:
-    """인사·감사만 담긴 말이면 정해진 답(ANSWER). 근거가 없으니 reason은 비워 '근거' 줄을 띄우지 않는다."""
+    """인사·감사만 담긴 말이면 정해진 답(ANSWER).
+
+    근거가 없으니 reason은 비워 '근거' 줄을 띄우지 않는다.
+    """
     q = question.strip()
     if not q or len(q) > _SMALL_TALK_LIMIT:
         return None
@@ -319,37 +329,17 @@ def _small_talk(question: str) -> AiAnswer | None:
     return AiAnswer(action="ANSWER", answer=text, reason="", source_refs=[])
 
 
-# 문장이 끝난 줄: 마침표·물음표 같은 부호나 존댓말·평서문 끝말로 끝난다
-_SENTENCE_END = re.compile(r"(?:[.!?…~)\]\"'”’:]|[요다죠까네음함임])\s*$")
-_LIST_ITEM = re.compile(r"^\s*(?:[-•·*▪︎◦]|\d+[.)]|[①-⑳])\s*")
-_JOIN_MIN = 12  # 이보다 짧은 줄은 목록 항목일 수 있어 붙이지 않는다
-
-
 def tidy_answer(text: str) -> str:
-    """모델 답의 줄바꿈 정리(DEV-607, AC-13-20). 문장 중간 줄바꿈은 붙이고, 문단 사이는 빈 줄 하나로.
+    """모델 답의 줄바꿈 정리(DEV-607, AC-13-20).
+
+    문장 중간 줄바꿈은 붙이고, 문단 사이는 빈 줄 하나로.
 
     판매 페이지 글을 되도록 그대로 옮기라고 해서 원문의 줄바꿈이 문장 중간에 남는다.
-    목록 항목(-, 1. 등)과 짧은 줄은 그대로 둔다. 글자는 바꾸지 않고 줄바꿈·공백만 바꾼다.
+    판매 페이지 미리보기와 같은 `reflow_prose`(DEV-452)를 써서 라벨(`보관:`)·목록·수치 줄은
+    그대로 두고, 글자는 바꾸지 않고 줄바꿈·공백만 바꾼다.
     """
-    paragraphs = []
-    for block in re.split(r"\n\s*\n", text.strip()):
-        lines = [line.strip() for line in block.split("\n") if line.strip()]
-        merged: list[str] = []
-        for line in lines:
-            prev = merged[-1] if merged else None
-            if (
-                prev is not None
-                and len(prev) >= _JOIN_MIN
-                and not _SENTENCE_END.search(prev)
-                and not _LIST_ITEM.match(line)
-                and not _LIST_ITEM.match(prev)
-            ):
-                merged[-1] = f"{prev} {line}"
-            else:
-                merged.append(line)
-        if merged:
-            paragraphs.append("\n".join(merged))
-    return "\n\n".join(paragraphs)
+    lines = [line.strip() for line in reflow_prose(text.strip()).split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 # 배송비 질문(무료배송 여부 포함)은 받는 시기 규칙보다 먼저 본다
