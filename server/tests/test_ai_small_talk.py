@@ -1,0 +1,178 @@
+"""DEV-607: greetings get a fixed intro instead of a farmer handoff (AC-13-18), casual (반말)
+questions are treated like polite ones (AC-13-19), and model answers get tidy line breaks
+(AC-13-20). The model is a stub here; live-model results are in the PR."""
+
+import json
+import uuid
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import update
+
+from app.ai import service as ai
+from app.ai.schemas import Evidence
+from app.core.db import get_sessionmaker
+from app.messaging.models import Thread
+
+PAID = Evidence(
+    product_id="p-1",
+    product_name="서귀포 하우스 감귤",
+    shipping_fee_type="SEPARATE",
+    shipping_fee=3500,
+    remote_area_fee=5000,
+    delivery_window=("2026-12-11", "2026-12-20"),
+)
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    """A stub model. Set `claude.reply` to a dict (sent as JSON)."""
+    state = SimpleNamespace(reply=None, calls=[])
+
+    class Messages:
+        def create(self, *, system, messages, **kwargs):
+            state.calls.append({"system": system, "content": messages[0]["content"]})
+            return SimpleNamespace(
+                content=[SimpleNamespace(type="text", text=json.dumps(state.reply))]
+            )
+
+    monkeypatch.setattr(ai, "_client", lambda timeout: SimpleNamespace(messages=Messages()))
+    monkeypatch.setattr(ai.get_settings(), "anthropic_api_key", "test-key")
+    return state
+
+
+# ---- AC-13-18: greetings and thanks ----
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["안녕하세요", "안녕하세요!", "안녕하세요~ 반갑습니다 ㅎㅎ", "사장님 안녕하세요", "안녕", "하이", "Hello!"],
+)
+def test_AC_13_18_greeting_gets_the_intro_without_calling_the_model(claude, text):
+    result = ai.answer_question(text, PAID)
+    assert result.action == "ANSWER"
+    assert result.answer == ai.GREETING_REPLY
+    assert result.source_refs == []
+    assert result.reason == ""  # no "근거:" line under a greeting
+    assert claude.calls == []
+
+
+@pytest.mark.parametrize("text", ["감사합니다", "고마워요!", "감사해", "수고하세요 ^^"])
+def test_AC_13_18_thanks_gets_a_short_reply(claude, text):
+    result = ai.answer_question(text, PAID)
+    assert result.action == "ANSWER"
+    assert result.answer == ai.THANKS_REPLY
+    assert claude.calls == []
+
+
+def test_AC_13_18_greeting_works_without_an_api_key(monkeypatch):
+    monkeypatch.setattr(ai.get_settings(), "anthropic_api_key", "")
+    assert ai.answer_question("안녕하세요", PAID).answer == ai.GREETING_REPLY
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "안녕하세요, 배송 언제 돼요?",  # greeting + question: normal flow
+        "안녕하세요 환불하고 싶어요",  # greeting + handoff topic: still handed off
+        "감사합니다 근데 맛있나요?",
+    ],
+)
+def test_AC_13_18_greeting_with_a_question_takes_the_normal_flow(claude, text):
+    result = ai.answer_question(text, PAID)
+    assert result.answer != ai.GREETING_REPLY
+    assert result.answer != ai.THANKS_REPLY
+
+
+def test_AC_13_18_greeting_with_a_handoff_topic_is_still_handed_off(claude):
+    assert ai.answer_question("안녕하세요 환불하고 싶어요", PAID).action == "HANDOFF"
+
+
+def test_AC_13_18_disabled_ai_does_not_answer_greetings(claude):
+    assert ai.answer_question("안녕하세요", PAID, enabled=False).action == "DISABLED"
+
+
+def test_AC_13_18_greeting_does_not_create_a_farmer_inquiry(client, login):
+    """End to end: a greeting gets the intro and leaves no open question for the farmer."""
+    consumer, producer = login("u-seojun"), login("u-kang")
+    with get_sessionmaker()() as session, session.begin():
+        session.execute(
+            update(Thread).where(Thread.id == "thread-kang-seojun").values(ai_mode="AUTO")
+        )
+    sent = client.post(
+        "/api/messaging/chats/f-kang/messages",
+        headers=consumer | {"Idempotency-Key": str(uuid.uuid4())},
+        json={"text": "안녕하세요"},
+    )
+    assert sent.status_code == 200, sent.text
+    reply = sent.json()["reply"]
+    assert reply["senderType"] == "AI"
+    assert reply["body"] == ai.GREETING_REPLY
+    assert reply["handoffStatus"] is None
+    open_questions = client.get(
+        "/api/messaging/questions", headers=producer, params={"status": "OPEN"}
+    ).json()
+    rows = open_questions["items"] if isinstance(open_questions, dict) else open_questions
+    assert all(q.get("question") != "안녕하세요" for q in rows)
+    assert sent.json()["message"]["needsHuman"] is False
+
+
+# ---- AC-13-19: casual (반말) questions ----
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["언제 보내줘?", "언제 보내주세요?", "언제 와?", "며칠 걸려?", "언제 보내니?"],
+)
+def test_AC_13_19_casual_delivery_questions_get_the_rule_answer(claude, text):
+    result = ai.answer_question(text, PAID)
+    assert result.action == "ANSWER"
+    assert result.answer == "2026-12-11 ~ 2026-12-20에 받을 예정이에요."
+    assert claude.calls == []
+
+
+@pytest.mark.parametrize("text", ["배송비 얼마야?", "택배비 얼마임?"])
+def test_AC_13_19_casual_fee_questions_get_the_rule_answer(claude, text):
+    assert ai.answer_question(text, PAID).answer == "배송비는 3,500원이에요."
+
+
+def test_AC_13_19_casual_bargaining_is_still_handed_off(claude):
+    assert ai.answer_question("배송비 빼줘", PAID).action == "HANDOFF"
+    assert claude.calls == []
+
+
+def test_AC_13_19_prompt_tells_the_model_to_ignore_tone(claude):
+    claude.reply = {"action": "HANDOFF", "answer": None, "reason": "근거 없음", "sourceRefs": []}
+    ai.answer_question("이거 냉장고에 넣어야 돼?", PAID)
+    assert "반말" in claude.calls[0]["system"]
+    assert "말투만으로 HANDOFF하지 않는다" in claude.calls[0]["system"]
+
+
+# ---- AC-13-20: line breaks in model answers ----
+
+
+@pytest.mark.parametrize(
+    ("raw", "tidy"),
+    [
+        # a break in the middle of a sentence is joined
+        ("받으신 뒤에는 서늘한 곳에\n보관해 주세요.", "받으신 뒤에는 서늘한 곳에 보관해 주세요."),
+        # sentence-ending lines keep their break
+        ("서늘한 곳에 두세요.\n냉장은 피해 주세요.", "서늘한 곳에 두세요.\n냉장은 피해 주세요."),
+        # blank lines between paragraphs collapse to one
+        ("첫 문단이에요.\n\n\n\n둘째 문단이에요.", "첫 문단이에요.\n\n둘째 문단이에요."),
+        # list items and short lines are left alone
+        ("구성은 이래요:\n- 5kg 한 상자\n- 10kg 한 상자", "구성은 이래요:\n- 5kg 한 상자\n- 10kg 한 상자"),
+        ("5kg\n10kg", "5kg\n10kg"),
+        # stray spaces around lines go away
+        ("  서늘한 곳에 두세요.  \n  ", "서늘한 곳에 두세요."),
+    ],
+)
+def test_AC_13_20_tidy_answer(raw, tidy):
+    assert ai.tidy_answer(raw) == tidy
+
+
+def test_AC_13_20_tidy_answer_keeps_every_character(claude):
+    raw = "하우스에서 키운 감귤이라\n껍질이 얇아요.\n\n\n상자는 완충재로 감싸서 보내요."
+    assert ai.tidy_answer(raw).replace(" ", "").replace("\n", "") == raw.replace(" ", "").replace(
+        "\n", ""
+    )
