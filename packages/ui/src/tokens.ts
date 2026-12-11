@@ -38,7 +38,7 @@ export const tokens = {
   },
   color: {
     text: "#111111",
-    textMuted: "#6B6B6B",
+    textMuted: "#555555",
     background: "#FFFFFF",
     surface: "#F5F5F3",
     border: "#E8E8E6",
