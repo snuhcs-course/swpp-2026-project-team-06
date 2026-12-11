@@ -24,12 +24,12 @@ Messages are KakaoTalk Alimtalk (informational templates reviewed by Kakao), wit
 ## Alimtalk templates to register
 Register these two templates in the SENS console (Biz Message > AlimTalk Template) exactly as written: same characters, line breaks and spaces. The code sends this text with the variables filled in, and a test (`server/tests/test_notification_templates.py`) checks that the blocks below match `server/app/notifications/templates.py`. A template cannot be edited after review; to change the wording, register a new template, then change this page, `templates.py` and the template-code variable together.
 
-Both templates: message type basic (`BA`), emphasis none, category for order/transaction notices (pick the closest one in the console), no image. One button: type `WL` (web link), name `주문 보기`, mobile and PC link `https://farm.farmclub.kr/ship?status=AWAITING_DEPOSIT`. Variables are filled as follows: `#{농가명}` farm name, `#{상품명}` product name with the option label (cut at 40 characters), `#{수량}` like "3박스", `#{입금자명}` the deposit code (order number for older orders), `#{입금금액}` with thousands separators, `#{입금기한}` like "11월 28일 오후 3시" (KST).
+Both templates were registered on 2026-12-11 and are waiting for Kakao review. Both use message type basic (`BA`), emphasis basic (none), category Purchase > Progress status (구매 > 진행상태), no security option and no image. The console takes only letters and digits in a template code (no underscores) and no spaces in a template name, so the codes and names below differ from the ones first suggested here (`fc_order_new`, `fc_deposit_reported`). One button: type `WL` (web link), name `주문 보기`, mobile and PC link `https://farm.farmclub.kr/ship?status=AWAITING_DEPOSIT`. Variables are filled as follows: `#{농가명}` farm name, `#{상품명}` product name with the option label (cut at 40 characters), `#{수량}` like "3박스", `#{입금자명}` the deposit code (order number for older orders), `#{입금금액}` with thousands separators, `#{입금기한}` like "11월 28일 오후 3시" (KST).
 
 <!-- template:ORDER_AWAITING_DEPOSIT -->
 ### New order (`ORDER_AWAITING_DEPOSIT`)
-- Suggested template code: `fc_order_new` (env `SENS_TEMPLATE_ORDER_AWAITING_DEPOSIT`)
-- Suggested template name: 새 주문 입금 대기
+- Template code: `fcOrderNew` (env `SENS_TEMPLATE_ORDER_AWAITING_DEPOSIT`)
+- Template name: 새주문_입금대기
 - Button: `WL` `주문 보기` → `https://farm.farmclub.kr/ship?status=AWAITING_DEPOSIT`
 
 ```text
@@ -46,8 +46,8 @@ Both templates: message type basic (`BA`), emphasis none, category for order/tra
 
 <!-- template:DEPOSIT_REPORTED -->
 ### Deposit reported (`DEPOSIT_REPORTED`)
-- Suggested template code: `fc_deposit_reported` (env `SENS_TEMPLATE_DEPOSIT_REPORTED`)
-- Suggested template name: 입금 신고
+- Template code: `fcDepositReported` (env `SENS_TEMPLATE_DEPOSIT_REPORTED`)
+- Template name: 입금신고
 - Button: `WL` `주문 보기` → `https://farm.farmclub.kr/ship?status=AWAITING_DEPOSIT`
 
 ```text
