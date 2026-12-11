@@ -20,7 +20,7 @@ export const isReservedOrder = (o: Pick<Order, "status">) =>
 /**
  * 이 상품의 '내 예약 보기' 이동 대상. 없으면 null(지금처럼 'n번째').
  * 주문이 하나면 그 주문 상세, 둘 이상이면 내 주문 목록. 목록은 그 주문들이 모두 같은 탭에 있으면 그 탭을 연다
- * (orderGroups.ts: 구매 확정만 '확정', 나머지 '이미 예약' 상태는 '미확정'). 탭이 갈리면 기본 탭(미확정).
+ * (orderGroups.ts: 구매 확정만 '완료', 나머지 '이미 예약' 상태는 '진행 중'). 탭이 갈리면 기본 탭(진행 중).
  */
 export function myReservationHref(
   orders: readonly Pick<Order, "orderId" | "productId" | "status">[],

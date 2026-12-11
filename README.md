@@ -704,7 +704,7 @@ Local shared Mock: `npm run dev` compiles the API fixtures and starts a loopback
 
 ### Spec 1.4 frontend and Mock
 
-- Consumer: discovery / orders / chat / profile. Chat combines farm news rooms and private 1:1 conversations. Orders requiring action are labeled **미확정 주문**.
+- Consumer: discovery / orders / chat / profile. Chat combines farm news rooms and private 1:1 conversations. Orders not yet purchase-confirmed are under the **진행 중** tab (DEV-606; before: 미확정).
 - Producer: dashboard / products / chat / settings. Product filters: **판매 중 → 심사 중 → 작성 중 → 판매 중지 → 판매 종료**. Farm profile and AI settings live under settings; news is written from the farm room.
 - Supply approval is per product, entered in kg and stored as integer grams. Initial approval opens sales; only additional capacity requires another request. Approval and the producer's sales limit are separate. Pending increases keep existing sales open.
 - Date-based reservation periods, immediate prices for new orders, per-order box limits, pause/resume, mixed-weight capacity accounting. Paid orders retain price/weight snapshots; pre-shipping cancellations restore capacity once.

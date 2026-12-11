@@ -327,7 +327,7 @@ ROWS["I3-PRE-01"] = async (browser) => {
   const pendingCard = await visible(c.page.getByText("입금 대기 · 입금해 주세요"));
   await c.shot("04-orders-pending-tab");
   await c.page.goto(`${CONSUMER}/orders?filter=confirmed`);
-  await c.page.getByRole("tab", { name: /확정/ }).first().waitFor();
+  await c.page.getByRole("tab", { name: /^완료/ }).first().waitFor();
   await c.page.waitForTimeout(1500);
   const inConfirmed = await c.page.getByText(order.orderNo).count() + (await c.page.getByText("입금 대기 · 입금해 주세요").count());
   await c.shot("05-orders-confirmed-tab");
