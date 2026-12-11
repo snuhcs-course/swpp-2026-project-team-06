@@ -46,9 +46,14 @@ class Broadcast(Base):
     # 좋아요 수. 좋아요 켬·끔 때 같은 트랜잭션에서 바꾼다.
     reaction_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    # 생산자가 지운 시각(M-23, DEV-210). 소프트 삭제: 행은 운영자 복구용으로 남고
-    # 모든 조회에서 빠진다.
+    # 생산자가 지운 시각(M-23, DEV-210). 소프트 삭제: 행은 남고 소비자·생산자 조회에서 빠진다.
+    # 운영자는 관리자 소식 목록에서 보기만 한다(복구 없음, DEV-602)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 운영자가 숨긴 시각·운영자·사유(DEV-602, AC-23-31). 숨기면 소비자 쪽 모든 조회에서 빠지고
+    # 소유 생산자에게는 남는다. 다시 보이면 셋 다 비운다. 지난 사유는 운영자 감사 기록에 남는다
+    operator_hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    operator_hidden_by: Mapped[str | None] = mapped_column(String(64))
+    operator_hidden_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class Reaction(Base):
