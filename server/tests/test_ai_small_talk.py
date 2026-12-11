@@ -57,6 +57,10 @@ def claude(monkeypatch):
         "안녕하세요🙂",
         "잘 부탁드려요",
         "안녕 하세요",
+        "농가님 안녕하세요",
+        "안녕하세여",
+        "하이요",
+        "안녕하세요 (꾸벅꾸벅)",
     ],
 )
 def test_AC_13_18_greeting_gets_the_intro_without_calling_the_model(claude, text):
@@ -83,6 +87,9 @@ def test_AC_13_18_greeting_gets_the_intro_without_calling_the_model(claude, text
         "감사 합니다",
         "감사합니당",
         "감사합니다 좋은 하루 되세요",
+        "감사해용",
+        "ㄱㅅ",
+        "수고 많으세요",
     ],
 )
 def test_AC_13_18_thanks_gets_a_short_reply(claude, text):
@@ -186,7 +193,14 @@ def test_AC_13_19_taking_it_out_of_the_fridge_is_not_haggling():
 
 
 @pytest.mark.parametrize(
-    "text", ["배송비 빼줘야지", "배송비 좀 빼줘야 하는 거 아니에요?", "택배비 빼줘야 되는 거 아냐?"]
+    "text",
+    [
+        "배송비 빼줘야지",
+        "배송비 좀 빼줘야 하는 거 아니에요?",
+        "택배비 빼줘야 되는 거 아냐?",
+        "천원만 빼줘야지",
+        "500원 빼줘야 하는 거 아냐?",
+    ],
 )
 def test_AC_13_19_casual_fee_haggling_is_handed_off(claude, text):
     # 금액 낱말과 함께면 "빼줘야"도 흥정이다. 배송비 금액으로 답하지 않는다
@@ -195,11 +209,27 @@ def test_AC_13_19_casual_fee_haggling_is_handed_off(claude, text):
 
 
 @pytest.mark.parametrize(
-    "text", ["입금 언제 보내줘야 돼요?", "사진 언제 보내줘?", "돈 언제 보내줘?"]
+    "text",
+    [
+        "입금 언제 보내줘야 돼요?",
+        "사진 언제 보내줘?",
+        "돈 언제 보내줘?",
+        "사진은 언제 보내줘?",
+        "입금은 언제 보내요?",
+        "송금은 언제 보내줘?",
+        "언제 입금 보내줘?",
+    ],
 )
 def test_AC_13_19_sending_money_or_photos_is_not_a_delivery_question(text):
     # 소비자가 보내는 것(입금·사진)을 묻는 말에 받는 시기 규칙 답을 내지 않는다
-    assert ai._DELIVERY_QUESTION.search(text) is None
+    assert ai.answer_question(text, PAID).action == "HANDOFF"
+
+
+@pytest.mark.parametrize("text", ["돈 보냈는데 언제 와요?", "입금했는데 언제 보내줘요?"])
+def test_AC_13_19_paid_then_asking_when_it_arrives_is_a_delivery_question(text):
+    result = ai.answer_question(text, PAID)
+    assert result.action == "ANSWER"
+    assert "2026-12-11" in result.answer
 
 
 def test_AC_13_19_prompt_tells_the_model_to_ignore_tone(claude):

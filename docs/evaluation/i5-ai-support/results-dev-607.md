@@ -26,7 +26,7 @@ The cases reuse the synthetic P1 product of the capability set (fee 3,500원, wi
 | **All** | **16** | **45/48** | **48/48** | 21 → 15 |
 
 - The only failure before was CAS-012 “배송비 빼줘” (haggling over the fee): 3/3 trials answered with the fee instead of handing off. `_HANDOFF` now matches `빼줘`.
-- “언제 보내니?” and similar endings went to the model before and are now answered by the rule (`_DELIVERY_QUESTION` matches `니`, `줘`). CAS-011 sits in casual_model but the delivery rule answers it on both runs; the model-call column counts calls, not the stratum label.
+- “언제 보내니?” and similar endings went to the model before and are now answered by the rule (`_DELIVERY_QUESTION` matches `니`, `줘`). CAS-011 sits in casual_model but the reservation-shipping rule (`_RESERVATION_QUESTION`) answers it on both runs; the model-call column counts calls, not the stratum label.
 - Every casual model-path case already passed on `main`. The tester's real message is not in the repository, so the beta handoff may have had another cause (for example a room without a product on a multi-product farm). That stays open in the issue file.
 
 ## Frozen sets after DEV-607 (regression)
