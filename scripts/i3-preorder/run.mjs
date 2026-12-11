@@ -339,7 +339,7 @@ ROWS["I3-PRE-01"] = async (browser) => {
   await c.page.goto(`${CONSUMER}/orders?filter=pending`);
   await c.page.waitForTimeout(1500);
   const unpaidVisible = await c.page.getByText(unpaid.orderNo).count();
-  assert(t, "unpaid_absent_from_paid_tabs", "입금 대기 주문은 '입금 대기' 카드로만(미확정 탭), 확정 탭·결제 상태 문구에 없음; 결제 전(PENDING_PAYMENT) 주문은 목록에 없음", { pendingCard, inConfirmedTab: inConfirmed, listedStatus: listed?.status, unpaidOrderStatus: unpaid.status, unpaidInApiList: list2.some((o) => o.orderId === unpaid.orderId), unpaidOnScreen: unpaidVisible }, pendingCard && inConfirmed === 0 && listed?.status === "AWAITING_DEPOSIT" && unpaid.status === "PENDING_PAYMENT" && !list2.some((o) => o.orderId === unpaid.orderId) && unpaidVisible === 0);
+  assert(t, "unpaid_absent_from_paid_tabs", "입금 대기 주문은 '입금 대기' 카드로만(진행 중 탭), 완료 탭·결제 상태 문구에 없음; 결제 전(PENDING_PAYMENT) 주문은 목록에 없음", { pendingCard, inConfirmedTab: inConfirmed, listedStatus: listed?.status, unpaidOrderStatus: unpaid.status, unpaidInApiList: list2.some((o) => o.orderId === unpaid.orderId), unpaidOnScreen: unpaidVisible }, pendingCard && inConfirmed === 0 && listed?.status === "AWAITING_DEPOSIT" && unpaid.status === "PENDING_PAYMENT" && !list2.some((o) => o.orderId === unpaid.orderId) && unpaidVisible === 0);
   const pays = Number(sql(`select count(*) from payments where order_id='${orderId}'`));
   const paidAt = sql(`select coalesce(paid_at::text,'') from orders where id='${orderId}'`);
   assert(t, "no_money_moved", "결제 기록 0건, paid_at 없음(입금 확인 미실행)", { paymentsForOrder: pays, paidAt: paidAt || null, paymentsTotalDelta: Number(sql("select count(*) from payments")) - before.payments }, pays === 0 && !paidAt);
