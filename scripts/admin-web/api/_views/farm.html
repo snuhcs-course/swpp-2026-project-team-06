@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>farmclub 관리자 · 농가 상세</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/assets/admin.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side" id="side"></aside>
+  <div class="content"><div class="wrap wide" id="page" aria-live="polite"><p class="empty">불러오는 중…</p></div></div>
+</div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="/assets/admin.js"></script>
+<script src="/assets/farm.js"></script>
+<script>
+// 농가 상세(DEV-603, 보드 4, AC-23-27·30·33·35). 위에서 아래로: 지금 상태 → 소비자에게 보이나요 → 상품·소식,
+// 오른쪽에 계정과 기록. 상품·소식의 '상태 ▾'는 떠 있는 메뉴 대신 그 줄 아래에 펼친다(아래 줄을 가리지 않게).
+// 상품·소식 숨기기는 창 없이 줄 안에서 확인하고 10초 되돌리기(보드 5D). 농가가 지운 소식은 보기만(Q5).
+const farmId = decodeURIComponent(location.pathname.split("/")[2] || "");
+const PRODUCT = { DRAFT: "작성 중", PENDING_APPROVAL: "승인 대기", REJECTED: "반려", PUBLISHED: "판매 중", CLOSED: "종료" };
+const PRODUCT_TONE = { DRAFT: "s-WITHDRAWN", PENDING_APPROVAL: "s-PENDING", REJECTED: "s-REJECTED", PUBLISHED: "s-APPROVED", CLOSED: "s-WITHDRAWN" };
+const SIGNUP = { KAKAO: "카카오 가입", PASSWORD: "아이디 가입", SEED: "시드 계정" };
+const AUDIENCE = { PUBLIC: "모두", FOLLOWERS: "팔로워만" };
+const HIDE_CHIPS = { product: ["설명과 실제가 달라요", "판매할 수 없는 품목", "테스트 상품"], broadcast: ["연락처가 보여요", "직거래 유도", "테스트 글"] };
+const SHOW_CHIPS = ["확인 결과 문제 없음", "농가가 고침"];
+const HISTORY = {
+  APPLIED: ["가입 신청", ""], APPROVED: ["농가 승인", "green"], REJECTED: ["반려", "red"], REVERTED: ["반려 되돌림", "orange"],
+  SUSPENDED: ["운영자 정지", "red"], UNSUSPENDED: ["정지 풀기", "green"], HIDDEN: ["테스트로 숨김", "red"],
+  RESTORED: ["테스트 숨김 되돌림", "green"], WITHDRAWN: ["탈퇴", "red"],
+  PRODUCT_HIDDEN: ["상품 숨김", "red"], PRODUCT_RESTORED: ["상품 다시 공개", "green"],
+  BROADCAST_HIDDEN: ["소식 숨김", "red"], BROADCAST_RESTORED: ["소식 다시 보이기", "green"],
+};
+let d = null, news = null, log = null, open = null, busy = false; // open: 펼친 줄 {type, id, mode}
+
+// ---------- 머리 ----------
+function head() {
+  const login = d.account.operatorLogin;
+  const can = d.account.signup === "KAKAO" && !d.account.withdrawn && !d.account.hasIdLogin;
+  const loginBtn = login.attached
+    ? `<button type="button" class="danger" data-act="revoke">대리 로그인 떼기</button>`
+    : `<button type="button" data-act="grant"${can ? "" : ` title="카카오 가입 생산자만 붙일 수 있어요"`}${d.status === "SUSPENDED" || !can ? ' aria-disabled="true" style="opacity:.5"' : ""}>대리 로그인 붙이기</button>`;
+  const since = d.decidedAt ? `${d.status === "REJECTED" ? "반려" : "승인"} ${day(d.decidedAt)}` : `신청 ${day(d.appliedAt)}`;
+  return `<p class="crumb"><a href="/farms">‹ 농가</a> · ${esc(FARM_STATUS[d.status] || d.status)}</p>
+  <div class="farm-head">
+    <div><h1>${esc(d.name)} <span class="badge ${FARM_TONE[d.status] || ""}">${esc(d.withdrawn ? "탈퇴" : FARM_STATUS[d.status] || d.status)}</span></h1>
+      <p class="hint">${esc(d.region)} · 농가 ID <code>${esc(d.farmId)}</code> · ${since}</p></div>
+    <div class="row"><button type="button" data-act="edit-profile">프로필 고치기</button>${loginBtn}</div>
+  </div>
+  ${login.attached ? `<div class="band"><div><p><strong>대리 로그인 붙어 있음 · 아이디 ${esc(login.username)}</strong></p>
+      <p class="hint">${login.grantedAt ? when(login.grantedAt) + " 붙임 · " : ""}운영자${login.reason ? " · 사유: " + esc(login.reason) : ""}</p></div>
+    <p class="hint">끝나면 꼭 떼요. 떼면 농가도 카카오로 다시 로그인해요.</p></div>` : ""}`;
+}
+
+// ---------- 지금 상태와 막는 이유 ----------
+function stateCard() {
+  let top, reason = "", note = "", btn = "";
+  if (d.status === "SUSPENDED") {
+    top = `정지 중 · ${SUSPENSION[d.suspensionKind] || ""}${d.suspendedAt ? " · " + when(d.suspendedAt) : ""}${d.suspendedBy ? " · 운영자" : ""}`;
+    reason = d.suspendReason;
+    note = d.suspensionKind === "WITHDRAWN" ? "농가가 탈퇴했어요. 로그인할 수 없어요." : "농가는 생산자 앱 정지 화면에서 이 사유를 봐요.";
+    btn = d.refusal ? `<span class="hint">${esc(d.refusal.message)}</span>` : d.action === "lift" ? `<button type="button" class="primary" data-act="lift">정지 풀기</button>` : "";
+  } else if (d.status === "APPROVED") {
+    top = `승인${d.decidedAt ? " · " + when(d.decidedAt) : ""}`;
+    btn = `<div class="row"><button type="button" class="text" data-act="retire">테스트 농가로 숨기기</button><button type="button" class="danger" data-act="suspend">정지</button></div>`;
+  } else {
+    top = `${FARM_STATUS[d.status] || d.status}${d.decidedAt ? " · " + when(d.decidedAt) : ""}`;
+    reason = d.rejectReason || "";
+    btn = `<a class="link" href="/producers">가입 신청에서 보기 ›</a>`;
+  }
+  return `<article class="card state">
+    <div class="top"><div><p class="hint">${esc(top)}</p>${reason ? `<p class="reason">${esc(reason)}</p>` : ""}${note ? `<p class="hint">${esc(note)}</p>` : ""}</div>${btn}</div>
+    ${blocks()}
+  </article>`;
+}
+
+// 소비자에게 보이나요(AC-23-28): 이유마다 푸는 곳을 옆에(보드 4 ②)
+function blocks() {
+  const c = d.consumer;
+  if (c.visible) return `<div class="blocks ok"><h2>소비자에게 보여요 · 판매 중 상품 ${c.listedProductCount}개</h2></div>`;
+  const fix = {
+    FARM_SUSPENDED: ["농가가 정지돼 있어요", `<span class="hint">정지 풀기로 해결</span>`],
+    FARM_NOT_APPROVED: ["가입 신청이 승인 전이거나 반려됐어요", `<a class="link" href="/producers">가입 신청 ›</a>`],
+    TEST_ACCOUNT: ["생산자 계정이 테스트로 표시돼 있어요 (R-29)", d.account.opsTester
+      ? `<button type="button" class="small" data-act="unmark">테스트 표시 끄기</button>` : `<span class="hint">시드 테스트 계정이라 끌 수 없어요</span>`],
+    NO_PUBLISHED_PRODUCT: ["판매 중 상품이 없어요", `<span class="hint">농가가 상품을 올리고 승인되면 보여요</span>`],
+    ALL_PRODUCTS_HIDDEN: ["판매 중 상품을 모두 운영자가 숨겼어요", `<span class="hint">아래 상품에서 다시 공개</span>`],
+  };
+  return `<div class="blocks"><h2>소비자에게 안 보여요 · 이유 ${c.reasons.length}개</h2><ol>${c.reasons.map((r) => {
+    const [text, act] = fix[r] || [r, ""];
+    return `<li><div class="row"><span>${esc(text)}</span>${act}</div></li>`;
+  }).join("")}</ol></div>`;
+}
+
+// ---------- 상품 ----------
+function optionText(p) {
+  if (!p.options.length) return p.status === "DRAFT" ? "옵션 없음" : "";
+  return p.options.map((o) => `${o.label} ${o.price == null ? "가격 입력 전" : won(o.price)}`).join(" · ");
+}
+function productRow(p) {
+  const picked = open && open.type === "product" && open.id === p.productId;
+  const c = p.consumer;
+  const seen = p.status !== "PUBLISHED" && !p.isHidden ? `<span class="hint">—</span>`
+    : c.visible ? `<span class="ok-text">보여요</span>`
+    : `<span class="no-text">안 보여요</span><span class="sub one-line" title="${esc(p.hiddenReason || "")}">${esc(p.isHidden ? "운영자가 숨김" + (p.hiddenReason ? " · " + p.hiddenReason : "") : BLOCK[c.reasons[0]] || c.reasons[0])}</span>`;
+  const menu = p.status === "PUBLISHED" || p.isHidden;
+  const acts = [
+    p.status !== "CLOSED" ? `<button type="button" class="text" data-act="edit-page">내용 고치기</button>` : "",
+    menu ? `<button type="button" class="small" data-act="menu" aria-expanded="${picked}">상태 ▾</button>`
+      : p.status === "PENDING_APPROVAL" ? `<a class="link" href="/capacity">승인 ›</a>` : "",
+  ].join("");
+  return `<tr data-product="${esc(p.productId)}"${picked ? ' class="picked"' : ""}>
+    <td class="wrap-cell"><strong>${esc(p.name || "이름 없음")}</strong><span class="sub">${esc(optionText(p))}</span></td>
+    <td><span class="badge ${PRODUCT_TONE[p.status] || ""}">${esc(PRODUCT[p.status] || p.status)}</span></td>
+    <td>${seen}</td>
+    <td class="num">${p.orderCount}</td>
+    <td>${day(p.updatedAt)}</td>
+    <td class="act"><div class="row">${acts}</div></td>
+  </tr>${picked ? `<tr class="panel"><td colspan="6">${panel(p)}</td></tr>` : ""}`;
+}
+
+// ---------- 소식 ----------
+function newsRow(b) {
+  const picked = open && open.type === "broadcast" && open.id === b.broadcastId;
+  const gone = b.status === "FARM_DELETED";
+  const counts = [b.photoCount ? `사진 ${b.photoCount}` : "", b.videoCount ? `영상 ${b.videoCount}` : "", `좋아요 ${b.reactionCount}`, `답장 ${b.replyCount}`, b.quotesReply ? "소비자 답장 인용" : ""].filter(Boolean).join(" · ");
+  const state = gone ? `<span class="badge s-WITHDRAWN">농가가 지움</span><span class="sub">${day(b.deletedAt)}</span>`
+    : b.status === "OPERATOR_HIDDEN" ? `<span class="badge s-SUSPENDED">운영자가 숨김</span><span class="sub one-line" title="${esc(b.hiddenReason || "")}">${day(b.hiddenAt)}${b.hiddenReason ? " · " + esc(b.hiddenReason) : ""}</span>`
+    : `<span class="badge s-APPROVED">보임</span>`;
+  const act = gone ? `<span class="hint">보기만</span>`
+    : b.status === "OPERATOR_HIDDEN" ? `<button type="button" class="small" data-act="show" aria-expanded="${picked}">다시 보이기</button>`
+    : `<button type="button" class="small" data-act="menu" aria-expanded="${picked}">상태 ▾</button>`;
+  return `<tr data-broadcast="${esc(b.broadcastId)}" class="${gone ? "gone" : ""}${picked ? " picked" : ""}">
+    <td>${day(b.createdAt)}</td>
+    <td class="wrap-cell"><span class="two-line">${esc(b.body || (b.emoticonId ? "(이모티콘)" : "(글 없음)"))}</span><span class="sub">${esc(counts)}</span></td>
+    <td>${AUDIENCE[b.visibility] || esc(b.visibility)}</td>
+    <td>${state}</td>
+    <td class="act">${act}</td>
+  </tr>${picked ? `<tr class="panel"><td colspan="5">${panel(b)}</td></tr>` : ""}`;
+}
+
+// 줄 아래 펼침: 메뉴 → 줄 안 확인(사유 칩, 대상 이름 버튼). 변경 기록은 상품만
+function panel(x) {
+  const product = open.type === "product";
+  const name = product ? x.name || "이름 없음" : `${day(x.createdAt)} 소식`;
+  const hidden = product ? x.isHidden : x.status === "OPERATOR_HIDDEN";
+  if (open.mode === "menu") {
+    return `<div class="menu-list">
+      <button type="button" data-act="${hidden ? "show" : "hide"}"><span>${hidden ? "소비자에게 다시 보이기" : "소비자에게서 숨기기"}</span><span class="hint">${product ? "승인·기존 주문은 그대로" : "본문·좋아요·답장은 그대로"}</span></button>
+      ${product ? `<button type="button" data-act="changes"><span>변경 기록</span><span class="hint">›</span></button>` : ""}
+      <button type="button" class="text" data-act="close">닫기</button>
+    </div>`;
+  }
+  if (open.mode === "changes") return `<div class="panel-form"><strong>${esc(name)} 변경 기록</strong><div data-changes><p class="hint">불러오는 중…</p></div>
+    <div class="row end"><button type="button" data-act="close">닫기</button></div></div>`;
+  const hide = open.mode === "hide";
+  const effect = product
+    ? hide ? "목록·검색·상세에서 빠지고 새 주문을 받지 않아요. 승인 상태와 기존 주문은 그대로예요." : "농가가 승인이고 판매 중이면 소비자에게 다시 보여요."
+    : hide ? "농가 공개 소식·팔로우 소식·소식방에서 빠져요. 본문·좋아요·답장은 그대로예요." : "소비자 조회에 다시 나와요.";
+  return `<form class="panel-form" data-row-form novalidate>
+    <strong>${esc(name)}${hide ? josa(name, "을", "를") + " 소비자에게서 숨겨요" : " 다시 보이기"}</strong>
+    <p>${esc(effect)}</p>
+    ${reasonChips(hide ? HIDE_CHIPS[open.type] : SHOW_CHIPS)}
+    ${hide ? `<p class="hint">사유는 생산자 앱에 '운영팀이 숨김'과 함께 보여요(Q2). 알림톡은 보내지 않아요.</p>` : ""}
+    <p class="error" data-error role="alert"></p>
+    <div class="row end"><button type="button" data-act="close">취소</button>
+      <button type="submit" class="${hide ? "danger solid" : "primary"}" data-ok disabled>${esc(name)} ${hide ? "숨기기" : "다시 보이기"}</button></div>
+  </form>`;
+}
+
+// ---------- 계정·기록 ----------
+function accountCard() {
+  const a = d.account, s = d.support, l = a.operatorLogin;
+  const tester = a.opsTester ? `<span class="no-text">켜짐</span> · 운영 검증` : a.isTestAccount ? "시드 테스트 계정" : "꺼짐";
+  const support = s.exists ? `farmclub 대화${s.unreadCount ? ` · 안 읽음 ${s.unreadCount}` : ""}${s.waiting ? " · 답변 대기" : ""} · <a class="link" href="/inbox">문의함 ›</a>` : "없음";
+  return `<article class="card side-card"><h2>계정</h2><dl class="meta">
+    <dt>생산자</dt><dd>${esc(a.name)} · ${SIGNUP[a.signup] || a.signup}${a.withdrawn ? " · 탈퇴" : ""}<br><a class="link" href="/users/${encodeURIComponent(a.userId)}">사용자 상세 ›</a></dd>
+    <dt>테스트 표시</dt><dd>${tester}</dd>
+    <dt>출하 전 주문</dt><dd>${a.openOrderCount}건</dd>
+    <dt>대리 로그인</dt><dd>${l.attached ? `붙어 있음 · ${esc(l.username)}` : "붙지 않음"}</dd>
+    <dt>문의방</dt><dd>${support}</dd>
+  </dl></article>`;
+}
+
+function historyCard() {
+  if (!log) return `<article class="card side-card"><h2>기록</h2><p class="hint">불러오는 중…</p></article>`;
+  const items = [...log.items].reverse(); // 최신부터
+  return `<article class="card side-card"><h2>기록</h2>${items.length ? `<ul class="timeline">${items.map((h) => {
+    const [label, tone] = HISTORY[h.kind] || [h.kind, ""];
+    const what = h.productName ? ` · ${h.productName}` : h.broadcastCreatedAt ? ` · ${day(h.broadcastCreatedAt)} 소식` : "";
+    return `<li class="${tone}"><strong>${esc(label + what)}</strong><p class="hint">${when(h.at)}${h.actorId && h.kind !== "APPLIED" && h.kind !== "WITHDRAWN" ? " · 운영자" : ""}</p>${h.reason ? `<p>${esc(h.reason)}</p>` : ""}</li>`;
+  }).join("")}</ul>` : `<p class="hint">기록이 없어요.</p>`}
+  <p class="hint">농가·상품·소식에 한 일을 한 줄로 모아요.</p></article>`;
+}
+
+function render() {
+  if (!d) return;
+  const products = d.products.length ? `<div class="box"><table>
+      <thead><tr><th>상품</th><th>상태</th><th>소비자에게</th><th class="num">주문</th><th>바뀐 날</th><th class="num">고치기 · 상태</th></tr></thead>
+      <tbody>${d.products.map(productRow).join("")}</tbody></table></div>` : `<p class="empty">올린 상품이 없어요.</p>`;
+  const list = news ? news.items : [];
+  const broadcasts = !news ? `<p class="empty">불러오는 중…</p>` : list.length ? `<div class="box"><table>
+      <thead><tr><th>올린 날</th><th>내용</th><th>공개 범위</th><th>상태</th><th class="num">상태 바꾸기</th></tr></thead>
+      <tbody>${list.map(newsRow).join("")}</tbody></table></div>
+      ${news.nextCursor ? `<div class="row" style="justify-content:center"><button type="button" data-act="more-news">소식 더 보기</button></div>` : ""}` : `<p class="empty">올린 소식이 없어요.</p>`;
+  $("#page").innerHTML = `${head()}${stateCard()}
+  <div class="detail-grid">
+    <div>
+      <div class="sec-head"><h2>상품 ${d.products.length}</h2><p class="hint">상태·내용을 바꾸면 기록에 남아요. 가격·옵션·물량은 대리 로그인으로 생산자 앱에서.</p></div>
+      ${products}
+      <div class="sec-head" style="margin-top: 20px"><h2>소식 ${news ? news.counts.all : d.broadcastCount}</h2><p class="hint">농가가 지운 소식도 흐리게 보여요. 소비자 답장 내용은 보이지 않아요.</p></div>
+      ${broadcasts}
+    </div>
+    <div>${accountCard()}${historyCard()}</div>
+  </div>`;
+  const form = $("#page").querySelector("[data-row-form]");
+  if (form) wireRow(form);
+  const changes = $("#page").querySelector("[data-changes]");
+  if (changes) loadChanges(changes);
+}
+
+// ---------- 불러오기 ----------
+async function loadAll() {
+  const [detail, b, h] = await Promise.allSettled([
+    call(`/admin/farms/${farmId}/detail`),
+    call(`/admin/farms/${farmId}/broadcasts?limit=50`),
+    call(`/admin/farms/${farmId}/history`),
+  ]);
+  if (detail.status === "rejected") { $("#page").innerHTML = `<p class="crumb"><a href="/farms">‹ 농가</a></p><p class="empty">${esc(detail.reason.message)}</p>`; return false; }
+  d = detail.value;
+  news = b.status === "fulfilled" ? b.value : { items: [], counts: { all: d.broadcastCount }, nextCursor: null };
+  log = h.status === "fulfilled" ? h.value : { items: [] };
+  if (b.status === "rejected") toast(b.reason.message, true);
+  render();
+  return true;
+}
+async function reload() { open = null; await loadAll(); }
+
+async function loadChanges(box) {
+  try {
+    const events = await call(`/admin/products/${open.id}/changes?limit=20`);
+    box.innerHTML = events.length ? `<ul class="change-log">${events.map((ev) => `<li><span class="hint">${when(ev.createdAt)}</span><ul>${ev.changes.map((c) => c.field === "page"
+      ? `<li>판매페이지(상세) 바뀜</li>` : `<li><strong>${esc(c.label)}</strong> ${esc(c.before ?? "없음")} → ${esc(c.after ?? "없음")}</li>`).join("")}</ul></li>`).join("")}</ul>`
+      : `<p class="hint">변경 기록이 없어요.</p>`;
+  } catch (err) { box.innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+}
+
+// 상품·소식 숨기기·다시 보이기 요청(AC-23-14·31). version은 그 줄이 받은 버전(상품 version, 소식 본문 수정 버전).
+// 되돌리기는 같은 사유로 반대 조치를 응답의 새 버전으로 보낸다. 성공하면 다시 불러오고 10초 되돌리기(보드 5D)
+function visibilityRequest(type, id, isHidden, version, reason) {
+  const path = type === "product" ? `/admin/products/${id}/visibility` : `/admin/broadcasts/${id}/visibility`;
+  return [path, { isHidden, version, reason }];
+}
+function currentRow() {
+  return open.type === "product" ? d.products.find((p) => p.productId === open.id) : news.items.find((b) => b.broadcastId === open.id);
+}
+function wireRow(form) {
+  const ok = form.querySelector("[data-ok]");
+  form.addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) { e.preventDefault(); ok.disabled = !pickChip(form, b); } });
+  form.addEventListener("input", () => { ok.disabled = !pickChip(form); });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const reason = pickChip(form);
+    if (!reason || busy) return;
+    const row = currentRow(), hide = open.mode === "hide", { type, id } = open;
+    const name = open.type === "product" ? row.name || "이름 없음" : `${day(row.createdAt)} 소식`;
+    busy = true; ok.disabled = true;
+    try {
+      const [path, body] = visibilityRequest(type, id, hide, row.version, reason);
+      const r = await call(path, "POST", body);
+      await reload();
+      toastUndo(`${name}${hide ? josa(name, "을", "를") + " 숨겼어요" : " 다시 보이게 했어요"}`, async () => {
+        const [back, undo] = visibilityRequest(type, id, !hide, r.version, reason);
+        try { await call(back, "POST", undo); toast("되돌렸어요"); }
+        catch (err) { toast(errorText(err), true); }
+        await reload();
+      });
+    } catch (err) {
+      form.querySelector("[data-error]").textContent = errorText(err);
+      ok.disabled = false;
+    } finally { busy = false; }
+  });
+}
+
+$("#page").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-act]"); if (!b || !d) return;
+  const act = b.dataset.act, tr = b.closest("tr");
+  const rowId = tr && (tr.dataset.product || tr.dataset.broadcast || (tr.previousElementSibling && (tr.previousElementSibling.dataset.product || tr.previousElementSibling.dataset.broadcast)));
+  const type = tr && (tr.dataset.product || (tr.previousElementSibling && tr.previousElementSibling.dataset.product)) ? "product" : "broadcast";
+  if (act === "menu") { open = open && open.id === rowId && open.mode === "menu" ? null : { type, id: rowId, mode: "menu" }; render(); return; }
+  if (act === "hide" || act === "show" || act === "changes") { open = { type, id: rowId, mode: act }; render(); return; }
+  if (act === "close") { open = null; render(); return; }
+  if (act === "edit-page" || act === "edit-profile") { toast("편집 화면은 아직 없어요. 다음 작업에서 열어요.", true); return; }
+  if (act === "more-news") {
+    if (busy) return; busy = true;
+    try { const more = await call(`/admin/farms/${farmId}/broadcasts?limit=50&cursor=${encodeURIComponent(news.nextCursor)}`); news = { ...more, items: [...news.items, ...more.items] }; render(); }
+    catch (err) { toast(err.message, true); } finally { busy = false; }
+    return;
+  }
+  if (act === "suspend") return openSuspend(d.farmId, d.name, reload);
+  if (act === "lift") return openLift(d, reload);
+  if (act === "retire") return openRetire(d, reload);
+  if (act === "unmark") return openUnmark(d, reload);
+  if (act === "revoke") return openRevoke(d, reload);
+  if (act === "grant") {
+    if (d.status === "SUSPENDED") { toast("정지를 푼 뒤에 붙일 수 있어요. 정지 중엔 생산자 앱이 정지 안내·문의만 열어요.", true); return; }
+    if (b.getAttribute("aria-disabled") === "true") { toast("농가가 있는 카카오 가입 생산자 계정만 붙일 수 있어요.", true); return; }
+    return openGrant(d, reload);
+  }
+});
+
+loadAll().then((ok) => {
+  // 목록 줄의 '정지'에서 왔으면 정지 창을 연다(보드 2: 정지는 영향을 보는 상세에서)
+  const params = new URLSearchParams(location.search);
+  if (ok && params.get("act") === "suspend" && d.action === "suspend") {
+    window.history.replaceState(null, "", location.pathname);
+    openSuspend(d.farmId, d.name, reload);
+  }
+});
+</script>
+</body>
+</html>
