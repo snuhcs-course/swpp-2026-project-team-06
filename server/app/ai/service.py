@@ -318,7 +318,7 @@ THANKS_REPLY = "도움이 됐다니 다행이에요. 더 궁금한 점이 있으
 FAREWELL_REPLY = "네, 좋은 하루 보내세요. 궁금한 점이 생기면 언제든 물어보세요."
 
 
-def _small_talk(question: str) -> AiAnswer | None:
+def _small_talk(question: str, ev: Evidence) -> AiAnswer | None:
     """인사·감사만 담긴 말이면 정해진 답(ANSWER).
 
     근거가 없으니 reason은 비워 '근거' 줄을 띄우지 않는다.
@@ -326,8 +326,6 @@ def _small_talk(question: str) -> AiAnswer | None:
     q = question.strip()
     if not q or len(q) > _SMALL_TALK_LIMIT:
         return None
-    if _HANDOFF.search(q):
-        return None  # 넘김 대상 낱말이 있으면 인사로 보지 않는다(M-07)
     left = q
     found = set()
     # 작별을 먼저 지운다("안녕히"의 "안녕"이 첫인사로 읽히지 않게)
@@ -335,7 +333,9 @@ def _small_talk(question: str) -> AiAnswer | None:
         if pattern.search(left):
             found.add(kind)
             left = pattern.sub("", left)
-    if not found or _SMALL_TALK_FILLER.sub("", left):
+    # 인사를 지우고 남은 말에 넘김 주제(M-07·농가 전달 주제)가 있으면 인사로 보지 않는다.
+    # 인사를 먼저 지우는 까닭: "안녕하신가요"의 "신가"는 맛 질문이 아니다
+    if not found or _must_handoff(left, ev) or _SMALL_TALK_FILLER.sub("", left):
         return None  # 인사 말고 다른 말(질문)이 남았다
     if "thanks" in found:
         text = THANKS_REPLY
@@ -383,7 +383,8 @@ _DELIVERY_QUESTION = re.compile(
 # 소비자가 보내는 것(입금·사진)이 언제냐는 말: "입금은 언제 보내줘?", "언제 입금 보내요?"(DEV-607).
 # "돈 보냈는데 언제 와요?"는 받는 시기라 여기 걸리지 않는다
 _CONSUMER_SENDS = re.compile(
-    r"(?:입금|송금|이체|사진|돈)[은는을를도]?\s*언제.{0,4}보내|언제\s*(?:입금|송금|이체|사진|돈)"
+    r"(?:입금|송금|이체|사진|돈)[은는을를도]?\s*언제.{0,4}보내"
+    r"|언제\s*(?:입금|송금|이체|사진|돈)[은는을를도]?\s*보내"
 )
 _RESERVATION_QUESTION = re.compile(r"예약.*(?:배송|출하|보내)|(?:배송|출하).*예약")
 # 당도 수치를 묻는 말. "얼마나 달아요?"도 등록 당도로 답하고 맛 판단은 하지 않는다(DEV-265)
@@ -652,7 +653,7 @@ def answer_question(
     """
     if not enabled:
         return AiAnswer(action="DISABLED", answer=None, reason="농가 AI 응답이 꺼져 있어요")
-    greeting = _small_talk(question)
+    greeting = _small_talk(question, ev)
     if greeting is not None:
         # 인사·감사만 담긴 말은 농가 문의로 넘기지 않고 채팅을 안내한다(DEV-607, AC-13-18)
         return greeting

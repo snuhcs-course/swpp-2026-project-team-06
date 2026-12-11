@@ -60,6 +60,8 @@ def claude(monkeypatch):
         "농가님 안녕하세요",
         "안녕하세여",
         "하이요",
+        "안녕하신가요",
+        "사장님 안녕하신가요?",
         "안녕하세요 (꾸벅꾸벅)",
     ],
 )
@@ -120,6 +122,20 @@ def test_AC_13_18_greeting_with_a_question_takes_the_normal_flow(claude, text):
 
 def test_AC_13_18_greeting_with_a_handoff_topic_is_still_handed_off(claude):
     assert ai.answer_question("안녕하세요 환불하고 싶어요", PAID).action == "HANDOFF"
+    assert ai.answer_question("안녕하세요 귤이 신가요?", PAID).action == "HANDOFF"
+
+
+def test_AC_13_18_greeting_then_delivery_question_gets_the_delivery_rule(claude):
+    # 인사가 섞인 질문은 지금 흐름 그대로: 받는 시기 규칙 답
+    result = ai.answer_question("안녕하세요, 배송 언제 돼요?", PAID)
+    assert result.action == "ANSWER"
+    assert "2026-12-11" in result.answer
+
+
+def test_AC_13_18_farm_handoff_topic_beats_a_greeting(claude):
+    # 농가가 전달 주제로 정한 낱말이 있으면 인사로 보지 않는다
+    ev = PAID.model_copy(update={"handoff_topics": ["사장님"]})
+    assert ai.answer_question("사장님 안녕하세요", ev).action == "HANDOFF"
 
 
 def test_AC_13_18_disabled_ai_does_not_answer_greetings(claude):
@@ -222,10 +238,13 @@ def test_AC_13_19_casual_fee_haggling_is_handed_off(claude, text):
 )
 def test_AC_13_19_sending_money_or_photos_is_not_a_delivery_question(text):
     # 소비자가 보내는 것(입금·사진)을 묻는 말에 받는 시기 규칙 답을 내지 않는다
-    assert ai.answer_question(text, PAID).action == "HANDOFF"
+    assert "2026-12-11" not in (ai.answer_question(text, PAID).answer or "")
 
 
-@pytest.mark.parametrize("text", ["돈 보냈는데 언제 와요?", "입금했는데 언제 보내줘요?"])
+@pytest.mark.parametrize(
+    "text",
+    ["돈 보냈는데 언제 와요?", "입금했는데 언제 보내줘요?", "언제 입금하면 언제 받을 수 있어요?"],
+)
 def test_AC_13_19_paid_then_asking_when_it_arrives_is_a_delivery_question(text):
     result = ai.answer_question(text, PAID)
     assert result.action == "ANSWER"

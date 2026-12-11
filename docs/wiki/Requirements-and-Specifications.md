@@ -838,7 +838,7 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 **AC-13-19 (DEV-607): Casual questions are treated like polite ones**
 - **GIVEN** the farm's AI is on and the room is AUTO
 - **WHEN** a consumer asks in casual speech ("언제 보내줘?", "배송비 얼마야?")
-- **THEN** they get the same answer as the polite question; tone alone never hands off, while handoff topics (haggling, taste) still do
+- **THEN** they get the same answer as the polite question; tone alone never hands off, while handoff topics still do (haggling such as "배송비 빼줘야지" or "천원만 빼줘", taste); asking when the consumer should send something ("입금은 언제 보내줘?") does not get the delivery-window answer
 
 **AC-13-20 (DEV-607): Tidy line breaks in model answers**
 - **GIVEN** a model answer passed every check
