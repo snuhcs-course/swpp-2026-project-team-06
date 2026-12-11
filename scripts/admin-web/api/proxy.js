@@ -1,7 +1,7 @@
 // 관리자 페이지의 중계(DEV-82, DEV-83, DEV-87, DEV-98, DEV-111). 브라우저 → 이 함수 → 실서버 /admin/….
 // 실서버 CORS는 소비자·생산자 앱 주소만 허용하므로 서버 쪽에서 대신 부른다.
 // 아래 ALLOWED 경로만 넘긴다(가입 신청, 공급 물량 신청, 테스트 농가 숨기기 DEV-98, 정지·활동 로그·홈 DEV-307,
-// 아이디 계정 만들기·임시 비밀번호 DEV-363). 로그인 세션 쿠키가 맞으면
+// 아이디 계정 만들기·임시 비밀번호 DEV-363, 농가 메뉴·소식 숨김·대리 로그인 DEV-603). 로그인 세션 쿠키가 맞으면
 // 이 함수 환경 변수에 둔 운영자 토큰(ADMIN_TOKEN)을 붙인다. 토큰은 브라우저로 가지 않는다.
 import { configured, loggedIn, readBody, sameOrigin, sendJson } from "./_lib/session.js";
 
@@ -43,14 +43,32 @@ const ALLOWED = [
   // 소비자 문의 대화방(DEV-150)
   new RegExp(`^/admin/support/consumers/${ID}/(messages|read)$`),
 ];
+// '농가' 메뉴(DEV-603): 경로마다 화면이 쓰는 메서드 하나만 넘긴다.
+// 목록 검색어는 한글이라 퍼센트 인코딩까지, 소식 목록 cursor는 base64(=는 %3D)라 같은 문자만 받는다
+const FARM_MENU = [
+  [new RegExp(`^/admin/farms/overview(\\?[A-Za-z0-9=&_%.+-]*)?$`), "GET"], // 농가 목록(AC-23-26)
+  [new RegExp(`^/admin/farms/${ID}/detail$`), "GET"], // 농가 상세(AC-23-27)
+  [new RegExp(`^/admin/farms/${ID}/broadcasts(\\?[A-Za-z0-9=&_%-]*)?$`), "GET"], // 농가 소식 목록(AC-23-33)
+  [new RegExp(`^/admin/farms/${ID}/lift-suspension$`), "POST"], // 정지 풀기 하나(AC-23-29)
+  [new RegExp(`^/admin/broadcasts/${ID}/visibility$`), "POST"], // 소식 숨기기·다시 보이기(AC-23-31)
+  // 대리 로그인 붙이기·떼기(AC-23-22·23). 붙이기 응답에 평문 임시 비밀번호가 있어 no-store로만 넘긴다
+  [new RegExp(`^/admin/users/${ID}/operator-login(/revoke)?$`), "POST"],
+];
 
 const send = (res, status, code, message) => sendJson(res, status, { code, message });
+
+// 허용 경로이고 그 경로가 받는 메서드면 true
+function allowed(path, method) {
+  const farm = FARM_MENU.find(([re]) => re.test(path));
+  if (farm) return farm[1] === method;
+  if (!ALLOWED.some((re) => re.test(path)) || !["GET", "POST"].includes(method)) return false;
+  return !(PRODUCT_VISIBILITY.test(path) && method !== "POST");
+}
 
 export default async function handler(req, res) {
   const url = new URL(req.url, "http://local");
   const path = url.searchParams.get("path") || "";
-  if (!ALLOWED.some((re) => re.test(path)) || !["GET", "POST"].includes(req.method)
-      || (PRODUCT_VISIBILITY.test(path) && req.method !== "POST")) {
+  if (!allowed(path, req.method)) {
     return send(res, 400, "BAD_PROXY_PATH", "허용하지 않는 경로예요.");
   }
   if (!configured()) {

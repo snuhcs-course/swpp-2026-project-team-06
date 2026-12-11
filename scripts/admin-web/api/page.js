@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { loggedIn, redirect, safeNext } from "./_lib/session.js";
 
 // 관리 화면 목록. 메뉴를 늘리려면 여기와 vercel.json rewrites, assets/admin.js NAV에 함께 추가한다.
-const PAGES = { producers: "producers.html", "id-accounts": "id-accounts.html", capacity: "capacity.html", farms: "farms.html", users: "users.html", user: "user.html", inbox: "inbox.html", "ai-cost": "ai-cost.html" };
+const PAGES = { producers: "producers.html", "id-accounts": "id-accounts.html", capacity: "capacity.html", farms: "farms.html", farm: "farm.html", users: "users.html", user: "user.html", inbox: "inbox.html", "ai-cost": "ai-cost.html" };
 const LOGIN = new URL("./_views/login.html", import.meta.url);
 const views = Object.fromEntries(Object.entries(PAGES).map(([k, f]) => [k, new URL("./_views/" + f, import.meta.url)]));
 
@@ -25,9 +25,10 @@ export default function handler(req, res) {
   }
   if (name === "home") return redirect(res, authed ? "/producers" : "/login");
   if (!views[name]) return redirect(res, "/");
-  // 사용자 상세(DEV-106)는 /users/<id>로 돌아온다
+  // 사용자 상세(DEV-106)는 /users/<id>로, 농가 상세(DEV-603)는 /farms/<id>로 돌아온다
   const id = url.searchParams.get("id") || "";
-  const back = name === "user" && /^[A-Za-z0-9_-]+$/.test(id) ? "/users/" + id : "/" + name;
+  const detail = { user: "/users/", farm: "/farms/" }[name];
+  const back = detail && /^[A-Za-z0-9_-]+$/.test(id) ? detail + id : "/" + (name === "farm" ? "farms" : name);
   if (!authed) return redirect(res, "/login?next=" + encodeURIComponent(back));
   html(res, views[name]);
 }
