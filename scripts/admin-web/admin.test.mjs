@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
+import { createContext, runInContext, runInNewContext } from "node:vm";
 
 process.env.ADMIN_WEB_PASSWORD = "test-password";
 process.env.ADMIN_TOKEN = "test-token";
@@ -155,13 +155,15 @@ test("중계는 테스트 농가 목록·미리보기·숨기기·되돌리기�
   }
 });
 
-test("테스트 농가 화면도 로그인해야 열린다 (DEV-98)", async () => {
+test("농가 화면(옛 테스트 농가)도 로그인해야 열린다 (DEV-98, DEV-603에서 '농가'로 합침)", async () => {
   const r = await call(page, { url: "/api/page?name=farms" });
   assert.equal(r.headers.location, "/login?next=%2Ffarms");
   const cookie = await signIn();
   const ok = await call(page, { url: "/api/page?name=farms", headers: { cookie } });
   assert.equal(ok.status, 200);
-  assert.match(ok.body, /테스트 농가/);
+  assert.match(ok.body, /<h1>농가<\/h1>/);
+  // 테스트 농가 숨기기는 농가 상세로 옮겼다(기능이 사라지지 않게)
+  assert.match(source("./assets/farm.js"), /\/admin\/farms\/\$\{detail\.farmId\}\/retire/);
 });
 
 test("중계는 사용자 목록(검색어 인코딩 포함)과 테스트 표시·해제만 넘긴다 (DEV-107)", async () => {
@@ -758,4 +760,323 @@ test("AC_23_13 visibility proxy permits only the exact safe POST path with sessi
     const response = await call(proxy, { method, url: "/api/proxy?path=" + encodeURIComponent(route), headers: { cookie } });
     assert.equal(response.status, 400, `${method} ${route}`);
   }
+});
+
+// ---------------- 농가 메뉴(DEV-603, DEV-600 보드 3·4·5) ----------------
+
+test("AC-23-26 AC-23-27 AC-23-29 AC-23-31 AC-23-33 AC-23-22 중계는 농가 메뉴 경로를 화면이 쓰는 메서드로만 넘긴다 (DEV-603)", async () => {
+  const cookie = await signIn();
+  const go = (path, method = "GET") => call(proxy, {
+    method, url: "/api/proxy?path=" + encodeURIComponent(path), headers: { cookie, origin: "http://127.0.0.1:8090" },
+  });
+  const allowed = [
+    ["/admin/farms/overview", "GET"],
+    ["/admin/farms/overview?status=SUSPENDED&kind=all&q=%EC%84%9C%EC%9A%B8", "GET"], // 한글 검색어
+    ["/admin/farms/f-kang/detail", "GET"],
+    ["/admin/farms/f-kang/broadcasts?limit=50", "GET"],
+    ["/admin/farms/f-kang/broadcasts?limit=50&cursor=WyIyMDI2LTEwIl0%3D", "GET"], // base64 cursor(= 인코딩)
+    ["/admin/farms/f-kang/lift-suspension", "POST"],
+    ["/admin/broadcasts/n-1/visibility", "POST"],
+    ["/admin/users/u-kang/operator-login", "POST"],
+    ["/admin/users/u-kang/operator-login/revoke", "POST"],
+  ];
+  for (const [path, method] of allowed) {
+    assert.equal((await go(path, method)).status, 502, `${method} ${path}`); // 허용 → 실서버 호출까지 감
+    const other = method === "GET" ? "POST" : "GET";
+    assert.equal((await go(path, other)).status, 400, `${other} ${path}`); // 화면이 쓰지 않는 메서드
+  }
+  for (const [path, method] of [
+    ["/admin/products/p-1/page", "PATCH"], // 운영자 수정 편집 화면은 이번 범위 밖(PATCH 중계 없음)
+    ["/admin/farms/f-kang/profile", "PATCH"],
+    ["/admin/farms/f-kang/media", "POST"],
+    ["/admin/farms/f-kang/detail", "DELETE"],
+    ["/admin/farms/overview?q=a/b", "GET"],
+    ["/admin/farms/overview/../orders", "GET"],
+    ["/admin/farms/f-kang/broadcasts/n-1", "GET"],
+    ["/admin/farms/f-kang/lift-suspension?x=1", "POST"],
+    ["/admin/farms/f%2Fother/lift-suspension", "POST"],
+    ["/admin/broadcasts/n-1/visibility/x", "POST"],
+    ["/admin/broadcasts/../orders/visibility", "POST"],
+    ["/admin/broadcasts", "GET"],
+    ["/admin/users/u-kang/operator-login/grant", "POST"],
+  ]) {
+    assert.equal((await go(path, method)).status, 400, `${method} ${path}`);
+  }
+  const evil = await call(proxy, {
+    method: "POST", url: "/api/proxy?path=" + encodeURIComponent("/admin/farms/f-kang/lift-suspension"),
+    headers: { cookie, origin: "https://evil.example" },
+  });
+  assert.equal(evil.status, 403);
+});
+
+test("AC-23-22 대리 로그인 붙이기 응답은 no-store로 그대로 넘기고 콘솔에 남기지 않는다 (DEV-603)", async () => {
+  const cookie = await signIn();
+  const secret = "Operator-Only-7788";
+  const { r, seen, logged } = await relaySecret(cookie, "/admin/users/u-halla/operator-login",
+    JSON.stringify({ username: "hallahelp", reason: "상품 등록 도움" }),
+    { userId: "u-halla", username: "hallahelp", temporaryPassword: secret, mustChangePassword: false });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers["cache-control"], "no-store");
+  assert.equal(JSON.parse(r.body).temporaryPassword, secret);
+  assert.match(seen.url, /\/admin\/users\/u-halla\/operator-login$/);
+  assert.equal(JSON.parse(seen.body).reason, "상품 등록 도움");
+  assert.ok(!logged.some((l) => l.includes(secret)), "임시 비밀번호가 콘솔에 남으면 안 된다");
+});
+
+test("AC-23-27 농가 상세 화면은 로그인해야 열리고 /farms/<id>로 돌아오며 메뉴는 '농가' 하나다 (DEV-603)", async () => {
+  const r = await call(page, { url: "/api/page?name=farm&id=f-kang" });
+  assert.equal(r.headers.location, "/login?next=%2Ffarms%2Ff-kang");
+  const bad = await call(page, { url: "/api/page?name=farm&id=" + encodeURIComponent("../x") });
+  assert.equal(bad.headers.location, "/login?next=%2Ffarms");
+  const cookie = await signIn();
+  const ok = await call(page, { url: "/api/page?name=farm&id=f-kang", headers: { cookie } });
+  assert.equal(ok.status, 200);
+  assert.match(ok.body, /\/assets\/farm\.js/);
+  const rewrites = JSON.parse(source("./vercel.json")).rewrites;
+  assert.ok(rewrites.some((w) => w.source === "/farms/:id" && w.destination === "/api/page?name=farm&id=:id"));
+  const nav = source("./assets/admin.js");
+  assert.match(nav, /href: "\/farms", label: "농가"/);
+  assert.doesNotMatch(nav, /label: "테스트 농가"/);
+});
+
+// admin.js → farm.js → 화면 스크립트를 한 컨텍스트에서 돌린다. DOM은 필요한 만큼만 흉내 낸다
+function farmScreen(view, { path = "/farms", reply = () => new Promise(() => {}) } = {}) {
+  const nodes = new Map();
+  const node = () => ({ innerHTML: "", style: {}, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
+  const calls = [], dialogs = [], toasts = [];
+  const context = createContext({
+    URLSearchParams, setTimeout, clearTimeout, Promise, JSON, encodeURIComponent, decodeURIComponent,
+    document: {
+      querySelector: (s) => { if (!nodes.has(s)) nodes.set(s, node()); return nodes.get(s); },
+      querySelectorAll: () => [],
+    },
+    addEventListener() {}, location: { pathname: path, search: "" },
+  });
+  context.window = context;
+  runInContext(source("./assets/admin.js"), context);
+  runInContext(source("./assets/farm.js"), context);
+  context.call = async (route, method = "GET", body) => { calls.push({ route, method, body }); return reply(route, method, body); };
+  context.toast = (msg, err) => toasts.push([msg, !!err]);
+  context.openDialog = (html) => { dialogs.push(html); return {}; };
+  context.wireDialog = () => {};
+  if (view) runInContext(source(view).match(/<script>([\s\S]*?)<\/script>/)[1], context);
+  return { context, nodes, calls, dialogs, toasts, run: (code) => runInContext(code, context) };
+}
+
+const farmRow = (patch = {}) => ({
+  farmId: "f-a", name: "서울증류소", region: "서울", producerId: "u-a", producerName: "김○○", accountKind: "OPS_TESTER",
+  withdrawn: false, status: "SUSPENDED", suspensionKind: "TEST_HIDDEN", suspendReason: "운영 테스트 농가라 숨겼어요 (DEV-93)",
+  suspendedAt: "2026-11-24T06:10:00Z", suspendedBy: "u-admin", rejectReason: null, appliedAt: "2026-11-17T00:00:00Z",
+  decidedAt: "2026-11-18T00:00:00Z", lastChange: { kind: "HIDDEN", at: "2026-11-24T06:10:00Z", actorId: "u-admin" },
+  productCount: 3, broadcastCount: 4, openOrderCount: 0,
+  consumer: { visible: false, farmPageVisible: false, listedProductCount: 0, reasons: ["FARM_SUSPENDED", "TEST_ACCOUNT"] },
+  action: "lift", refusal: null, ...patch,
+});
+
+test("AC-23-26 AC-23-12 농가 목록은 모든 계정으로 불러오고 줄마다 정지 종류·소비자에게·할 일 하나를 보인다 (DEV-603)", async () => {
+  const s = farmScreen("./api/_views/farms.html");
+  assert.equal(s.calls[0].route, "/admin/farms/overview?status=ALL&kind=all"); // 보드 3: '모든 계정'이 기본
+  const lift = s.context.row(farmRow());
+  assert.match(lift, /data-act="lift"/);
+  assert.match(lift, /테스트로 숨김/);
+  assert.match(lift, /안 보여요/);
+  assert.match(lift, /이유 2개/);
+  assert.match(lift, /테스트 표시 켜짐/);
+  assert.match(lift, /href="\/farms\/f-a"/);
+  const admin = s.context.row(farmRow({ suspensionKind: "ADMIN", suspendReason: "직거래를 유도했어요", consumer: { visible: false, reasons: ["FARM_SUSPENDED"] } }));
+  assert.match(admin, /직거래를 유도했어요/);
+  assert.match(admin, /농가 정지/);
+  const withdrawn = s.context.row(farmRow({ withdrawn: true, suspensionKind: "WITHDRAWN", action: null, refusal: { reason: "FARM_WITHDRAWN", message: "탈퇴한 농가는 정지를 풀 수 없어요." } }));
+  assert.doesNotMatch(withdrawn, /data-act="lift"/);
+  assert.match(withdrawn, /탈퇴한 농가는 정지를 풀 수 없어요/);
+  // 정지는 목록에서 바로 하지 않고 영향을 보는 상세에서 창을 연다(보드 2)
+  const approved = s.context.row(farmRow({ status: "APPROVED", suspensionKind: null, suspendReason: null, action: "suspend", consumer: { visible: true, reasons: [] } }));
+  assert.match(approved, /href="\/farms\/f-a\?act=suspend"/);
+  assert.doesNotMatch(approved, /data-act="suspend"/);
+  assert.match(approved, /보여요/);
+  assert.match(s.context.row(farmRow({ status: "PENDING", action: "review" })), /href="\/producers"/);
+  s.context.document.querySelector("#q").value = "서울 증류소";
+  s.nodes.get("#find").onsubmit({ preventDefault() {} });
+  assert.equal(s.calls.at(-1).route, "/admin/farms/overview?status=ALL&kind=all&q=%EC%84%9C%EC%9A%B8+%EC%A6%9D%EB%A5%98%EC%86%8C");
+});
+
+const farmDetail = (patch = {}) => ({
+  ...farmRow(), intro: "", photo: null,
+  products: [
+    { productId: "p-1", name: "호박고구마 3kg", status: "PUBLISHED", isHidden: false, hiddenAt: null, hiddenBy: null, hiddenReason: null, version: 3, rejectReason: null,
+      options: [{ optionId: "o", label: "3kg", weightKg: 3, reserved: 0, quantity: 10, price: 32000 }], orderCount: 0, openOrderCount: 0,
+      consumer: { visible: false, reasons: ["FARM_SUSPENDED"] }, updatedAt: "2026-11-20T00:00:00Z" },
+    { productId: "p-2", name: "꿀고구마 10kg", status: "PUBLISHED", isHidden: true, hiddenAt: "2026-11-21T00:00:00Z", hiddenBy: "u-admin", hiddenReason: "설명과 실제가 달라요", version: 5, rejectReason: null,
+      options: [], orderCount: 1, openOrderCount: 0, consumer: { visible: false, reasons: ["HIDDEN"] }, updatedAt: "2026-11-21T00:00:00Z" },
+    { productId: "p-3", name: "밤고구마 5kg", status: "CLOSED", isHidden: false, hiddenAt: null, hiddenBy: null, hiddenReason: null, version: 1, rejectReason: null,
+      options: [], orderCount: 0, openOrderCount: 0, consumer: { visible: false, reasons: ["NOT_PUBLISHED"] }, updatedAt: "2026-11-23T00:00:00Z" },
+    { productId: "p-4", name: "청견 5kg", status: "PENDING_APPROVAL", isHidden: false, hiddenAt: null, hiddenBy: null, hiddenReason: null, version: 1, rejectReason: null,
+      options: [], orderCount: 0, openOrderCount: 0, consumer: { visible: false, reasons: ["NOT_PUBLISHED"] }, updatedAt: "2026-11-23T00:00:00Z" },
+  ],
+  account: { userId: "u-a", name: "김○○", signup: "KAKAO", hasIdLogin: false, isTestAccount: false, opsTester: true, accountKind: "OPS_TESTER", withdrawn: false, openOrderCount: 0,
+    operatorLogin: { attached: false, username: null, grantedAt: null, grantedBy: null, reason: null } },
+  support: { farmId: "f-a", exists: true, unreadCount: 1, waiting: true, lastAt: "2026-11-24T00:00:00Z" },
+  ...patch,
+});
+const news = (patch = {}) => ({
+  broadcastId: "n-1", createdAt: "2026-11-23T00:00:00Z", editedAt: null, body: "내년 고구마 밭을 갈아엎었어요.", emoticonId: null, visibility: "PUBLIC",
+  photoCount: 2, videoCount: 0, reactionCount: 3, replyCount: 2, quotesReply: false, version: 0, status: "VISIBLE",
+  hiddenAt: null, hiddenBy: null, hiddenReason: null, deletedAt: null, ...patch,
+});
+
+test("AC-23-27 AC-23-28 농가 상세는 지금 상태·막는 이유와 푸는 곳, 상품 줄의 고치기·상태 자리를 보인다 (DEV-603)", async () => {
+  const s = farmScreen("./api/_views/farm.html", { path: "/farms/f-a" });
+  assert.deepEqual(s.calls.map((c) => c.route), ["/admin/farms/f-a/detail", "/admin/farms/f-a/broadcasts?limit=50", "/admin/farms/f-a/history"]);
+  s.context.__d = farmDetail();
+  s.run("d = __d; news = { items: [], counts: { all: 0 }, nextCursor: null }; log = { items: [] };");
+  const state = s.context.stateCard();
+  assert.match(state, /정지 중 · 테스트로 숨김/);
+  assert.match(state, /운영 테스트 농가라 숨겼어요/);
+  assert.match(state, /data-act="lift"/);
+  assert.match(state, /이유 2개/);
+  assert.match(state, /data-act="unmark"/); // 운영 검증 계정만 여기서 끈다(R-29)
+  s.context.__d = farmDetail({ account: { ...farmDetail().account, opsTester: false, isTestAccount: true } });
+  s.run("d = __d;");
+  assert.doesNotMatch(s.context.blocks(), /data-act="unmark"/);
+  s.context.__d = farmDetail({ status: "APPROVED", suspensionKind: null, suspendReason: null, action: "suspend", consumer: { visible: true, listedProductCount: 1, reasons: [] } });
+  s.run("d = __d;");
+  const approved = s.context.stateCard();
+  assert.match(approved, /data-act="suspend"/);
+  assert.match(approved, /data-act="retire"/); // 옛 테스트 농가 숨기기
+  assert.match(approved, /소비자에게 보여요 · 판매 중 상품 1개/);
+  const [selling, hidden, closed, pending] = s.context.__d.products.map((p) => s.context.productRow(p));
+  assert.match(selling, /data-act="edit-page"/);
+  assert.match(selling, /data-act="menu"/);
+  assert.match(hidden, /운영자가 숨김 · 설명과 실제가 달라요/);
+  assert.doesNotMatch(closed, /data-act="edit-page"/); // 판매 종료는 서버가 고치기를 막는다
+  assert.doesNotMatch(closed, /data-act="menu"/);
+  assert.match(pending, /href="\/capacity"/);
+});
+
+test("AC-23-33 AC-23-31 M-23 소식 줄: 숨긴 소식은 사유와 다시 보이기, 농가가 지운 소식은 보기만, 답장은 수만 (DEV-603)", async () => {
+  const s = farmScreen("./api/_views/farm.html", { path: "/farms/f-a" });
+  s.context.__d = farmDetail();
+  s.run("d = __d; open = null;");
+  const visible = s.context.newsRow(news());
+  assert.match(visible, /data-act="menu"/);
+  assert.match(visible, /답장 2/);
+  assert.match(visible, /모두/);
+  const hidden = s.context.newsRow(news({ status: "OPERATOR_HIDDEN", hiddenAt: "2026-11-22T00:00:00Z", hiddenReason: "사진에 전화번호가 보여요", visibility: "FOLLOWERS" }));
+  assert.match(hidden, /운영자가 숨김/);
+  assert.match(hidden, /사진에 전화번호가 보여요/);
+  assert.match(hidden, /data-act="show"/);
+  assert.match(hidden, /팔로워만/);
+  const gone = s.context.newsRow(news({ status: "FARM_DELETED", deletedAt: "2026-11-19T00:00:00Z" }));
+  assert.match(gone, /농가가 지움/);
+  assert.match(gone, /보기만/);
+  assert.doesNotMatch(gone, /data-act=/); // 복구 버튼 없음(Q5)
+  // '상태 ▾'는 떠 있는 메뉴가 아니라 그 줄 아래 펼침 줄이다(아래 줄 버튼을 가리지 않게)
+  s.run("open = { type: 'broadcast', id: 'n-1', mode: 'menu' };");
+  const opened = s.context.newsRow(news());
+  assert.match(opened, /<tr class="panel"><td colspan="5">/);
+  assert.match(opened, /data-act="hide"/);
+  s.run("open = { type: 'broadcast', id: 'n-1', mode: 'hide' };");
+  const confirm = s.context.newsRow(news());
+  assert.match(confirm, /data-ok disabled/); // 사유가 비면 꺼짐
+  assert.match(confirm, /운영팀이 숨김/); // Q2: 사유가 농가에게 보인다는 안내
+  assert.match(confirm, /소식 숨기기<\/button>/);
+});
+
+test("AC-23-14 AC-23-31 숨기기는 그 줄의 버전·사유를 보내고 되돌리기는 응답 버전으로 반대 조치를 만든다 (DEV-603)", async () => {
+  const s = farmScreen("./api/_views/farm.html", { path: "/farms/f-a" });
+  const plain = (x) => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(plain(s.context.visibilityRequest("product", "p-1", true, 3, "테스트 상품")),
+    ["/admin/products/p-1/visibility", { isHidden: true, version: 3, reason: "테스트 상품" }]);
+  assert.deepEqual(plain(s.context.visibilityRequest("broadcast", "n-1", false, 0, "확인 결과 문제 없음")),
+    ["/admin/broadcasts/n-1/visibility", { isHidden: false, version: 0, reason: "확인 결과 문제 없음" }]);
+  assert.match(source("./api/_views/farm.html"), /visibilityRequest\(type, id, !hide, r\.version, reason\)/); // 되돌리기
+  assert.match(source("./assets/admin.js"), /headers\["Idempotency-Key"\] = crypto\.randomUUID\(\)/); // 모든 쓰기에 멱등 키
+});
+
+test("AC-23-29 R-29 정지 풀기는 lift-suspension 뒤 고른 경우에만 테스트 표시를 끄고, 끄기만 실패하면 풀린 사실과 함께 알린다 (DEV-603)", async () => {
+  let failUnmark = false, failLift = false;
+  const s = farmScreen(null, { reply: (route) => {
+    if (failLift && route.endsWith("/lift-suspension")) throw Object.assign(new Error("탈퇴한 농가는 정지를 풀 수 없어요."), { status: 409 });
+    if (failUnmark && route.endsWith("/unmark-tester")) throw new Error("운영자 계정은 바꿀 수 없어요.");
+    return {};
+  } });
+  const detail = farmDetail();
+  let r = await s.context.liftSuspension(detail, "확인 결과 문제 없음", true);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.calls)), [
+    { route: "/admin/farms/f-a/lift-suspension", method: "POST", body: { reason: "확인 결과 문제 없음" } },
+    { route: "/admin/users/u-a/unmark-tester", method: "POST" },
+  ]);
+  assert.equal(r.ok, true);
+  s.calls.length = 0;
+  r = await s.context.liftSuspension(detail, "잘못 정지함", false);
+  assert.equal(s.calls.length, 1);
+  s.calls.length = 0; failUnmark = true;
+  r = await s.context.liftSuspension(detail, "잘못 정지함", true);
+  assert.equal(r.ok, false);
+  assert.match(r.message, /정지는 풀렸어요/);
+  s.calls.length = 0; failLift = true;
+  await assert.rejects(s.context.liftSuspension(detail, "잘못 정지함", true), /탈퇴한 농가/);
+  assert.equal(s.calls.length, 1); // 정지 풀기가 거부되면 테스트 표시는 건드리지 않는다
+});
+
+test("AC-23-29 AC-23-2 R-24 확인 창은 대상 이름 버튼·사유 칩을 쓰고, 정지가 막히면 막는 주문과 꺼진 정지 버튼을 보인다 (DEV-603)", async () => {
+  const s = farmScreen(null);
+  s.context.openLift(farmDetail(), () => {});
+  const lift = s.dialogs.at(-1);
+  assert.match(lift, /서울증류소 정지 풀기<\/button>/);
+  assert.match(lift, /data-unmark checked/);
+  assert.match(lift, /확인 결과 문제 없음/);
+  assert.match(lift, /테스트로 숨긴 농가예요/);
+  s.context.openLift(farmDetail({ account: { ...farmDetail().account, opsTester: false } }), () => {});
+  assert.doesNotMatch(s.dialogs.at(-1), /data-unmark/);
+  s.context.openLift(farmDetail({ refusal: { reason: "FARM_WITHDRAWN", message: "탈퇴한 농가는 정지를 풀 수 없어요." } }), () => {});
+  assert.match(s.dialogs.at(-1), /탈퇴한 농가는 정지를 풀 수 없어요/);
+  assert.doesNotMatch(s.dialogs.at(-1), /정지 풀기<\/button>/);
+  const orders = [1, 2, 3, 4, 5].map((i) => ({ orderId: `o-${i}`, orderNo: `FC-1007-000${i}`, status: i === 3 ? "AWAITING_DEPOSIT" : "RESERVED",
+    productId: "p", productName: "귤", consumerId: `u-c${i}`, totalAmount: 58000, depositExpired: i === 3 }));
+  const blocked = s.context.blockedBody("강씨네 귤밭", "출하 전 주문이 5건 있어 정지할 수 없어요.", orders);
+  assert.match(blocked, /강씨네 귤밭은 지금 정지할 수 없어요/);
+  assert.match(blocked, /FC-1007-0001/);
+  assert.match(blocked, /FC-1007-0003 <\/strong>|FC-1007-0003<\/strong> · 입금 대기 · 기한 지남/);
+  assert.doesNotMatch(blocked, /FC-1007-0004/);
+  assert.match(blocked, /외 2건/);
+  assert.match(blocked, /href="\/users\/u-c1"/);
+  assert.match(blocked, /data-ok disabled>정지/);
+});
+
+test("AC-23-22 AC-23-23 대리 로그인: 정지·자격 없는 계정은 회색, 붙어 있으면 떼기와 띠, 창은 아이디·사유를 받는다 (DEV-603)", async () => {
+  const s = farmScreen("./api/_views/farm.html", { path: "/farms/f-a" });
+  const set = (patch) => { s.context.__d = farmDetail(patch); s.run("d = __d;"); return s.context.head(); };
+  assert.match(set({}), /data-act="grant" aria-disabled="true"/); // 정지 중(보드 4 ⑦)
+  const ok = set({ status: "APPROVED" });
+  assert.match(ok, /data-act="grant"/);
+  assert.doesNotMatch(ok, /aria-disabled/);
+  assert.match(set({ status: "APPROVED", account: { ...farmDetail().account, signup: "SEED" } }), /aria-disabled="true"/);
+  const attached = set({ status: "APPROVED", account: { ...farmDetail().account, hasIdLogin: true,
+    operatorLogin: { attached: true, username: "hallahelp", grantedAt: "2026-12-10T05:00:00Z", grantedBy: "u-admin", reason: "상품 등록 도움" } } });
+  assert.match(attached, /data-act="revoke"/);
+  assert.match(attached, /대리 로그인 붙어 있음 · 아이디 hallahelp/);
+  assert.match(attached, /상품 등록 도움/);
+  s.context.openGrant(farmDetail(), () => {});
+  const grant = s.dialogs.at(-1);
+  assert.match(grant, /data-username/);
+  assert.match(grant, /data-reason-input/);
+  assert.match(grant, /서울증류소에 붙이기<\/button>/);
+  s.context.openRevoke(farmDetail(), () => {});
+  assert.match(s.dialogs.at(-1), /서울증류소 대리 로그인 떼기<\/button>/);
+  assert.match(s.dialogs.at(-1), /등록을 마침/);
+});
+
+test("DEV-603 메뉴 '농가'는 상세(/farms/<id>)에서도 켜지고 되돌리기 알림은 한 번만 부른다", async () => {
+  const s = farmScreen(null, { path: "/farms/f-kang" });
+  assert.match(s.nodes.get("#side").innerHTML, /href="\/farms" aria-current="page">농가</);
+  const t = s.context.document.querySelector("#toast");
+  const button = { onclick: null, disabled: false };
+  t.querySelector = () => button;
+  let undone = 0;
+  s.context.toastUndo("레드향 3kg를 숨겼어요", () => { undone += 1; });
+  assert.match(t.innerHTML, /되돌리기/);
+  button.onclick(); button.onclick();
+  assert.equal(button.disabled, true);
+  assert.equal(undone, 1);
 });
