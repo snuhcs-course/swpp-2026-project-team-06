@@ -633,11 +633,17 @@ Flow: Reserve on the checkout screen → the server takes the stock and sets the
 - **THEN** right under the status title, without scrolling, I see a card with the product photo, name, option × quantity, total and farm, and tapping it opens the product
 - **AND** the same product row no longer appears further down
 
+**AC-10-12: The step bar shows where a paid order is (DEV-606)**
+- **GIVEN** the farm has confirmed my deposit
+- **WHEN** I open My Orders and the order details
+- **THEN** the order is under In progress and the step bar has five steps, deposit confirmed, waiting to ship, shipping, delivered and purchase confirmed, with the first two filled
+- **AND** on a delivered order the empty last step and the bottom bar show that purchase confirmation is still to come
+
 **AC-10-6: Order tabs**
 - **GIVEN** I have orders in different states across more than one page
 - **WHEN** I open My Orders
-- **THEN** the tabs are Confirmed, Unconfirmed and Canceled/Refunded with counts that include every page
-- **AND** Unconfirmed is selected by default, unpaid orders are left out, and my chosen tab is kept when I come back
+- **THEN** the tabs are In progress, Done and Canceled/Refunded (DEV-606; before: Confirmed, Unconfirmed) with counts that include every page
+- **AND** In progress is selected by default; Done holds only purchase-confirmed orders, unpaid orders are left out, and my chosen tab is kept when I come back
 
 **AC-10-7: Counts refresh**
 - **GIVEN** I just confirmed receipt or got a refund
