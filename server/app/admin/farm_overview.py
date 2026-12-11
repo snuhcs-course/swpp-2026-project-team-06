@@ -10,8 +10,8 @@
 로컬 시드 환경은 공개 경로가 테스트 농가를 거르지 않지만(`_seed_demo_env`), 여기서는 운영과 같게
 늘 거른다. 쓰기는 없다. 정지 풀기는 `farm_status.lift_suspension`.
 
-목록은 농가 수와 상관없이 쿼리 다섯 번(농가+생산자, 상품 집계, 출하 전 주문 집계, 결정 이력,
-숨김·복구 감사)으로 만든다. 소비자 이름·전화·주소와 메시지 본문은 내려 주지 않는다(N-05).
+목록은 농가 수와 상관없이 쿼리 여섯 번(농가+생산자, 상품 집계, 출하 전 주문 집계, 결정 이력,
+숨김·복구 감사, 소식 수)으로 만든다. 소비자 이름·전화·주소와 메시지 본문은 내려 주지 않는다(N-05).
 """
 
 from collections import defaultdict
@@ -112,6 +112,8 @@ class FarmRow(CamelModel):
     decided_at: datetime | None
     last_change: LastChange
     product_count: int
+    # 농가가 지우지 않은 소식 수(운영자가 숨긴 소식 포함, DEV-602 AC-23-35). 목록은 /broadcasts
+    broadcast_count: int
     open_order_count: int  # 출하 전 주문(정지를 막는 주문, AC-23-2와 같은 기준)
     consumer: ConsumerVisibility
     # 줄 끝에서 할 수 있는 일 하나: 정지·정지 풀기·가입 신청 보기. 탈퇴한 농가는 없음
@@ -292,6 +294,20 @@ def _open_orders(db: Session, farm_ids: list[str]) -> dict[str, int]:
     return dict(rows)
 
 
+def _broadcast_counts(db: Session, farm_ids: list[str]) -> dict[str, int]:
+    """농가별 지우지 않은 소식 수(한 번 조회). 운영자가 숨긴 소식도 센다."""
+    from app.messaging.models import Broadcast
+
+    if not farm_ids:
+        return {}
+    rows = db.execute(
+        select(Broadcast.farm_id, func.count())
+        .where(Broadcast.farm_id.in_(farm_ids), Broadcast.deleted_at.is_(None))
+        .group_by(Broadcast.farm_id)
+    ).all()
+    return dict(rows)
+
+
 def _status_events(db: Session, farm_ids: list[str]) -> dict[str, list[tuple]]:
     """농가별 상태가 바뀐 일 (시각, 종류, 운영자). 결정 이력과 숨김·복구 감사를 한 번씩 읽는다."""
     out: dict[str, list[tuple]] = defaultdict(list)
@@ -361,6 +377,7 @@ def _rows(db: Session, pairs: list[tuple[Farm, User]]) -> list[FarmRow]:
     products = _product_counts(db, ids)
     orders = _open_orders(db, ids)
     events = _status_events(db, ids)
+    broadcasts = _broadcast_counts(db, ids)
     rows = []
     for farm, owner in pairs:
         n, published, listed = products.get(farm.id, (0, 0, 0))
@@ -386,6 +403,7 @@ def _rows(db: Session, pairs: list[tuple[Farm, User]]) -> list[FarmRow]:
                 decided_at=farm.decided_at,
                 last_change=_last_change(farm, owner, mine),
                 product_count=n,
+                broadcast_count=broadcasts.get(farm.id, 0),
                 open_order_count=orders.get(farm.id, 0),
                 consumer=consumer_visibility(farm, owner, published, listed),
                 action=action,
@@ -522,7 +540,7 @@ def _support(db: Session, farm: Farm) -> FarmSupport:
 
 @router.get("/{farm_id}/detail", response_model=FarmDetail)
 def farm_detail(db: Db, _: Admin, farm_id: str):
-    """농가 상세(AC-23-27): 목록 한 줄 + 상품·계정·문의방. 소식은 넣지 않는다."""
+    """농가 상세(AC-23-27): 목록 한 줄 + 상품·계정·문의방. 소식은 수만(목록 /broadcasts)."""
     pair = db.execute(
         select(Farm, User).join(User, User.id == Farm.producer_id).where(Farm.id == farm_id)
     ).first()
