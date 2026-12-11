@@ -49,6 +49,7 @@ def _result_summary(result: Any) -> dict[str, Any]:
         "farmId",
         "orderId",
         "productId",
+        "broadcastId",
         "isHidden",
         "version",
         "requestId",
