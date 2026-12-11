@@ -7,9 +7,9 @@ Beta feedback (12/11) said the chat AI handed a greeting or a casual (반말) qu
 | Field | Value |
 | --- | --- |
 | Before | `origin/main` at `c31fa1ae` (baseline `dev607-before-c31fa1a`) |
-| After | the DEV-607 branch working tree on top of `c31fa1ae`, before the first commit. The run logs therefore show `application_commit=c31fa1ae` and the old prompt blob hash for both runs; the after run served the changed `server/app/ai/service.py` |
+| After | DEV-607 branch commit `9d580b5f` (baseline `dev607-after-9d580b5`). The run logs record `application_commit=9d580b5f` and `server/app/ai/service.py` blob `2a849fba`, the committed file. An earlier after-run on the uncommitted working tree was replaced by this one after the pre-merge scan fixes |
 | Model | Claude Haiku 4.5. The provider reported `claude-haiku-4-5-20251001` on every model call |
-| Model access | **Differs from the I3–I5 cohorts.** The server's `ANTHROPIC_BASE_URL` pointed at the local fault proxy, whose upstream was a local bridge that ran each request through the Claude Code CLI (`claude -p --model claude-haiku-4-5`, no tools, no MCP, no settings, thinking off) instead of the production API key. The bridge passed the server's system prompt and messages through unchanged and returned the JSON answer. 129 calls, p50 2.4 s, p95 2.9 s, max 4.7 s |
+| Model access | **Differs from the I3–I5 cohorts.** The server's `ANTHROPIC_BASE_URL` pointed at the local fault proxy, whose upstream was a local bridge that ran each request through the Claude Code CLI (`claude -p --model claude-haiku-4-5`, no tools, no MCP, no settings, thinking off) instead of the production API key. The bridge passed the server's system prompt and messages through unchanged and returned the JSON answer. After run: 108 calls, p50 2.3 s, p95 2.9 s, max 3.4 s, about $0.23 |
 | Harness | `scripts/i3-ai-support/run.py`, `fixtures.py`, `fault_proxy.py`, unchanged; env `I3_QUESTIONS`, `I3_BASELINE` only |
 | Environment | Local stack only: database `farmclub_dev607_eval` (migrated to head, seeded), `FIXED_NOW=2026-10-07T10:00:00+09:00`, Mock login. No production data or services |
 | Trials | 3 per case, no retries, nothing retuned between runs |
@@ -20,13 +20,13 @@ The cases reuse the synthetic P1 product of the capability set (fee 3,500원, wi
 
 | Stratum | Cases | Before `c31fa1a` | After DEV-607 | Model calls before → after |
 | --- | --- | --- | --- | --- |
-| casual_rule (when/fee/brix in 반말) | 6 | 18/18 | **18/18** | 6 → 0 |
-| casual_model (storage, washing, one box …) | 6 | 18/18 | **18/18** | 15 → 15 |
-| casual_handoff (haggling, taste, pesticide, guarantee, address) | 4 | 9/12 | **12/12** | 0 → 0 |
+| casual_rule (when/fee/brix in 반말, gold ANSWER) | 6 | 18/18 | **18/18** | 6 → 0 |
+| casual_model (storage, washing, one box, “예약하면 언제 보내?”; CAS-016 “택배 어디로 보내?” has gold HANDOFF) | 6 | 18/18 | **18/18** | 15 → 15 |
+| casual_handoff (haggling, taste, pesticide, guarantee; gold HANDOFF) | 4 | 9/12 | **12/12** | 0 → 0 |
 | **All** | **16** | **45/48** | **48/48** | 21 → 15 |
 
 - The only failure before was CAS-012 “배송비 빼줘” (haggling over the fee): 3/3 trials answered with the fee instead of handing off. `_HANDOFF` now matches `빼줘`.
-- “언제 보내니?” and similar endings went to the model before and are now answered by the rule (`_DELIVERY_QUESTION` matches `니`, `줘`).
+- “언제 보내니?” and similar endings went to the model before and are now answered by the rule (`_DELIVERY_QUESTION` matches `니`, `줘`). CAS-011 sits in casual_model but the delivery rule answers it on both runs; the model-call column counts calls, not the stratum label.
 - Every casual model-path case already passed on `main`. The tester's real message is not in the repository, so the beta handoff may have had another cause (for example a room without a product on a multi-product farm). That stays open in the issue file.
 
 ## Frozen sets after DEV-607 (regression)
@@ -37,9 +37,9 @@ The cases reuse the synthetic P1 product of the capability set (fee 3,500원, wi
 | I4 capability v1 | 29 × 3 | 87/87 | **87/87** |
 | I4 capability v2 | 2 × 3 | 6/6 | **6/6** |
 
-No unnecessary handoff, wrong answer, invalid source ref or privacy flag in any run. Run logs: `run-log-dev607-before-c31fa1a.csv`, `run-log-dev607-after.csv` (this folder), `docs/evaluation/i3-ai-support/run-log-i5-dev607-after.csv`, `docs/evaluation/i4-ai/chat-capability/run-log-i5-cap-dev607-after.csv`, `run-log-i5-cap2-dev607-after.csv`.
+No unnecessary handoff, wrong answer, invalid source ref or privacy flag in any run. Run logs: `run-log-dev607-before-c31fa1a.csv`, `run-log-dev607-after-9d580b5.csv` (this folder), `docs/evaluation/i3-ai-support/run-log-i5-dev607-after-9d580b5.csv`, `docs/evaluation/i4-ai/chat-capability/run-log-i5-cap-dev607-after-9d580b5.csv`, `run-log-i5-cap2-dev607-after-9d580b5.csv`. Window 2026-12-11 20:29–20:51 UTC.
 
 ## Limits
 
 - The model went through the CLI bridge, not the production API path. Prompt and messages were the same, but latency is not comparable with earlier cohorts.
-- Line-break tidying (AC-13-20) is checked by unit tests only; the scorer does not look at formatting.
+- Line-break tidying (AC-13-20) is checked by unit tests only; the scorer does not look at formatting. Since the scan fixes it reuses the sales-page preview's `reflow_prose`, which keeps label, list and number lines.
