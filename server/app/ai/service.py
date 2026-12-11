@@ -301,12 +301,12 @@ _THANKS = re.compile(
 _SMALL_TALK_FILLER = re.compile(
     r"\((?:꾸벅)+\)|\(_\s*_\)|[\s.,!?~^*ㅎㅋㅠㅜ:;()\-♡♥❤]"
     r"|[\u2600-\u27bf\U0001f300-\U0001faff\ufe0f]"
-    r"|[가-힣]{0,3}님|팜클럽|네|넵|네네"
+    r"|(?:사장|농가|농부|선생|어머|아버|사모|고객)?님|팜클럽|네|넵|네네"
 )
 # 작별 인사: 첫인사 안내 대신 마무리 답을 낸다
 _FAREWELL = re.compile(
     r"안녕히\s*(?:계세요|가세요|계십시오|가십시오)|좋은\s*(?:하루|밤|저녁|주말)\s*(?:되세요|보내세요)"
-    r"|수고하세요|들어가세요"
+    r"|수고하세요|들어가세요(?!\s*\?)"
 )
 _SMALL_TALK_LIMIT = 40
 GREETING_REPLY = (
@@ -326,6 +326,8 @@ def _small_talk(question: str, ev: Evidence) -> AiAnswer | None:
     q = question.strip()
     if not q or len(q) > _SMALL_TALK_LIMIT:
         return None
+    if any(t and t in q for t in ev.handoff_topics):
+        return None  # 농가가 정한 전달 주제는 인사 낱말과 겹쳐도 넘긴다("감사"를 주제로 둔 농가)
     left = q
     found = set()
     # 작별을 먼저 지운다("안녕히"의 "안녕"이 첫인사로 읽히지 않게)
@@ -333,7 +335,7 @@ def _small_talk(question: str, ev: Evidence) -> AiAnswer | None:
         if pattern.search(left):
             found.add(kind)
             left = pattern.sub("", left)
-    # 인사를 지우고 남은 말에 넘김 주제(M-07·농가 전달 주제)가 있으면 인사로 보지 않는다.
+    # 인사를 지우고 남은 말에 M-07 주제·대량 주문이 있으면 인사로 보지 않는다.
     # 인사를 먼저 지우는 까닭: "안녕하신가요"의 "신가"는 맛 질문이 아니다
     if not found or _must_handoff(left, ev) or _SMALL_TALK_FILLER.sub("", left):
         return None  # 인사 말고 다른 말(질문)이 남았다

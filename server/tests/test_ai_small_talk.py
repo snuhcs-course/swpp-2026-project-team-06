@@ -136,6 +136,15 @@ def test_AC_13_18_farm_handoff_topic_beats_a_greeting(claude):
     # 농가가 전달 주제로 정한 낱말이 있으면 인사로 보지 않는다
     ev = PAID.model_copy(update={"handoff_topics": ["사장님"]})
     assert ai.answer_question("사장님 안녕하세요", ev).action == "HANDOFF"
+    # 인사 낱말 자체를 전달 주제로 둔 농가도 존중한다
+    thanks = PAID.model_copy(update={"handoff_topics": ["감사"]})
+    assert ai.answer_question("감사합니다", thanks).action == "HANDOFF"
+
+
+@pytest.mark.parametrize("text", ["안녕하세요 배송님", "들어가세요?"])
+def test_AC_13_18_words_that_only_look_like_small_talk_are_not_greeted(claude, text):
+    result = ai.answer_question(text, PAID)
+    assert result.answer not in (ai.GREETING_REPLY, ai.FAREWELL_REPLY)
 
 
 def test_AC_13_18_disabled_ai_does_not_answer_greetings(claude):
