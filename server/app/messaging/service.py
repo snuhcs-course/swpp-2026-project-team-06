@@ -141,6 +141,9 @@ def _news_items(db: Session, rows: list[Broadcast], user_id: str | None) -> list
 
 # 생산자가 지운 소식은 모든 소비자·생산자 조회에서 뺀다(M-23, AC-12-14).
 _LIVE = Broadcast.deleted_at.is_(None)
+# 운영자가 숨긴 소식(DEV-602, AC-23-34)은 소비자·비로그인 조회에서도 뺀다. 소유 생산자 조회
+# (자기 소식방, 팬 답장 시트, 수정·삭제)는 _LIVE만 본다
+_SHOWN = and_(_LIVE, Broadcast.operator_hidden_at.is_(None))
 
 
 def _older_than(column_at, column_id, cursor: list | None):
@@ -168,7 +171,7 @@ def farm_public_news(
 ) -> Paged[NewsItem]:
     """농가의 공개 소식(M-14, AC-15-1). 최신순, cursor = (createdAt, id)."""
     query = select(Broadcast).where(
-        Broadcast.farm_id == farm.id, Broadcast.visibility == "PUBLIC", _LIVE
+        Broadcast.farm_id == farm.id, Broadcast.visibility == "PUBLIC", _SHOWN
     )
     return _news_page(db, query, user_id, cursor, limit)
 
@@ -183,7 +186,7 @@ def followed_news(db: Session, consumer_id: str, cursor: str | None, limit: int)
     from app.farms import service as farms
 
     farm_ids = list(farms.public_farms(db, farms.followed_farm_ids(db, consumer_id), consumer_id))
-    query = select(Broadcast).where(Broadcast.farm_id.in_(farm_ids), _LIVE)
+    query = select(Broadcast).where(Broadcast.farm_id.in_(farm_ids), _SHOWN)
     return _news_page(db, query, consumer_id, cursor, limit)
 
 
@@ -194,6 +197,8 @@ def _visible_broadcast(db: Session, consumer_id: str, broadcast_id: str) -> Broa
     b = db.scalar(select(Broadcast).where(Broadcast.id == broadcast_id).with_for_update())
     if b is not None and b.deleted_at is not None:
         raise not_found("삭제된 소식이에요.")
+    if b is not None and b.operator_hidden_at is not None:
+        raise not_found("볼 수 없는 소식이에요.")
     if b is None or farms.public_farm(db, b.farm_id, consumer_id) is None:
         raise not_found("볼 수 없는 소식이에요.")
     if b.visibility != "PUBLIC" and not farms.is_following(db, consumer_id, b.farm_id):
@@ -274,7 +279,9 @@ def _room_access(db: Session, user, farm_id: str):
 
 def _room_rows(db: Session, user, farm, can_reply: bool, cursor: list | None, limit: int):
     """권한 필터를 먼저 걸고 (createdAt, id) 최신순으로 limit+1개를 합친다."""
-    broadcasts = select(Broadcast).where(Broadcast.farm_id == farm.id, _LIVE)
+    # 운영자가 숨긴 방송은 소유 생산자에게만 남는다(_room_access가 남의 농가 생산자를 막았다)
+    owner = user is not None and user.role == "PRODUCER"
+    broadcasts = select(Broadcast).where(Broadcast.farm_id == farm.id, _LIVE if owner else _SHOWN)
     replies = select(RoomReply).where(RoomReply.farm_id == farm.id)
     if not can_reply:
         broadcasts = broadcasts.where(Broadcast.visibility == "PUBLIC")
@@ -378,6 +385,9 @@ def _room_messages(db: Session, user, farm, rows: list) -> list[NewsRoomMessage]
                     visibility=r.visibility,
                     read_count=reads.get(r.id, 0) if owner else None,
                     reply_count=replies.get(r.id, 0) if owner else None,
+                    # 소비자에게는 숨긴 방송이 오지 않으므로 늘 False·None이다(DEV-602)
+                    operator_hidden=r.operator_hidden_at is not None,
+                    operator_hidden_reason=r.operator_hidden_reason if owner else None,
                 )
             )
         else:
@@ -560,10 +570,10 @@ def send_room(
     else:
         if broadcast_id is not None:
             # 소식 카드의 ‘농가에 답장’으로 고른 소식(DEV-467). 답장은 팔로워만 보내므로
-            # 그 농가의 지우지 않은 소식이면 공개·팔로워 전용 모두 보이는 소식이다
+            # 그 농가의 지우지 않고 숨기지 않은 소식이면 공개·팔로워 전용 모두 보이는 소식이다
             target_id = db.scalar(
                 select(Broadcast.id).where(
-                    Broadcast.id == broadcast_id, Broadcast.farm_id == farm.id, _LIVE
+                    Broadcast.id == broadcast_id, Broadcast.farm_id == farm.id, _SHOWN
                 )
             )
             if target_id is None:
@@ -575,11 +585,12 @@ def send_room(
                     {"reason": "REPLY_TARGET_GONE"},
                 )
         else:
-            # 답한 소식 = 보낸 순간 그 농가의 가장 최근 지우지 않은 소식(DEV-297).
+            # 답한 소식 = 보낸 순간 그 농가의 가장 최근 지우지 않은 소식(DEV-297). 운영자가
+            # 숨긴 소식은 소비자에게 안 보이므로 뺀다(DEV-602).
             # 고르지 않은 답장(옛 앱·입력칸에서 바로 보냄)의 기본값이다
             target_id = db.scalar(
                 select(Broadcast.id)
-                .where(Broadcast.farm_id == farm.id, _LIVE)
+                .where(Broadcast.farm_id == farm.id, _SHOWN)
                 .order_by(Broadcast.created_at.desc(), Broadcast.id.desc())
                 .limit(1)
             )
@@ -662,7 +673,7 @@ def read_room(db: Session, consumer, farm_id: str, broadcast_id: str) -> None:
     if consumer.role != "CONSUMER" or not following:
         raise forbidden("팔로우한 농가의 소식방만 읽음이 남아요.")
     b = db.scalar(
-        select(Broadcast).where(Broadcast.id == broadcast_id, Broadcast.farm_id == farm.id, _LIVE)
+        select(Broadcast).where(Broadcast.id == broadcast_id, Broadcast.farm_id == farm.id, _SHOWN)
     )
     if b is None:
         raise not_found("이 소식방의 소식이 아니에요.")
@@ -861,7 +872,7 @@ def my_broadcast_replies(
     """
     farm, following = _room_access(db, consumer, farm_id)
     b = db.scalar(
-        select(Broadcast).where(Broadcast.id == broadcast_id, Broadcast.farm_id == farm.id, _LIVE)
+        select(Broadcast).where(Broadcast.id == broadcast_id, Broadcast.farm_id == farm.id, _SHOWN)
     )
     if b is None or (b.visibility != "PUBLIC" and not following):
         raise not_found("볼 수 없는 소식이에요.")

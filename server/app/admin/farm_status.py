@@ -126,6 +126,9 @@ HistoryKind = Literal[
     # 그 농가 상품의 운영자 숨김·다시 공개(DEV-479 감사, DEV-601부터 이력에 넣는다)
     "PRODUCT_HIDDEN",
     "PRODUCT_RESTORED",
+    # 그 농가 소식의 운영자 숨김·다시 보이기(DEV-602)
+    "BROADCAST_HIDDEN",
+    "BROADCAST_RESTORED",
 ]
 
 
@@ -139,6 +142,9 @@ class FarmHistoryEntry(CamelModel):
     # 상품 숨김·다시 공개 줄에만 채운다
     product_id: str | None = None
     product_name: str | None = None
+    # 소식 숨김·다시 보이기 줄에만 채운다(본문은 넣지 않고 올린 때로 가리킨다)
+    broadcast_id: str | None = None
+    broadcast_created_at: datetime | None = None
 
 
 class FarmHistory(CamelModel):
@@ -505,11 +511,52 @@ def _product_history(db: Session, farm: Farm) -> list[FarmHistoryEntry]:
     ]
 
 
+BROADCAST_EVENTS = {
+    "broadcast.hide": "BROADCAST_HIDDEN",
+    "broadcast.restore": "BROADCAST_RESTORED",
+}
+
+
+def _broadcast_history(db: Session, farm: Farm) -> list[FarmHistoryEntry]:
+    """그 농가 소식의 운영자 숨김·다시 보이기 감사(DEV-602, AC-23-35). 성공·복구만.
+
+    지금 숨김 사유는 소식 행에 있지만, 지난 줄마다의 사유는 그 감사의 원 요청 본문에서 읽는다
+    (재시도로 복구돼 본문이 지워진 줄은 None). 고르기는 없다: 줄 하나가 감사 하나다.
+    """
+    from app.admin.product_visibility import audit_reason
+    from app.messaging.models import Broadcast
+
+    rows = db.execute(
+        select(ManagerEvent, Broadcast.id, Broadcast.created_at)
+        .join(Broadcast, Broadcast.id == ManagerEvent.target_id)
+        .where(
+            ManagerEvent.target_type == "broadcast",
+            Broadcast.farm_id == farm.id,
+            ManagerEvent.event_type.in_(tuple(BROADCAST_EVENTS)),
+            ManagerEvent.status.in_(("SUCCEEDED", "RECOVERED")),
+        )
+        .order_by(ManagerEvent.created_at, ManagerEvent.id)
+    ).all()
+    return [
+        FarmHistoryEntry(
+            kind=BROADCAST_EVENTS[e.event_type],
+            at=e.created_at,
+            reason=audit_reason(e),
+            actor_id=e.actor_id,
+            source="manager_event",
+            ref_id=e.id,
+            broadcast_id=broadcast_id,
+            broadcast_created_at=created_at,
+        )
+        for e, broadcast_id, created_at in rows
+    ]
+
+
 def farm_history(db: Session, farm: Farm, products: bool = False) -> list[FarmHistoryEntry]:
     """신청·승인·반려·되돌림·정지·풀기·숨김·복구·탈퇴를 오래된 순으로.
 
     products면 그 농가 상품의 운영자 숨김·다시 공개도 넣는다(/history, DEV-601). 활동 로그는
-    상품을 따로 모으므로 넣지 않는다.
+    상품을 따로 모으므로 넣지 않는다. products면 소식 숨김·다시 보이기도 넣는다(DEV-602).
     """
     items: list[FarmHistoryEntry] = []
     decisions = list(
@@ -577,6 +624,7 @@ def farm_history(db: Session, farm: Farm, products: bool = False) -> list[FarmHi
         )
     if products:
         items += _product_history(db, farm)
+        items += _broadcast_history(db, farm)
     # 같은 시각이면 신청을 먼저, 나머지는 출처별로 읽은 순서(시각·ID)를 지켜 결과가 늘 같다.
     # 운영 시계는 마이크로초라 같은 시각의 결정은 사실상 없다
     items.sort(key=lambda e: (e.at, _TIE.get(e.kind, 1)))

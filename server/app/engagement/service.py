@@ -92,6 +92,8 @@ def temperature(db: Session, farm_id: str, viewer: farms.Viewer = None) -> Tempe
         .where(
             Broadcast.farm_id == farm_id,
             Broadcast.deleted_at.is_(None),
+            # 운영자가 숨긴 소식은 소비자에게 없는 소식이라 세지 않는다(DEV-602)
+            Broadcast.operator_hidden_at.is_(None),
             Broadcast.visibility == "PUBLIC",
             Broadcast.created_at.between(since, instant),
         )
@@ -106,6 +108,7 @@ def temperature(db: Session, farm_id: str, viewer: farms.Viewer = None) -> Tempe
         .where(
             Broadcast.farm_id == farm_id,
             Broadcast.deleted_at.is_(None),
+            Broadcast.operator_hidden_at.is_(None),
             Reaction.created_at.between(since, instant),
             *VALID_CONSUMER,
         )
@@ -240,7 +243,11 @@ def achievements(db: Session, consumer_id: str) -> Achievements:
     reacted = has(
         select(Reaction.user_id)
         .join(Broadcast, Broadcast.id == Reaction.broadcast_id)
-        .where(Reaction.user_id == consumer_id, Broadcast.deleted_at.is_(None))
+        .where(
+            Reaction.user_id == consumer_id,
+            Broadcast.deleted_at.is_(None),
+            Broadcast.operator_hidden_at.is_(None),
+        )
     )
     messaged = has(
         select(ThreadMessage.id)

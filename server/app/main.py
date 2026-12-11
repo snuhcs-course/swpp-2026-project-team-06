@@ -10,6 +10,7 @@ from app.accounts.router import router as accounts_router
 from app.admin.activity import router as admin_activity_router
 from app.admin.ai_usage import report_router as spec_check_report_router
 from app.admin.ai_usage import router as admin_ai_usage_router
+from app.admin.broadcasts import router as admin_broadcasts_router
 from app.admin.farm_overview import router as admin_farm_overview_router
 from app.admin.farm_status import producers_router as admin_producer_status_router
 from app.admin.farm_status import router as admin_farm_status_router
@@ -126,6 +127,7 @@ for admin_router in (
     # DEV-307: 농가 정지·풀기·되돌리기·이력, 사용자 활동 로그, 홈 건수
     admin_farm_status_router,
     admin_farm_overview_router,
+    admin_broadcasts_router,
     admin_producer_status_router,
     admin_activity_router,
     admin_home_router,
