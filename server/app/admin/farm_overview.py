@@ -36,7 +36,7 @@ from app.admin.farm_status import (
     suspension_kind,
 )
 from app.admin.models import ManagerEvent
-from app.admin.product_visibility import audit_reason, latest_hides
+from app.admin.product_visibility import latest_hides
 from app.catalog import service as catalog
 from app.catalog.models import Product
 from app.catalog.schemas import MyProductCardOption, ProductStatus
@@ -446,6 +446,8 @@ def _products(db: Session, farm: Farm, owner: User) -> list[AdminFarmProduct]:
         ):
             orders[pid] = (n, open_n or 0)
     hidden = latest_hides(db, [p.id for p in products if p.is_hidden])
+    # 사유는 생산자 상품 카드(AC-23-25)와 같은 함수로 읽는다. 시각·운영자는 같은 규칙의 latest_hides
+    reasons = catalog.operator_hidden_reasons(db, products)
     rows = []
     for item in catalog.load_products(db, products):
         p = item.product
@@ -459,7 +461,7 @@ def _products(db: Session, farm: Farm, owner: User) -> list[AdminFarmProduct]:
                 is_hidden=p.is_hidden,
                 hidden_at=event.created_at if event else None,
                 hidden_by=event.actor_id if event else None,
-                hidden_reason=audit_reason(event) if event else None,
+                hidden_reason=reasons.get(p.id) if p.is_hidden else None,
                 version=p.version,
                 reject_reason=p.reject_reason,
                 options=catalog.card_options(item, catalog.current_stage(item)),

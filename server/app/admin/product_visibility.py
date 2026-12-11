@@ -83,7 +83,8 @@ def latest_hides(db: Session, product_ids: list[str]) -> dict[str, ManagerEvent]
     """상품마다 가장 최근에 성공한 숨기기 감사(한 번 조회).
 
     '가장 최근'은 숨긴 뒤 상품 버전(감사 결과 `version`)이 큰 것, 같으면 늦게 만든 것, 그다음 ID다.
-    생산자 카드의 숨김 사유(catalog `operator_hidden_reasons`, AC-23-25)와 같은 규칙이다.
+    생산자 카드의 숨김 사유(catalog `operator_hidden_reasons`, AC-23-25)와 같은 규칙이다. 사유는
+    그 함수로 읽고, 여기서는 관리자 상세에 필요한 숨긴 시각·운영자를 준다.
     """
     if not product_ids:
         return {}
