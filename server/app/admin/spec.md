@@ -7,7 +7,7 @@
 운영자 상태 변경을 기존 `IdempotencyRecord`와 함께 감사하고, 일시 실패를 조회·재시도·해결한다. `ManagerEvent`는 감사 전용이며 멱등 판단은 하지 않는다.
 
 ## 계약
-- 원 요청 body는 같은 actor·scope·key로 재시도할 때만 쓰며 API나 로그에 내보내지 않는다. 목록·상세에는 정제한 요약만 반환한다. 예외는 상품 숨김 사유 하나다(2026-12-10, 대표 결정 Q2 ⓑ): `product.hide`·`product.restore` body의 `reason`만 생산자 상품 카드(AC-23-25)와 관리자 농가 상세·이력(AC-23-27·30)에서 읽어 보여 준다. 예외 목록·감사 요약에는 계속 제공 여부만 둔다.
+- 원 요청 body는 같은 actor·scope·key로 재시도할 때만 쓰며 API나 로그에 내보내지 않는다. 목록·상세에는 정제한 요약만 반환한다. 예외는 상품 숨김 사유 하나다(2026-12-10, 대표 결정 Q2 ⓑ): `product.hide`·`product.restore` body의 `reason`만 생산자 상품 카드(AC-23-25)와 관리자 농가 상세·이력(AC-23-27·30)에서 읽어 보여 준다. 예외 목록·감사 요약에는 계속 제공 여부만 둔다. 소식 숨김(DEV-602)도 같다: `broadcast.hide`·`broadcast.restore` body의 `reason`만 농가 이력(AC-23-35)이 줄마다 읽는다. 소식의 지금 숨김 사유는 감사가 아니라 소식 행(`broadcasts.operator_hidden_reason`)에서 읽는다.
 - M01~M03의 일시 실패만 재시도한다. 원래 actor로 실행하고 재시도를 누른 운영자는 별도 기록한다.
 - 비 API 실패는 요청 세션을 rollback한 뒤 새 세션으로 기록한다. 감사 기록 실패는 요청 내용 없이 로그만 남기고 원래 예외를 보존한다.
 - 환불 요청 알림은 해결할 수 있지만 재시도할 수 없다. 알림은 `messaging.consumer_send`가 메시지와 같은 트랜잭션에서 `record_refund_request`로 저장하므로 rollback·멱등 경쟁 loser에는 남지 않고, 메시지 ID가 같은 알림은 하나만 저장한다.
@@ -63,3 +63,11 @@
 | 2026-12-10 | `/history`(`farm_history(products=True)`)에 상품 감사 `product.hide`·`product.restore`(성공·복구만)를 `PRODUCT_HIDDEN`·`PRODUCT_RESTORED`로 더한다. 사유는 그 감사의 원 요청 body에서 읽는다(아래 12/10 숨김 사유 결정). 같은 시각이면 상품 버전 순. 활동 로그는 `products=False` | DEV-601, AC-23-30 |
 | 2026-12-10 | 대리 로그인 붙음 = 아이디가 있고 마지막 붙이기·떼기 감사가 붙이기(`operator_login.last_event`, `_granted`와 같은 판단). 사유는 그 감사의 `request_summary`(DEV-597이 사유·아이디만 둠)에서 읽는다 | DEV-601, AC-23-27 |
 | 2026-12-10 | (대표 결정 Q2 ⓑ에 따른 정리) 관리자 상세 `products[].hiddenReason`과 `/history` 상품 줄 `reason`을 채운다. 숨김 사유는 `product_visibility.latest_hides`(상품마다 가장 최근에 성공한 `product.hide`: 결과 `version`이 큰 것 → 늦게 만든 것 → ID, `SUCCEEDED`·`RECOVERED`만, 한 번 조회)와 `audit_reason`(body `reason` 앞뒤 공백 제거, 복구돼 body가 없으면 null)으로 읽는다. 생산자 카드 쪽 `catalog.operator_hidden_reasons`(DEV-604)가 main에 들어와 상세의 `hiddenReason`은 그 함수를 그대로 쓴다. 숨긴 시각·운영자는 이벤트가 필요해 같은 규칙의 `latest_hides`가 주고, 이력 줄은 이벤트마다 `audit_reason`으로 읽는다. AC 번호는 DEV-604가 AC-23-24·25를 먼저 써서 AC-23-26~30으로 옮겼다 | DEV-601. 농가는 사유를 읽는데 운영자는 못 읽으면 앞뒤가 맞지 않는다. 저장 위치(감사 저장소)는 그대로라 마이그레이션 없음 |
+
+## DEV-602 소식 운영자 숨김과 관리자 소식 목록
+
+| 날짜 | 결정 | 이유 |
+| -- | -- | -- |
+| 2026-12-11 | 새 파일 `broadcasts.py`: `POST /admin/broadcasts/{broadcastId}/visibility`(`set_visibility`, 감사 `broadcast.hide`·`broadcast.restore`, 범위 `broadcast-visibility:{id}`)와 `GET /admin/farms/{farmId}/broadcasts`(cursor 최신순, 상태별 수). 숨김 상태·시각·운영자·사유는 소식 행 `operator_hidden_at`·`_by`·`_reason`(마이그레이션 0045)에 두고 다시 보이면 비운다. 감사 결과 요약 허용 키에 `broadcastId`를 더한다 | DEV-602, FEAT-23 AC-23-31~33. 상품처럼 사유를 감사에만 두면 읽을 때마다 '가장 최근 성공한 숨기기'를 골라야 했다(`operator_hidden_reasons`·`latest_hides`). 숨김 칸을 새로 만들어야 하므로 같은 행에 두면 소비자 필터·관리자 목록·생산자 응답이 행 하나만 읽는다 |
+| 2026-12-11 | 동시성: 소식에는 운영 버전이 없어 본문 수정 버전 `edit_version`을 `version`으로 받는다(다르면 409 `VERSION_MISMATCH`). 숨기기는 `edit_version`을 올리지 않는다. 행 잠금(`FOR UPDATE`+`populate_existing`) 뒤 지운 소식은 409 `BROADCAST_DELETED`, 같은 상태는 바꾸지 않고 성공 | DEV-602, AC-23-32. 운영자가 본 본문을 농가가 고친 뒤 숨기지 않게. `edit_version`은 생산자 수정 충돌·'수정됨'에 쓰여 올리면 안 된다 |
+| 2026-12-11 | 농가 목록·상세 `broadcastCount`(지우지 않은 소식, 숨긴 것 포함)는 농가별 묶음 쿼리 한 번(`_broadcast_counts`). `/history`(`farm_history(products=True)`)에 `BROADCAST_HIDDEN`·`BROADCAST_RESTORED`(`broadcastId`·`broadcastCreatedAt`, 사유는 `audit_reason`), 본문은 넣지 않는다. 활동 로그는 넣지 않는다 | DEV-602, AC-23-35. 보드 3 '소식' 열·보드 4 기록 |
