@@ -829,6 +829,22 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **THEN** the AI answers "배송비는 ○원이에요. 도서산간은 추가 운임 ○원이 붙어요."; the model only picks the registered fee facts and the server writes the amounts
 - **AND** a fee question that names no place or a place that is not remote ("배송비 얼마예요?", "부산 사는데 추가 요금 있어요?") still gets the base fee only, and if the model is off or fails the rule answer stands
 
+**AC-13-18 (DEV-607): Greetings get the chat intro**
+- **GIVEN** the farm's AI is on and the room is AUTO
+- **WHEN** a consumer sends only a greeting, thanks or goodbye ("안녕하세요", "감사합니다", "안녕히 계세요")
+- **THEN** the AI answers with a fixed intro (the AI answers first from what the farm registered; harder questions go to the farm), a short thank-you or a short goodbye, without calling the model
+- **AND** the message is not forwarded to the farm's question list; a greeting with a question in it ("안녕하세요, 배송 언제 돼요?") takes the normal path
+
+**AC-13-19 (DEV-607): Casual questions are treated like polite ones**
+- **GIVEN** the farm's AI is on and the room is AUTO
+- **WHEN** a consumer asks in casual speech ("언제 보내줘?", "배송비 얼마야?")
+- **THEN** they get the same answer as the polite question; tone alone never hands off, while handoff topics still do (haggling such as "배송비 빼줘야지" or "천원만 빼줘", taste); asking when the consumer should send something ("입금은 언제 보내줘?") does not get the delivery-window answer. The rule step knows the common casual endings ("보내줘", "보내니"); others ("언제 보내?", "언제 옴?") are answered by the model from the same evidence, and handed to the farm if the model is off or fails
+
+**AC-13-20 (DEV-607): Tidy line breaks in model answers**
+- **GIVEN** a model answer passed every check
+- **WHEN** it has a line break in the middle of a sentence or several blank lines
+- **THEN** before it is stored, lines within a paragraph flow together with the same rule as the sales-page preview and blank lines collapse to one; label lines ("보관: …"), list items and number rows stay, and no characters change
+
 **AC-13-13 (DEV-296): Correct it**
 - **GIVEN** a check request is open
 - **WHEN** the producer replies quoting that AI answer, or answers the request from the question list
