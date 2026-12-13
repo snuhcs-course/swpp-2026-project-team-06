@@ -375,3 +375,6 @@ New source-enabled products enter `/product-setup`: sources/pasted text and Sale
 - `lib/suspendReason.ts`(순수): `farmerSuspendReason`가 서버의 테스트 숨김 고정 사유(`TEST_HIDDEN_REASON`, 서버 `retire_test_farm.RETIRE_REASON`과 같은 값)만 ‘운영팀이 확인 중이라 잠시 숨겼어요’로 바꾸고 나머지는 그대로 둔다. 서버 문구는 종류 구분에 쓰여 바꾸지 않는다. 두 값이 같은지는 `scripts/test-producer-suspended.mjs`가 서버 파일을 읽어 검사한다.
 - `suspended.tsx` 본문·문의 안내는 보드 6 문장(AC-23-24).
 - 상품 탭 카드: `operatorHidden`이면 상태 글자 옆 ‘운영팀이 숨김’ 라벨, 카드 상품 줄 아래 사유 줄(누르면 `supportPathFor(user)`). 예전 서버(칸 없음)는 표시 없음. 작업 기록 `tasks/DEV-604.md`.
+
+## AC-SRC-11 비활성 목록 상태 조회
+상품 목록의 페이지 상태 polling은 매번 `/api/source-analysis/config`를 먼저 읽는다. enabled가 true일 때만 workspace page-status를 조회한다. 비활성은 빈 상태 목록으로 기존 표식을 지우고 수동 경로를 유지한다. config 확인 실패 시 workspace를 호출하지 않고 기존 polling으로 재시도하며 상품 목록 자체는 계속 사용할 수 있다. 화면/계정 변경 중 늦은 응답은 적용하지 않고 config 대기 뒤 취소되면 workspace 요청도 보내지 않는다. Mock은 workspace 상태 조회를 생략한다.
