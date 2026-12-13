@@ -1,6 +1,9 @@
 import { catalog } from "./endpoints";
 import type { ProductCard, ProductDetail } from "./types";
 
+const validPrice = (price: unknown): price is number =>
+  typeof price === "number" && Number.isSafeInteger(price) && price > 0;
+
 export function referencePrice(
   product: ProductDetail,
   optionId = product.options[0]?.optionId,
@@ -22,6 +25,8 @@ export function referencePrice(
   return current &&
     last &&
     current.quantity > current.reservedCount &&
+    validPrice(current.price) &&
+    validPrice(last.price) &&
     last.price > current.price
     ? last.price
     : null;
@@ -36,6 +41,7 @@ function buyable(product: ProductDetail, optionId: string): boolean {
     !product.soldOut &&
     !!option &&
     !!current &&
+    validPrice(current.price) &&
     product.remainingGrams >= Math.round(option.weightKg * 1000) &&
     current.quantity > current.reservedCount
   );
@@ -57,9 +63,11 @@ export function priceFrom(product: ProductDetail): boolean {
   return prices.length > 1 && firstPrice != null && firstPrice <= Math.min(...prices);
 }
 
-const dayNumber = (iso: string) => {
-  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
-  return Date.UTC(y, m - 1, d) / 86400000;
+const dayNumber = (iso: string): number | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const value = Date.parse(iso + "T00:00:00Z");
+  return Number.isFinite(value) && new Date(value).toISOString().slice(0, 10) === iso
+    ? value / 86400000 : null;
 };
 
 /**
@@ -76,12 +84,16 @@ export function priceDDay(product: ProductDetail): number | null {
   const price = sorted[at].options[first.optionId]?.price;
   let last = at;
   while (
-    price != null &&
+    validPrice(price) &&
     last + 1 < sorted.length &&
-    sorted[last + 1].options[first.optionId]?.price === price
+    sorted[last + 1].options[first.optionId]?.price === price &&
+    dayNumber(sorted[last].endsAt) !== null &&
+    dayNumber(sorted[last + 1].startsAt) === dayNumber(sorted[last].endsAt)! + 1
   )
     last++;
-  return product.dDay + dayNumber(sorted[last].endsAt) - dayNumber(sorted[at].endsAt);
+  const end = dayNumber(sorted[last].endsAt), currentEnd = dayNumber(sorted[at].endsAt);
+  return validPrice(price) && end !== null && currentEnd !== null
+    ? product.dDay + end - currentEnd : null;
 }
 
 /** Enrich a visible list with bounded requests; do not retain stale account data. */

@@ -28,6 +28,7 @@ import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSession } from "../../lib/session";
+import { useHomePricingBoundary } from "../../lib/usePricingBoundary";
 import { useFocusedAsync } from "../../lib/useFocusedAsync";
 import { needsWelcome } from "../../lib/welcome";
 
@@ -46,6 +47,7 @@ function HomeFeed() {
   const [shown, setShown] = useState(PAGE);
   const { user, ready, requireLogin } = useSession();
   const home = useFocusedAsync(() => farms.home(), []);
+  const pricingFresh = useHomePricingBoundary(home.data, home.reload);
   const news = useAsync(async () => {
     if (!home.data) return [];
     const pages = await Promise.all(
@@ -172,6 +174,12 @@ function HomeFeed() {
         />
         {/* 단계 가격 개념 상자: 홈에 하나, 지금 예약할 수 있는 상품이 없으면 숨김(AC-06-9, DEV-348 UX ②) */}
         {home.data?.recommended.some((p) => !p.soldOut) ? <StagePriceNote /> : null}
+        {!pricingFresh && home.error ? (
+          <View style={{ paddingHorizontal: gutter, gap: 8 }}>
+            <T accessibilityRole="text">예약가를 다시 확인해 주세요.</T>
+            <Button label="예약가 다시 확인" variant="outline" onPress={home.reload} />
+          </View>
+        ) : null}
         <View
           accessibilityLabel="제철 상품 목록"
           style={{
@@ -182,7 +190,7 @@ function HomeFeed() {
             rowGap: 24,
           }}
         >
-          {home.loading
+          {home.loading || !pricingFresh
             ? [0, 1].map((i) => (
                 <Skeleton
                   key={i}
@@ -191,7 +199,7 @@ function HomeFeed() {
                   radius={tokens.radius.md}
                 />
               ))
-            : (products.data ?? home.data?.recommended ?? []).slice(0, shown).map((p) => (
+            : ((products.loading ? null : products.data) ?? home.data?.recommended ?? []).slice(0, shown).map((p) => (
                 <ProductCard
                   key={p.productId}
                   width={cardWidth}
