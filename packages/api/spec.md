@@ -184,3 +184,7 @@ DEV-452 local candidate adds versioned productWorkspace.saveSetup/generate (work
 
 ## 상품 정보 v1 (AC-04-10~15)
 승인 기준과 동작은 docs/spec/product-information.md를 따른다. publicationInformation JSON·서버 소유 policy/verified version·현재 사실 hash 확인을 사용한다. 기본 정보·private 초안·source apply·직접 fallback의 같은 검사를 유지한다. private 원문 날짜·미완성 입력을 보존하고 공개 실패는 원자적으로 거절한다. 설명/모듈에서 새 사실을 자동 추론하거나 기존 상품/주문을 보정하지 않는다. 구체 구현/검증 기록: tasks/DEV-620.md.
+
+- AC-04-10/11: 편집용 PublicationInformationInput과 읽기용 policy/verified/confirmed 메타데이터를 분리한다. Mock confirmationKey는 내부에만 두고 public/producer DTO에서는 제외한다.
+- AC-04-12/14: publicationInformation.ts의 순수 검사와 server가 scripts/fixtures/publication-information.json 경계 사례를 공유한다. Unicode code point·실제 달력 날짜·legacy 신규 오류 경로를 맞춘다.
+- AC-04-13: ProductPatch만 선택 stages를 받으며 ProductDraftFields에서는 이를 제외해 기존 별도 stages 초안 경로와 중복되지 않게 한다.
