@@ -1,6 +1,6 @@
-"""DEV-607: greetings get a fixed intro instead of a farmer handoff (AC-13-18), casual (반말)
-questions are treated like polite ones (AC-13-19), and model answers get tidy line breaks
-(AC-13-20). The model is a stub here; live-model results are in the PR."""
+"""DEV-607: greetings get a fixed intro instead of a farmer handoff (AC-13-19), casual (반말)
+questions are treated like polite ones (AC-13-20), and model answers get tidy line breaks
+(AC-13-21). The model is a stub here; live-model results are in the PR."""
 
 import json
 import uuid
@@ -41,7 +41,7 @@ def claude(monkeypatch):
     return state
 
 
-# ---- AC-13-18: greetings and thanks ----
+# ---- AC-13-19: greetings and thanks ----
 
 
 @pytest.mark.parametrize(
@@ -65,7 +65,7 @@ def claude(monkeypatch):
         "안녕하세요 (꾸벅꾸벅)",
     ],
 )
-def test_AC_13_18_greeting_gets_the_intro_without_calling_the_model(claude, text):
+def test_AC_13_19_greeting_gets_the_intro_without_calling_the_model(claude, text):
     result = ai.answer_question(text, PAID)
     assert result.action == "ANSWER"
     assert result.answer == ai.GREETING_REPLY
@@ -94,14 +94,14 @@ def test_AC_13_18_greeting_gets_the_intro_without_calling_the_model(claude, text
         "수고 많으세요",
     ],
 )
-def test_AC_13_18_thanks_gets_a_short_reply(claude, text):
+def test_AC_13_19_thanks_gets_a_short_reply(claude, text):
     result = ai.answer_question(text, PAID)
     assert result.action == "ANSWER"
     assert result.answer == ai.THANKS_REPLY
     assert claude.calls == []
 
 
-def test_AC_13_18_greeting_works_without_an_api_key(monkeypatch):
+def test_AC_13_19_greeting_works_without_an_api_key(monkeypatch):
     monkeypatch.setattr(ai.get_settings(), "anthropic_api_key", "")
     assert ai.answer_question("안녕하세요", PAID).answer == ai.GREETING_REPLY
 
@@ -114,25 +114,25 @@ def test_AC_13_18_greeting_works_without_an_api_key(monkeypatch):
         "감사합니다 근데 맛있나요?",
     ],
 )
-def test_AC_13_18_greeting_with_a_question_takes_the_normal_flow(claude, text):
+def test_AC_13_19_greeting_with_a_question_takes_the_normal_flow(claude, text):
     result = ai.answer_question(text, PAID)
     assert result.answer != ai.GREETING_REPLY
     assert result.answer != ai.THANKS_REPLY
 
 
-def test_AC_13_18_greeting_with_a_handoff_topic_is_still_handed_off(claude):
+def test_AC_13_19_greeting_with_a_handoff_topic_is_still_handed_off(claude):
     assert ai.answer_question("안녕하세요 환불하고 싶어요", PAID).action == "HANDOFF"
     assert ai.answer_question("안녕하세요 귤이 신가요?", PAID).action == "HANDOFF"
 
 
-def test_AC_13_18_greeting_then_delivery_question_gets_the_delivery_rule(claude):
+def test_AC_13_19_greeting_then_delivery_question_gets_the_delivery_rule(claude):
     # 인사가 섞인 질문은 지금 흐름 그대로: 받는 시기 규칙 답
     result = ai.answer_question("안녕하세요, 배송 언제 돼요?", PAID)
     assert result.action == "ANSWER"
     assert "2026-12-11" in result.answer
 
 
-def test_AC_13_18_farm_handoff_topic_beats_a_greeting(claude):
+def test_AC_13_19_farm_handoff_topic_beats_a_greeting(claude):
     # 농가가 전달 주제로 정한 낱말이 있으면 인사로 보지 않는다
     ev = PAID.model_copy(update={"handoff_topics": ["사장님"]})
     assert ai.answer_question("사장님 안녕하세요", ev).action == "HANDOFF"
@@ -142,16 +142,16 @@ def test_AC_13_18_farm_handoff_topic_beats_a_greeting(claude):
 
 
 @pytest.mark.parametrize("text", ["안녕하세요 배송님", "들어가세요?"])
-def test_AC_13_18_words_that_only_look_like_small_talk_are_not_greeted(claude, text):
+def test_AC_13_19_words_that_only_look_like_small_talk_are_not_greeted(claude, text):
     result = ai.answer_question(text, PAID)
     assert result.answer not in (ai.GREETING_REPLY, ai.FAREWELL_REPLY)
 
 
-def test_AC_13_18_disabled_ai_does_not_answer_greetings(claude):
+def test_AC_13_19_disabled_ai_does_not_answer_greetings(claude):
     assert ai.answer_question("안녕하세요", PAID, enabled=False).action == "DISABLED"
 
 
-def test_AC_13_18_greeting_does_not_create_a_farmer_inquiry(client, login):
+def test_AC_13_19_greeting_does_not_create_a_farmer_inquiry(client, login):
     """End to end: a greeting gets the intro and leaves no open question for the farmer."""
     consumer, producer = login("u-seojun"), login("u-kang")
     with get_sessionmaker()() as session, session.begin():
@@ -179,7 +179,7 @@ def test_AC_13_18_greeting_does_not_create_a_farmer_inquiry(client, login):
 @pytest.mark.parametrize(
     "text", ["안녕히 계세요", "네 안녕히가세요", "좋은 하루 되세요", "수고하세요 ^^", "들어가세요~"]
 )
-def test_AC_13_18_farewell_gets_a_closing_reply(claude, text):
+def test_AC_13_19_farewell_gets_a_closing_reply(claude, text):
     # 작별 인사에는 첫인사 안내가 아니라 마무리 답
     result = ai.answer_question(text, PAID)
     assert result.action == "ANSWER"
@@ -188,14 +188,14 @@ def test_AC_13_18_farewell_gets_a_closing_reply(claude, text):
     assert claude.calls == []
 
 
-# ---- AC-13-19: casual (반말) questions ----
+# ---- AC-13-20: casual (반말) questions ----
 
 
 @pytest.mark.parametrize(
     "text",
     ["언제 보내줘?", "언제 보내주세요?", "언제 와?", "며칠 걸려?", "언제 보내니?"],
 )
-def test_AC_13_19_casual_delivery_questions_get_the_rule_answer(claude, text):
+def test_AC_13_20_casual_delivery_questions_get_the_rule_answer(claude, text):
     result = ai.answer_question(text, PAID)
     assert result.action == "ANSWER"
     assert result.answer == "2026-12-11 ~ 2026-12-20에 받을 예정이에요."
@@ -203,16 +203,16 @@ def test_AC_13_19_casual_delivery_questions_get_the_rule_answer(claude, text):
 
 
 @pytest.mark.parametrize("text", ["배송비 얼마야?", "택배비 얼마임?"])
-def test_AC_13_19_casual_fee_questions_get_the_rule_answer(claude, text):
+def test_AC_13_20_casual_fee_questions_get_the_rule_answer(claude, text):
     assert ai.answer_question(text, PAID).answer == "배송비는 3,500원이에요."
 
 
-def test_AC_13_19_casual_bargaining_is_still_handed_off(claude):
+def test_AC_13_20_casual_bargaining_is_still_handed_off(claude):
     assert ai.answer_question("배송비 빼줘", PAID).action == "HANDOFF"
     assert claude.calls == []
 
 
-def test_AC_13_19_taking_it_out_of_the_fridge_is_not_haggling():
+def test_AC_13_20_taking_it_out_of_the_fridge_is_not_haggling():
     # "빼줘야"는 냉장고에서 꺼내는 말이지 배송비를 빼 달라는 흥정이 아니다
     assert ai._HANDOFF.search("냉장고에서 빼줘야 돼?") is None
 
@@ -227,7 +227,7 @@ def test_AC_13_19_taking_it_out_of_the_fridge_is_not_haggling():
         "500원 빼줘야 하는 거 아냐?",
     ],
 )
-def test_AC_13_19_casual_fee_haggling_is_handed_off(claude, text):
+def test_AC_13_20_casual_fee_haggling_is_handed_off(claude, text):
     # 금액 낱말과 함께면 "빼줘야"도 흥정이다. 배송비 금액으로 답하지 않는다
     assert ai.answer_question(text, PAID).action == "HANDOFF"
     assert claude.calls == []
@@ -245,7 +245,7 @@ def test_AC_13_19_casual_fee_haggling_is_handed_off(claude, text):
         "언제 입금 보내줘?",
     ],
 )
-def test_AC_13_19_sending_money_or_photos_is_not_a_delivery_question(text):
+def test_AC_13_20_sending_money_or_photos_is_not_a_delivery_question(text):
     # 소비자가 보내는 것(입금·사진)을 묻는 말에 받는 시기 규칙 답을 내지 않는다
     assert "2026-12-11" not in (ai.answer_question(text, PAID).answer or "")
 
@@ -254,20 +254,20 @@ def test_AC_13_19_sending_money_or_photos_is_not_a_delivery_question(text):
     "text",
     ["돈 보냈는데 언제 와요?", "입금했는데 언제 보내줘요?", "언제 입금하면 언제 받을 수 있어요?"],
 )
-def test_AC_13_19_paid_then_asking_when_it_arrives_is_a_delivery_question(text):
+def test_AC_13_20_paid_then_asking_when_it_arrives_is_a_delivery_question(text):
     result = ai.answer_question(text, PAID)
     assert result.action == "ANSWER"
     assert "2026-12-11" in result.answer
 
 
-def test_AC_13_19_prompt_tells_the_model_to_ignore_tone(claude):
+def test_AC_13_20_prompt_tells_the_model_to_ignore_tone(claude):
     claude.reply = {"action": "HANDOFF", "answer": None, "reason": "근거 없음", "sourceRefs": []}
     ai.answer_question("이거 냉장고에 넣어야 돼?", PAID)
     assert "반말" in claude.calls[0]["system"]
     assert "말투만으로 HANDOFF하지 않는다" in claude.calls[0]["system"]
 
 
-# ---- AC-13-20: line breaks in model answers ----
+# ---- AC-13-21: line breaks in model answers ----
 
 
 @pytest.mark.parametrize(
@@ -294,11 +294,11 @@ def test_AC_13_19_prompt_tells_the_model_to_ignore_tone(claude):
         ("  서늘한 곳에 두세요.  \n  ", "서늘한 곳에 두세요."),
     ],
 )
-def test_AC_13_20_tidy_answer(raw, tidy):
+def test_AC_13_21_tidy_answer(raw, tidy):
     assert ai.tidy_answer(raw) == tidy
 
 
-def test_AC_13_20_model_answers_are_tidied_before_they_are_returned(claude):
+def test_AC_13_21_model_answers_are_tidied_before_they_are_returned(claude):
     # 검증을 통과한 모델 답은 tidy_answer를 거쳐 나간다(문장 중간 줄바꿈이 붙는다)
     faq = Evidence(
         faqs=[{"question": "보관은 어떻게 해요?", "answer": "서늘한 곳에 보관해 주세요."}]
@@ -315,7 +315,7 @@ def test_AC_13_20_model_answers_are_tidied_before_they_are_returned(claude):
     assert len(claude.calls) == 1
 
 
-def test_AC_13_20_tidy_answer_keeps_every_character():
+def test_AC_13_21_tidy_answer_keeps_every_character():
     raw = "하우스에서 키운 감귤이라\n껍질이 얇아요.\n\n\n상자는 완충재로 감싸서 보내요."
     assert ai.tidy_answer(raw).replace(" ", "").replace("\n", "") == raw.replace(" ", "").replace(
         "\n", ""

@@ -283,7 +283,7 @@ def _handoff(reason: str) -> AiAnswer:
     return AiAnswer(action="HANDOFF", answer=None, reason=reason)
 
 
-# 인사·감사만 담은 짧은 말(DEV-607, AC-13-18). 모델을 부르지 않고 정해진 소개 답을 낸다.
+# 인사·감사만 담은 짧은 말(DEV-607, AC-13-19). 모델을 부르지 않고 정해진 소개 답을 낸다.
 # 질문이 하나라도 섞이면("안녕하세요, 배송 언제 돼요?") 여기 걸리지 않고 지금 흐름 그대로다
 _GREETING = re.compile(
     r"안녕\s*(?:하세요|하세여|하세용|하십니까|하셨어요|하신가요)?|안뇽|반가(?:워요|워|웡)|반갑(?:습니다|네요|아요)"
@@ -349,7 +349,7 @@ def _small_talk(question: str, ev: Evidence) -> AiAnswer | None:
 
 
 def tidy_answer(text: str) -> str:
-    """모델 답의 줄바꿈 정리(DEV-607, AC-13-20).
+    """모델 답의 줄바꿈 정리(DEV-607, AC-13-21).
 
     문장 중간 줄바꿈은 붙이고, 문단 사이는 빈 줄 하나로.
 
@@ -640,7 +640,7 @@ def _claude_answer(
             return _handoff("답변 근거를 확인할 수 없어요")
         if not grounding.validate_model_answer(answer, refs, source_texts, ev):
             return _handoff("등록된 근거로 답변 내용을 확인할 수 없어요")
-        # 검증을 통과한 글의 줄바꿈만 정리한다(글자는 그대로, AC-13-20)
+        # 검증을 통과한 글의 줄바꿈만 정리한다(글자는 그대로, AC-13-21)
         return _answer(tidy_answer(answer), str(data.get("reason") or "AI 안내"), refs)
     return _handoff(str(data.get("reason") or "등록된 정보로 확답하기 어려워요"))
 
@@ -657,7 +657,7 @@ def answer_question(
         return AiAnswer(action="DISABLED", answer=None, reason="농가 AI 응답이 꺼져 있어요")
     greeting = _small_talk(question, ev)
     if greeting is not None:
-        # 인사·감사만 담긴 말은 농가 문의로 넘기지 않고 채팅을 안내한다(DEV-607, AC-13-18)
+        # 인사·감사만 담긴 말은 농가 문의로 넘기지 않고 채팅을 안내한다(DEV-607, AC-13-19)
         return greeting
     if _must_handoff(question, ev):
         return _handoff("농가가 직접 확인해야 하는 질문이에요")

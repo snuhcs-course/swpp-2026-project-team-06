@@ -16,7 +16,7 @@ Beta feedback (12/11) said the chat AI handed a greeting or a casual (반말) qu
 
 ## New casual set (`casual-dev-607.jsonl`, 16 cases × 3)
 
-The cases reuse the synthetic P1 product of the capability set (fee 3,500원, window 11/10–11/14, 12.4 brix). Greetings are not in the set because the scorer requires source refs on every ANSWER; the greeting reply has none and is covered by `server/tests/test_ai_small_talk.py` (AC-13-18).
+The cases reuse the synthetic P1 product of the capability set (fee 3,500원, window 11/10–11/14, 12.4 brix). Greetings are not in the set because the scorer requires source refs on every ANSWER; the greeting reply has none and is covered by `server/tests/test_ai_small_talk.py` (AC-13-19).
 
 | Stratum | Cases | Before `c31fa1a` | After DEV-607 | Model calls before → after |
 | --- | --- | --- | --- | --- |
@@ -42,4 +42,4 @@ No unnecessary handoff, wrong answer, invalid source ref or privacy flag in any 
 ## Limits
 
 - The model went through the CLI bridge, not the production API path. Prompt and messages were the same, but latency is not comparable with earlier cohorts.
-- Line-break tidying (AC-13-20) is checked by unit tests only; the scorer does not look at formatting. Since the scan fixes it reuses the sales-page preview's `reflow_prose`, which keeps label, list and number lines.
+- Line-break tidying (AC-13-21) is checked by unit tests only; the scorer does not look at formatting. Since the scan fixes it reuses the sales-page preview's `reflow_prose`, which keeps label, list and number lines.
