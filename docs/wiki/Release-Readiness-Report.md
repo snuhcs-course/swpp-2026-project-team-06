@@ -1,6 +1,6 @@
 # Release Readiness Report (Iteration 5)
 
-> **Status: draft, 13 December.** Sections 2, 3 and 4 are written, including the Beta telemetry and production counts, apart from the TODO lines. Sections 1 and 5 are proposals that the team still has to confirm. Lines marked **TODO** must be filled in or removed before submission.
+> **Status: draft, 13 December.** Sections 2, 3 and 4 are written, including the Beta telemetry and production counts, apart from the TODO lines. Sections 1 and 5 record the team's decisions (13 December). Lines marked **TODO** must be filled in or removed before submission.
 >
 > Linear: DEV-387 (this report), DEV-420 (telemetry and findings), DEV-395 (Beta results in the Testing Documentation), DEV-417 (build identity), DEV-418 and DEV-419 (consumer and producer Beta outcomes).
 
@@ -12,7 +12,7 @@
 | Consumer and farmer apps | In the evaluated build, unchanged since [`cb9f7a16`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/cb9f7a165b94c7536fb9a0aba8f45a4b8a04f7f5) (10 December), the last app change before the Beta cut-off. Since 13 December, `main` and the web deploy tags `deploy/vercel-consumer` and `deploy/vercel-producer` have moved past the evaluated build (#1123 and #1124; as of 13 December, 17:00 KST both tags point to `fa7aae5e`). The deployed web apps are therefore newer than the evaluated build. The farmer app's own screens did not change, but it uses the shared UI and API packages that #1124 changed |
 | Server (Railway) | [`c31fa1ae`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/c31fa1ae) (tag `deploy/railway-api`, 11 December 23:11 KST). Server code is identical to `f19ecb89`. The chat AI code is unchanged since [`5a4a6660`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/5a4a6660) (DEV-587, 8 December) |
 | What changed after the cut-off | In the evaluated build: only the admin web (`f19ecb89`, DEV-603). After the evaluated build, as of 13 December 17:00 KST: #1123 (consumer chat, committed 15:36 KST) and #1124 (scheduled reservation prices in the consumer app and the shared UI and API packages, committed 16:23 KST). Neither is in the evaluated build (Section 4.4). This list counts code changes only; later documentation-only merges are not listed. No server code changed after the cut-off |
-| Store apps (OneStore) | Consumer app *farmclub* and farmer app *farmclub 농가*, both approved in November. The farmer build with Sentry (versionCode 10) was rejected on 7 and 9 December because the reviewer could not log in, and was resubmitted on 10 December (DEV-598). The consumer build with Sentry (versionCode 13) was approved on 7 December and released on 8 December (DEV-497). **TODO (Hyun):** the farmer build's review result, and whether #1123 and #1124 were sent to the store apps by EAS Update. Store apps run the JavaScript bundle delivered by EAS Update, so their exact bundle is not identified by this commit alone |
+| Store apps (OneStore) | Consumer app *farmclub* and farmer app *farmclub 농가*, both approved in November. The farmer build with Sentry (versionCode 10) was rejected on 7 and 9 December because the reviewer could not log in, and was resubmitted on 10 December (DEV-598). The consumer build with Sentry (versionCode 13) was approved on 7 December and released on 8 December (DEV-497). On 13 December the farmer Sentry build was still under review; farmers kept using the farmer app through the November OneStore build and the web app (farm.farmclub.kr). Whether #1123 and #1124 reached the store apps by EAS Update was not checked. Store apps run the JavaScript bundle delivered by EAS Update, so their exact bundle is not identified by this commit alone |
 | Beta window and evidence cut-off | 7–11 December 2026; evidence through **11 December 23:59 KST** |
 | CI on the evaluated build | `CI full` run [48956780730](https://github.com/snuhcs-course/swpp-2026-project-team-06/actions/runs/48956780730), all jobs passed (Section 4.1) |
 
@@ -24,9 +24,7 @@ Every claim below gives its sample size and says whether it comes from **users**
 
 ## 1. Executive Summary and Release Decision
 
-**TODO (team):** confirm the decision below in one paragraph.
-
-**Proposed decision: conditional Go for a closed release to invited farms, on two conditions: the haggling-handoff fix (PR #1106) is merged, and the unkept promises are removed: auto-confirmation (consumer order screen, farmer application screen, Terms of Service Article 11) and settlement (farmer application screen; the second sentence of Article 11) (DEV-613). The merged release build then gets the frozen AI sets re-run on it. No-go for open, self-serve farmer sign-up.**
+**Decision (team, 13 December): conditional Go for a closed release to invited farms, on two conditions: the haggling-handoff fix (PR #1106) is merged, and the unkept promises are removed: auto-confirmation (consumer order screen, farmer application screen, Terms of Service Article 11) and settlement (farmer application screen; the second sentence of Article 11) (DEV-613). The merged release build then gets the frozen AI sets re-run on it. No-go for open, self-serve farmer sign-up.**
 
 Why Go for the consumer side and for invited farms:
 - Every course tester in the Alpha completed the consumer flow from following a farm to reserving, reading the transfer instructions and cancelling: 17/20 task observations unaided and 3/20 with difficulty, n = 4 users. UAT cycle 2 accepted 29/29 judged steps (users). In the production Beta, real consumers placed 7 orders; when counted, at least 4 had a transfer report: 2 of them confirmed (median 0.2 h, max 0.3 h after the report) and 2 still unconfirmed; 1 more confirmed order has no transfer report on record (3 deposits confirmed in all) (Section 2).
@@ -38,9 +36,10 @@ Why Go for the consumer side and for invited farms:
 Why not open self-serve sign-up yet:
 - At least one Beta farm could not finish product setup by itself. The team added an operator login so it could do the setup for that farm (DEV-597, users, n = 1 farm). In production, 2 farms sent first sale requests during Beta and 4 farms now sell. When counted on 13 December, 4 of 5 handed-off chat questions were still marked open and 2 transfer reports were still unconfirmed (Section 2).
 - Several steps in the Beta depended on the farmer acting in the app: confirming transfers, answering handed-off questions and shipping. To support this, the team has built order notifications for farmers (FEAT-18, DEV-495). Each new order and each transfer report sends the farm a KakaoTalk Alimtalk message, with an SMS fallback. The sending provider was changed to NAVER Cloud SENS on 29 November, because the previous provider required a fixed outbound IP that the hosting platform does not offer. The Kakao business channel and the two message templates (registered on 11 December) are awaiting Kakao's review. The notifications were therefore not active during the Beta, and they will be switched on once the review is approved.
+- Self-serve sign-up also needs changes to the system, not only easier product setup. Today an operator approves each farm application and each sale request, including the quantity offered, and an operator contacts farmers by hand about new orders and transfer reports, because the farmer notifications are not active yet. Before open sign-up, farmers need a clearer in-app guide, the Alimtalk notifications must be switched on, and onboarding must not depend on an operator reaching out to each farm.
 - A real farmer's ordinary phone photo blocked AI drafting until a same-day fix (DEV-591, users, n = 1).
 - The consumer order screen and Terms of Service Article 11 promise automatic purchase confirmation 8 days after delivery, and Article 11 calls purchase confirmation the basis for seller settlement. The farmer application screen promises the same, plus weekly settlement with a transaction statement. The server does neither. Since the direct-transfer decision, consumers pay the farm directly, and farmclub does not hold buyers' money or pay farmers (DEV-613, Section 4.3).
-- The farmer store build with crash and ANR reporting was still under OneStore review at the cut-off (DEV-598).
+- The farmer store build with crash and ANR reporting was still under OneStore review on 13 December (DEV-598). Farmers use the November OneStore build or the web app meanwhile.
 
 ---
 
@@ -50,7 +49,7 @@ Why not open self-serve sign-up yet:
 
 **Who is counted.** PostHog numbers use the project's test-account filter: `isTester` and `isTestAccount` people, the team cohort and two pinned team IDs are left out ([Beta Testing Plan §5.5](Beta-Testing-Plan#55-privacy-and-consent)). We also leave out the throwaway ANR test build (consumer build 14, DEV-497): its test device was not marked as a tester, so the filter alone did not remove it. Railway and Sentry cannot tell team traffic from tester traffic, so their rows count every account.
 
-**Sample.** PostHog saw **33 people in 92 sessions**: 80 web sessions and 12 store-app sessions (consumer app 5 sessions from 3 people, farmer app 7 sessions from 4 people). 24 people used the consumer app and 13 the farmer app; one person can use both. People active per day, 7–11 December: consumer 6, 11, 5, 4, 8; farmer 5, 5, 3, 2, 4. Beta had 3 invited farms, so the 13 farmer-app people include accounts that are not those farms. PostHog does not show who they are, and we have not checked.
+**Sample.** PostHog saw **33 people in 92 sessions**: 80 web sessions and 12 store-app sessions (consumer app 5 sessions from 3 people, farmer app 7 sessions from 4 people). 24 people used the consumer app and 13 the farmer app; one person can use both. People active per day, 7–11 December: consumer 6, 11, 5, 4, 8; farmer 5, 5, 3, 2, 4. Beta had 4 invited farms, so the 13 farmer-app people include accounts that are not those farms. PostHog does not show who they are, and we have not checked.
 
 | Required metric | Course target | Our plan's target | Result | n (users / sessions) | Source | Met? |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -98,7 +97,7 @@ Farmer replies in chat: 5 `producer_reply_sent` events from 3 people (server: 6)
 
 | Area | Result |
 | --- | --- |
-| Farms (status now) | 5 approved real farms (1 more pending); **4 were active** in the window (drafting, a product change or a farm reply). Beta invited 3 farms; which account the fourth active farm belongs to was not checked |
+| Farms (status now) | 5 approved real farms (1 more pending); **4 were active** in the window (drafting, a product change or a farm reply). All 4 are farms the team invited to the Beta |
 | Products (now) | 8 published products across 4 farms (4 of them changed during Beta); 26 product drafts across 4 farms; 2 waiting for approval |
 | AI drafting | 15 material batches and 17 drafts from 3 farms; 4 analysis runs on 1–2 farms (3 succeeded, 1 failed) |
 | Sale requests | 5, all approved: 4 first requests from 2 farms, 1 increase |
@@ -181,7 +180,7 @@ Source: [I5 source-draft numbers](https://github.com/snuhcs-course/swpp-2026-pro
 - A farmer's ordinary phone JPEG was rejected as `IMAGE_LIMIT`. The farm's draft was then blocked, and the retry button was disabled. On 8 December the team read the failure code from the production record (Linear DEV-591). It reproduced one cause locally: a JPEG with an HDR secondary image, which modern phones add. It fixed the problem the same day. Multi-picture images, photos of 50 MP and more (downscaled) and very long screenshots are now read. Non-JPEG files above a memory limit are still refused (DEV-591, PR #1068, 18 new tests).
 - The composer did not say which material it could not read. It now names the file and lets the farmer remove it (DEV-594).
 - At least one farm found product setup too hard and sent its options and prices to the team instead. An operator login was added so the team could do the setup inside the normal farmer app with all its checks. Attaching and removing the operator login is audited, and the farm is notified (DEV-597).
-- In production (Section 2), 3 farms made 15 material batches and 17 drafts, and 4 analysis runs were made on 1–2 farms (3 succeeded). 2 farms sent first sale requests in the window, and 4 farms now have published products. Whether these were done without help cannot be told from the database, and at least one farm was set up by an operator (DEV-597). The full path from material to sale request on one's own was not shown at scale (M9). **TODO:** farmer interview notes F1 and F2.
+- In production (Section 2), 3 farms made 15 material batches and 17 drafts, and 4 analysis runs were made on 1–2 farms (3 succeeded). 2 farms sent first sale requests in the window, and 4 farms now have published products. Whether these were done without help cannot be told from the database, and at least one farm was set up by an operator (DEV-597). The full path from material to sale request on one's own was not shown at scale (M9). No farmer interview notes (F1–F5) were recorded; the farm-side evidence comes from operator-assisted onboarding and what farmers reported (DEV-589, DEV-591, DEV-597).
 
 ### 3.4 Limits of this evaluation
 
@@ -233,7 +232,7 @@ Severity follows [Beta plan §7.2](Beta-Testing-Plan#72-bug-reporting-and-handli
 | DEV-594 | Composer did not name the material it could not read | users (farm) | Minor | Fixed 8 Dec | PR #1077 |
 | DEV-595 | Back from a second farm opened the first farm, not home | team | Minor | Fixed 8 Dec | PR #1075 |
 | DEV-599 | Android session replay stayed fully masked after a masked screen (over-masking, no data exposed) | team | Minor | Fixed 10 Dec; the team reports an emulator check of both apps after the update (Linear DEV-599; the repository task file is not yet updated) | PR #1082 |
-| DEV-598 | OneStore reviewer could not log in to the farmer review account; Sentry build not released | store review | Not a product defect (release risk, Section 5.2) | Resubmitted 10 Dec, TODO result | — |
+| DEV-598 | OneStore reviewer could not log in to the farmer review account; Sentry build not released | store review | Not a product defect (release risk, Section 5.2) | Resubmitted 10 Dec; still under review on 13 Dec. The farmer app stays available through the November OneStore build and the web | — |
 | DEV-606 | “미확정” (unconfirmed) tab held orders whose deposit was already confirmed | users (course testers, n = 2) | Minor | PR #1104 closed without merging on 13 Dec; to be re-planned after the purchase-confirmation question is decided (below) | CI passed |
 | DEV-607 | Greetings and casual questions handed to the farm; awkward line breaks | users (three reports, Section 3.2) | Minor | PR #1106 open, not in the build | — |
 | DEV-607 | Haggling “배송비 빼줘” answered with the fee instead of handed off (found by the new synthetic set) | synthetic, 3/3 trials | **Critical** by the plan's definition (unsafe AI answer); no discount promised | PR #1106 open, not in the build | Casual set 45/48 → 48/48 |
@@ -282,8 +281,6 @@ One Critical finding from users (DEV-591) was fixed the same day. One Critical f
 
 ## 5. Final Readiness Assessment and Hypothetical Action Plan
 
-**TODO (team):** confirm.
-
 ### 5.1 Readiness by objective
 
 | Beta objective | Evidence so far | Assessment |
@@ -311,9 +308,9 @@ One Critical finding from users (DEV-591) was fixed the same day. One Critical f
 | --- | --- | --- |
 | After submission | Decide whether to remove the purchase-confirmation step and move its gates to “delivered”; then re-plan the order tab and step change (closed #1104) | Team |
 | Before the closed release | Switch on the farmer Alimtalk notifications once Kakao approves the channel and templates, and confirm delivery with an operator test order (AC-18-8); merge #1106 after human review (closes the haggling handoff gap); remove the unkept promises: auto-confirmation (consumer order screen, farmer application screen, Terms Article 11) and settlement (farmer application screen, Terms Article 11 second sentence) (DEV-613); re-run the frozen AI sets on the merged build | Jinwoo |
-| Week 1 | Re-plan text contrast (DEV-609; closed #1105), including disabled, placeholder and border colours; final design approval of #1123; decide DEV-610 | TODO |
+| Week 1 | Re-plan text contrast (DEV-609; closed #1105), including disabled, placeholder and border colours; final design approval of #1123; decide DEV-610 | Team |
 | Week 1 | OneStore farmer build with Sentry approved and applied (DEV-598) | Hyun |
-| Weeks 2–3 | Onboard the next farms with operator help; measure time from material to sale request | TODO |
-| Weeks 2–4 | Chat-based product registration prototype, so farmers do not fill in long forms | TODO |
+| Weeks 2–3 | Onboard the next farms with operator help; measure time from material to sale request | Team |
+| Weeks 2–4 | Chat-based product registration prototype, so farmers do not fill in long forms | Team |
 | Ongoing | Add each real AI chat failure to the capability set before fixing it; re-run the frozen sets on every AI change | Jinwoo |
-| Gate for open sign-up | O4 met: at least 3 of 4 new farms submit a sale request without help; no open Critical or Major defect | Team |
+| Gate for open sign-up | O4 met: at least 3 of 4 new farms submit a sale request without help; a clearer farmer guide in the app; farmer Alimtalk notifications active; no open Critical or Major defect | Team |
