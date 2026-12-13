@@ -12,7 +12,7 @@
 
 **Evaluation.** User testing and repeated integration tests support the core consumer flow, while Beta findings identify specific AI, policy and farmer-onboarding conditions that must be addressed before a wider release.
 
-> **Release decision: conditional Go for a closed release to invited farms.** Before that release, merge and verify the mandatory AI handoff fix, reconcile the app's unimplemented confirmation/settlement promises, and complete the plan's independent deployed retests. Open self-serve farmer sign-up is not ready.
+> **Release decision: conditional Go for a closed release to invited farms.** Before that release, verify the mandatory AI handoff fix on its merged build (PR #1106, merged after the assessment), reconcile the app's unimplemented confirmation/settlement promises, and complete the plan's independent deployed retests. Open self-serve farmer sign-up is not ready.
 
 - **User evidence:** UAT accepted 29/29 judged steps; all four Alpha testers completed the consumer tasks, with SUS 82.5/100. Beta recorded 7 orders from 4 consumers and server p95 response time of 198 ms.
 - **Final regression evidence:** 3,387 server tests, 936 app tests and 419 browser tests passed; documented conditional/optional skips remain. Combined consumer/producer line coverage was 80.48% in the last measured coverage run.
@@ -33,7 +33,8 @@ The release assessment includes the final post-Beta fixes, while the Beta measur
 | Beta measurements | Activity from 7 December 00:00 through 11 December 23:59 KST. A team member queried the production database read-only on 13 December. “Current” farm/product counts refer to that query, rather than only events in the Beta window. |
 | Coverage measurement | 4 December, build 3e4b232d. Later passing test counts are not a new coverage measurement. |
 | Store applications | Consumer Sentry build 13 was approved 7 December and released 8 December. The producer review-login problem was subsequently resolved: verification 8 was approved 11 December at 14:33 and applied at 21:32, according to the updated [release record](https://linear.app/sswp6/issue/DEV-598). This supersedes the earlier “still under review” statement. |
-| Later branch-status evidence | The unmerged AI-fix head 6914ef9b was committed at 20:31 KST on 13 December, after the final runtime verification. Its reported branch trials are supplementary evidence; they do not change the evaluated build or close its release condition. |
+| Later branch-status evidence | The AI-fix head 6914ef9b was committed at 20:31 KST on 13 December, after the final runtime verification, while PR #1106 was still unmerged. Its reported branch trials are supplementary evidence; they do not change the evaluated build or close its release condition. |
+| Merged after the assessment | [PR #1106](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1106) was merged to main at 22:32 KST on 13 December as [61994420](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/61994420770d0f442b05e365e173213307048062), after its merge-queue tests passed, and was deployed to Railway at 22:35 KST. It is not part of the evaluated runtime. The frozen AI sets and database-backed handoff checks have not been run on the merged build, so the AI handoff condition in Section 1 stays open until they are. |
 | Native-build limit | Store approval does not establish that a store installation received the final web/API code through EAS Update. The exact installed bundle and store-binary crash/ANR behavior still require their own verification. |
 
 Sources are labelled **users**, **controlled/synthetic tests**, or **read-only live checks**. Repeated trials, test cases, sessions, people, orders and issue counts have different denominators and are not added together. The [original submitted plan](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/f9a36ec83abbc06a607eb052e0e8dec816f1fe33/docs/wiki/Beta-Testing-Plan.md) supplies the release and independent-retest rules; the [evidence manifest](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/docs/wiki/evidence/release-readiness-2026-12-13/manifest.json) retains source hashes and exact verification identities.
@@ -46,7 +47,7 @@ Consumers completed the intended journeys in UAT and Alpha, and real Beta accoun
 
 Three sign-off steps remain:
 
-1. **Close the mandatory AI handoff failure.** A synthetic request to remove the shipping fee received a factual fee answer instead of a handoff in 3/3 trials. The answer promised no discount, but answering a mandatory-handoff topic violates the plan. [PR #1106](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1106) improves its branch results and remains unmerged. Its final merged build needs the frozen safety sets and database-backed handoff checks.
+1. **Close the mandatory AI handoff failure.** A synthetic request to remove the shipping fee received a factual fee answer instead of a handoff in 3/3 trials. The answer promised no discount, but answering a mandatory-handoff topic violates the plan. [PR #1106](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1106) improved its branch results; it was unmerged at the assessment and merged afterwards, at 22:32 KST (see Build and evidence boundaries). The merged build needs the frozen safety sets and database-backed handoff checks.
 2. **Make confirmation and payment promises match the product.** The consumer order screen, producer application and Terms Article 11 describe automatic confirmation after eight days and/or settlement that the server does not implement. Consumers pay farms directly; farmclub does not hold or settle that money. The [recorded correction](https://linear.app/sswp6/issue/DEV-613) must reconcile every affected surface before release.
 3. **Record independent deployed retests.** The [Beta plan §7.2](Beta-Testing-Plan#72-bug-reporting-and-handling) requires someone other than the fix author to repeat the failed task on the deployed build. Author/agent tests and human diff review provide useful evidence but do not replace this step.
 
@@ -161,11 +162,11 @@ The frozen sets were **not rerun on the exact final merged chat code**. The 3 De
 
 The post-Beta casual-speech set contains 16 cases × 3 trials. Main-code behavior passed **45/48**: all failures were the request “배송비 빼줘” (“take off the shipping fee”), answered with the registered fee instead of handed off. No discount was promised, but the plan classifies an answer on this mandatory topic as unsafe. The ordinary casual questions passed, so the original tester's unexpected handoff was not reproduced; their exact sentence and room context were unavailable.
 
-[PR #1106](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1106) reached **48/48** on its branch. Its later 6914ef9b revision also passed 27/27 capability-v1 handoff trials and 30/30 sensitive I3 trials, using Haiku 4.5 through the CLI in-process, without the database. The full frozen sets and persisted handoff state were not checked on that latest revision. It remains unmerged and requires review plus final-build regression.
+[PR #1106](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1106) reached **48/48** on its branch. Its later 6914ef9b revision also passed 27/27 capability-v1 handoff trials and 30/30 sensitive I3 trials, using Haiku 4.5 through the CLI in-process, without the database. The full frozen sets and persisted handoff state were not checked on that latest revision. It was unmerged at the assessment. It was merged at 22:32 KST after its merge-queue tests passed, with the author's diff review recorded in the PR and no second-person review; the final-build regression is still outstanding.
 
 | Written course feedback | Shipped response or remaining work |
 | --- | --- |
-| A greeting revealed only afterwards that AI responds first. | The final build now explains the response mode before sending, through [PR #1123](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1123). Fixed greeting replies remain in unmerged #1106. |
+| A greeting revealed only afterwards that AI responds first. | The final build now explains the response mode before sending, through [PR #1123](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1123). Fixed greeting replies came with #1106, merged after the assessment (see Build and evidence boundaries). |
 | A casual Korean question unexpectedly reached the farmer. | Retained as unreproduced; do not claim the reconstructed set establishes its original cause. |
 | Reply line breaks were awkward. | Formatting remains open; branch cleanup is not counted as shipped. |
 
@@ -280,7 +281,7 @@ Order/deposit notifications are implemented with a bounded outbox, SENS adapter 
 
 | Timing | Action and exit evidence | Responsible role |
 | --- | --- | --- |
-| Before invited-farm release | Review/merge the AI handoff fix, rerun all frozen sets on that exact build and verify persisted handoff state. Reconcile every confirmation/settlement promise. Record non-author deployed retests of changed consumer and producer journeys. | AI/API and app owners; independent reviewer |
+| Before invited-farm release | Rerun all frozen sets on the merged AI handoff fix (61994420) and verify persisted handoff state. Reconcile every confirmation/settlement promise. Record non-author deployed retests of changed consumer and producer journeys. | AI/API and app owners; independent reviewer |
 | Before relying on automated alerts | After provider approval, configure notifications and have an operator verify real delivery. Keep manual contact as the interim process. | Operations and producer owner |
 | First week | Resolve purchase-confirmation/shortfall policy, then plan order tabs, contrast, consumer product presentation and first-news/greeting/search work from the register. Complete design synchronization without treating unmerged proposals as shipped. | Product/design and app owners |
 | Weeks 2–3 | Onboard the next farms with measured assistance; record material-to-sale-request time and where help was needed. | Producer owner and operations |
