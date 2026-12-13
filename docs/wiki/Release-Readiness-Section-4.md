@@ -135,7 +135,7 @@ The earlier failing server run (3,342 passed, seven failed, one skipped) is reta
 
 ## 4.7 Remaining readiness checks
 
-Before the proposed closed release, the team should close the known mandatory-handoff failure and the false auto-confirmation/settlement promises, then record the exact merged build and rerun the relevant frozen AI and order tests. The original non-author deployed-retest requirement remains a sign-off item for the recent fixes; screenshots and author/agent checks are not its replacement.
+Before the proposed closed release, the team should close the known mandatory-handoff failure and the false auto-confirmation/settlement promises. For the AI handoff fix, merged after the assessment as 61994420 without one, that means a second-person review plus a rerun of the frozen AI sets and database-backed handoff checks on that build; the order fixes still need their frozen order tests rerun on the exact merged build. The original non-author deployed-retest requirement remains a sign-off item for the recent fixes; screenshots and author/agent checks are not its replacement.
 
 ![Live Terms statement still promises automatic confirmation](images/release-readiness-2026-12-13/live-unimplemented-confirmation-promise.png)
 

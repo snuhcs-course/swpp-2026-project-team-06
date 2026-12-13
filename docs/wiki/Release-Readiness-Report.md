@@ -12,7 +12,7 @@
 
 **Evaluation.** User testing and repeated integration tests support the core consumer flow, while Beta findings identify specific AI, policy and farmer-onboarding conditions that must be addressed before a wider release.
 
-> **Release decision: conditional Go for a closed release to invited farms.** Before that release, review and verify the mandatory AI handoff fix on its merged build (PR #1106, merged after the assessment), reconcile the app's unimplemented confirmation/settlement promises, and complete the plan's independent deployed retests. Open self-serve farmer sign-up is not ready.
+> **Release decision: conditional Go for a closed release to invited farms.** Before that release, obtain a second-person review of the mandatory AI handoff fix and verify it on its merged build (PR #1106, merged after the assessment), reconcile the app's unimplemented confirmation/settlement promises, and complete the plan's independent deployed retests. Open self-serve farmer sign-up is not ready.
 
 - **User evidence:** UAT accepted 29/29 judged steps; all four Alpha testers completed the consumer tasks, with SUS 82.5/100. Beta recorded 7 orders from 4 consumers and server p95 response time of 198 ms.
 - **Final regression evidence:** 3,387 server tests, 936 app tests and 419 browser tests passed; documented conditional/optional skips remain. Combined consumer/producer line coverage was 80.48% in the last measured coverage run.
