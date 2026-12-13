@@ -27,6 +27,7 @@ import { useToast } from "../../../lib/toast";
 import { useFarmChat } from "../../../lib/farmChat";
 import { LoadError, OptionSheet, copyText, isStatus } from "../../../lib/views";
 import { goBackOr, useHardwareBack } from "../../../lib/nav";
+import { usePricingBoundary } from "../../../lib/usePricingBoundary";
 import { useFocusedAsync } from "../../../lib/useFocusedAsync";
 import { useFollowWelcome } from "../../../lib/FollowWelcome";
 import { useEngagementSession } from "../../../lib/engagementSession";
@@ -83,6 +84,7 @@ export default function ProductPage() {
     reload,
     loading,
   } = useFocusedAsync(() => catalog.product(productId), [productId]);
+  const pricingFresh = usePricingBoundary(p, reload);
   // 판매자 줄 ‘팬 n명’(DEV-348): 상품 응답에 팔로워 수가 없어 공개 농가 API를 한 번 더 읽는다. 실패하면 수만 뺀다.
   // 판매 완료·예약 시작 전의 ‘팔로우’/‘소식방 보기’도 이 값(isFollowing)을 쓰므로 로그인이 바뀌면 다시 읽는다(DEV-541)
   const farmId = p?.farmId;
@@ -141,6 +143,10 @@ export default function ProductPage() {
     // 첫 옵션이 품절이면 살 수 있는 옵션을 먼저 고른다(DEV-291)
     if (p && !optionId) setOptionId(defaultOptionId(p));
   }, [p, optionId]);
+
+  useEffect(() => {
+    if (!pricingFresh) setSheetOpen(false);
+  }, [pricingFresh]);
 
   // 구매 퍼널 1단계(트래킹 플랜 product_viewed, DEV-71)
   const viewedId = p?.productId;
@@ -233,6 +239,7 @@ export default function ProductPage() {
 
   // 예약하기 → 옵션·수량 시트. 로그인 관문은 시트의 ‘주문서로’에서 띄운다(D-17)
   function reserve() {
+    if (!pricingFresh || loading || error) return;
     setSheetOpen(true);
   }
 
@@ -242,6 +249,7 @@ export default function ProductPage() {
       <Scroll bottom={120}>
         {error ? <LoadError error={error} onRetry={reload} /> : null}
         <ProductPageBody
+          pricingFresh={pricingFresh}
           p={{ ...p, farmFollowerCount: farm.data?.followerCount ?? null }}
           reference={(o) => referencePrice(p, o)}
           mediaUrl={(uri) => (uri.startsWith("/") ? apiUrl + uri : uri)}
@@ -293,7 +301,7 @@ export default function ProductPage() {
           ) : (
             <Button
               label="예약하기"
-              disabled={p.soldOut || loading || !!error}
+              disabled={p.soldOut || loading || !!error || !pricingFresh}
               onPress={reserve}
               style={{ flex: 2 }}
             />

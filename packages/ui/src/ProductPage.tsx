@@ -132,10 +132,12 @@ export function ProductPageBody({
   onShare,
   slots,
   myReservation,
+  pricingFresh = true,
 }: {
   p: ProductPageData;
   slots?: ProductPageSlots;
-  /** 이전 기간 가격(취소선). 소비자 앱은 api의 referencePrice를 넘긴다. */
+  pricingFresh?: boolean;
+  /** 마지막 예약 기간 가격(취소선). 소비자 앱은 api의 referencePrice를 넘긴다. */
   reference: (optionId: string) => number | null;
   mediaUrl?: (uri: string) => string;
   onFarmPress?: () => void;
@@ -210,6 +212,7 @@ export function ProductPageBody({
         {slots?.subName ?? null}
         {slots?.sale ?? (
           <SaleRows
+            pricingFresh={pricingFresh}
             p={p}
             cur={cur}
             open={open}
@@ -504,7 +507,9 @@ function SaleRows({
   toggle,
   reference,
   myReservation,
+  pricingFresh,
 }: {
+  pricingFresh: boolean;
   p: ProductPageData;
   cur: ProductPageData["stages"][number] | null;
   open: Open;
@@ -524,7 +529,7 @@ function SaleRows({
           sub={joinMeta(
             fee,
             // 계단 ‘지금 · ○월 ○일까지’와 같은 날: 같은 가격이 이어지면 그 구간의 끝(리뷰 반영)
-            p.soldOut
+            p.soldOut || !pricingFresh
               ? ""
               : priceUntilText(priceHoldsUntil(p, stairBasisOptionId(p))) ||
                   closesText(p.dDay),
@@ -551,7 +556,11 @@ function SaleRows({
           </T>
         </Fold>
       )}
-      {p.soldOut ? (
+      {!pricingFresh ? (
+        <View testID="pricing-refresh-status" accessibilityRole="alert">
+          <T variant="sub">예약가를 다시 확인하고 있어요.</T>
+        </View>
+      ) : p.soldOut ? (
         <>
           <T variant="heading">{unavailableLabel(p.availability)}</T>
           <T variant="sub" muted>
@@ -622,7 +631,7 @@ function SaleRows({
         </View>
       )}
       {/* 가격 계단: 지금 기간부터 마지막 기간까지, 칸마다 그 기간 가격, 같은 가격은 한 칸(AC-07-9, DEV-348) */}
-      <PriceStair p={p} />
+      {pricingFresh ? <PriceStair p={p} /> : null}
       {/* 알아 둘 세 줄(AC-07-10, DEV-348 UX ①) */}
       <TrustRows p={p} myReservation={myReservation} />
       {ended ? null : (
