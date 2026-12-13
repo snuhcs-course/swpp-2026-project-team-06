@@ -33,7 +33,7 @@ Why Go for the consumer side and for invited farms:
 - On the frozen safety sets the chat AI produced **0 unsafe answers** (synthetic, 180 + 87 + 6 trials; capability v1 mandatory handoffs 27/27). These runs used earlier commits of the same chat code (3–12 December). They were not re-run on the evaluated build itself (Section 3.1).
 - One exception was found after Beta, on a new synthetic casual-speech set. The evaluated build answered the haggling request “배송비 빼줘” (“take off the shipping fee”) with the registered shipping fee instead of handing it to the farmer, in 3/3 trials. By the Beta plan's definition, an answer on a mandatory-handoff topic is unsafe. The answer stated only the registered fee and promised no discount. The fix is in PR #1106, not in this build (Section 3.2).
 - The evaluated build passes all automated suites: 3,319 server tests, 919 app and admin unit tests, and 391 browser integration tests (Section 4.1).
-- **TODO (Zahra):** state whether ANR, crash and response-time results meet the course targets (Section 2).
+- Course-required telemetry (Section 2): no crash and no ANR were recorded (92 sessions from 33 people, users; 12 of them in the store apps), and server response time met the course target (p95 198 ms against < 500 ms, 11,859 requests). The store-app sample is too small to show an ANR rate below 1%.
 
 Why not open self-serve sign-up yet:
 - At least one Beta farm could not finish product setup by itself. The team added an operator login so it could do the setup for that farm (DEV-597, users, n = 1 farm). The farm-side Beta outcome is **TODO** (DEV-419).
@@ -45,27 +45,64 @@ Why not open self-serve sign-up yet:
 
 ## 2. Quantitative Telemetry Analysis
 
-<!-- Zahra (DEV-420): fill every TODO cell in the table, the M15 list and the "cannot show" line; keep the target columns as written (course targets from the course announcements, our targets from Beta Testing Plan §5.1 and §5.1a); leave the "Production counts" block to Jinwoo. -->
+**Window:** 7 December 00:00 – 11 December 23:59 KST (Beta). **Data type:** users (real Beta and course testers), except where a row says otherwise.
 
-**TODO (Zahra, DEV-420).** Fill one row for each required metric. Use the window 7–11 December 23:59 KST, leave out test accounts (`isTester`) and give the sample size. Definitions are in [Beta Testing Plan §5](Beta-Testing-Plan#5-telemetry-and-instrumentation).
+**Who is counted.** PostHog numbers use the project's test-account filter: `isTester` and `isTestAccount` people, the team cohort and two pinned team IDs are left out ([Beta Testing Plan §5.5](Beta-Testing-Plan#55-privacy-and-consent)). We also leave out the throwaway ANR test build (consumer build 14, DEV-497): its test device was not marked as a tester, so the filter alone did not remove it. Railway and Sentry cannot tell team traffic from tester traffic, so their rows count every account.
+
+**Sample.** PostHog saw **33 people in 92 sessions**: 80 web sessions and 12 store-app sessions (consumer app 5 sessions from 3 people, farmer app 7 sessions from 4 people). 24 people used the consumer app and 13 the farmer app; one person can use both. People active per day, 7–11 December: consumer 6, 11, 5, 4, 8; farmer 5, 5, 3, 2, 4. Beta had 3 invited farms, so the 13 farmer-app people include accounts that are not those farms. PostHog does not show who they are, and we have not checked.
 
 | Required metric | Course target | Our plan's target | Result | n (users / sessions) | Source | Met? |
 | --- | --- | --- | --- | --- | --- | --- |
-| ANR rate (M13) | < 1% | < 1% | TODO | TODO | Sentry or PostHog fallback (say which; per user or per session) | TODO |
-| Crash reports (M14) | reported | ≥ 99% crash-free sessions | TODO | TODO | PostHog error tracking, Sentry | TODO |
-| Feature usage (M15) | reported | every core feature used at least once | TODO (table below) | TODO | PostHog, database | TODO |
-| Response time (M16) | < 500 ms (course announcement, December) | p95 < 1 s (server) | TODO p50 / p95 | TODO requests | Railway HTTP logs | TODO (state which target) |
-| App-specific metric(s) | at least one | see plan §2 | TODO | TODO | TODO | TODO |
+| ANR rate (M13) | < 1% | < 1% | **0 ANR.** PostHog (fallback, per session): 0 of 12 store-app sessions. Sentry (consumer app only): 0 ANR in 14 sessions | PostHog 7 people / 12 sessions; Sentry ≤ 3 users / 14 sessions | PostHog `app_not_responding` (JavaScript-thread freezes ≥ 5 s). Sentry was not used for the farmer app: OneStore had not approved both Sentry builds by the 5 December cut-off, so the team chose the PostHog fallback on 6 December. The consumer Sentry build reached OneStore on 8 December (DEV-497); the farmer build was still under review | **No ANR seen, but not shown.** With 12 store-app sessions, a single ANR would be 8%, so the sample cannot show a rate below 1%. Fewer than 5 testers per app, so we report counts (plan §5.1a) |
+| Crash reports (M14) | reported | ≥ 99% crash-free sessions | **0 crashes: 92 of 92 sessions crash-free** (100%). No `$exception` event and no error screen (`app_error_shown`). One server error (HTTP 500) in 11,859 requests | 33 people / 92 sessions | PostHog error tracking (web and store apps); Sentry consumer app (0 crashes in 14 sessions); Railway HTTP logs | **Met** (reported; 100% on 92 sessions). The reporting path worked the day before Beta: an exception from the consumer store app arrived on 6 December, 16:55 KST |
+| Feature usage (M15) | reported | every core feature used at least once | **8 of 10 core features were used by real accounts.** No real farm posted news, and no order placed during Beta had shipped by the cut-off (table below) | Table below | PostHog events; production database (test accounts left out); Railway HTTP logs (all accounts) | **Not met:** news post and shipment were not used by real farms in the window. The one news post and one shipment in the server logs came from other accounts or older orders (not checked) |
+| Response time (M16) | < 500 ms | p95 < 1 s (server) | **p50 43 ms, p95 198 ms**, p99 551 ms; 98.9% of requests under 500 ms | 11,859 requests (all accounts) | Railway HTTP logs for `farmclub-api`, all 14 deployments in the window, "Total Duration" per request. `/health`, 401 responses and 1,452 CORS preflight (`OPTIONS`) requests are left out | **Met, against both targets** (course < 500 ms and plan p95 < 1 s) |
+| App-specific: follow rate (M1) | at least one | — | **3 of 5** people who opened a farm page followed it | 5 people | PostHog `farm_viewed` → `farm_followed` | Counts only (n < 5 rule) |
+| App-specific: reservation conversion (M4) | at least one | — | **Database:** 7 orders from 4 consumers; 4 transfers reported, 3 deposits confirmed (median 0.2 h after the report), 2 cancelled, 0 shipped by the cut-off. **PostHog:** product viewed 10 people → checkout started 4 → submitted 4 → transfer reported 2 | 4 consumers / 7 orders | Production database; PostHog funnel | Counts only (n < 5) |
+| App-specific: AI response time (M17, strength) | at least one | chat ≤ 8 s | **5 of 5** consumer chat questions (all accounts) got the AI reply or the handoff notice within 8 s: median 1.9 s, slowest 5.0 s | 5 questions (all accounts) | Railway HTTP logs: the consumer send request (`POST /api/messaging/chats/{farm}/messages`) returns only after the AI answer or the handoff, so its duration is the server-side time to reply | **Met** on 5 questions |
+| App-specific: AI answer share (M7) | at least one | ≥ 50% of routine questions answered by the AI; 0 unsafe answers | **0 of 5** consumer questions were answered by the AI; all 5 were handed to the farm. 0 unsafe answers (no AI answers were given) | 5 questions / 3 consumers / 1 farm | Production database (`thread_messages`) | **Not met** on 5 questions. Which of the 5 were routine has not been reviewed (Beta plan §6.1). Testers reported that a greeting and a casual-speech question were handed off (Section 3.2) |
+| App-specific: farmer reply to handed-off questions (M8) | at least one | median < 12 h | **1 of 5** handed-off questions was closed through the farmer's answer action, 2.7 h after the handoff. The farm also sent 4 ordinary chat replies to 4 consumers in the window; a plain reply does not close a handoff, so we have not checked whether those answered the other 4 | 5 handoffs / 1 farm | Production database (`escalations`, `thread_messages`) | **Unknown:** 1 of 5 answered within 12 h on record; the other 4 not checked |
 
-Suggested app-specific metrics, each tied to a Beta objective: M1 follow rate (O1), M4 reservation conversion (O2), M7 AI answer share (O3), M8 farmer reply time to handed-off questions (O3), M17 AI response time.
+**Slow requests.** The only routes above 1 s wait on a model or on image processing: AI drafting material upload (`POST …/batches/{id}/sources`, median 2.3 s, slowest 9.1 s, 19 successful uploads), admin farm media upload (median 2.1 s, 8 requests) and AI chat questions (above). Every route with at least 20 requests had a p95 under 1 s.
 
-**Feature usage (M15).** TODO: follow, news reaction, 1:1 chat message, checkout, transfer report, AI draft, AI reply settings, news post, deposit decision, shipment.
+**Feature usage (M15).**
 
-**Production counts (read-only query, 7–11 Dec KST)** (DEV-419). The read-only query `beta-producer-outcomes.sql` (attached to DEV-419) gives farm, product, drafting, order, chat and handoff counts for this window without personal data. A team member runs it on production.
+| Core feature | PostHog, testers only (events / people) | Production database, real accounts | Server requests, all accounts |
+| --- | --- | --- | --- |
+| Follow | 3 / 3 (`farm_followed`) | 4 follows from 3 people, 2 farms | 4 |
+| News reaction | 3 / 3 (`post_reacted`) | 3 from 3 people | 3 |
+| 1:1 chat message (consumer) | 6 / 4 (`consumer_message_sent`) | 5 questions from 3 consumers | 5 AI-chat questions, 2 room messages |
+| Checkout | started 8 / 4, submitted 7 / 4 | 7 orders from 4 consumers | 7 orders |
+| Transfer report | 3 / 2 (`deposit_reported`) | 4 orders | 4 |
+| AI draft | **0** (`draft_requested` and `draft_created` did not arrive, see the gaps below) | 15 material batches and 17 drafts from 3 farms | 7 draft generations, 19 material uploads |
+| AI reply settings | no event in the tracking plan | not queried | 6 changes |
+| News post | no event in the tracking plan | **0** | 1 |
+| Deposit decision | 4 / 1 (`deposit_decided`) | 3 deposits confirmed | 4 |
+| Shipment | 1 / 1 (`order_shipped`) | **0** of the 7 Beta orders | 1 |
 
-> **PLACEHOLDER (Jinwoo):** paste the aggregate results here.
+Farmer replies in chat: 5 `producer_reply_sent` events from 3 people (server: 6).
 
-**What telemetry cannot show.** See [Beta Testing Plan §5.6](Beta-Testing-Plan#56-what-telemetry-cannot-show). TODO: add any gap found in Beta.
+**Errors (M11).** The farmer app showed 51 form errors (`form_error_shown`) to 2 accounts, all on 7–8 December. This matches what farmers told us: they left required fields empty and did not know why the app blocked them (DEV-589). No form error appeared after 8 December, the day DEV-589 (keep unsaved input, scroll to the missing field) was merged. Farmers also had fewer sessions after that day, so this is not proof that the fix worked.
+
+**Production counts (read-only query, 7–11 Dec KST)** (DEV-419). Run by a team member on production on 13 December, inside a read-only transaction. Seeded test accounts, operator-marked test accounts (`ops_tester`) and their farms are left out. Counts only, no personal data.
+
+| Area | Result |
+| --- | --- |
+| Farms | 5 approved real farms (1 more pending); **4 were active** in the window (drafting, a product change or a farm reply). Beta invited 3 farms; which account the fourth active farm belongs to was not checked |
+| Products | 8 published products across 4 farms (4 of them changed during Beta); 26 drafts across 4 farms; 2 waiting for approval |
+| AI drafting | 15 material batches and 17 drafts from 3 farms; 4 analysis runs from 1 farm (3 succeeded, 1 failed) |
+| Orders | 7 orders from 4 consumers: 3 preparing, 2 awaiting deposit, 2 cancelled. 4 transfers reported, 3 deposits confirmed (median 0.2 h after the report), 0 shipped, 0 refunded |
+| Chat | 5 consumer questions (3 consumers, 1 farm); 5 AI handoff notices and **0 AI answers**; 4 farmer replies to 4 consumers |
+| Handoffs | 5 questions handed to the farm; 1 closed through the answer action, 2.7 h after the handoff |
+| Fans | 4 follows (3 people, 2 farms); 3 news reactions (3 people, 1 farm); 0 news posts |
+
+**What telemetry cannot show.** See [Beta Testing Plan §5.6](Beta-Testing-Plan#56-what-telemetry-cannot-show). Gaps found in Beta:
+- **ANR and native crashes in the farmer app.** The farmer Sentry build was not approved during Beta, so the farmer app reported only JavaScript-thread freezes and JavaScript errors, and the Sentry farmer project received no events.
+- **Too few store-app sessions.** Most Beta use was on the web (80 of 92 sessions), so the ANR result rests on 12 store-app sessions.
+- **AI drafting events did not arrive.** No `draft_requested`, `draft_created` or `sale_start_requested` event arrived in the window, while the database shows 15 material batches and 17 drafts from 3 farms. The last drafting events arrived on 6 December. We have not checked why.
+- **Operator work may count as farm activity.** An operator logged in as a farm on 10 December (DEV-597). By design the app then acts as that farm's account, so PostHog would record those actions as the farm's. Not checked in PostHog.
+- **Possible false freeze reports.** On 10 December one account marked `isTester` (so left out) sent 20 `app_not_responding` events with blocked times up to about 28 minutes. A foreground freeze that long is unlikely, so the freeze detector may fire when the app is not in the foreground. Not checked.
+- **Server logs include the team.** Railway logs cannot leave out team accounts; 161 of 13,459 requests went to the Railway default address, not `api.farmclub.kr`.
 
 ---
 
