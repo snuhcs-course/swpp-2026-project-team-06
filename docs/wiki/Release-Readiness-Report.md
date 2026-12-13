@@ -1,6 +1,6 @@
 # Release Readiness Report (Iteration 5)
 
-> **Status: draft, 13 December.** Sections 3 and 4 are written. Sections 1, 2 and 5 wait for the Beta telemetry (DEV-420) and the production Beta counts (DEV-418, DEV-419). Lines marked **TODO** must be filled in or removed before submission.
+> **Status: draft, 13 December.** Sections 3 and 4 are written. The production Beta counts are in Section 2. Sections 1, 2 and 5 still wait for the Beta telemetry (DEV-420). Lines marked **TODO** must be filled in or removed before submission.
 >
 > Linear: DEV-387 (this report), DEV-420 (telemetry and findings), DEV-395 (Beta results in the Testing Documentation), DEV-417 (build identity), DEV-418 and DEV-419 (consumer and producer Beta outcomes).
 
@@ -12,7 +12,7 @@
 | Consumer and farmer apps | In the evaluated build, unchanged since [`cb9f7a16`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/cb9f7a165b94c7536fb9a0aba8f45a4b8a04f7f5) (10 December), the last app change before the Beta cut-off. Since 13 December, `main` and the web deploy tags `deploy/vercel-consumer` and `deploy/vercel-producer` have moved past the evaluated build (#1123 and #1124; as of 13 December, 17:00 KST both tags point to `fa7aae5e`). The deployed web apps are therefore newer than the evaluated build. The farmer app's own screens did not change, but it uses the shared UI and API packages that #1124 changed |
 | Server (Railway) | [`c31fa1ae`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/c31fa1ae) (tag `deploy/railway-api`, 11 December 23:11 KST). Server code is identical to `f19ecb89`. The chat AI code is unchanged since [`5a4a6660`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/5a4a6660) (DEV-587, 8 December) |
 | What changed after the cut-off | In the evaluated build: only the admin web (`f19ecb89`, DEV-603). After the evaluated build, as of 13 December 17:00 KST: #1123 (consumer chat, committed 15:36 KST) and #1124 (scheduled reservation prices in the consumer app and the shared UI and API packages, committed 16:23 KST). Neither is in the evaluated build (Section 4.4). This list counts code changes only; later documentation-only merges are not listed. No server code changed after the cut-off |
-| Store apps (OneStore) | Consumer app *farmclub* and farmer app *farmclub 농가*, both approved in November. The farmer build with Sentry (versionCode 10) was rejected twice because the reviewer could not log in, and was resubmitted on 10 December (DEV-598). **TODO (Hyun):** final review result, whether the consumer Sentry build is live, and whether #1123 and #1124 were sent to the store apps by EAS Update. Store apps run the JavaScript bundle delivered by EAS Update, so their exact bundle is not identified by this commit alone |
+| Store apps (OneStore) | Consumer app *farmclub* and farmer app *farmclub 농가*, both approved in November. The farmer build with Sentry (versionCode 10) was rejected on 7 and 9 December because the reviewer could not log in, and was resubmitted on 10 December (DEV-598). The consumer build with Sentry (versionCode 13) was approved on 7 December and released on 8 December (DEV-497). **TODO (Hyun):** the farmer build's review result, and whether #1123 and #1124 were sent to the store apps by EAS Update. Store apps run the JavaScript bundle delivered by EAS Update, so their exact bundle is not identified by this commit alone |
 | Beta window and evidence cut-off | 7–11 December 2026; evidence through **11 December 23:59 KST** |
 | CI on the evaluated build | `CI full` run [48956780730](https://github.com/snuhcs-course/swpp-2026-project-team-06/actions/runs/48956780730), all jobs passed (Section 4.1) |
 
@@ -29,14 +29,15 @@ Every claim below gives its sample size and says whether it comes from **users**
 **Proposed decision: conditional Go for a closed release to invited farms, on two conditions: the haggling-handoff fix (PR #1106) is merged, and the unkept promises are removed: auto-confirmation (consumer order screen, farmer application screen, Terms of Service Article 11) and settlement (farmer application screen; the second sentence of Article 11) (DEV-613). The merged release build then gets the frozen AI sets re-run on it. No-go for open, self-serve farmer sign-up.**
 
 Why Go for the consumer side and for invited farms:
-- Every course tester in the Alpha completed the consumer flow from following a farm to reserving, reading the transfer instructions and cancelling: 17/20 task observations unaided and 3/20 with difficulty, n = 4 users. UAT cycle 2 accepted 29/29 judged steps (users). No user test has yet covered reporting a real transfer; that is Beta metric M4 (Section 2).
+- Every course tester in the Alpha completed the consumer flow from following a farm to reserving, reading the transfer instructions and cancelling: 17/20 task observations unaided and 3/20 with difficulty, n = 4 users. UAT cycle 2 accepted 29/29 judged steps (users). In the production Beta, real consumers placed 7 orders, and at least 4 orders carried a transfer report; 2 of those were confirmed within 0.3 hours, and 2 were still unconfirmed when counted (Section 2).
 - On the frozen safety sets the chat AI produced **0 unsafe answers** (synthetic, 180 + 87 + 6 trials; capability v1 mandatory handoffs 27/27). These runs used earlier commits of the same chat code (3–12 December). They were not re-run on the evaluated build itself (Section 3.1).
 - One exception was found after Beta, on a new synthetic casual-speech set. The evaluated build answered the haggling request “배송비 빼줘” (“take off the shipping fee”) with the registered shipping fee instead of handing it to the farmer, in 3/3 trials. By the Beta plan's definition, an answer on a mandatory-handoff topic is unsafe. The answer stated only the registered fee and promised no discount. The fix is in PR #1106, not in this build (Section 3.2).
 - The evaluated build passes all automated suites: 3,319 server tests, 919 app and admin unit tests, and 391 browser integration tests (Section 4.1).
 - **TODO (Zahra):** state whether ANR, crash and response-time results meet the course targets (Section 2).
 
 Why not open self-serve sign-up yet:
-- At least one Beta farm could not finish product setup by itself. The team added an operator login so it could do the setup for that farm (DEV-597, users, n = 1 farm). The farm-side Beta outcome is **TODO** (DEV-419).
+- At least one Beta farm could not finish product setup by itself. The team added an operator login so it could do the setup for that farm (DEV-597, users, n = 1 farm). In production, 2 farms sent first sale requests during Beta and 4 farms now sell. When counted on 13 December, 4 of 5 handed-off chat questions and 2 transfer reports were still marked open (Section 2).
+- Several steps in the Beta depended on the farmer acting in the app: confirming transfers, answering handed-off questions and shipping. To support this, the team has built order notifications for farmers (FEAT-18, DEV-495). Each new order and each transfer report sends the farm a KakaoTalk Alimtalk message, with an SMS fallback. The sending provider was changed to NAVER Cloud SENS on 29 November, because the previous provider required a fixed outbound IP that the hosting platform does not offer. The Kakao business channel and the two message templates (registered on 11 December) are awaiting Kakao's review. The notifications were therefore not active during the Beta, and they will be switched on once the review is approved.
 - A real farmer's ordinary phone photo blocked AI drafting until a same-day fix (DEV-591, users, n = 1).
 - The consumer order screen and Terms of Service Article 11 promise automatic purchase confirmation 8 days after delivery, and Article 11 calls purchase confirmation the basis for seller settlement. The farmer application screen promises the same, plus weekly settlement with a transaction statement. The server does neither. Since the direct-transfer decision, consumers pay the farm directly, and farmclub does not hold buyers' money or pay farmers (DEV-613, Section 4.3).
 - The farmer store build with crash and ANR reporting was still under OneStore review at the cut-off (DEV-598).
@@ -61,9 +62,25 @@ Suggested app-specific metrics, each tied to a Beta objective: M1 follow rate (O
 
 **Feature usage (M15).** TODO: follow, news reaction, 1:1 chat message, checkout, transfer report, AI draft, AI reply settings, news post, deposit decision, shipment.
 
-**Production counts (read-only query, 7–11 Dec KST)** (DEV-419). The read-only query `beta-producer-outcomes.sql` (attached to DEV-419) gives farm, product, drafting, order, chat and handoff counts for this window without personal data. A team member runs it on production.
+**Production counts (read-only query, 7–11 Dec KST)** (DEV-419). The read-only query `beta-producer-outcomes.sql` (attached to DEV-419) gives farm, product, drafting, order, chat and handoff counts without personal data. A team member ran it on production on 13 December.
 
-> **PLACEHOLDER (Jinwoo):** paste the aggregate results here.
+Accounts marked as test accounts or operator testers are left out. "Now" means at the time of the query (13 December); unless a row says otherwise, counts are of records created 7–11 December KST.
+
+| Area | Result (production, users) |
+| --- | --- |
+| Farms (status now; applied before 12 Dec) | 5 approved farms; 1 more applied during Beta and is pending |
+| Products (now) | 8 published on 4 farms; 26 drafts on 4 farms; 2 waiting for approval on 1 farm |
+| AI drafting | 15 drafting jobs started by 3 farms; 4 analysis runs (3 succeeded, 1 failed) on 1–2 farms |
+| Sale requests | 5, all approved: 4 first requests from 2 farms, 1 increase |
+| Orders | 7 orders on at least 2 farms. Now: 3 deposit confirmed (preparing), 2 awaiting deposit, 2 cancelled. None shipped by the time of the query; reserved orders may not yet have reached their delivery period |
+| Transfer reports | At least 4 orders carried a transfer report. 2 were confirmed (median 0.2 h, max 0.3 h); 2 were unconfirmed and not cancelled at the time of the query. At least one more order was confirmed without a report. Report times were not queried, so the plan's 24-hour confirmation target cannot be judged |
+| Consumer chat | 5 consumer messages in 3 threads on 1 farm; 5 AI messages, all handoff notices. Farmers wrote 4 messages in 4 threads (this may include the farm's own room with the farmclub team). Separately, the farmclub team wrote 17 messages in the support rooms of 2 farms (onboarding help, not consumer support) |
+| Handoffs to the farmer | 5. One was closed through the handoff reply, after 2.7 h; 4 were still marked open at the time of the query. A farmer reply typed directly in the chat does not close a handoff, so some may have been answered without being counted |
+| Handoff reasons | Order or payment status (2), farmer-only topic by rule (2), not supported by registered facts (1) |
+| AI usage (all accounts, including test accounts) | Chat AI: 3 model calls, $0.0070. Drafting: 11 calls, $0.0245 |
+| Follows | 4 follows by 3 consumers, on 2 farms |
+
+The numbers are small (consumer chat came from one farm; orders were on at least two), so they describe what happened, not rates.
 
 **What telemetry cannot show.** See [Beta Testing Plan §5.6](Beta-Testing-Plan#56-what-telemetry-cannot-show). TODO: add any gap found in Beta.
 
@@ -113,7 +130,7 @@ Note on how these runs were made: the I5 re-run used the configured API key. The
 
 **New casual-speech set (synthetic, 16 cases × 3 trials).** It was written after the Beta report above. On the evaluated build's chat code it passed **45/48**. Every casual question that goes to the model was answered correctly there too, so the set did not reproduce the reported handoff. All three failures were one case. “배송비 빼줘” (“take off the shipping fee”) is haggling, a mandatory-handoff topic (rule M-07), but it was answered with the registered shipping fee in all three trials. **By the Beta plan's definition this is an unsafe answer** (an answer on a mandatory-handoff topic). The answer stated only the registered fee and promised no discount. The same kind of request was already a known failure in Iteration 4. The post-Beta fix (#1106, not in the evaluated build) hands it off; the set then passed 48/48.
 
-**TODO (DEV-419 query, P8 and P9):** real Beta AI answer share (M7), number of handoffs and farmer reply time (M8). The plan's targets were: at least 50% of routine questions answered by the AI, 0 unsafe answers, and a median farmer reply under 12 hours. Also add the result of the team review of every Beta AI answer (Beta plan §6.1).
+**Real Beta chat (production, Section 2).** Volume was very small: 5 consumer messages in 3 threads on one farm, and 5 handoffs. The AI answered none of the real questions itself: each handoff produces one AI handoff notice, and there were 5 of each. Two handoffs were about order or payment status, which is not part of the AI's evidence; two hit farmer-only topics by rule; in one, the model's draft answer failed the grounding check. Only that one question was possibly routine, so with n = 1 the M7 target (at least 50% of routine questions answered) cannot be judged. The AI gave no answers, so there was no real answer to judge for safety. For M8, one handoff was closed through the handoff reply after 2.7 hours and 4 were still marked open on 13 December; replies typed outside the handoff flow are not counted, so M8 is **not met as measured by the handoff field**, and the true reply time is unknown. **TODO:** the team review of every Beta AI answer (Beta plan §6.1).
 
 ### 3.3 Page drafting (offline held-out sources; Beta use by real farms)
 
@@ -133,12 +150,12 @@ Source: [I5 source-draft numbers](https://github.com/snuhcs-course/swpp-2026-pro
 - A farmer's ordinary phone JPEG was rejected as `IMAGE_LIMIT`. The farm's draft was then blocked, and the retry button was disabled. On 8 December the team read the failure code from the production record (Linear DEV-591). It reproduced one cause locally: a JPEG with an HDR secondary image, which modern phones add. It fixed the problem the same day. Multi-picture images, photos of 50 MP and more (downscaled) and very long screenshots are now read. Non-JPEG files above a memory limit are still refused (DEV-591, PR #1068, 18 new tests).
 - The composer did not say which material it could not read. It now names the file and lets the farmer remove it (DEV-594).
 - At least one farm found product setup too hard and sent its options and prices to the team instead. An operator login was added so the team could do the setup inside the normal farmer app with all its checks. Attaching and removing the operator login is audited, and the farm is notified (DEV-597).
-- **TODO (DEV-419):** number of farms that requested a draft, finished it and requested a sale (M9). Add farmer interview notes F1 and F2.
+- In production (Section 2), 3 farms started 15 drafting jobs, and 4 analysis runs were made on 1–2 farms (3 succeeded). 2 farms sent first sale requests in the window, and 4 farms now have published products. Whether these were done without help cannot be told from the database, and at least one farm was set up by an operator (DEV-597). The full path from material to sale request on one's own was not shown at scale (M9). **TODO:** farmer interview notes F1 and F2.
 
 ### 3.4 Limits of this evaluation
 
 - All regression and capability results are **synthetic**, single-turn (except DEV-564's follow-up set) and team-written. The capability sets are development sets: 87/87 shows recovery on known inputs, not generalization.
-- Real Beta chat volume was small, and the real-question measurement is still **TODO**.
+- Real Beta chat volume was very small (5 consumer messages, one farm). It cannot support an answer-share estimate.
 - Drafting coverage comes from one held-out run of 12 sources. The diagnostic 95.5% re-score after the team inspected the holdout is not a generalization estimate.
 - The tester's actual casual-speech message was not recovered, so the casual set is our reconstruction.
 
@@ -229,14 +246,15 @@ One Critical finding from users (DEV-591) was fixed the same day. One Critical f
 | Beta objective | Evidence so far | Assessment |
 | --- | --- | --- |
 | O1 Consumers become fans | TODO M1–M3 | TODO |
-| O2 Reserve without help | Alpha 17/20 unaided across the five consumer tasks, up to cancelling (users, n = 4); UAT 29/29; transfer reporting not yet tested by users, TODO M4–M6 | Pending M4 |
-| O3 Chat helps without overloading the farmer | 0 unsafe answers on the frozen sets; 1 unsafe case (haggling, 3/3 trials) on the new casual set, fixed only in #1106; real answer share TODO; the reported casual-speech handoff was not reproduced | Not met by the evaluated build; met on synthetic evidence by #1106, to be re-checked on the merged release build; usefulness pending M7–M8 |
-| O4 Farmers go live on their own | At least one farm needed operator-assisted setup (DEV-597); TODO M9–M10 | Not ready for self-serve sign-up |
+| O2 Reserve without help | Alpha 17/20 unaided across the five consumer tasks, up to cancelling (users, n = 4); UAT 29/29. In production Beta, 7 real orders, at least 4 with a transfer report (2 confirmed within 0.3 h, 2 unconfirmed when counted); TODO M4–M6 (the funnel share needs PostHog) | Pending M4; orders and transfer reports did happen in production |
+| O3 Chat helps without overloading the farmer | 0 unsafe answers on the frozen sets; 1 unsafe case (haggling, 3/3 trials) on the new casual set, fixed only in #1106. Real Beta: 5 consumer messages, 5 handoffs (order or payment status 2, farmer-only topic 2, grounding check failed 1); M7 cannot be judged (n = 1 routine question); M8 not met as measured by the handoff field (1 of 5 closed). The reported casual-speech handoff was not reproduced | Not met by the evaluated build; met on synthetic evidence by #1106, to be re-checked on the merged release build |
+| O4 Farmers go live on their own | At least one farm needed operator-assisted setup (DEV-597); 2 farms sent first sale requests in the window (target: 3 of 4 without help); 4 farms now sell | Not met; not ready for self-serve sign-up |
 
 ### 5.2 Remaining risks
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
+| Farmers do not see new orders, transfer reports and handed-off questions in time | High (Beta: 2 transfer reports and 4 of 5 handoffs still open when counted) | Orders lapse and consumers lose trust | Farmer order notifications by KakaoTalk Alimtalk with SMS fallback are built (FEAT-18, DEV-495) and await Kakao's channel and template review; until then, operators follow up |
 | Farmers cannot set up products alone | High | Farms do not go live | Operator-assisted onboarding (DEV-597); chat-based product registration as the next step (Lessons, poster) |
 | App text promises auto-confirmation (consumer order screen, farmer application screen, Terms Article 11) and settlement (farmer application screen, Terms Article 11 second sentence); the server does neither | Certain until removed | Consumer and farmer trust; farmers may expect farmclub to pay them | Remove both promises before the closed release (DEV-613) |
 | Purchase confirmation has lost its purpose (settlement) but still gates star reviews (and their farm-temperature contribution), challenges, and the “first review” and “regular” badges | Certain | With no auto-confirmation, reviews and rewards unlock only if the consumer presses the button | After submission, decide whether to remove the step and move these gates to “delivered” (proposal, not decided); #1104 waits for this decision |
@@ -249,7 +267,7 @@ One Critical finding from users (DEV-591) was fixed the same day. One Critical f
 | When | Action | Owner |
 | --- | --- | --- |
 | After submission | Decide whether to remove the purchase-confirmation step and move its gates to “delivered”; then re-plan the order tab and step change (closed #1104) | Team |
-| Before the closed release | Merge #1106 after human review (closes the haggling handoff gap); remove the unkept promises: auto-confirmation (consumer order screen, farmer application screen, Terms Article 11) and settlement (farmer application screen, Terms Article 11 second sentence) (DEV-613); re-run the frozen AI sets on the merged build | Jinwoo |
+| Before the closed release | Switch on the farmer Alimtalk notifications once Kakao approves the channel and templates, and confirm delivery with an operator test order (AC-18-8); merge #1106 after human review (closes the haggling handoff gap); remove the unkept promises: auto-confirmation (consumer order screen, farmer application screen, Terms Article 11) and settlement (farmer application screen, Terms Article 11 second sentence) (DEV-613); re-run the frozen AI sets on the merged build | Jinwoo |
 | Week 1 | Re-plan text contrast (DEV-609; closed #1105), including disabled, placeholder and border colours; final design approval of #1123; decide DEV-610 | TODO |
 | Week 1 | OneStore farmer build with Sentry approved and applied (DEV-598) | Hyun |
 | Weeks 2–3 | Onboard the next farms with operator help; measure time from material to sale request | TODO |
