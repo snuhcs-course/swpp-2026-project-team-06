@@ -958,6 +958,8 @@ def test_AC_04_DEV_576_approved_product_applies_twice_with_the_version_read_afte
     assert stale.json()["details"] == {"reason": "VERSION_MISMATCH", "version": opened["version"]}
 
     def apply_once(fields):
+        from tests.publication_fixtures import FACTS
+        fields = {**fields, "publicationInformation": FACTS}
         open_composer(client, login, "p-house", composer=False)  # open first ...
         view = draft_view(client, login)  # ... then read the draft
         saved = put_draft(client, login, "p-house", view["version"], fields)

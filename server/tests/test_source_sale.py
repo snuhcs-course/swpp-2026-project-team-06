@@ -19,6 +19,9 @@ def setup_page(client, login):
         p = db.get(Product, "p-house")
         p.status, p.approved_supply_grams = "DRAFT", 0
         db.commit()
+    from tests.publication_fixtures import confirm_publication
+
+    confirm_publication(client, login("u-kang"), "p-house")
     row = open_composer(client, login)
     with get_sessionmaker()() as db:
         b = db.get(Batch, row["batchId"])

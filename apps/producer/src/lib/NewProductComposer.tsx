@@ -1,3 +1,5 @@
+import { informationInput, publicationInformationErrors, INFORMATION_KEYS, INFORMATION_LABELS, serverNow, type PublicationInformationInput } from "@farmclub/api";
+import { PublicationInformationEditor } from "./PublicationInformationEditor";
 import { josa } from "./josa";
 import { useRetryGate } from "./useRetryGate";
 import { FieldFeedback, FieldFeedbackContext } from "./FieldFeedback";
@@ -132,6 +134,7 @@ const DEFAULT_NAMES = ["", "새 상품"];
 // 새 상품의 서버 기본 보관 문구(catalog.create_product). 이 값이면 AI 값으로 바꿔도 된다.
 const DEFAULT_STORAGE = ["", "서늘하고 통풍되는 곳"];
 type ProductForm = {
+  publicationInformation: PublicationInformationInput;
   name: string;
   origin: string;
   storage: string;
@@ -155,6 +158,7 @@ const photoCapMessage = (over: number) =>
 const brixText = (p: Pick<MyProduct, "measuredBrix" | "expectedBrix">) =>
   p.measuredBrix != null ? String(p.measuredBrix) : p.expectedBrix != null ? String(p.expectedBrix) : "";
 const toForm = (p: MyProduct): ProductForm => ({
+  publicationInformation: informationInput(p.publicationInformation),
   name: p.name,
   origin: p.info.origin,
   storage: p.info.storage,
@@ -190,6 +194,12 @@ function withDraft(p: MyProduct, draft: ProductDraftView["draft"]): MyProduct {
     : p.stages;
   return {
     ...p,
+    ...(f.publicationInformation ? { publicationInformation: {
+      ...p.publicationInformation, ...f.publicationInformation,
+      requiresV1: p.publicationInformation?.requiresV1 ?? false,
+      contractVersion: p.publicationInformation?.contractVersion ?? 0,
+      confirmed: f.publicationInformation.confirm ?? p.publicationInformation?.confirmed ?? false,
+    } } : {}),
     ...(f.name != null ? { name: f.name } : {}),
     ...(f.variety != null ? { variety: f.variety } : {}),
     ...("expectedBrix" in f ? { expectedBrix: f.expectedBrix ?? null } : {}),
@@ -211,6 +221,7 @@ function draftBody(p: MyProduct, form: ProductForm, terms: Terms) {
   const base = toForm(p),
     baseTerms = termsFrom(p);
   const fields: ProductDraftFields = {};
+  if (JSON.stringify(form.publicationInformation) !== JSON.stringify(base.publicationInformation)) fields.publicationInformation = form.publicationInformation;
   if (form.name !== base.name) fields.name = form.name;
   if (form.origin !== base.origin || form.storage !== base.storage)
     fields.info = { origin: form.origin, storage: form.storage };
@@ -246,6 +257,7 @@ const stagesKey = (t: Terms) => JSON.stringify(JSON.parse(termsKey(t))[6]);
 function changedKeys(p: MyProduct, form: ProductForm, terms: Terms | null): string[] {
   const base = toForm(p);
   const keys: string[] = [];
+  if (JSON.stringify(form.publicationInformation) !== JSON.stringify(base.publicationInformation)) keys.push("publicationInformation");
   if (form.name !== base.name) keys.push("name");
   if (form.origin !== base.origin) keys.push("origin");
   if (form.storage !== base.storage) keys.push("storage");
@@ -298,6 +310,13 @@ function diffRows(p: MyProduct, form: ProductForm, terms: Terms | null, reserved
   row(now, "품종", base.variety, form.variety);
   row(now, "측정 당도", base.brix ? `${base.brix}°Bx` : null, form.brix ? `${form.brix}°Bx` : null);
   row(now, "등급", base.grade, form.grade);
+  for (const key of [...INFORMATION_KEYS, "confirm"] as const) {
+    const label = INFORMATION_LABELS["publicationInformation." + key];
+    const display = (value: unknown) => key === "confirm" ? (value ? "확인" : "확인 전")
+      : key === "categoryCode" ? ({ CITRUS: "감귤류", SWEET_POTATO: "고구마", OTHER: "기타" }[String(value)] ?? null)
+      : value == null || value === "" ? null : String(value);
+    row(now, label, display(base.publicationInformation[key]), display(form.publicationInformation[key]));
+  }
   if (base.photos[0] !== form.photos[0])
     now.push({ label: "대표사진", before: base.photos[0] ? "이전 사진" : null, after: form.photos[0] ? "새 사진" : null });
   if (JSON.stringify(base.photos.slice(1)) !== JSON.stringify(form.photos.slice(1)))
@@ -389,7 +408,7 @@ function FillInput({
   value: string;
   placeholder: string;
   onChange: (v: string) => void;
-  maxLength: number;
+  maxLength?: number;
   editable?: boolean;
   title?: boolean;
   onBlur?: () => void;
@@ -412,9 +431,9 @@ function FillInput({
       value={value}
       placeholder={placeholder}
       placeholderTextColor="#B5B5B5"
-      maxLength={maxLength}
+      maxLength={numeric ? maxLength : undefined}
       editable={editable}
-      onChangeText={value => { feedback.clear(fieldKey); onChange(value); }}
+      onChangeText={value => { feedback.clear(fieldKey); onChange(maxLength == null ? value : [...value].slice(0, maxLength).join("")); }}
       onFocus={() => {
         setFocused(true);
         onFocus?.();
@@ -683,7 +702,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   >(null);
   const router = useRouter(),
     navigation = useNavigation(),
-    { batchId, notice: openNotice, terms: termsParam, from, view: viewParam } = useLocalSearchParams<{ batchId?: string; notice?: string; terms?: string; from?: string; view?: string }>();
+    { batchId, notice: openNotice, terms: termsParam, information: informationParam, from, view: viewParam } = useLocalSearchParams<{ batchId?: string; notice?: string; terms?: string; information?: string; from?: string; view?: string }>();
   // DEV-543 (PM 12/2): every batch composer is the combined editor, with or without setup answers
   // (hand-typed and older products too). Only the product-only composer (mock, source analysis off) is not.
   const combinedSetup = !fixedProductId;
@@ -741,10 +760,23 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   const [basicNote, setBasicNote] = useState<{ key: string; kind: "run" | "save" } | null>(null);
   const retryGate = useRetryGate();
   const [validationFields, setValidationFields] = useState<Record<string, string>>({});
+  const [validationAttempt, setValidationAttempt] = useState(0);
   const [footerHeight, setFooterHeight] = useState(100);
   // 상품 초안 PUT의 칸 오류는 `fields.photos`처럼 본문 이름이 붙어 온다. 화면 칸 이름(photos)으로 맞춰 강조한다(5차 scan)
-  const showFieldErrors = (fields: Record<string, string> | undefined) =>
-    setValidationFields(Object.fromEntries(Object.entries(fields ?? {}).map(([k, v]) => [k.replace(/^fields\./, ""), v])));
+  const showFieldErrors = (fields: Record<string, string> | undefined) => {
+    const aliases: Record<string, string> = { "info.origin": "origin", "info.storage": "보관", variety: "품종명", "보관 방법": "보관", "원산지": "origin", "상품명": "name", "품종": "품종명" };
+    const entries = Object.entries(fields ?? {}).map(([key, message]) => {
+      const path = key.replace(/^fields\./, "");
+      return [aliases[path] ?? path, message];
+    });
+    setValidationFields(Object.fromEntries(entries));
+    setValidationAttempt(attempt => attempt + 1);
+    if (entries.some(([key]) => key.startsWith("publicationInformation.")
+      || ["name", "origin", "보관", "품종명", "shippingFee", "remoteAreaFee", "options"].includes(key)) && !productOnly) {
+      setBuyerPreview(false);
+      setReviewSheet("info");
+    }
+  };
   const clearValidation = (key: string) => { if (validationFields[key]) setError(null); setValidationFields(old => { if (!old[key]) return old; const next = { ...old }; delete next[key]; return next; }); };
   const [sheetOpen, setSheetOpen] = useState(false);
   // DEV-452 (round 4): opening a product under review from its card shows only the buyer preview; 상품 수정 opens the editable page.
@@ -846,6 +878,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   // 생산자가 손댄 칸은 AI가 다시 채우지 않는다.
   const touched = useRef(new Set<keyof ProductForm>());
   const brixEdited = useRef(false);
+  const enteredMeasurement = useRef<number | null | undefined>(undefined);
   const activeRun = runs.find((r) => ACTIVE.includes(r.status));
   // 칸 아래 안내는 원인이 사라지면 지운다(같은 조건이 다시 생겨도 예전 안내가 되살아나지 않게).
   useEffect(() => {
@@ -1252,7 +1285,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
       storage !== old.storage.trim()
     ) values.storage = storage;
     if (!Object.keys(values).length) return;
-    setForm((f) => (f ? { ...f, ...values } : f));
+    setForm((f) => (f ? { ...f, ...values, publicationInformation: { ...f.publicationInformation, confirm: false } } : f));
     // DEV-452: in the combined flow these are part of the generated result. Save them at once so the
     // product list shows the name and opening the page does not count as an unsaved change.
     if (combinedSetup && productId) {
@@ -1266,7 +1299,10 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   }, [review, target, product]);
   const setField = <K extends keyof ProductForm>(k: K, v: ProductForm[K]) => {
     touched.current.add(k);
-    setForm((f) => (f ? { ...f, [k]: v } : f));
+    setForm((f) => (f ? { ...f, [k]: v,
+      ...(["name", "origin", "storage", "variety", "brix"].includes(k)
+        ? { publicationInformation: { ...f.publicationInformation, confirm: false } } : {}),
+    } : f));
   };
   // 품종·측정 당도는 AI 입력용 기본 정보(batch)에 쓰고, 상품에도 같은 값을 넣는다.
   // 판매 전 상품만 부른다(구매자에게 보이는 상품은 상품 초안, DEV-361). 상품만 여는 composer는 화면 칸 값을 쓴다.
@@ -1282,6 +1318,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
         : productOnly ? brixValue(form.brix) : product.expectedBrix;
     const base = toForm(product);
     const body: ProductPatch = { version: product.version };
+    if (JSON.stringify(form.publicationInformation) !== JSON.stringify(base.publicationInformation))
+      body.publicationInformation = form.publicationInformation;
     if (form.name !== base.name) body.name = form.name;
     if (form.origin !== base.origin || form.storage !== base.storage)
       body.info = { origin: form.origin, storage: form.storage };
@@ -1289,19 +1327,22 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
       body.options = form.options;
     if (JSON.stringify(form.photos) !== JSON.stringify(base.photos)) body.photos = form.photos;
     if (form.grade !== base.grade) body.grade = form.grade;
-    if (variety && variety !== product.variety) body.variety = variety;
+    if (variety !== product.variety) body.variety = variety;
     if (brix !== product.expectedBrix) body.expectedBrix = brix;
-    if (
-      (brixEdited.current || brix !== product.expectedBrix || product.measuredBrix == null) &&
-      brix !== product.measuredBrix
-    ) body.measuredBrix = brix;
+    // An AI/source expected value never becomes a measured claim without a direct edit.
+    if (enteredMeasurement.current !== undefined && enteredMeasurement.current !== product.measuredBrix)
+      body.measuredBrix = enteredMeasurement.current;
     if (Object.keys(body).length === 1) return;
+    if (body.publicationInformation && !product.publicationInformation)
+      throw new Error("서버를 준비 중이에요. 입력은 남아 있어요. 잠시 후 다시 저장해 주세요.");
     const saved = await catalog.update(
       productId,
       body,
       keyFor("product", body),
     );
     if (!alive.current) return;
+    enteredMeasurement.current = undefined;
+    brixEdited.current = false;
     setProduct(saved);
     setForm(toForm(saved));
   };
@@ -1481,11 +1522,40 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
     const id = `${d.id}:${d.version}`;
     return applied.current === id || readApplied(productId) === id ? null : d;
   };
+  const checkInformation = (variety?: string) => {
+    if (!product || !form) return;
+    const info = product.publicationInformation;
+    const strict = preSale || info?.requiresV1 || (info?.contractVersion ?? 0) >= 1
+      || form.publicationInformation.confirm
+      || form.publicationInformation.categoryCode !== (info?.categoryCode ?? null);
+    if (!strict) return;
+    const fields = publicationInformationErrors({
+      ...product, name: form.name, variety: variety ?? form.variety,
+      info: { ...product.info, origin: form.origin, storage: form.storage },
+      expectedBrix: brixValue(form.brix),
+      measuredBrix: enteredMeasurement.current !== undefined ? enteredMeasurement.current
+        : live && form.brix !== brixText(product) ? brixValue(form.brix) : product.measuredBrix,
+      publicationInformation: form.publicationInformation,
+    }, new Date(serverNow() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10), !!form.publicationInformation.confirm);
+    const relevant = Object.fromEntries(Object.entries(fields).filter(([key]) =>
+      key.startsWith("publicationInformation.") || key === "info.storage"));
+    if (Object.keys(relevant).length)
+      throw new ApiError(400, { code: "VALIDATION_ERROR", message: "판매 전 상품 정보를 확인해 주세요.", details: { fields: relevant } });
+  };
+  const informationHandled = useRef(false);
+  useEffect(() => {
+    if (informationParam !== "1" || !product || !form || informationHandled.current) return;
+    informationHandled.current = true;
+    try { checkInformation(); } catch (error) {
+      if (error instanceof ApiError) showFieldErrors(error.details.fields);
+    }
+  }, [informationParam, product, form]);
   /** 구매자에게 보이는 상품 '상품에 반영 (N)': 저장 → 반영 확인 시트(C-8). 빈 필수 칸은 누르면 강조(C-19) */
   const openApply = () =>
     mutate(async () => {
       if (!productId || !product || !form || !terms) return;
       setSoldOutAfter(null);
+      checkInformation();
       const missing: Record<string, string> = {};
       if (!form.name.trim()) missing.name = "상품명을 적어 주세요.";
       if (!form.origin.trim()) missing.origin = "원산지를 적어 주세요.";
@@ -1527,15 +1597,13 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   const applyDirect = async () => {
     if (!productId || !product || !form || !terms) return;
     const { fields, stages } = draftBody(product, form, terms);
-    let version = product.version;
-    if (Object.keys(fields).length) {
-      const body = { ...fields, version } as ProductPatch;
-      version = (await catalog.update(productId, body, keyFor("direct", body))).version;
-    }
-    if (stages) {
-      // draftBody가 지금 상품에 없는 기간 ID를 이미 뺐다(새 기간은 ID 없이)
-      const input = stages.map(({ stageId, ...rest }) => ({ ...(stageId ? { stageId } : {}), ...rest }));
-      await catalog.putStages(productId, input, version, keyFor("direct-stages", [input, version]));
+    const version = product.version;
+    if (Object.keys(fields).length || stages) {
+      const input = stages?.map(({ stageId, ...rest }) => ({ ...(stageId ? { stageId } : {}), ...rest }));
+      const body = { ...fields, version, ...(input ? { stages: input } : {}) } as ProductPatch;
+      if (body.publicationInformation && !product.publicationInformation)
+        throw new Error("서버를 준비 중이에요. 입력은 남아 있어요. 잠시 후 다시 저장해 주세요.");
+      await catalog.update(productId, body, keyFor("direct", body));
     }
   };
   /** 반영 확인 시트 '반영하기'. R-21 확인 체크도 버튼을 끄지 않고 누르면 강조한다(C-19) */
@@ -1811,6 +1879,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
         const variety = batch && target ? ((await api.get(batch.id)).targets.find((t) => t.id === target.id)?.basicInfo?.variety ?? "") : form.variety;
         const missing = DEFAULT_NAMES.includes(form.name.trim()) ? "상품명이" : !form.origin.trim() ? "원산지가" : !variety.trim() ? "품종명이" : !form.storage.trim() ? "보관 방법이" : null;
         if (missing) throw new Error(`${missing} 없어요. 위 ‘✎ 정보 고치기’에서 채워 주세요.`);
+        checkInformation(variety);
       }
       if (!terms) throw new Error("자료·판매 설정을 먼저 확인해 주세요.");
       const problem = checkTerms(terms);
@@ -1920,8 +1989,17 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
     router.push({ pathname: "/product-setup", params: { id: productId } });
   });
   // 판매 정보 자리(구매자 화면의 받는 시기·옵션 줄). 판매 전은 다음 단계 안내, 그 밖은 초안 값과 '판매 조건 고치기'(C-6)
+  const salesInformationFeedback = (content: ReactNode) => (
+    <FieldFeedback field="shippingFee"><FieldFeedback field="remoteAreaFee"><FieldFeedback field="options">
+      <View style={{ gap: 8 }}>
+        {content}
+        {["shippingFee", "remoteAreaFee", "options"].filter(key => validationFields[key]).map(key =>
+          <View key={key} accessibilityRole="alert"><T variant="caption" color={tokens.color.error}>{validationFields[key]}</T></View>)}
+      </View>
+    </FieldFeedback></FieldFeedback></FieldFeedback>
+  );
   const salesBlock = (shown: MyProduct) => {
-    if (preSale && combinedSetup && terms) return <View testID="combined-sale" style={{padding:16,gap:12}}><View style={{gap:2}}><T weight="semibold">판매 설정</T><T variant="caption" muted>판매 조건은 자료·판매 설정 화면에서 고쳐요. 페이지에는 이 값이 쓰여요.</T></View><TermsSummary value={terms}/><Button label="자료·판매 설정 고치기" variant="outline" onPress={()=>void openCombinedSetup()}/></View>;
+    if (preSale && combinedSetup && terms) return salesInformationFeedback(<View testID="combined-sale" style={{padding:16,gap:12}}><View style={{gap:2}}><T weight="semibold">판매 설정</T><T variant="caption" muted>판매 조건은 자료·판매 설정 화면에서 고쳐요. 페이지에는 이 값이 쓰여요.</T></View><TermsSummary value={terms}/><Button label="자료·판매 설정 고치기" variant="outline" onPress={()=>void openCombinedSetup()}/></View>);
     if (preSale)
       return (
         <View testID="sales-next-step" style={{ padding: 14, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#E9B980", backgroundColor: "#FFF7EB", gap: 4 }}>
@@ -1933,7 +2011,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
     const termsChanged = ["options", "deliveryWindow", "maxDelayUntil", "shipping", "remoteAreaFee", "stages"].some(changed);
     const today = shown.stages.find((s) => s.stageId === shown.currentStageId) ?? [...shown.stages].sort((a, b) => a.seq - b.seq)[0];
     const was = product?.stages.find((s) => s.stageId === today?.stageId);
-    return (
+    return salesInformationFeedback(
       <View
         testID="sales-terms-block"
         style={{ padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: termsChanged ? CHANGED : tokens.color.border, backgroundColor: termsChanged ? "#FAFCFF" : undefined, gap: 8 }}
@@ -2096,7 +2174,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
   // Combined setup keeps errors and the final-preview / request buttons visible on the read-only page.
   const hideEditChrome = buyerPreview && !combinedSetup;
   const render = (basic: ReturnType<typeof useSourceBasicInfo>) => (
-    <FieldFeedbackContext.Provider value={{ fields: validationFields, clear: clearValidation, scrollRef }}><Screen>
+    <FieldFeedbackContext.Provider value={{ fields: validationFields, clear: clearValidation, attempt: validationAttempt, scrollRef }}><Screen>
       <View style={{ zIndex: 1 }}><HeaderBar title={combinedSetup ? (working ? "페이지 만드는 중" : viewOnly ? "상품 미리보기" : buyerPreview ? "구매자 화면 미리보기" : "페이지 확인") : title} onBack={() => goBackOr(router, "/products")}
         rightWidth={combinedSetup ? (working || viewOnly ? 0 : 88) : 96} right={combinedSetup ? (working || viewOnly ? undefined : <Button compact variant="text" label={buyerPreview ? "닫기" : "미리보기"} onPress={() => setBuyerPreview(!buyerPreview)} />) : <EditorActions preview={pagePreview}
           onPreview={() => { setBuyerPreview(!buyerPreview); setSheetOpen(false); }}
@@ -2285,7 +2363,12 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                     changed={changed(key)}
                     onFocus={() => (fromBasic || key === "size" ? focusBasic(key) : undefined)}
                     onChange={(v) => {
-                      if (key === "brix") brixEdited.current = true;
+                      if (key === "brix") {
+                        brixEdited.current = true;
+                        enteredMeasurement.current = brixValue(v);
+                      }
+                      if (key === "brix" || key === "variety")
+                        setForm(old => old ? { ...old, publicationInformation: { ...old.publicationInformation, confirm: false } } : old);
                       // 구매자에게 보이는 상품의 품종·당도는 상품 초안 값이다. 배치 기본 정보(AI 입력)는 건드리지 않는다:
                       // 기본 정보 저장이 배치 버전을 올리면 판매페이지 초안이 낡아 반영 때 다시 저장해야 한다
                       if (!fromBasic && key !== "size") setField(key, v);
@@ -2317,7 +2400,8 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                 variety: values.variety,
                 photos: productOnly ? form.photos : product.photos,
                 expectedBrix: values.brix ? Number(values.brix) : null,
-                measuredBrix: values.brix ? Number(values.brix) : null,
+                measuredBrix: enteredMeasurement.current !== undefined ? enteredMeasurement.current
+                  : live && form.brix !== brixText(product) ? brixValue(form.brix) : product.measuredBrix,
                 info: {
                   ...product.info,
                   origin: form.origin,
@@ -2332,7 +2416,11 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
               const allFactRows = (): FactRow[] => {
                 if (!target) return [];
                 const doc = (key: string) => docValue(review, target.id, key);
-                const useBasic = (key: BasicInfoKey, value: string) => () => basic.change(target.id, key, value);
+                const useBasic = (key: BasicInfoKey, value: string) => () => {
+                  if (key === "brix") enteredMeasurement.current = brixValue(value);
+                  if (key === "variety" || key === "brix") setForm(old => old ? { ...old, publicationInformation: { ...old.publicationInformation, confirm: false } } : old);
+                  basic.change(target.id, key, value);
+                };
                 const weightsOn = docWeights.some((p) => p.decision?.action === "KEEP");
                 const variety = basic.inputs[target.id]?.variety ?? "";
                 const size = basic.inputs[target.id]?.size ?? "";
@@ -2342,9 +2430,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                   return { key, label, input, doc: differs(value, d) ? d : null, onUseDoc: differs(value, d) && onUse && d.trim().length <= max ? () => onUse(d.trim()) : undefined };
                 };
                 return [
-                  row("name", "상품명", <FillInput label="상품명" value={form.name} placeholder="예: 서귀포 천혜향" maxLength={60} editable={!fieldsLocked && !readOnly} changed={changed("name")} onChange={(v) => setField("name", v)} />, form.name, (v) => setField("name", v), 60),
+                  row("name", "상품명", <FillInput label="상품명" value={form.name} placeholder="예: 서귀포 천혜향" maxLength={200} editable={!fieldsLocked && !readOnly} changed={changed("name")} onChange={(v) => setField("name", v)} />, form.name, (v) => setField("name", v), 200),
                   row("variety", "품종", basicField("variety", "품종명", "예: 천혜향", 100), variety, (v) => useBasic("variety", v)(), 100),
-                  row("origin", "원산지", <View style={{ gap: 6 }}><FillInput label="원산지" value={form.origin} placeholder="예: 제주 서귀포" maxLength={30} editable={!fieldsLocked && !readOnly} changed={changed("origin")} onChange={(v) => setField("origin", v)} />{/* DEV-543: the labelling hint and notice link of the older editor (DEV-121) */}<OriginFieldHint onOpen={() => setReviewSheet(null)} /></View>, form.origin, (v) => setField("origin", v)),
+                  row("origin", "원산지", <View style={{ gap: 6 }}><FillInput label="원산지" value={form.origin} placeholder="예: 제주 서귀포" editable={!fieldsLocked && !readOnly} changed={changed("origin")} onChange={(v) => setField("origin", v)} />{/* DEV-543: the labelling hint and notice link of the older editor (DEV-121) */}<OriginFieldHint onOpen={() => setReviewSheet(null)} /></View>, form.origin, (v) => setField("origin", v)),
                   {
                     key: "composition",
                     label: "구성 (판매 설정)",
@@ -2354,7 +2442,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                     onAddDoc: docWeights.length && copyPlan ? () => void toggleDocPassages(docWeights, !weightsOn, [WEIGHT_KEEP_NOTE, WEIGHT_TRANSFER_NOTE]) : undefined,
                   },
                   row("size", "크기", basicField("size", "사이즈", "예: 중과, 지름 6~7cm", 200), size, (v) => useBasic("size", v)(), 200),
-                  row("storage", "보관", <FillInput label="보관" value={form.storage} placeholder="예: 서늘한 곳" maxLength={30} editable={!fieldsLocked && !readOnly} changed={changed("storage")} onChange={(v) => setField("storage", v)} />, form.storage, (v) => setField("storage", v)),
+                  row("storage", "보관", <FillInput label="보관" value={form.storage} placeholder="예: 서늘한 곳" maxLength={1000} editable={!fieldsLocked && !readOnly} changed={changed("storage")} onChange={(v) => setField("storage", v)} />, form.storage, (v) => setField("storage", v), 1000),
                   {
                     key: "price",
                     label: "가격 (판매 설정)",
@@ -2514,6 +2602,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                             <Sheet visible onClose={() => { if (!busy) setReviewSheet(null); }} title="상품 정보">
                               <View style={{ gap: 12 }}>
                                 <BasicFacts busy={busy || working} rows={factRows()} />
+                                <PublicationInformationEditor value={form.publicationInformation}
+                                  onChange={value => setField("publicationInformation", value)}
+                                  disabled={busy || working || readOnly} legacy={!product.publicationInformation?.requiresV1} />
                                 {salesBlock(shown)}
                                 {readOnly ? null : <Button label="저장하고 닫기" loading={busy} disabled={busy} onPress={() => void mutate(async () => { await saveAll(); setReviewSheet(null); })} />}
                               </View>
@@ -2530,7 +2621,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                               : "상품 이름을 적어 주세요"
                           }
                           title
-                          maxLength={40}
+                          maxLength={200}
                           editable={!fieldsLocked && !readOnly}
                           changed={changed("name")}
                           onChange={(v) => setField("name", v)}
@@ -2541,7 +2632,6 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                           label="원산지"
                           value={form.origin}
                           placeholder="원산지를 적어 주세요. 예: 제주 서귀포"
-                          maxLength={30}
                           editable={!fieldsLocked && !readOnly}
                           changed={changed("origin")}
                           onChange={(v) => setField("origin", v)}
@@ -2554,6 +2644,9 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                       sale: pagePreview ? (preSale && !shown.stages.length ? <></> : undefined) : salesBlock(shown),
                       story: productOnly ? (
                         <View testID="product-detail-page" style={{ gap: 12 }}>
+                          {!pagePreview ? <PublicationInformationEditor value={form.publicationInformation}
+                            onChange={value => setField("publicationInformation", value)}
+                            disabled={fieldsLocked || readOnly} legacy={!product.publicationInformation?.requiresV1} /> : null}
                           {unresolvedReading.length && !working ? <View accessibilityRole="alert" style={{ gap: 8 }}>
                             <T>미완성 초안 · 비공개</T>
                             <T variant="caption">아직 읽지 못한 자료가 있어 상품에 반영할 수 없어요.</T>
@@ -2772,7 +2865,6 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                               label="상품정보 원산지"
                               value={form.origin}
                               placeholder="예: 서귀포시"
-                              maxLength={30}
                               editable={!fieldsLocked && !readOnly}
                               changed={changed("origin")}
                               onChange={(v) => setField("origin", v)}
@@ -2802,7 +2894,7 @@ export function NewProductComposer({ productId: fixedProductId }: { productId?: 
                               label="보관"
                               value={form.storage}
                               placeholder="예: 서늘한 곳"
-                              maxLength={30}
+                              maxLength={1000}
                               editable={!fieldsLocked && !readOnly}
                               changed={changed("storage")}
                               onChange={(v) => setField("storage", v)}

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { mockTransport } = require("../.expo/mock-build/packages/api/src/mock/index.js");
+const { publicationFactsKey } = require("../.expo/mock-build/packages/api/src/publicationInformation.js");
 const {
   db,
   reset,
@@ -87,6 +88,11 @@ test("AC-04-8/9: initial and increased kg capacity require ADMIN, single pending
     version: 1,
     reservedCount: 0,
   };
+  const fixture = db().products["p-fixture"];
+  fixture.publicationInformation = { categoryCode: "CITRUS", categoryOtherLabel: null,
+    qualitySummary: "시험용 중과 선별", packagingSummary: "시험 상자와 완충재",
+    measuredBrixOn: "2026-10-01", requiresV1: true, contractVersion: 0, confirmed: false };
+  fixture.publicationInformation.confirmationKey = publicationFactsKey(fixture);
   db().products["p-fixture"].stages.forEach((s) =>
     Object.values(s.options).forEach((o) => (o.reservedCount = 0)),
   );

@@ -31,6 +31,9 @@ class Product(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     detail_content: Mapped[dict | None] = mapped_column(JSON)
     module_detail: Mapped[dict | None] = mapped_column(JSON)
+    publication_information: Mapped[dict] = mapped_column(
+        JSON, default=lambda: {"policyVersion": 1}, server_default='{"policyVersion":1}'
+    )
     farmer_note: Mapped[str] = mapped_column(Text, default="")
     photos: Mapped[list[str]] = mapped_column(JSON, default=list)
     grade: Mapped[str | None] = mapped_column(String(20))
