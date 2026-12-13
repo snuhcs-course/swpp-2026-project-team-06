@@ -11,3 +11,36 @@
 ## 검증과 승인
 - before/after 캡처와 320/360/390/430 화면 검증 결과는 이 폴더에 추가한다.
 - 디자인 승인과 Figma 현재 시안 동기화는 PR 사용자 검토 전까지 완료로 표시하지 않는다.
+
+## Review comparison (local synthetic data)
+
+| View | Before | After |
+| --- | --- | --- |
+| Product inquiry, 320 px | ![Before](before-chooser-320.png) | ![After](after-chooser-320.png) |
+| AI conversation, 390 px | ![Before](before-chat-390.png) | ![After](after-ai-390.png) |
+| Farmer response, 390 px | — | ![Farmer](after-farmer-390.png) |
+
+Additional after captures cover 320, 360, 390, and 430 px. The notice uses the existing body text and a white header area with 8 px vertical spacing. Final visual approval remains pending the user's requested PR confirmation; Figma synchronization is tracked in the existing beta-design follow-up.
+
+## Verification approach
+
+Real local FastAPI/PostgreSQL plus both Expo apps; AI provider mocked. No production data was modified. Focused tests exercise duplicate cursor/product records, same-name farms, filtering, partial/total failure, unknown response mode, live farm-setting changes, draft preservation, stale responses, empty conversation creation/reuse, product-context sending, AI authorship, and handoff behavior. Regression suites cover news navigation, order contexts, lost-response idempotency, attachments, and session isolation.
+
+## Diagnostic history
+
+Earlier runs are retained as failures, not counted as passing: 30/31 (the shared fixture disables AI), 16/32 (that fixture refuses non-prefixed AI-generated text and prevents subsequent fixture cleanup), and 12/13 (the test looked for a direct-response status instead of the actual AI-forwarded bubble). The final test uses a separate fresh consumer/farm pair in the disposable database and asserts the existing FORWARDED response and message text. No old cleanup guard was loosened. The isolated retest passed 1/1. The initial API attempt failed during SQL_ASCII database setup; recreating only the isolated test DB as UTF8 yielded 46/46.
+
+
+## Final executed checks
+| Check | Result |
+| --- | --- |
+| Complete app contracts | 889 passed, 1 pre-existing skip |
+| Focused grouping/mode + revised chat checks | 30 passed |
+| Existing API contracts | 46 passed |
+| Back-to-back real-stack sequence A | 32 passed, 0 failed |
+| Fresh-seed sequence B | 32 passed, 0 failed |
+| Workspace types | Passed |
+| Consumer + producer web export | Both passed |
+| Integration mapping | Passed, 90 specs covered |
+
+These local results support the implementation review; they do not constitute native-device testing, human design approval or deployment verification.
