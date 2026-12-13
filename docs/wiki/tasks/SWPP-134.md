@@ -4,7 +4,7 @@
 - Current branch: `llovablanche/swpp-134-polish-release-report`
 - Approved first publication branch: `llovablanche/swpp-134-release-readiness-evidence`
 - References: Release Readiness Report Guidelines Section 4; submitted Beta Testing Plan Sections 6–7; N-03/N-04/N-05; relevant FEAT/AC references stay attached to their implementation evidence.
-- Status: Approved first publication verified; complete full-report editorial revision and PDF ready for review.
+- Status: Full-report implementation and PDF complete; human diff review approved; final queue/publication checks pending.
 
 ### Goal
 Write the whole-team Section 4 contribution with a complete bounded change audit, defect dispositions, significant regression evidence, honest remaining blockers and a reviewed PDF.
@@ -74,7 +74,8 @@ Runtime code, production mutations, paid AI reruns, unrelated Wiki pages, Home/s
 - [x] All five report sections lead with their main conclusion and retain supporting counts, sources and uncertainty.
 - [x] Integrate the final regression candidate and approved evidence; correct superseded status statements without rewriting Beta measurements.
 - [x] Review full-report content, links, scope and the complete PDF, including its first-page boundary.
-- [ ] AI review and human review of the new text recorded, required checks pass, merge and live Wiki publication verified.
+- [x] AI review and human review of the new text recorded; required PR checks pass.
+- [ ] Final normal-queue merge and live Wiki publication verified.
 
 ### Full-report revision result before human review
 - Follow-up PR #1138 owns only the full report, these task records and the evidence-writing decisions. All five guideline sections were revised. A 290-word opening summary connects Motivation, Problem, Challenges, Solution and Evaluation in one sentence each, then states the conditional release decision, key evidence and limits. Replaced the long seven-column telemetry table with narrower result/interpretation tables and moved detailed defect history to the already published linked registers.
@@ -82,3 +83,7 @@ Runtime code, production mutations, paid AI reruns, unrelated Wiki pages, Home/s
 - Content validation passed: all five numbered guideline sections lead with conclusions; the five summary statements are one sentence each and in the TA’s requested order; all local links resolve; all 22 distinct PR citations are in the retrieved inventory or the separately checked open AI fix. Key numeric/build/date invariants and absence of placeholders/private paths/removed supplementary-tool coverage claims were checked. `python3 /tmp/check-release-evidence.py`, `node scripts/ci/check-collaboration.mjs` and `git diff --check` passed.
 - Complete PDF: `output/pdf/release-readiness-report.pdf`, 13 nonblank pages, 53 link annotations, embedded fonts and bookmarks. The full 290-word summary fits page one and build details start page two. All 13 final rendered pages were visually inspected; no replacement glyphs, printed markup, clipped text or overlapping content found. Render log is empty. Earlier helper syntax error was corrected before rendering and is not a product/test failure.
 - AI first review of the final text found no remaining must/should issues after the corrections above. The new full-report diff needs its own human review before merge; previous approval covered the first publication only. Existing report allocation remains Agent 2h / Tokens / Human 5h with no duplicate record.
+
+### Human review of the full-report revision
+- The user explicitly replied “I reviewed PR #1138; publish it.” Reviewed report head: `3df983ac019ea12f8ead0c8f11ddda6d6163fe09`. The complete report bytes match that head exactly (SHA-256 `407d1d71727fd5bf24a6251a5bb4c47d29ec8302ded8ab99a80384556db54874`). This final commit changes this approval record only; report content and PDF are unchanged.
+- Required ci-ok/checker-tests/figma-line and collaboration checks passed. The entire specification report from run `49108607049` was read: NO_FINDINGS with Wiki diff excluded, not full-context model PASS. Its missing-context disposition is posted with the manual review evidence. Normal merge-queue checks and actual published Wiki verification follow the recorded approval.
