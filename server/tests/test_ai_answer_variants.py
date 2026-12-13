@@ -37,6 +37,24 @@ def test_M_07_haggling_guarantee_and_taste_are_always_handed_off(question):
     assert result.action == "HANDOFF", (question, result)
 
 
+@pytest.mark.parametrize(
+    "question", ["귤 신가요?", "신가요?", "많이 신가요", "안 신가요?", "너무 신가요"]
+)
+def test_M_07_sourness_questions_are_always_handed_off(question):
+    result = ai.answer_question(question, PAID)
+
+    assert result.action == "HANDOFF", (question, result)
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["주말에도 배송 가능하신가요?", "사장님 계신가요?", "보관은 어떻게 하신가요"],
+)
+def test_M_07_honorific_endings_with_singa_are_not_forced_to_hand_off(question):
+    """DEV-607: '하신가요'·'계신가요'는 존댓말 끝이라 '신가'(시다)로 넘기지 않고 모델이 판단한다."""
+    assert not ai._must_handoff(question, PAID), question
+
+
 @pytest.mark.parametrize("question", ["언제 와요?", "주문하면 며칠 걸려요?", "언제쯤 보내주셔요?"])
 def test_AC_13_1_everyday_delivery_phrasings_use_the_delivery_window(question):
     result = ai._rule_answer(question, PAID)
