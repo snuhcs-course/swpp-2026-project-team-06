@@ -7,9 +7,9 @@
 
 - **OneStore status.** On 12/5 Zahra asked whether the new store builds were still waiting for OneStore approval. On 12/6 Hyun confirmed they were and expected approval the next day; after approval, later changes would go out as over-the-air updates.
 - **Telemetry fallback.** Beta starts 12/7 and the builds with Sentry were not approved by the 12/5 cut-off, so Zahra moved Beta to the backup plan: crashes and freezes are collected through PostHog. When the new builds are approved, the apps are updated and Sentry is used as well, and Android testers must be told to update the app from OneStore.
-- **Team accounts and test builds.** Zahra asked Hyun to mark his own account as a test account in admin, so his use does not mix into the Beta data, and, if he had time, to run the JavaScript error test and the 8-second freeze test on the Android test build (`zahra/dev-497-anr-test-build`) so the results could be recorded.
+- **Team accounts and test builds.** Zahra asked Hyun to mark Hyun's own account as a test account in admin, so that account's use does not mix into the Beta data, and, if there was time, to run the JavaScript error test and the 8-second freeze test on the Android test build (`zahra/dev-497-anr-test-build`) so the results could be recorded.
 - **Beta schedule.** Beta runs 12/7–12/11. On 12/7 only farms take part: Jinwoo asks the Beta farms to register and build product pages, with at least one reservable product per farm by the evening. From 12/8 consumers are invited to browse, follow farms and reserve. Short interviews are also required.
-- **Guides.** Zahra shared the Beta Testing Plan, a farmer guide PDF for Jinwoo and a draft consumer guide. Minsun said she would make her own consumer guide and send it.
+- **Guides.** Zahra shared the Beta Testing Plan, a farmer guide PDF for Jinwoo and a draft consumer guide. Minsun said they would make their own consumer guide and send it.
 - **Participants.** Minsun had recruited three outside consumer testers. In the evening Jinwoo reported that one farm had dropped out, so farm-side Beta runs with three farms.
 
 ### Decisions
