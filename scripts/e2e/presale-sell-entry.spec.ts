@@ -6,6 +6,9 @@ import { apiLogin, apiUrl, closeInfo, loginProducer, monitor, openInfo, producer
 // 11/17 실사용자가 물량·판매 설정의 첫 신청 버튼에서 "먼저 입력해 주세요: 받는 시기, 최대 지연 기한, 단계 가격"으로 막혔다.
 // 시드: 한라봉(p-hallabong) 작성 중, 천혜향(p-cheonhye) 반려, 청견(p-cheonggyeon) 첫 신청 심사 중, 하우스 감귤(p-house) 판매 중.
 test.use({ viewport: { width: 390, height: 844 } });
+const missingPublicationFacts = "품목 분류, 품질·선별 기준, 포장 구성, 상품 사실 확인";
+const publicationFacts = { categoryCode: "CITRUS", qualitySummary: "왕복 시험용 크기 선별 기준",
+  packagingSummary: "왕복 시험용 상자와 완충재", measuredBrixOn: null, confirm: true };
 
 test("AC-04-1 DEV-361 DEV-487: pre-sale cards open 판매·가격 and approved cards open 판매 관리", async ({ page }) => {
   const assertClean = monitor(page);
@@ -75,7 +78,7 @@ test("AC-04-1 DEV-361: 판매·가격 points to the 판매페이지 step for req
   });
   await page.goto(`${producerUrl}/products/p-hallabong/sell`);
   // 받는 시기·가격은 이 화면 칸이라 안내에 넣지 않는다
-  await expect(page.getByText("판매 시작 전에 채워 주세요: 품종, 원산지", { exact: true })).toBeVisible();
+  await expect(page.getByText("판매 시작 전에 채워 주세요: 품종, 원산지, " + missingPublicationFacts, { exact: true })).toBeVisible();
   await expect(page.getByText("이 칸은 판매페이지(①)에서 채워요.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "판매페이지에서 채우기" }).click();
   // 판매·가격을 바로 열었으면(composer에서 오지 않음) 상품 수정(composer)을 연다(PR C)
@@ -129,11 +132,17 @@ async function sellReadyDraft(request: APIRequestContext) {
 async function fillInComposer(page: Page, id: string) {
   await page.getByRole("button", { name: "판매페이지에서 채우기" }).click();
   await expect(page).toHaveURL(/composer=1/);
-  // DEV-543: the combined editor; product fields are in the info sheet
-  const basic = await openInfo(page);
+  // AC-04-11: the missing-information link opens the info sheet at its first error.
+  const basic = page.getByTestId("combined-facts");
+  await expect(basic).toBeVisible();
   await basic.getByLabel("상품명", { exact: true }).fill("테스트 귤");
   await basic.getByLabel("품종명", { exact: true }).fill("조생");
   await basic.getByLabel("품종명", { exact: true }).blur();
+  // AC-04-10/11: the same round trip now completes the newly required facts explicitly.
+  await page.getByRole("radio", { name: "감귤류", exact: true }).click();
+  await page.getByRole("textbox", { name: "품질·선별 기준", exact: true }).fill(publicationFacts.qualitySummary);
+  await page.getByRole("textbox", { name: "포장 구성", exact: true }).fill(publicationFacts.packagingSummary);
+  await page.getByRole("checkbox", { name: "상품 사실 직접 확인", exact: true }).click();
   await closeInfo(page);
   await page.getByRole("button", { name: "뒤로", exact: true }).filter({ visible: true }).first().click();
   await expect(page.getByText("임시 저장됐어요", { exact: true })).toBeVisible();
@@ -152,7 +161,7 @@ test("AC-04-1 DEV-361: 판매·가격 → 판매페이지 → back refreshes the
   const first = await sellReadyDraft(request);
   const id1 = first.draft.productId;
   await page.goto(`${producerUrl}/products/${id1}/sell`);
-  await expect(page.getByText("판매 시작 전에 채워 주세요: 상품명, 품종", { exact: true })).toBeVisible();
+  await expect(page.getByText("판매 시작 전에 채워 주세요: 상품명, 품종, " + missingPublicationFacts, { exact: true })).toBeVisible();
   await page.getByLabel("도서산간 추가 운임", { exact: true }).fill("2");
   await fillInComposer(page, id1);
   await expect(page.getByText(/판매 시작 전에 채워 주세요/)).toHaveCount(0);
@@ -190,7 +199,7 @@ test("AC-04-8 DEV-361 DEV-487: withdrawing a pending first request from 판매 �
   await loginProducer(page, "강영수");
   const { draft, read, send } = await sellReadyDraft(request);
   const id = draft.productId;
-  const named = await send("patch", `/api/products/${id}`, { version: draft.version, name: "철회 테스트 귤", variety: "조생" });
+  const named = await send("patch", `/api/products/${id}`, { version: draft.version, name: "철회 테스트 귤", variety: "조생", photos: ["/photos/tangerine-box.jpg"], publicationInformation: publicationFacts });
   await send("post", `/api/products/${id}/capacity-requests`, { requestedTotalGrams: 50_000, version: named.version });
   await page.goto(`${producerUrl}/products?filter=review`);
   await page.getByRole("button", { name: "철회 테스트 귤 상품 수정", exact: true }).locator("xpath=..").getByRole("button", { name: "판매 관리", exact: true }).click();
