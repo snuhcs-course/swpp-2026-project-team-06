@@ -57,6 +57,9 @@ def apply_draft(db, batch, draft, body, apply_cover=False):
         raise invalid({"productId": "초안에 연결된 상품을 선택해 주세요."})
     product = catalog.load_my_product(db, batch.farm_id, body.product_id, lock=True).product
     s.version(product.version, body.product_version)
+    from app.catalog import publication_information as publication
+
+    information_before = publication.snapshot(catalog.load_products(db, [product])[0], db)
     workspace = db.get(ProductWorkspace, product.id)
     if workspace and workspace.snapshot != workspace.published_snapshot:
         raise conflict("PAGE_DRAFT_EXISTS", "저장된 판매페이지 수정본을 먼저 반영해 주세요.")
@@ -138,6 +141,13 @@ def apply_draft(db, batch, draft, body, apply_cover=False):
         if after > MAX_PRODUCT_PHOTOS:
             message = photo_cap_message(after - MAX_PRODUCT_PHOTOS)
             raise invalid({"photos": message}, message)
+    if product.status in ("PUBLISHED", "PENDING_APPROVAL"):
+        publication.validate(
+            catalog.load_products(db, [product])[0],
+            db,
+            before=information_before,
+            allow_pending_cover=not keeps_cover,
+        )
     cover = None if keeps_cover else copy_photo(representative.id)
     modules = []
     for module in snap["previewModules"]:
@@ -153,6 +163,8 @@ def apply_draft(db, batch, draft, body, apply_cover=False):
     if cover:
         product.photos = [cover["uri"], *[p for p in product.photos if p != cover["uri"]]]
     product.module_detail = {"schemaVersion": 1, "modules": modules}
+    if product.status in ("PUBLISHED", "PENDING_APPROVAL"):
+        catalog.check_listed(db, product, before=information_before)
     product.version += 1
     if workspace:
         from app.source_analysis.workspace import page_source, published

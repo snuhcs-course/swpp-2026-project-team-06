@@ -54,13 +54,30 @@ const order = (a: StairStageInput, b: StairStageInput) =>
     ? a.seq - b.seq
     : (a.startsAt ?? a.endsAt ?? "").localeCompare(b.startsAt ?? b.endsAt ?? "");
 
+/** Date-only values must round-trip; never format impossible dates. */
+function day(iso?: string): number | null {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const value = Date.parse(iso + "T00:00:00Z");
+  return Number.isFinite(value) && new Date(value).toISOString().slice(0, 10) === iso
+    ? value / 86400000 : null;
+}
+const validPrice = (price: unknown): price is number =>
+  typeof price === "number" && Number.isSafeInteger(price) && price > 0;
+
+/** Legacy previews may omit dates; a known gap/overlap must never be merged. */
+function continuous(a: StairStageInput, b: StairStageInput) {
+  if (!a.endsAt || !b.startsAt) return true;
+  const end = day(a.endsAt), start = day(b.startsAt);
+  return end !== null && start !== null && start === end + 1;
+}
+
 /** 기간 시작일. 응답에 없으면 앞 기간 끝날 다음 날 */
 function startOf(stages: StairStageInput[], i: number) {
   const s = stages[i];
-  if (s.startsAt) return s.startsAt;
+  if (s.startsAt) return day(s.startsAt) !== null ? s.startsAt : null;
   const prev = stages[i - 1]?.endsAt;
-  if (!prev) return null;
-  const d = new Date(`${prev.slice(0, 10)}T12:00:00+09:00`);
+  if (day(prev) === null) return null;
+  const d = new Date(`${prev!}T12:00:00+09:00`);
   d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
@@ -68,11 +85,11 @@ function startOf(stages: StairStageInput[], i: number) {
 /** 지금 기간부터 같은 가격이 이어지는 기간을 묶는다: [첫 기간 index, 끝 기간 index, 가격]. 가격이 빈 기간이 있으면 null */
 function priceGroups(ahead: StairStageInput[], optionId: string) {
   const prices = ahead.map((s) => s.options[optionId]?.price);
-  if (prices.some((v) => v == null)) return null;
+  if (prices.some((v) => !validPrice(v))) return null;
   const groups: { first: number; last: number; price: number }[] = [];
   prices.forEach((price, i) => {
     const g = groups[groups.length - 1];
-    if (g && g.price === price) g.last = i;
+    if (g && g.price === price && continuous(ahead[i - 1], ahead[i])) g.last = i;
     else groups.push({ first: i, last: i, price: price as number });
   });
   return groups;
@@ -94,10 +111,11 @@ export function priceHoldsUntil(p: StairInput, basisOptionId?: string): string |
   const a = aheadOf(p);
   if (!option || !a) return null;
   const prices = a.ahead.map((s) => s.options[option.optionId]?.price);
-  if (prices[0] == null) return a.ahead[0].endsAt ?? null;
+  if (!validPrice(prices[0])) return null;
   let last = 0;
-  while (last + 1 < prices.length && prices[last + 1] === prices[0]) last++;
-  return a.ahead[last].endsAt ?? null;
+  while (last + 1 < prices.length && prices[last + 1] === prices[0] && continuous(a.ahead[last], a.ahead[last + 1])) last++;
+  const end = a.ahead[last].endsAt;
+  return day(end) !== null ? end! : null;
 }
 
 /**
@@ -120,14 +138,14 @@ export function priceStair(
   const groups = priceGroups(ahead, option.optionId);
   if (!groups) return null;
   const n = groups.length;
-  if (n < 2) return null;
+  if (n < 2 || !groups.some((g) => g.price > groups[0].price)) return null;
   if (groups.some((g, i) => i > 0 && g.price < groups[i - 1].price)) return null;
   const nowAbove = n >= STAIR_SPLIT_AT;
   const steps = groups.map((g, i) => {
     let date = "";
     if (i === 0) {
       const end = ahead[g.last].endsAt;
-      date = end ? `${md(end)}까지` : "";
+      date = day(end) !== null ? `${md(end!)}까지` : "";
     } else {
       const start = startOf(sorted, at + g.first);
       date = start ? `${md(start)}부터` : "";

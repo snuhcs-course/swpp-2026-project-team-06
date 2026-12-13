@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "evaluatedRuntimeCommit": "7769c518cdac7c4a3fa39700842642d2823c6bdd",
+  "i5EvidenceBaselineCommit": "3e4b232d23a9884aa07ead90d1a844f0e178e049",
+  "historicalBetaAssessmentCommit": "f19ecb89603f7dd0611ac4059e745d1672f16ec1",
+  "verificationCutoffKst": "2026-12-13T20:20:00+09:00",
+  "betaWindowKst": {
+    "start": "2026-12-07T00:00:00+09:00",
+    "end": "2026-12-11T23:59:59+09:00"
+  },
+  "inventoryCounts": {
+    "postI5FirstParentCommits": 40,
+    "postI5MergedPrs": 40,
+    "widerMergedPrs": 155,
+    "i5Issues": 184,
+    "widerUpdatedIssues": 366,
+    "detailedRelevantIssueRecordsRetrievedAtLeast": 92,
+    "keyIssueDiscussionsQueried": 15
+  },
+  "methods": {
+    "prContextQuery": "merged:>=2026-11-22",
+    "linearContextFilter": "updatedAt>=2026-11-22T00:00:00Z; includeArchived=true; pagination exhausted",
+    "paths": "git diff --name-only --no-renames <merge>^1 <merge>; no API-preview truncation",
+    "privateData": "raw descriptions, user records, production logs and AI inputs are not exported",
+    "csvEncoding": "UTF-8, LF line endings; missing metadata is empty; formula-leading source strings are escaped as text"
+  },
+  "suppliedFiles": [
+    {
+      "name": "8 - Release Readiness Report Guidelines.pdf",
+      "sha256": "25aaf28db1bb614f588f3fbdfbb74e637adcea55644afbaa2be37e16daac2116",
+      "pages": 1
+    },
+    {
+      "name": "team6-beta-testing-plan.pdf",
+      "sha256": "ae36ae1735d05ec0a50f58fac7254cea105c53464d30a66b5b82874e3f0d4f67",
+      "pages": 14
+    }
+  ],
+  "ci": {
+    "branch": 49099770436,
+    "mergeQueue": 49101008425,
+    "specNoFindings": 49099818725,
+    "railwayDeploy": 49102410579,
+    "vercelDeploy": 49102410604,
+    "mainCi": 49102371671,
+    "wikiSync": 49102371645
+  },
+  "csvFiles": [
+    {
+      "name": "linear-issue-index.csv",
+      "sha256": "145b849db557ae9d84e4a22a1c51aa39bd1abaceb78017848b4b7bca3970191a",
+      "bytes": 132059
+    },
+    {
+      "name": "merged-pr-inventory.csv",
+      "sha256": "0918aa98eabde5d2214363256682a8bd4bfde3d406a2fa1518b30d408455813e",
+      "bytes": 149582
+    },
+    {
+      "name": "post-i5-pr-inventory.csv",
+      "sha256": "811afe18e64b9c55e6b94466ce23b9afa1a3ecbbbaf08e9ff775b3fcb1cde4ff",
+      "bytes": 33427
+    }
+  ],
+  "imageFiles": [
+    {
+      "name": "chat-chooser-after.png",
+      "sha256": "7c3303dd8947ae1928112fe2995a214bdd438f43f0d65363ff583c061bbd3cb0",
+      "bytes": 78534,
+      "width": 390,
+      "height": 844,
+      "kind": "controlled",
+      "source": "docs/design/proposals/DEV-615-616/after-chooser-390.png",
+      "sourceAssetCommit": "7769c518cdac7c4a3fa39700842642d2823c6bdd"
+    },
+    {
+      "name": "chat-notice-after.png",
+      "sha256": "16d9e061d6d10270b00e17e6fd532b2359cd18a145b2754048fc74751552f3cf",
+      "bytes": 41997,
+      "width": 390,
+      "height": 844,
+      "kind": "controlled",
+      "source": "docs/design/proposals/DEV-615-616/after-ai-390.png",
+      "sourceAssetCommit": "7769c518cdac7c4a3fa39700842642d2823c6bdd"
+    },
+    {
+      "name": "chat-notice-before.png",
+      "sha256": "d215ac5b2d107689f13386b4c57ba3737bce3235f5f07c51a3c74a063a5b3a2b",
+      "bytes": 35696,
+      "width": 390,
+      "height": 844,
+      "kind": "controlled",
+      "source": "docs/design/proposals/DEV-615-616/before-chat-390.png",
+      "sourceAssetCommit": "7769c518cdac7c4a3fa39700842642d2823c6bdd"
+    },
+    {
+      "name": "live-price-schedule.png",
+      "sha256": "5487597fb14bf66d3e0119d7bd175801bd1c0e53cd3c289de6297d57f82bbb86",
+      "bytes": 16162,
+      "width": 358,
+      "height": 214,
+      "kind": "read-only live",
+      "source": "https://farmclub-consumer.vercel.app/products/p-977c0d8b22",
+      "sourceAssetCommit": null
+    },
+    {
+      "name": "live-unimplemented-confirmation-promise.png",
+      "sha256": "ed7c0596638129644a3f2e30b7016dbf9b881586ea5895e63af03fea8828f30c",
+      "bytes": 9709,
+      "width": 350,
+      "height": 83,
+      "kind": "read-only live",
+      "source": "https://farmclub-consumer.vercel.app/terms",
+      "sourceAssetCommit": null
+    },
+    {
+      "name": "publication-errors.png",
+      "sha256": "99f5934106f631a89d5e03bccd563acf91a06b3f458b7e0012265560d41f777f",
+      "bytes": 49582,
+      "width": 390,
+      "height": 844,
+      "kind": "controlled",
+      "source": "docs/design/proposals/DEV-620/error-enabled-390.png",
+      "sourceAssetCommit": "7769c518cdac7c4a3fa39700842642d2823c6bdd"
+    },
+    {
+      "name": "publication-information.png",
+      "sha256": "52653301daf6290ee238cd45b0eb4bae5557b2c1885522597db290d5f8bedaf7",
+      "bytes": 41538,
+      "width": 390,
+      "height": 844,
+      "kind": "controlled",
+      "source": "docs/design/proposals/DEV-620/after-enabled-390.png",
+      "sourceAssetCommit": "7769c518cdac7c4a3fa39700842642d2823c6bdd"
+    }
+  ],
+  "limits": [
+    "No new paid AI evaluation",
+    "No production facts/orders/accounts/messages mutated",
+    "No exact store-bundle parity claimed",
+    "Non-author deployed retest is not replaced by agent/author checks",
+    "Historical failed and partial evidence retained"
+  ],
+  "linearIndexCaptureNote": "Two-page query completed at approximately 20:11 KST; publication-task completion metadata refreshed at 20:20 KST. Tracker labels are not independent release verdicts.",
+  "excludedImages": [
+    "Original before-chooser baselines were incomplete during sheet animation; not used as before-proof."
+  ],
+  "coreApplicationCoverage": {
+    "measurementDateKst": "2026-12-04",
+    "source": "https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/dd92719d6a9bb1cba87de55fb272196e2c5d844d/docs/submission/evidence/iteration-5/client-coverage-summary.json",
+    "sourceSha256": "419b3505d647a5ab4cf7befd72ed4ddf33c8bd767f9acb73a894d75a0d726811",
+    "scopes": {
+      "consumer": {
+        "coveredLines": 11025,
+        "totalLines": 12653
+      },
+      "producer": {
+        "coveredLines": 15823,
+        "totalLines": 20706
+      }
+    },
+    "combinedCoveredLines": 26848,
+    "combinedTotalLines": 33359,
+    "combinedLinePercent": 80.48,
+    "calculation": "sum of covered lines / sum of total lines for apps/consumer/src/** and apps/producer/src/** from the same c8 report; no file exclusions within either app scope",
+    "releaseCoverageScope": "Consumer and producer applications and shared application code; temporary supplementary operator UI is outside this assessment",
+    "finalCandidateRemeasured": false,
+    "measurementBuildCommit": "3e4b232d23a9884aa07ead90d1a844f0e178e049",
+    "evidencePublicationCommit": "dd92719d6a9bb1cba87de55fb272196e2c5d844d"
+  }
+}

@@ -31,6 +31,8 @@ with get_sessionmaker()() as db:
  modules = json.loads(sys.argv[2])
  p.module_detail = {"schemaVersion": 1, "modules": modules} if modules else None
  p.detail_content = None
+ if sys.argv[1] == "p-cheonggyeon":
+  p.publication_information = {"policyVersion": 0}  # undo this fixture's explicit date edit
  if sys.argv[3]: p.variety = sys.argv[3]
  brix = json.loads(sys.argv[4])
  if brix: p.expected_brix, p.measured_brix = brix
@@ -246,9 +248,12 @@ test("DEV-361 FEAT-04 C-8: a pending-approval product applies without re-approva
   await page.goto(`${producerUrl}/products/p-cheonggyeon/detail`);
   await expect(page).toHaveURL(/composer=1/);
   await (await openInfo(page)).getByLabel("측정 당도 (°Bx)", { exact: true }).fill("12.8");
+  // AC-04-12/14: a new measured claim needs its explicit actual date, even on legacy rows.
+  await page.getByRole("textbox", { name: "실제 측정일", exact: true }).fill("2026-10-01");
   await closeInfo(page);
-  await page.getByRole("button", { name: "상품에 반영 (1)", exact: true }).click();
+  await page.getByRole("button", { name: "상품에 반영 (2)", exact: true }).click();
   const sheet = page.getByTestId("apply-confirm");
+  await expect(sheet).toContainText("실제 측정일");
   await expect(sheet.getByText("승인 대기 중인 상품이에요. 다시 승인받지 않아도 돼요.", { exact: true })).toBeVisible();
   await expect(sheet.getByText("승인되면 보여요", { exact: true })).toBeVisible();
   await expect(sheet.getByText("바뀐 내용은 운영자 심사 화면에 변경 기록으로 남아요", { exact: true })).toBeVisible();

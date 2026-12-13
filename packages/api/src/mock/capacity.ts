@@ -1,3 +1,5 @@
+import { informationMutationErrors } from "../publicationInformation";
+import { TODAY } from "./db";
 import { missing, myProductRec } from "./catalog";
 import { nextId, nowIso } from "./db";
 import { validatePeriods } from "./sales";
@@ -63,6 +65,8 @@ function decide(ctx: Ctx, approved: boolean) {
           if (missing(p).length)
             invalid({ product: "필수 상품 정보를 확인해 주세요" });
           validatePeriods(ctx.db, p, p.stages);
+          const informationErrors = informationMutationErrors(p, undefined, TODAY);
+          if (Object.keys(informationErrors).length) invalid(informationErrors);
           p.status = "PUBLISHED";
         }
         // DEV-487: 증액 승인도 판매 한도를 같이 올린다(서버와 같음)
@@ -135,6 +139,8 @@ register({
             Object.fromEntries(fields.map((f) => [f, "필수 항목이에요"])),
           );
         validatePeriods(ctx.db, p, p.stages);
+        const informationErrors = informationMutationErrors(p, undefined, TODAY, true);
+        if (Object.keys(informationErrors).length) invalid(informationErrors);
       }
       const r: CapacityRequest = {
         requestId: nextId("capacity"),
@@ -148,7 +154,10 @@ register({
         version: 1,
       };
       ctx.db.capacityRequests.push(r);
-      if (r.kind === "INITIAL") p.status = "PENDING_APPROVAL";
+      if (r.kind === "INITIAL") {
+        p.status = "PENDING_APPROVAL";
+        p.publicationInformation = { ...p.publicationInformation!, requiresV1: true, contractVersion: 1 };
+      }
       p.rejectReason = null;
       p.version++;
       p.updatedAt = nowIso();

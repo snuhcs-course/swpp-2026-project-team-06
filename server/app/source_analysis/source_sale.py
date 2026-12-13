@@ -141,6 +141,16 @@ def apply_for_sale(db, farm_id, product, page):
     require_complete(db, batch, target["id"])
     workspace = db.get(ProductWorkspace, product.id)
     require_confirmed_photos(db, batch, target)
+    # Preflight facts before page application can copy any media. The page still validates its
+    # owned representative; it may provide the cover absent from the private Product row.
+    from app.catalog import publication_information as publication
+    from app.catalog import service as catalog
+
+    def preflight():
+        publication.validate(
+            catalog.load_products(db, [product])[0], db, initial=True, allow_pending_cover=True
+        )
+
     if workspace.snapshot.get("design") and not batch.source_copy_enabled:
         if (
             page is None
@@ -160,6 +170,7 @@ def apply_for_sale(db, farm_id, product, page):
         if visible(w.published(product)) != visible(workspace.published_snapshot):
             raise conflict("SOURCE_PAGE_CHANGED", "판매페이지가 바뀌었어요. 다시 확인해 주세요.")
         workspace.base_product_version = product.version
+        preflight()
         w.apply(db, db.get(Farm, farm_id), product.id, Version(version=workspace.version))
         return
     if not draft or page is None:
@@ -173,6 +184,7 @@ def apply_for_sale(db, farm_id, product, page):
     from app.source_analysis.publish import apply_draft
     from app.source_analysis.schemas import ApplyDraft
 
+    preflight()
     apply_draft(
         db,
         batch,

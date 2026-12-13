@@ -159,6 +159,8 @@ await scenario("AC-03-4/04-8/07-5: product detail, capacity request, and approva
       variety: "하우스 감귤",
       description: "실제 앱과 서버 연결을 확인하는 통합 테스트 상품입니다.",
       expectedBrix: 12.5,
+      publicationInformation: { categoryCode: "CITRUS", qualitySummary: "통합 시험용 크기 선별 기준",
+        packagingSummary: "통합 시험용 상자와 완충재", measuredBrixOn: null, confirm: true },
       options: [{ label: "5kg", weightKg: 5, note: "통합 테스트" }],
       maxQuantityPerOrder: 4,
       deliveryWindow: { start: "2026-11-10", end: "2026-11-20" },

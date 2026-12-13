@@ -1,9 +1,11 @@
 """catalog 모듈 Pydantic 입출력 스키마 (screens.md 7.2 catalog)."""
 
+import math
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, model_validator
+from pydantic import AfterValidator, ConfigDict, Field, StrictInt, field_validator, model_validator
+from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
 
 from app.accounts.schemas import AccountKind
@@ -60,6 +62,29 @@ class ProductInfo(CamelModel):
     contact: str = ""
 
 
+class PublicationInformationInput(CamelModel):
+    """Only producer-editable facts; no policy/audit/verification fields from clients."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+    category_code: Literal["CITRUS", "SWEET_POTATO", "OTHER"] | None = None
+    category_other_label: str | None = Field(default=None, max_length=100)
+    quality_summary: str | None = Field(default=None, max_length=1000)
+    packaging_summary: str | None = Field(default=None, max_length=1000)
+    measured_brix_on: str | None = Field(default=None, max_length=10)
+    confirm: bool = Field(default=False, strict=True)
+
+
+class PublicationInformationView(CamelModel):
+    category_code: str | None = None
+    category_other_label: str | None = None
+    quality_summary: str | None = None
+    packaging_summary: str | None = None
+    measured_brix_on: str | None = Field(default=None, max_length=10)
+    requires_v1: bool = False
+    contract_version: int = 0
+    confirmed: bool = False
+
+
 class SalesState(CamelModel):
     approved_supply_grams: int
     sales_limit_grams: int
@@ -93,6 +118,12 @@ class AdminCapacityRequest(CapacityRequestView):
     """운영자 공급 물량 신청 목록 한 줄(DEV-87). 상품·농가와 현재 승인량을 함께 준다."""
 
     product_name: str
+    product_variety: str
+    product_info: ProductInfo
+    product_photos: list[str]
+    product_expected_brix: float | None
+    product_measured_brix: float | None
+    publication_information: PublicationInformationView
     product_status: ProductStatus
     farm_id: str
     farm_name: str
@@ -150,6 +181,9 @@ class ProductCard(SalesState):
 
 
 class ProductDetail(ProductCard):
+    publication_information: PublicationInformationView = Field(
+        default_factory=PublicationInformationView
+    )
     variety: str
     description: str
     detail_content: DetailContent | None = Field(
@@ -176,6 +210,9 @@ class ProductDetail(ProductCard):
 
 
 class MyProduct(SalesState):
+    publication_information: PublicationInformationView = Field(
+        default_factory=PublicationInformationView
+    )
     product_id: str
     farm_id: str
     name: str
@@ -261,10 +298,24 @@ class ProductOptionInput(CamelModel):
     option_id: str | None = None
     label: str = Field(min_length=1, max_length=50)
     weight_kg: float = Field(gt=0)
+
+    @field_validator("weight_kg", mode="before")
+    @classmethod
+    def finite_weight(cls, value):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise ValueError("중량은 유한한 숫자로 적어 주세요.")
+        return value
+
     note: str | None = Field(default=None, max_length=100)
 
 
 class ProductPatch(CamelModel):
+    stages: list["StageInput"] | None = None
+    publication_information: PublicationInformationInput | None = None
     version: int
     name: str | None = Field(default=None, max_length=200)
     variety: str | None = Field(default=None, max_length=100)
@@ -283,6 +334,25 @@ class ProductPatch(CamelModel):
     info: ProductInfo | None = None
     detail_content: DetailContent | None = None
 
+    @field_validator("expected_brix", "measured_brix", mode="before")
+    @classmethod
+    def finite_brix(cls, value):
+        if value is not None and (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or not 0 <= value <= 100
+        ):
+            raise ValueError("당도는 0~100 사이의 숫자로 적어 주세요.")
+        return value
+
+    @field_validator("shipping_fee", "remote_area_fee", mode="before")
+    @classmethod
+    def integer_fee(cls, value):
+        if value is not None and type(value) is not int:
+            raise ValueError("운임은 0 이상의 정수 금액으로 적어 주세요.")
+        return value
+
     @model_validator(mode="before")
     @classmethod
     def reject_null_detail(cls, data):
@@ -294,8 +364,8 @@ class ProductPatch(CamelModel):
 
 
 class StageOptionInput(CamelModel):
-    price: int
-    quantity: int
+    price: StrictInt
+    quantity: StrictInt
 
 
 class StageInput(CamelModel):
@@ -329,7 +399,7 @@ class SalePageInput(CamelModel):
 
 
 class CapacityRequestInput(CamelModel):
-    requested_total_grams: int = Field(gt=0)
+    requested_total_grams: StrictInt = Field(gt=0)
     version: int
     page: SalePageInput | None = None
 

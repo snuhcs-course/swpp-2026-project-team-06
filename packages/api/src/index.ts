@@ -45,3 +45,5 @@ export * from "./sourceAnalysis";
 export * from "./productWorkspace";
 
 export { EMOTICONS, emoticonLabel, isEmoticonId, type EmoticonId } from "./emoticons";
+
+export * from "./publicationInformation";

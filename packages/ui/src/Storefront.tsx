@@ -40,7 +40,7 @@ export function Price({
   wrap?: boolean;
 }) {
   const right = align === "right";
-  if (soldOut || current === null)
+  if (soldOut || current === null || !Number.isSafeInteger(current) || current <= 0)
     return (
       <T
         muted
@@ -52,7 +52,7 @@ export function Price({
       </T>
     );
   const strike =
-    reference != null && reference > current ? (
+    reference != null && Number.isSafeInteger(reference) && reference > current ? (
       <T
         variant={inline ? "sub" : "caption"}
         muted
@@ -76,19 +76,27 @@ export function Price({
       {from ? "~" : ""}
     </T>
   );
+  const comparison = strike ? (
+    <T variant="caption" muted style={right ? { textAlign: "right" } : undefined}>
+      마지막 기간 예약가
+    </T>
+  ) : null;
   if (inline)
     return (
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "baseline",
-          gap: 6,
-          flexShrink: 0,
-          ...(wrap ? { flexWrap: "wrap" as const, rowGap: 0 } : {}),
-        }}
-      >
-        {wrap ? <View style={{ flexShrink: 0 }}>{main}</View> : main}
-        {wrap && strike ? <View style={{ flexShrink: 0 }}>{strike}</View> : strike}
+      <View style={{ gap: 2, alignItems: right ? "flex-end" : undefined }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "baseline",
+            gap: 6,
+            flexShrink: 0,
+            ...(wrap ? { flexWrap: "wrap" as const, rowGap: 0 } : {}),
+          }}
+        >
+          {wrap ? <View style={{ flexShrink: 0 }}>{main}</View> : main}
+          {wrap && strike ? <View style={{ flexShrink: 0 }}>{strike}</View> : strike}
+        </View>
+        {comparison}
       </View>
     );
   return (
@@ -118,6 +126,7 @@ export function Price({
         strike
       )}
       {main}
+      {comparison}
     </View>
   );
 }

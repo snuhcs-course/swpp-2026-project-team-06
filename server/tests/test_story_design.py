@@ -114,7 +114,9 @@ def test_AC_SRC_9_layout_rejects_dangling_caption_and_dropped_content(client, lo
 
 def test_AC_04_8_restored_page_and_layout_apply_with_final_sale_atomically(client, login):
     from app.source_analysis.models import Batch
+    from tests.publication_fixtures import confirm_publication
 
+    confirm_publication(client, login("u-kang"), "p-house")
     row = prepare(client, login)
     with get_sessionmaker()() as db:
         p = db.get(Product, "p-house")
