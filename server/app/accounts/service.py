@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from datetime import UTC
 
 import httpx
 from sqlalchemy import select, update
@@ -774,8 +775,8 @@ def _application_view(user: User, farm) -> ProducerApplication:
         phone=farm.contact_phone,
         status=farm.approval_status,
         reject_reason=farm.reject_reason,
-        submitted_at=farm.applied_at,
-        decided_at=farm.decided_at,
+        submitted_at=farm.applied_at.astimezone(UTC),
+        decided_at=farm.decided_at.astimezone(UTC) if farm.decided_at is not None else None,
     )
 
 
