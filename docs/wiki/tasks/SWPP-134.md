@@ -1,9 +1,10 @@
 ## SWPP-134 Section 4: Defects, Regression Evidence, and Test Readiness
 
 - Issue: https://linear.app/sswp6/issue/SWPP-134
-- Branch: `llovablanche/swpp-134-release-readiness-evidence`
+- Current branch: `llovablanche/swpp-134-polish-release-report`
+- Approved first publication branch: `llovablanche/swpp-134-release-readiness-evidence`
 - References: Release Readiness Report Guidelines Section 4; submitted Beta Testing Plan Sections 6–7; N-03/N-04/N-05; relevant FEAT/AC references stay attached to their implementation evidence.
-- Status: User-requested coverage revision complete; updated checks, human diff review and Wiki publication follow.
+- Status: Approved Section 4 publication merged and verified; user-requested full-report clarity revision in progress.
 
 ### Goal
 Write the whole-team Section 4 contribution with a complete bounded change audit, defect dispositions, significant regression evidence, honest remaining blockers and a reviewed PDF.
@@ -12,18 +13,20 @@ Write the whole-team Section 4 contribution with a complete bounded change audit
 - `docs/wiki/spec.md`
 - `docs/wiki/tasks/SWPP-134.md`
 - `docs/wiki/Release-Readiness-Section-4.md`
-- `docs/wiki/Release-Readiness-Report.md` (only the matching Section 4.1 coverage paragraph, per user-requested correction after the full-report PR merged)
+- `docs/wiki/Release-Readiness-Report.md` (all five sections and a compact opening summary, expressly requested by the user after approval of the first publication)
 - `docs/wiki/Release-Readiness-Defect-Register.md`
 - `docs/wiki/Release-Readiness-Change-Inventory.md`
 - `docs/wiki/evidence/release-readiness-2026-12-13/**` (sanitized inventories/manifest only)
 - `docs/wiki/images/release-readiness-2026-12-13/**` (reviewed, nonprivate captures)
 - `output/pdf/release-readiness-section-4*.pdf` (local deliverable, not committed)
+- `output/pdf/release-readiness-report.pdf` (new complete report PDF with a one-page opening summary, local deliverable only)
 - `tmp/pdfs/release-readiness-*/**` (local rendering intermediates, not committed)
 
 ### Outside scope
-Runtime code, production mutations, paid AI reruns, unrelated Wiki pages, the teammate-owned full report outside the expressly authorized coverage paragraph, Home/sidebar, eTL submission, replacement of the already submitted poster, and completion of the parent team's second-person report review.
+Runtime code, production mutations, paid AI reruns, unrelated Wiki pages, Home/sidebar, eTL submission, replacement of the already submitted poster, and completion of the parent team's second-person report review.
 
 ### Decisions
+- Full-report revision, 2026-12-13: The user relayed the TA’s request to lead AI-written documents with their main points and connect Motivation → Problem → Challenges → Solution → Evaluation in one sentence each. The user expressly requested revisions to the entire report, plus a compact first-page project/release summary. Rewrite all five required sections with short conclusions first, clearer tables, preserved evidence/sample limits and links to the detailed registers. Keep the historical Beta build/measurements distinct from the already verified final runtime. This later authorization expands the earlier paragraph-only scope. New text needs its own human diff review before merge.
 - 2026-12-13 user revision: assess coverage for the consumer and producer apps and their shared application code; the temporary supplementary admin UI is outside this release coverage assessment. Remove its percentage/target-miss/follow-up from the report and registers. Preserve historical source measurements and the complete PR inventory. State that the documented app targets were met; any combined percentage must be derived from covered/total app lines, with scope and measurement date explicit. After the parent full-report PR merged, apply the same narrow paragraph correction there without altering other sections.
 - 2026-12-13: The user supplied the guideline PDF and requested this section for all team changes, not only the author's PRs. Audit all main PRs after I5 snapshot `3e4b232d23a9884aa07ead90d1a844f0e178e049`, with 22 November onward UAT/Alpha context. Record an explicit evidence cutoff rather than claim coverage of future changes.
 - 2026-12-13: Keep original Beta measurements/build `f19ecb89603f7dd0611ac4059e745d1672f16ec1` separate from the newly integrated post-Beta regression candidate. Freeze the final candidate only after queue and deployment verification.
@@ -60,3 +63,15 @@ Runtime code, production mutations, paid AI reruns, unrelated Wiki pages, the te
 - Recalculated consumer/producer app coverage directly from every file under both app source prefixes in the unchanged 4 December c8 JSON: consumer 11,025/12,653 and producer 15,823/20,706, combined 26,848/33,359 = 80.48%. Both documented app component targets were met; shared API 96.89% exceeds its 80% target. No per-file exclusions, simple percentage averaging, altered historical reports or new final-build measurement. Recorded raw-source hash, measurement build and evidence-publication commit in the manifest. Verified the immutable source at `dd92719d6a9bb1cba87de55fb272196e2c5d844d`; it was published after the measured `3e4b232d` build.
 - Coverage-revision verification: inventory/hash/link/placeholder checks still pass. The standalone contribution now cites 23 Linear issues and 20 GitHub issues after removing the supplementary-tool and coverage-CI follow-ups. Regenerated both PDFs; all 25 final pages visually inspected again. Main: nine pages/60 links; appendix: 16 pages/190 links. Extraction confirms 80.48% is present and the supplementary-tool shortfall/follow-up is absent. App code and historical raw coverage remain unchanged. Latest main was merged; its two later merges are documentation-only and do not alter the frozen runtime identity or bounded inventory.
 - AI revision review: checked scope, exact covered/total aggregation, historical component targets, source publication versus measurement identity, the single-paragraph full-report diff and both updated PDF copies. No remaining must/should findings. Await the user's review of the final documentation diff before publication; the coverage revision request is not treated as confirmation that the entire diff was read.
+
+### Approved first publication result
+- PR #1136 merged through the normal queue on 13 December at 21:07:43 KST as `3cb8ef44cedfd62d97644f79b290120dcaa7261d`. The user explicitly confirmed reading the updated diff and approved merging. Queue CI and specification contract passed; runtime jobs appropriately skipped for documentation-only changes.
+- Wiki sync run `49107584549` succeeded. Read-only requests returned HTTP 200 for the rendered full report. Raw published Section 4 and full-report Markdown matched the approved source exactly; 80.48% was present and the removed supplementary-tool shortfall absent.
+- The report issue continues for the newly requested full-report editorial revision. Existing Agent 2h / Tokens / Human 5h is the user’s report allocation, not a second allocation for this follow-up. Other parent report/submission obligations remain separate.
+
+### Full-report revision checklist
+- [ ] First-page summary contains a connected five-sentence project account, a clear decision and essential evidence.
+- [ ] All five report sections lead with their main conclusion and retain supporting counts, sources and uncertainty.
+- [ ] Integrate the final regression candidate and approved evidence; correct superseded status statements without rewriting Beta measurements.
+- [ ] Review full-report content, links, scope and the complete PDF, including its first-page boundary.
+- [ ] AI review and human review of the new text recorded, required checks pass, merge and live Wiki publication verified.
