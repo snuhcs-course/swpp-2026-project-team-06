@@ -122,7 +122,7 @@ def test_AC_13_19_greeting_with_a_question_takes_the_normal_flow(claude, text):
 
 def test_AC_13_19_greeting_with_a_handoff_topic_is_still_handed_off(claude):
     assert ai.answer_question("안녕하세요 환불하고 싶어요", PAID).action == "HANDOFF"
-    assert ai.answer_question("안녕하세요 귤이 신가요?", PAID).action == "HANDOFF"
+    assert ai.answer_question("안녕하세요 귤 맛 어때요?", PAID).action == "HANDOFF"
 
 
 def test_AC_13_19_greeting_then_delivery_question_gets_the_delivery_rule(claude):

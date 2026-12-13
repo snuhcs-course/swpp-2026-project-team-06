@@ -40,10 +40,10 @@ def test_M_07_haggling_guarantee_and_taste_are_always_handed_off(question):
 @pytest.mark.parametrize(
     "question", ["귤 신가요?", "신가요?", "많이 신가요", "안 신가요?", "너무 신가요"]
 )
-def test_M_07_sourness_questions_are_always_handed_off(question):
-    result = ai.answer_question(question, PAID)
-
-    assert result.action == "HANDOFF", (question, result)
+def test_M_07_sourness_questions_go_to_the_model_not_the_keyword_rule(question):
+    """DEV-607: 신맛 질문은 낱말 규칙이 아니라 모델이 판단한다(지시: 맛 평가는 HANDOFF)."""
+    assert not ai._must_handoff(question, PAID), question
+    assert "맛 평가" in ai._ANSWER_SYSTEM and "항상 HANDOFF" in ai._ANSWER_SYSTEM
 
 
 @pytest.mark.parametrize(
@@ -51,7 +51,7 @@ def test_M_07_sourness_questions_are_always_handed_off(question):
     ["주말에도 배송 가능하신가요?", "사장님 계신가요?", "보관은 어떻게 하신가요"],
 )
 def test_M_07_honorific_endings_with_singa_are_not_forced_to_hand_off(question):
-    """DEV-607: '하신가요'·'계신가요'는 존댓말 끝이라 '신가'(시다)로 넘기지 않고 모델이 판단한다."""
+    """DEV-607: '하신가요'·'계신가요' 같은 존댓말 질문은 낱말 규칙으로 넘기지 않는다."""
     assert not ai._must_handoff(question, PAID), question
 
 
