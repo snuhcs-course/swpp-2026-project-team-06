@@ -74,6 +74,6 @@ farmclub 스펙 문서의 원본이다(한글). 위키(`docs/wiki/`)는 TA용 �
 ## 고객 참여 확장 (DEV-465)
 [팔로우 환영·농가 온도·검증 도전과제](./customer-engagement.md)는 FEAT-06/12/15의 참여 확장 기준이다.
 
-## 승인 전 상품 정보 계약
+## 승인된 상품 정보 구현 기준
 
-[품목별 필수 정보 v1 제안](./proposals/product-information-v1.md)은 제품·엔지니어링 승인 대기 문서다. 현재 게시 규칙을 대체하거나 시행하지 않는다. [보고 사례·인수 검증 계획](./proposals/product-information-cases.md), [현재 코드·테스트 근거](./proposals/product-information-current-evidence.md)를 함께 검토한다.
+[품목별 필수 정보 v1 제안](./proposals/product-information-v1.md)은 2026-12-13 사용자가 승인한 후속 구현 기준이다. 이 문서만으로 런타임 게시 규칙이 적용되거나 이관이 완료된 것은 아니다. [보고 사례·인수 검증 계획](./proposals/product-information-cases.md), [현재 코드·테스트 근거](./proposals/product-information-current-evidence.md)를 함께 검토한다.

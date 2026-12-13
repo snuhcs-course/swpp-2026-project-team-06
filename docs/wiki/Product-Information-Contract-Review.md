@@ -1,6 +1,6 @@
 # Product information contract review
 
-Status: proposal awaiting product and engineering approval. This work does not change publication behavior or complete the follow-up implementation tasks.
+Status: the user approved the field matrix and recommended rollout decisions on 2026-12-13. This work does not change publication behavior or complete the follow-up implementation tasks.
 
 The proposed contract separates purchase-critical facts from optional storytelling. It retains current name, variety, origin, option, reservation, pricing, supply and delivery rules, while proposing a producer-confirmed crop classification, a crop-appropriate quality/selection summary, and a packaging summary. Measured Brix remains optional for every crop. A new measured claim would need an actual measurement date; the existing saved timestamp is not treated as proof of that date.
 
@@ -14,4 +14,4 @@ Current behavior was checked with a synthetic in-memory probe and two executions
 
 After integrating main, the existing source-enabled product/browser sequence passed twice: 23 passed and 2 mode-specific skips in each run. The two skipped cases require the feature-disabled configuration. An additional explicit feature-disabled run had 1 pass and 1 failure: the producer list makes a page-status request that an existing no-workspace-traffic assertion rejects. The chained repeat did not execute after that failure. This runtime code is unchanged in this documentation PR; the discrepancy is tracked separately for investigation. No test was removed or weakened.
 
-The complete Mock suite passed 899 tests with one existing skip, and all workspace type checks passed. The proposal remains unapproved and unimplemented; these results verify existing behavior and do not certify the proposed rules.
+The complete Mock suite passed 899 tests with one existing skip, and all workspace type checks passed. The contract is approved, while runtime enforcement remains unimplemented; these results verify existing behavior and do not certify the proposed rules.

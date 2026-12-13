@@ -1,6 +1,6 @@
 # 상품 정보 v1 — 보고 사례와 후속 인수 검증 표
 
-> **승인 전 제안. 아래 새 동작의 테스트는 아직 구현하지 않았다.** [계약 제안](./product-information-v1.md)의 행 ID를 사용한다. 현재 동작 테스트 실행 결과는 [별도 근거](./product-information-current-evidence.md)에 있다.
+> **필드 표와 롤아웃은 사용자 승인됨(2026-12-13). 아래 새 동작의 테스트는 후속 구현 대상이며 아직 구현하지 않았다.** [계약 제안](./product-information-v1.md)의 행 ID를 사용한다. 현재 동작 테스트 실행 결과는 [별도 근거](./product-information-current-evidence.md)에 있다.
 
 ## 1. 실제로 주어진 두 보고의 평가
 
