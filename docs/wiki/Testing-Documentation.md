@@ -4,7 +4,7 @@
 
 ## Overview
 
-**Iteration 5 (4 December).** The [I5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry) adds UAT cycle 2 (23 November, 29/29 judged steps accepted, both cycle-1 failures accepted on retest), the Alpha test (30 November, four testers, SUS 82.5, 14 findings triaged), a re-run of the frozen chat sets on the I5 build (180/180 and 87/87, no regression) and the Beta telemetry definitions. Beta is still a plan. Unit and integration tests and coverage were re-measured on the I5 build in [Section 3.8](#38-unit-and-integration-results--iteration-5-4-december). That section also lists the test counts of the nightly CI run on 13 December (`a0261d07`). Coverage was not measured again.
+**Iteration 5 (4 December).** The [I5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry) adds UAT cycle 2 (23 November, 29/29 judged steps accepted, both cycle-1 failures accepted on retest), the Alpha test (30 November, four testers, SUS 82.5, 14 findings triaged), a re-run of the frozen chat sets on the I5 build (180/180 and 87/87, no regression) and the Beta telemetry definitions. Beta ran 7–11 December; its results are in the [Release Readiness Report](Release-Readiness-Report). Unit and integration tests and coverage were re-measured on the I5 build in [Section 3.8](#38-unit-and-integration-results--iteration-5-4-december). That section also lists the test counts of the nightly CI run on 13 December (`a0261d07`). Coverage was not measured again.
 
 **Iteration 2 internal test (17–19 October).** The final internal workbook contains **77 cases: 66 PASS, 6 FAIL, 3 BLOCKED, and 2 NOT READY**. Of these, 72 were executed: **93.5% execution** and **91.7% pass among executed cases**. The PM withheld full-scope GO for the planned 20 October user test. I-18 is PASS because the readiness review was completed; it is not a release approval.
 
@@ -504,19 +504,19 @@ The plan above is retained unchanged. The results are recorded in the iteration 
 ### Results
 
 - **Alpha:** 30 November, four testers, 14 findings triaged by severity on 1 December. The findings, the fixes merged before Beta with their PRs, and the SUS score (82.5) are in [Alpha test](#alpha-test-30-november).
-- **Beta:** runs 7–11 December, after this submission. Its results will be added here for the final package.
+- **Beta:** ran 7–11 December. Its results are in the [Release Readiness Report](Release-Readiness-Report).
 
 ## 7. Guideline Compliance and Submission Readiness
 
-**Iteration 5 check (4 December).** Guideline 4 asks I5 to add Alpha and Beta testing and keep every earlier section up to date.
+**Iteration 5 check (4 December, updated 13 December).** Guideline 4 asks I5 to add Alpha and Beta testing and keep every earlier section up to date.
 
-| Guideline section | Where it is | Status on 4 December |
+| Guideline section | Where it is | Status (4 December; updated 13 December) |
 | --- | --- | --- |
 | Test responsibility and schedule | Section 1 | Retained from I2. Under the same new-code policy, each feature author writes and updates its tests in the same PR. |
-| Unit and integration testing | Section 2 (plan), Section 3.8 (I5 results) | Re-measured on the I5 build with the same targets and commands. |
+| Unit and integration testing | Section 2 (plan), Section 3.8 (I5 results) | Re-measured on the I5 build with the same targets and commands (4 December). CI test counts from 13 December added. |
 | AI module testing | Section 4, [I5 chat evaluation](#i5-chat-evaluation) | Frozen chat sets re-run on the I5 build. |
 | Acceptance testing | Section 5 | Plan unchanged; results of cycles 1 and 2 recorded. |
-| Alpha and Beta testing | Section 6 | Alpha plan and results recorded; Beta plan submitted, results after 11 December. |
+| Alpha and Beta testing | Section 6 | Alpha plan and results recorded. Beta ran 7–11 December; its results are in the [Release Readiness Report](Release-Readiness-Report). |
 
 **Iteration 2 check (retained).** The matrix below was written for I2 and is kept as it was. It follows Guideline 4, pp. 1–2 and submission rules on p. 5.
 
@@ -2652,7 +2652,7 @@ Turn observed draft failures such as forbidden content and unsupported numbers i
 
 ## Iteration 5 — UAT cycle 2, Alpha and telemetry
 
-This section adds the I5 results. The I4 record above is unchanged, including the two cycle-1 rejections. Beta (7–11 December) is still a plan: see the [Beta Testing Plan](Beta-Testing-Plan). Its results are added for the final package.
+This section adds the I5 results. The I4 record above is unchanged, including the two cycle-1 rejections. Beta ran 7–11 December under the [Beta Testing Plan](Beta-Testing-Plan). Its results are in the [Release Readiness Report](Release-Readiness-Report).
 
 ### UAT cycle 2 (23 November)
 
@@ -2837,7 +2837,7 @@ The calculations follow the [Beta Testing Plan §5](Beta-Testing-Plan#5-telemetr
 | O3. Does chat bring consumers closer to the farmer without overloading the farmer? | FEAT-12 news rooms and private chat, FEAT-13 answers and handoff, FEAT-32 AI settings |
 | O4. Can a farmer go from their own material to a live page, and from deposit to shipment, on their own? | FEAT-03 AI-assisted drafting, FEAT-04 product approval, FEAT-09 deposit confirmation, FEAT-17 order lookup and shipment |
 
-**Usage data collected.** PostHog events from the consumer and farmer apps (web and OneStore): screen and page views, and the custom events `farm_viewed`, `farm_followed`, `post_reacted`, `product_viewed`, `checkout_started`, `checkout_submitted`, `deposit_reported`, `consumer_message_sent`, `draft_requested`, `draft_created`, `sale_start_requested`, `deposit_decided`, `order_shipped`, `form_error_shown`, `app_error_shown` and `app_not_responding`, plus `$exception` error reports. For Beta, the plan uses Sentry for Android ANR and native crash reporting when the new store builds reach testers. Until then, the store-app freeze measure uses the PostHog JavaScript-thread signal. The server database supplies chat, handoff and order timestamps, and Railway logs supply server response times. Events carry internal IDs and fixed values only, with no names, contact details, addresses, account numbers or message text. Team and test accounts are excluded from every metric.
+**Usage data collected.** PostHog events from the consumer and farmer apps (web and OneStore): screen and page views, and the custom events `farm_viewed`, `farm_followed`, `post_reacted`, `product_viewed`, `checkout_started`, `checkout_submitted`, `deposit_reported`, `consumer_message_sent`, `draft_requested`, `draft_created`, `sale_start_requested`, `deposit_decided`, `order_shipped`, `form_error_shown`, `app_error_shown` and `app_not_responding`, plus `$exception` error reports. Sentry reports Android ANRs and native crashes from the store builds made on 2 December (consumer v13, farmer v10). On 7 December a throwaway consumer test build on an Android 15 emulator sent a test ANR and a test crash to Sentry. OneStore approved the consumer build on 7 December, and it went live on 8 December. The farmer build was rejected on 7 December because the review account could not sign in, and was resubmitted on 8 December; the repository records no result after that. Test crashes from the store builds and from the farmer app are not yet recorded, so the PostHog JavaScript-thread signal remains the fallback freeze measure ([DEV-497 record](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/c0b79a0d/packages/analytics/tasks/DEV-497.md), [#1060](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1060)). The server database supplies chat, handoff and order timestamps, and Railway logs supply server response times. Events carry internal IDs and fixed values only, with no names, contact details, addresses, account numbers or message text. Team and test accounts are excluded from every metric.
 
 | ID | Metric | Calculation | Objective |
 | --- | --- | --- | --- |
