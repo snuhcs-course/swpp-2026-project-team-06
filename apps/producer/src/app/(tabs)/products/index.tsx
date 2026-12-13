@@ -4,6 +4,8 @@ import {
   catalog,
   newIdempotencyKey,
   productWorkspace,
+  sourceAnalysis,
+  isMock,
   serverNow,
   type MyProductCard,
   type PageStatus,
@@ -27,6 +29,7 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import { loadSourcePageStatuses } from "../../../lib/sourcePageStatus";
 import { NumField } from "../../../lib/fields";
 import { OptionBoxRow } from "../../../lib/OptionBoxRow";
 import { optionBoxesFromCard } from "../../../lib/optionBoxes";
@@ -510,7 +513,9 @@ export default function Products() {
   );
   const list = useLiveList(load, user?.userId ?? "", active && !!user, 8000);
   // DEV-452: page generation state of combined-setup drafts (polled faster while pages are being made).
-  const loadStatus = useCallback(() => productWorkspace.pageStatus().then((r) => r.items), []);
+  const loadStatus = useCallback((cancelled: () => boolean) => isMock
+    ? Promise.resolve([])
+    : loadSourcePageStatuses(sourceAnalysis.config, productWorkspace.pageStatus, cancelled), []);
   const statuses = useLiveList(loadStatus, user?.userId ?? "", active && !!user, 4000);
   const statusOf = (id: string) => statuses.data?.find((item) => item.productId === id);
   // DEV-452 (round 4): view = the card on a product under review opens the buyer preview only (edits stay behind 상품 수정).
