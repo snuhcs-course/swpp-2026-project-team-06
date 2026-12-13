@@ -11,3 +11,7 @@ The recommended rollout preserves existing required checks and uses operator/pro
 The Korean proposal provides 22 field rows, five explicit approval decisions and 18 planned acceptance-test groups, including draft saving, all public mutation paths, source confirmation, visibility, retries and order preservation. New product/API validation is deliberately outside this decision PR.
 
 Current behavior was checked with a synthetic in-memory probe and two executions of the existing catalog/source-publication API suite: 74 passed, then 74 passed. This is evidence about existing contracts, not a claim that the proposal is implemented. Full review and browser evidence are recorded with the proposal.
+
+After integrating main, the existing source-enabled product/browser sequence passed twice: 23 passed and 2 mode-specific skips in each run. The two skipped cases require the feature-disabled configuration. An additional explicit feature-disabled run had 1 pass and 1 failure: the producer list makes a page-status request that an existing no-workspace-traffic assertion rejects. The chained repeat did not execute after that failure. This runtime code is unchanged in this documentation PR; the discrepancy is tracked separately for investigation. No test was removed or weakened.
+
+The complete Mock suite passed 899 tests with one existing skip, and all workspace type checks passed. The proposal remains unapproved and unimplemented; these results verify existing behavior and do not certify the proposed rules.

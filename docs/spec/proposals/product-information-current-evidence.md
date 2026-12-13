@@ -34,10 +34,20 @@
 - 환경: 전용 로컬 PostgreSQL/DB와 설치된 의존성. 외부 AI 공급자 호출이나 운영 데이터 쓰기 없음.
 - `cd server && uv run pytest tests/test_catalog.py tests/test_source_integration.py -q`: **74 passed**, 직후 같은 묶음 재실행 **74 passed**. 최초 조사 기준은 main a0261d07이며, 이후 main을 통합하면 API 파일 변경 여부와 브라우저 결과를 함께 기록한다.
 - 이 테스트는 현재 상품 편집·공개·대표사진·권한·원문·주문 보존 계약의 회귀 근거다. 새 품목별 필수 정보 규칙을 구현했다고 해석하지 않는다.
-- 기존 브라우저 흐름 반복 결과와 PR 문서 리뷰는 최종 검증 후 아래에 덧붙인다.
+- main fa7aae5e를 통합한 뒤 명시적 SOURCE_ANALYSIS_ENABLED=true로 상품 원산지·편집·초안 저장·workspace 기존 브라우저 흐름을 실행했다: **23 passed / 2 skipped**, 직후 새 시드·스택에서 **23 passed / 2 skipped**. 두 skip은 source-disabled.spec.ts가 false 모드 전용이라 생긴 조건부 skip이다. 초기 기본 모드 실행도 같은 결과였으며 테스트를 수정하지 않았다.
+- 명령: `SOURCE_ANALYSIS_ENABLED=true node scripts/run-integration.mjs scripts/e2e/product-origin.spec.ts scripts/e2e/product-setup-save.spec.ts scripts/e2e/product-page-workspace.spec.ts scripts/e2e/product-edit-composer.spec.ts scripts/e2e/source-disabled.spec.ts`.
+- `npm run test:mock`: **899 passed / 1 existing skip**. `npm run typecheck`: 모든 workspace 통과.
+- 추가 false 모드 명령 `SOURCE_ANALYSIS_ENABLED=false node scripts/run-integration.mjs scripts/e2e/source-disabled.spec.ts`: **1 passed / 1 failed**. 첫 실행이 실패하여 `&&`로 연결한 두 번째 실행은 실행되지 않았다.
+- 실패는 새 상품 수동 편집이 열린 후 'source workspace 요청이 0개'라는 기존 assertion에서 발생했다. 생산자 상품 목록이 `GET /api/source-analysis/product-workspaces/page-status`를 호출한다. 판매 중 상품의 수동 상세 편집 사례는 통과했다.
+- 이 PR의 앱/서버/Mock/scripts 변경은 없으며 같은 runtime 코드는 main에 있다. 이것은 새 정책 구현 실패가 아니라 현재 baseline의 테스트/기능 비활성 계약 불일치다. 의도된 probe인지 생략해야 할 요청인지는 [별도 조사](https://github.com/snuhcs-course/swpp-2026-project-team-06/issues/1127)에 남겼다. 테스트를 삭제하거나 assertion을 완화하지 않았다.
+- 문서 7개 범위, 22개 행, 5개 승인 결정, 18개 후속 검증 그룹을 대조했다. 자동 의미 모순 탐지처럼 구현 범위를 넘는 약속은 명시적 원문 연결의 버전 변경 재확인으로 정리했다. 구조 점검은 위 실제 테스트 결과를 대신하지 않는다.
 
 ## 확인하지 않은 것
 
 - 실제 베타 상품의 DB 값·사실 여부·실제 판매 상태.
 - 새 필수 정보 API/화면/마이그레이션의 구현·검증·배포.
 - 생산자 사실 확인이나 제품·엔지니어링의 계약 승인. 문서의 추천안을 승인 완료로 취급하지 않는다.
+
+## 검토 상태
+
+문서 산출물은 검토 가능하나 제품·엔지니어링 승인, 새 필수 검사 구현, 위 false 모드 불일치 해결은 미완료다. 이 PR만으로 운영 검증·이관·배포 완료를 주장하지 않는다.
