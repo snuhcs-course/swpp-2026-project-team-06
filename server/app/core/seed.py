@@ -890,7 +890,12 @@ def seed_product(
             "sales_limit_grams": capacity[product_id],
         }
     statement = insert(Product).values(
-        **{"info": KANG_INFO, "updated_at": at("2026-10-06"), **fields}
+        **{
+            "info": KANG_INFO,
+            "updated_at": at("2026-10-06"),
+            "publication_information": {"policyVersion": 0},
+            **fields,
+        }
     )
     statement = statement.on_conflict_do_update(
         index_elements=[Product.id],

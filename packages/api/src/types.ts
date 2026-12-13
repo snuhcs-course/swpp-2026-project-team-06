@@ -484,7 +484,22 @@ export type HarvestedOrders = {
   skipped: number;
 };
 
+export type PublicationInformationInput = {
+  categoryCode?: "CITRUS" | "SWEET_POTATO" | "OTHER" | null;
+  categoryOtherLabel?: string | null;
+  qualitySummary?: string | null;
+  packagingSummary?: string | null;
+  measuredBrixOn?: string | null;
+  confirm?: boolean;
+};
+export type PublicationInformation = Omit<PublicationInformationInput, "confirm"> & {
+  requiresV1: boolean;
+  contractVersion: number;
+  confirmed: boolean;
+};
+
 export type ProductDetail = ProductCard & {
+  publicationInformation?: PublicationInformation;
   variety: string;
   description: string;
   detailContent?: DetailContent;
@@ -583,6 +598,8 @@ export type MyProduct = Omit<
 };
 
 export type ProductPatch = { version: number } & Partial<{
+  publicationInformation: PublicationInformationInput;
+  stages: StageInput[];
   name: string;
   variety: string;
   description: string;

@@ -189,6 +189,14 @@ test("DEV-452 AC-SRC-1/5/10/11: required setup, generated page, check sheet and 
     await page.getByRole("button", { name: "다 했어요", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20_000 });
   }
+  // AC-04-10/11: explicitly confirm current product facts before isolating the photo blocker.
+  await page.getByRole("button", { name: "✎ 정보 고치기", exact: true }).click();
+  await page.getByRole("radio", { name: "감귤류", exact: true }).click();
+  await page.getByRole("textbox", { name: "품질·선별 기준", exact: true }).fill("통합 시험용 크기 선별 기준");
+  await page.getByRole("textbox", { name: "포장 구성", exact: true }).fill("통합 시험용 상자와 완충재");
+  await page.getByRole("checkbox", { name: "상품 사실 직접 확인", exact: true }).click();
+  await page.getByRole("button", { name: "저장하고 닫기", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByTestId("photo-missing")).toBeVisible();
   await expect(bar).toContainText("남은 확인 1개");
   await page.getByRole("button", { name: /^판매 시작 요청/ }).click();

@@ -445,6 +445,9 @@ def _new_product(client, headers) -> str:
         },
     )
     assert response.status_code == 200, response.text
+    from tests.publication_fixtures import confirm_publication
+
+    confirm_publication(client, headers, pid)
     return pid
 
 

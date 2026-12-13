@@ -80,7 +80,9 @@ ILLUSTRATIONS = {"hand-citrus-small", "hand-citrus-medium", "hand-citrus-large"}
 class BasicInfo(Input):
     variety: str = Field(default="", max_length=100)
     size: str = Field(default="", max_length=200)
-    expected_brix: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    expected_brix: float | None = Field(
+        default=None, ge=0, le=100, allow_inf_nan=False, strict=True
+    )
 
     @model_validator(mode="after")
     def trimmed(self):

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.catalog import publication_information as publication
 from app.catalog.models import (
     CapacityRequest,
     Product,
@@ -138,9 +139,7 @@ def weight_grams(weight_kg: float) -> int:
 def sales_state(db: Session, item: Loaded) -> SalesState:
     from app.orders import service as orders
 
-    reserved_grams, shipped_grams, sold_quantity = orders.capacity_totals(
-        db, item.product.id
-    )
+    reserved_grams, shipped_grams, sold_quantity = orders.capacity_totals(db, item.product.id)
     p = item.product
     remaining = p.sales_limit_grams - reserved_grams - shipped_grams
     cur = current_stage(item)
@@ -329,6 +328,7 @@ def product_detail(db: Session, product_id: str, *, viewer: "Viewer") -> Product
         grade=p.grade,
         measured_brix=p.measured_brix,
         measured_brix_at=p.measured_brix_at,
+        publication_information=publication.view(p),
         brix_record_count=p.brix_record_count,
         farmer_note=p.farmer_note,
         farm_region=farm.region,
@@ -409,7 +409,7 @@ def missing_fields(item: Loaded) -> list[str]:
     # 공백만 있는 원산지도 비어 있다(상품 상세 원산지 줄, DEV-258)
     if not str((p.info or {}).get("origin") or "").strip():
         missing.append("원산지")
-    if not (p.info or {}).get("storage"):
+    if not str((p.info or {}).get("storage") or "").strip():
         missing.append("보관 방법")
     if not item.options:
         missing.append("중량 옵션")
@@ -442,6 +442,7 @@ def my_product(db: Session, item: Loaded) -> MyProduct:
         expected_brix=p.expected_brix,
         measured_brix=p.measured_brix,
         measured_brix_at=p.measured_brix_at,
+        publication_information=publication.view(p),
         options=option_views(item),
         stages=my_stage_views(db, item),
         current_stage_id=cur.id if cur else None,
@@ -500,9 +501,7 @@ def unapplied_changes(db: Session, products: list[Product]) -> set[str]:
     if not ids:
         return set()
     rows = list(db.scalars(select(ProductWorkspace).where(ProductWorkspace.product_id.in_(ids))))
-    found = {
-        r.product_id for r in rows if r.product_draft or r.snapshot != r.published_snapshot
-    }
+    found = {r.product_id for r in rows if r.product_draft or r.snapshot != r.published_snapshot}
     pages = [r for r in rows if r.product_id not in found and r.page_draft_id]
     if not pages:
         return found
@@ -749,11 +748,15 @@ def patch_product(db: Session, farm_id: str, product_id: str, patch: ProductPatc
         raise conflict("INVALID_TRANSITION", "승인 대기·판매 종료 상품은 고칠 수 없어요.")
     if patch.version != p.version:
         raise conflict("STALE_VERSION", "최신 상품을 다시 불러와 주세요.")
+    information_before = publication.snapshot(item, db)
     apply_patch(db, item, patch)
+    if patch.stages is not None:
+        apply_stages(db, load_products(db, [p])[0], patch.stages)
+        db.flush()
     if p.status == "REJECTED":
         p.status = "DRAFT"
     if p.status == "PUBLISHED":
-        check_listed(db, p)
+        check_listed(db, p, before=information_before)
     p.version += 1
     p.updated_at = now()
     db.flush()
@@ -764,6 +767,7 @@ def apply_patch(db: Session, item: Loaded, patch: ProductPatch) -> bool:
     """상품 칸을 바꾼다(상태·버전 검사와 버전 올리기는 부르는 쪽). 받는 시기를 바꿔 R-21
     새 기간을 제안했으면 True. PATCH와 '상품에 반영'(DEV-361)이 같이 쓴다."""
     p = item.product
+    information_before = publication.snapshot(item, db)
     data = patch.model_dump(exclude_unset=True)
     data.pop("version", None)
     fields: dict[str, str] = {}
@@ -774,7 +778,11 @@ def apply_patch(db: Session, item: Loaded, patch: ProductPatch) -> bool:
     delay = patch.max_delay_until if "max_delay_until" in data else p.max_delay_until
     if end and delay and delay < end:
         fields["maxDelayUntil"] = "최대 지연 기한은 받는 시기 끝날 이후여야 해요"
-    if "name" in data and not (patch.name or "").strip():
+    if (
+        p.status in ("PUBLISHED", "PENDING_APPROVAL")
+        and "name" in data
+        and not (patch.name or "").strip()
+    ):
         fields["name"] = "상품명을 적어 주세요"
     if fields:
         raise invalid(fields)
@@ -819,15 +827,31 @@ def apply_patch(db: Session, item: Loaded, patch: ProductPatch) -> bool:
         p.info = {**(p.info or {}), **patch.info.model_dump(by_alias=True, exclude_unset=True)}
     if patch.options is not None:
         _replace_options(db, item, patch.options)
+    if patch.publication_information is not None:
+        from app.farms.models import Farm
+
+        farm = db.get(Farm, p.farm_id)
+        publication.save(p, patch.publication_information, farm.producer_id if farm else None, db)
+    if {"shipping_fee_type", "shipping_fee", "remote_area_fee"} & data.keys() and not (
+        patch.publication_information is not None
+        and "confirm" in patch.publication_information.model_fields_set
+    ):
+        from app.farms.models import Farm
+
+        farm = db.get(Farm, p.farm_id)
+        publication.preserve_confirmed_facts_for_fee_edit(
+            p, information_before, farm.producer_id if farm else None, db
+        )
     return proposed
 
 
-def check_listed(db: Session, p: Product) -> None:
+def check_listed(db: Session, p: Product, *, before=None) -> None:
     """구매자에게 보이는 상품이 바뀐 뒤에도 필수 칸이 있고 받는 시기가 마지막 기간 뒤인지."""
     refreshed = load_products(db, [p])[0]
     missing = missing_fields(refreshed)
     if missing:
         raise invalid({name: "필수 항목이에요" for name in missing})
+    publication.validate(refreshed, db, before=before)
     if refreshed.stages and p.delivery_start and refreshed.stages[-1].ends_at >= p.delivery_start:
         raise invalid({"deliveryWindow": "받는 시기는 마지막 예약 단계 뒤여야 해요"})
 
@@ -1053,7 +1077,8 @@ def list_capacity_requests(
     changed_at: dict[str, list] = defaultdict(list)
     for pid, at in db.execute(
         select(ProductChangeEvent.product_id, ProductChangeEvent.created_at).where(
-            ProductChangeEvent.product_id.in_(sorted({product.id for _, product, _, _ in rows}))
+            ProductChangeEvent.product_id.in_(sorted({product.id for _, product, _, _ in rows})),
+            ProductChangeEvent.product_status.in_(("PUBLISHED", "PENDING_APPROVAL")),
         )
     ):
         changed_at[pid].append(at)
@@ -1067,6 +1092,12 @@ def list_capacity_requests(
                 for at in changed_at[product.id]
             ),
             product_name=product.name,
+            product_variety=product.variety,
+            product_info=ProductInfo(**(product.info or {})),
+            product_photos=list(product.photos or []),
+            product_expected_brix=product.expected_brix,
+            product_measured_brix=product.measured_brix,
+            publication_information=publication.view(product),
             product_status=product.status,
             farm_id=farm.id,
             farm_name=farm.name,
@@ -1176,6 +1207,7 @@ def create_capacity_request(
                 {name: "필요해요" for name in missing},
                 f"빠진 칸이 있어요: {', '.join(missing)}",
             )
+        publication.validate(item, db, initial=True)
         p.status = "PENDING_APPROVAL"
     request = CapacityRequest(
         id=new_id("capacity"),
@@ -1250,6 +1282,7 @@ def decide_capacity_request(
             item = load_products(db, [product])[0]
             if missing_fields(item):
                 raise conflict("INVALID_TRANSITION", "필수 상품 정보를 확인해 주세요.")
+            publication.validate(item, db)
             product.status = "PUBLISHED"
         # DEV-487: 총 물량은 승인 물량 하나다.
         # 증액 승인도 판매 한도를 같이 올린다(한도 입력 화면이 없음)

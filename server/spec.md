@@ -118,3 +118,10 @@ DEV-58 PR113 최종 리뷰: PageSnapshot 대표 URI는 필수 키/nullable이고
 ## DEV-465 Customer engagement
 - AC-ENG-1~5 구현은 app/engagement가 담당한다. Farm 팔로우 행 잠금·Order 검증 행 잠금을 재사용하며 기존 주문 상태 전이를 바꾸지 않는다.
 - models/migration 0042: 실제 Follow 기반 번호 backfill, 주문당별점, 농가 신고. seed는 장식 follower_count 대신 실제 Follow 쌍만 receipt로 만든다.
+
+## 상품 정보 v1 (AC-04-10~15)
+승인 기준과 동작은 docs/spec/product-information.md를 따른다. publicationInformation JSON·서버 소유 policy/verified version·현재 사실 hash 확인을 사용한다. 기본 정보·private 초안·source apply·직접 fallback의 같은 검사를 유지한다. private 원문 날짜·미완성 입력을 보존하고 공개 실패는 원자적으로 거절한다. 설명/모듈에서 새 사실을 자동 추론하거나 기존 상품/주문을 보정하지 않는다. 구체 구현/검증 기록: tasks/DEV-620.md.
+
+- AC-04-11/13: catalog/publication_information.py의 snapshot/validate를 공개 mutation의 시작/끝에 연결한다. 직접 PATCH의 선택 stages는 기존 apply_stages를 같은 transaction에서 호출한다.
+- AC-04-11/14: 확인 원본·hash·actor·시각·기준 Product.version을 JSON에 보존하고 ProductChangeEvent를 남긴다. 운임만의 직접 입력은 기존 확인이 유효하고 다른 사실이 같을 때만 별도 source로 기록한다.
+- AC-04-15: 기존 ADMIN 공급 신청 DTO에서 새 사실을 읽게 하며 private DRAFT 감사는 공개 수정 횟수에서 제외한다. 보고 CLI는 PostgreSQL READ ONLY transaction을 연다.

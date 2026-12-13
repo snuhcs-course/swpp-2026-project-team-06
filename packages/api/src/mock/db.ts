@@ -106,6 +106,7 @@ export type FarmRec = {
   decidedAt: string | null;
 };
 export type ProductRec = {
+  publicationInformation?: import("../types").PublicationInformation & { confirmationKey?: string };
   productId: string;
   farmId: string;
   name: string;

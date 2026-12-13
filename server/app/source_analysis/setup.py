@@ -23,13 +23,13 @@ from app.source_analysis.schemas import Input, Version
 class SetupOption(Input):
     option_id: str = Field(min_length=1, max_length=64)
     label: str = Field(min_length=1, max_length=50)
-    weight_kg: float = Field(ge=0.1, le=100, allow_inf_nan=False)
+    weight_kg: float = Field(ge=0.1, le=100, allow_inf_nan=False, strict=True)
     note: str | None = Field(default=None, max_length=100)
 
 
 class SetupCell(Input):
-    price: int | None = Field(default=None, ge=1)
-    quantity: int | None = Field(default=None, ge=0)
+    price: int | None = Field(default=None, ge=1, strict=True)
+    quantity: int | None = Field(default=None, ge=0, strict=True)
 
 
 class SetupRow(Input):
@@ -50,8 +50,8 @@ class SetupTerms(Input):
     delivery_window: SetupWindow | None = None
     max_delay_until: date | None = None
     shipping_fee_type: Literal["FREE", "SEPARATE"] = "FREE"
-    shipping_fee: int | None = Field(default=None, ge=0)
-    remote_area_fee: int | None = Field(default=None, ge=0)
+    shipping_fee: int | None = Field(default=None, ge=0, strict=True)
+    remote_area_fee: int | None = Field(default=None, ge=0, strict=True)
     rows: list[SetupRow] = Field(default_factory=list, max_length=10)
 
 
@@ -59,13 +59,15 @@ class SetupInputs(Input):
     product_name: str = Field(default="", max_length=200)
     product_hint: str = Field(default="", max_length=100)
     origin: str = Field(default="", max_length=200)
-    requested_kg: float | None = Field(default=None, gt=0, le=1000000, allow_inf_nan=False)
+    requested_kg: float | None = Field(
+        default=None, gt=0, le=1000000, allow_inf_nan=False, strict=True
+    )
     terms: SetupTerms
 
 
 class SetupSave(Version):
     inputs: SetupInputs
-    batch_version: int | None = Field(default=None, ge=1)
+    batch_version: int | None = Field(default=None, ge=1, strict=True)
 
 
 def save(db, farm, pid, body, *, generate=False):

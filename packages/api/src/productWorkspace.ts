@@ -66,7 +66,7 @@ export type ProductWorkspace = {
  */
 export type ProductDraftFields = Omit<
   ProductPatch,
-  "version" | "maxQuantityPerOrder" | "detailContent" | "options"
+  "version" | "maxQuantityPerOrder" | "detailContent" | "options" | "stages"
 > & {
   options?: { optionId: string; label: string; weightKg: number; note?: string | null }[];
 };
