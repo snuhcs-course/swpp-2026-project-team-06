@@ -29,10 +29,16 @@ Pending: final user visual confirmation and Figma v6 follow-up. No production da
 The first combined integration attempt passed 39 checks but failed during browser teardown because a catalog interception was still reading its response. Added explicit interception cleanup that waits for in-flight handlers, plus confirmation that fresh comparison enrichment finishes. No production assertion or existing test was removed. Both final runs are restarted after this correction.
 
 ## Final local result
-- Complete app contracts: 898 passed, one existing skip.
-- Focused schedule/boundary contracts: 21 passed.
+- Complete app contracts: 899 passed, one existing skip.
+- Focused schedule/boundary contracts: 22 passed.
 - Catalog/order API regression suite: 113 passed.
 - All workspace type checks and both web exports passed.
 - Combined pricing, checkout, product/news and merged chat journeys: 40 passed, then 40 passed on a separate fresh-seed local stack. Zero retries in both final runs.
 - AI first review found no remaining must findings. Local visuals inspected at 320/390; browser layout checks also cover 360/430.
 - Design proposal and these captures await the user's final review in PR #1124. Figma synchronization is not complete.
+
+Final compatibility review found that browser/shared Mock freezes its catalog calendar independently of the wall clock. Live date expiry is disabled for that fixed-date demo mode; real API mode keeps server-clock boundary refresh. Validation is repeated after this correction.
+
+The exported-demo smoke check initially selected both the account-login and ID-login buttons; using the explicit selected-account button resolved that test-selector ambiguity.
+
+Post-compatibility-fix verification: 899 app tests passed (1 existing skip), 22 focused tests passed, the exported-demo browser smoke check passed (1), types/both exports passed, and the fresh-stack integration sequence passed 40 then 40 again. These are the final local results.

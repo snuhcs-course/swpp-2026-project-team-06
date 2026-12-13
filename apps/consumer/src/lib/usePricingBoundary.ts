@@ -1,4 +1,4 @@
-import { serverNow, type ProductDetail } from "@farmclub/api";
+import { isMock, serverNow, type ProductDetail } from "@farmclub/api";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { AppState } from "react-native";
@@ -8,12 +8,12 @@ import { nextPricingBoundary, nextPricingMidnight } from "./pricingBoundary";
  * Expired snapshots stay unavailable until a fresh, unexpired response arrives.
  */
 export function usePricingBoundary(p: ProductDetail | null, reload: () => Promise<void>) {
-  const boundary = useMemo(() => nextPricingBoundary(p, serverNow()), [p]);
+  const boundary = useMemo(() => nextPricingBoundary(p, serverNow(), isMock), [p]);
   return useBoundaryRefresh(boundary, reload);
 }
 
 export function useHomePricingBoundary(snapshot: unknown, reload: () => Promise<void>) {
-  const boundary = useMemo(() => nextPricingMidnight(serverNow()), [snapshot]);
+  const boundary = useMemo(() => nextPricingMidnight(serverNow(), isMock), [snapshot]);
   return useBoundaryRefresh(boundary, reload);
 }
 

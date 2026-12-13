@@ -68,3 +68,11 @@ test("AC-07-9 FB-10-E: home countdown rolls at Korean midnight, including a year
  assert.equal(nextPricingMidnight(Date.parse("2026-12-31T23:59:59+09:00")),Date.parse("2027-01-01T00:00:00+09:00"));
  assert.equal(nextPricingMidnight(Date.parse("2027-01-01T00:00:00+09:00")),Date.parse("2027-01-02T00:00:00+09:00"));
 });
+
+test("AC-07-9 FB-10-E: fixed-calendar demo never expires against the live device date",()=>{
+ const fixture=p();
+ const wallClock=Date.parse("2026-12-13T15:00:00+09:00");
+ assert.equal(nextPricingBoundary(fixture,wallClock,true),null);
+ assert.equal(nextPricingMidnight(wallClock,true),null);
+ assert.equal(nextPricingBoundary(fixture,wallClock,false),Date.parse("2026-10-13T00:00:00+09:00"));
+});

@@ -11,8 +11,8 @@ function midnight(date?: string): number | null {
 }
 
 /** Refresh every period boundary, even when the next period has the same price. */
-export function nextPricingBoundary(p: Schedule | null, now: number): number | null {
-  if (!p) return null;
+export function nextPricingBoundary(p: Schedule | null, now: number, frozenClock = false): number | null {
+  if (frozenClock || !p) return null;
   const active = p.stages.find((s) => s.stageId === p.currentStageId);
   if (active) {
     const end = midnight(active.endsAt);
@@ -24,7 +24,8 @@ export function nextPricingBoundary(p: Schedule | null, now: number): number | n
 }
 
 /** Home countdowns are Korean calendar days, so even equal-price periods need a daily refresh. */
-export function nextPricingMidnight(now: number): number {
+export function nextPricingMidnight(now: number, frozenClock = false): number | null {
+  if (frozenClock) return null;
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
   return midnight(day)! + 86400000;
 }
