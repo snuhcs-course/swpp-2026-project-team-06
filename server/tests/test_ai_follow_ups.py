@@ -549,3 +549,59 @@ def test_AC_13_16_recent_history_stops_at_an_answer_about_another_product(client
         {"speaker": "소비자", "text": "감귤은 보관 어떻게 해요?"},
         {"speaker": "AI 안내", "text": "서늘한 곳에 두세요."},
     ]
+
+
+def test_DEV_607_taste_follow_up_is_not_answered_by_a_rule_when_restated_without_taste(claude):
+    """원래 질문에 '맛'이 있으면 다시 쓴 질문에 그 낱말이 없어도 규칙 답을 쓰지 않는다."""
+    claude("HANDOFF", question="이 귤 당도가 어떻게 되나요?")
+    ev = PAID.model_copy(update={"measured_brix": 12.4})
+
+    result = ai.answer_question("그럼 맛은요?", ev, history=FEE_TALK)
+
+    assert result.action == "HANDOFF"
+
+
+def test_DEV_607_taste_question_is_not_answered_with_only_the_shipping_fee(claude):
+    """맛과 배송비를 함께 물을 때 모델이 배송비 사실만 고르면 맛 질문이 사라지므로 전달한다."""
+    claude("ANSWER", "배송비 안내", facts=["shippingFee"])
+
+    result = ai.answer_question("배송비 얼마고 맛은 어때요?", PAID)
+
+    assert result.action == "HANDOFF"
+
+
+def test_DEV_607_restated_taste_question_is_not_answered_with_only_the_shipping_fee(claude):
+    """다시 쓴 질문만 맛 질문이어도 배송비 사실만 고른 답은 전달한다."""
+    claude("ANSWER", "배송비 안내", question="배송비 얼마고 맛있어요?", facts=["shippingFee"])
+
+    result = ai.answer_question("그럼 그건 어때요?", PAID, history=FEE_TALK)
+
+    assert result.action == "HANDOFF"
+
+
+def test_DEV_607_history_before_a_taste_question_is_not_sent(claude):
+    """맛 질문과 그 앞의 글은 모델에 앞선 대화로 보내지 않는다(전달 주제와 같다)."""
+    sent = claude("HANDOFF")
+    history = [
+        {"speaker": "소비자", "text": "5kg 배송비 얼마예요?"},
+        {"speaker": "소비자", "text": "귤 맛있어요?"},
+        {"speaker": "AI 안내", "text": "농가에 확인을 요청했어요."},
+    ]
+
+    ai.answer_question("그럼 그건요?", PAID, history=history)
+
+    assert _history_sent(sent[-1]) == [{"speaker": "AI 안내", "text": "농가에 확인을 요청했어요."}]
+
+
+def test_DEV_607_taste_word_in_a_farm_message_also_cuts_the_history(claude):
+    """맛 낱말은 누가 말했든 맥락을 끊는다(농가·AI 답 포함)."""
+    sent = claude("HANDOFF")
+    history = [
+        {"speaker": "소비자", "text": "5kg 배송비 얼마예요?"},
+        {"speaker": "농가", "text": "맛있게 드시려면 냉장 보관하세요."},
+        {"speaker": "소비자", "text": "네 감사합니다"},
+    ]
+
+    ai.answer_question("그럼 그건요?", PAID, history=history)
+
+    assert _history_sent(sent[-1]) == [{"speaker": "소비자", "text": "네 감사합니다"}]

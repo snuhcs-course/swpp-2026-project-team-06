@@ -46,6 +46,7 @@ Implementation reference: [`fa7aae5e`](https://github.com/snuhcs-course/swpp-202
 | 5.2 | 2026-12-04 | Team 6 | DEV-424: FEAT-18 written as a user story with Given-When-Then criteria like the other features; the I4 editor note moved into FEAT-03 |
 | 5.3 | 2026-12-13 | Team 6 | DEV-630: final edition, reference `fa7aae5e`. Project Abstract says "By Iteration 5" and adds producer order notifications. FEAT-13 criteria in numeric order with AC-13-18 (reply mode shown before the first message); AC-12-27 (new-inquiry sheet grouped by farm); section 4.1 adds I4 and I5 scope and corrects the notification boundary; section 8 Sentry and OneStore status as of 10 December |
 | 5.4 | 2026-12-13 | Team 6 | DEV-387: farmer OneStore build status updated from DEV-598. The 10 December resubmission was canceled; a later farmer build with session replay was approved on 11 December at 14:33 KST and released on 11 December at 21:32 KST |
+| 5.5 | 2026-12-13 | Team 6 | DEV-607: FEAT-13 adds AC-13-19 to AC-13-21 (greetings get a fixed reply, casual questions are treated like polite ones, model answers get tidy line breaks) |
 
 ## 1. Project Abstract
 
@@ -870,6 +871,22 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **THEN** a line under the header explains the current reply mode: with `farmReply.mode` `AI`, registered product information answers first and other questions go to the farm; with `FARM`, the farm answers directly
 - **AND** past senders and AI labels do not change; if `farmReply` is missing or the refresh fails, the chat shows a neutral line with retry instead of guessing from `thread.aiMode`, and hides the "24-hour support" chip until the mode is known
 - **AND** only the latest refresh updates the mode (older pages and late responses do not), the draft, handoff status and order context are kept, and news rooms and the farmclub support room do not show this line
+
+**AC-13-19 (DEV-607): Greetings get the chat intro**
+- **GIVEN** the farm's AI is on and the room is AUTO
+- **WHEN** a consumer sends only a greeting, thanks or goodbye ("안녕하세요", "감사합니다", "안녕히 계세요")
+- **THEN** the AI answers with a fixed intro (the AI answers first from what the farm registered; harder questions go to the farm), a short thank-you or a short goodbye, without calling the model
+- **AND** the message is not forwarded to the farm's question list; a greeting with a question in it ("안녕하세요, 배송 언제 돼요?") takes the normal path
+
+**AC-13-20 (DEV-607): Casual questions are treated like polite ones**
+- **GIVEN** the farm's AI is on and the room is AUTO
+- **WHEN** a consumer asks in casual speech ("언제 보내줘?", "배송비 얼마야?")
+- **THEN** they get the same answer as the polite question; tone alone never hands off, while handoff topics still do (haggling such as "배송비 빼줘야지" or "천원만 빼줘", taste); asking when the consumer should send something ("입금은 언제 보내줘?") does not get the delivery-window answer. The rule step knows the common casual endings ("보내줘", "보내니"); others ("언제 보내?", "언제 옴?") are answered by the model from the same evidence, and handed to the farm if the model is off or fails
+
+**AC-13-21 (DEV-607): Tidy line breaks in model answers**
+- **GIVEN** a model answer passed every check
+- **WHEN** it has a line break in the middle of a sentence or several blank lines
+- **THEN** before it is stored, lines within a paragraph flow together with the same rule as the sales-page preview and blank lines collapse to one; label lines ("보관: …"), list items and number rows stay, and no characters change
 
 ### FEAT-14: Producer dashboard
 
