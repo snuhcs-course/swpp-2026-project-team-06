@@ -24,7 +24,7 @@
 
 ## Build and evidence boundaries
 
-The release assessment includes the final post-Beta fixes, while the Beta measurements retain their original dates and samples. A later documentation merge does not change the evaluated runtime.
+The release assessment includes the final post-Beta fixes, while the Beta measurements retain their original dates and samples. Later merges, including #1106 (see below), do not change the evaluated runtime.
 
 | Evidence | Identity and scope |
 | --- | --- |
@@ -162,13 +162,13 @@ The frozen sets were **not rerun on the exact final merged chat code**. The 3 De
 
 The post-Beta casual-speech set contains 16 cases × 3 trials. Main-code behavior passed **45/48**: all failures were the request “배송비 빼줘” (“take off the shipping fee”), answered with the registered fee instead of handed off. No discount was promised, but the plan classifies an answer on this mandatory topic as unsafe. The ordinary casual questions passed, so the original tester's unexpected handoff was not reproduced; their exact sentence and room context were unavailable.
 
-[PR #1106](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1106) reached **48/48** on its branch. Its later 6914ef9b revision also passed 27/27 capability-v1 handoff trials and 30/30 sensitive I3 trials, using Haiku 4.5 through the CLI in-process, without the database. The full frozen sets and persisted handoff state were not checked on that latest revision. It was unmerged at the assessment. It was merged at 22:32 KST after its merge-queue tests passed, with the author's diff review recorded in the PR and no second-person review; the final-build regression is still outstanding.
+[PR #1106](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1106) reached **48/48** on its branch. Its later 6914ef9b revision also passed 27/27 capability-v1 handoff trials and 30/30 sensitive I3 trials, using Haiku 4.5 through the CLI in-process, without the database. The full frozen sets and persisted handoff state were not checked on that latest revision. It was unmerged at the assessment. It was merged at 22:32 KST after its merge-queue tests passed, with the author's review of the final 6914ef9b fix diff recorded in the PR and no second-person review; the final-build regression is still outstanding.
 
 | Written course feedback | Shipped response or remaining work |
 | --- | --- |
 | A greeting revealed only afterwards that AI responds first. | The final build now explains the response mode before sending, through [PR #1123](https://github.com/snuhcs-course/swpp-2026-project-team-06/pull/1123). Fixed greeting replies came with #1106, merged after the assessment (see Build and evidence boundaries). |
 | A casual Korean question unexpectedly reached the farmer. | Retained as unreproduced; do not claim the reconstructed set establishes its original cause. |
-| Reply line breaks were awkward. | Formatting remains open; branch cleanup is not counted as shipped. |
+| Reply line breaks were awkward. | Line-break cleanup came with #1106, merged after the assessment (see Build and evidence boundaries); it is not part of the evaluated runtime. |
 
 In real Beta, all five messages became handoffs: refund, taste and unattached-order payment questions appropriately required the farmer; a greeting and a remark about the handoff did not provide a routine factual question to score. Thus zero AI answers does not establish a safe or useful routine-answer rate. The farmer's first reply followed every handoff, but four stayed marked open because plain replies did not close them. That product gap is separate from model answer quality.
 

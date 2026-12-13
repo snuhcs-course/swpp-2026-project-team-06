@@ -88,7 +88,7 @@ This mapping prevents the delivery-task count from becoming an inflated defect c
 | --- | --- | --- |
 | [FB-01](https://github.com/snuhcs-course/swpp-2026-project-team-06/issues/1108) | B12 farm grouping | Merged #1123. |
 | [FB-02](https://github.com/snuhcs-course/swpp-2026-project-team-06/issues/1109) | B12 response-mode disclosure | Merged #1123; model behavior remains B09/B10. |
-| [FB-03](https://github.com/snuhcs-course/swpp-2026-project-team-06/issues/1110) | B09 text formatting | Open; coordinate with unmerged #1106. |
+| [FB-03](https://github.com/snuhcs-course/swpp-2026-project-team-06/issues/1110) | B09 text formatting | Open at the assessment; #1106, which tidies reply line breaks, was merged to main after the assessment, at 22:32 KST on 13 December ([61994420](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/61994420770d0f442b05e365e173213307048062)); the final-build rerun is still outstanding. |
 | [FB-04](https://github.com/snuhcs-course/swpp-2026-project-team-06/issues/1111) | B11 contrast/hierarchy | Open; broad token PR #1105 was closed unmerged. |
 | [FB-05](https://github.com/snuhcs-course/swpp-2026-project-team-06/issues/1112) | B14 field policy | Approved and merged #1125; decision document, not runtime enforcement by itself. |
 | [FB-06](https://github.com/snuhcs-course/swpp-2026-project-team-06/issues/1113) | B14 publication enforcement | #1129: final tests passed; merged through the normal queue on 13 December at 20:11 KST; Railway API/source worker and both Vercel deployments verified. |
