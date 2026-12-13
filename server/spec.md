@@ -5,6 +5,9 @@
 > API 계약(엔드포인트·오류 형식·페이지네이션·멱등 키): docs/spec/screens.md 7장
 > 스택·레포 구조: docs/spec/tech-design/stack.md 2·3장, 데이터 모델·주문 상태: docs/spec/tech-design/README.md, 결정: docs/spec/tech-design/adr/
 
+## 신청 응답 시각 (AC-01-3/7, N-03)
+`accounts.service._application_view`만 신청/결정 시각을 새 UTC datetime으로 변환한다. DB·clock·입력·권한은 바꾸지 않으며 None 결정 시각을 보존한다. 기록: `tasks/DEV-632.md`.
+
 ## 역할
 
 DEV-90 (2026-10-19): 운영 자료 분석은 API와 별도 Railway worker를 사용한다. `Dockerfile.worker`/`railway-worker.json`, 빌드 시 pinned OCR 모델 배치, 동일 DB·private R2 참조 및 $5 원장을 유지한다. API는 migration, worker는 head/모델 검증 후 polling을 담당한다. 운영 검증·복구 절차는 `server/README.md`, 현재 제품/잔여 인수 상태는 `docs/spec/source-integration.md`를 따른다.
