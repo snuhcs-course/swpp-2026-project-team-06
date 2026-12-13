@@ -4,7 +4,7 @@
 - Current branch: `llovablanche/swpp-134-polish-release-report`
 - Approved first publication branch: `llovablanche/swpp-134-release-readiness-evidence`
 - References: Release Readiness Report Guidelines Section 4; submitted Beta Testing Plan Sections 6–7; N-03/N-04/N-05; relevant FEAT/AC references stay attached to their implementation evidence.
-- Status: Approved Section 4 publication merged and verified; user-requested full-report clarity revision in progress.
+- Status: Approved first publication verified; complete full-report editorial revision and PDF ready for review.
 
 ### Goal
 Write the whole-team Section 4 contribution with a complete bounded change audit, defect dispositions, significant regression evidence, honest remaining blockers and a reviewed PDF.
@@ -34,7 +34,7 @@ Runtime code, production mutations, paid AI reruns, unrelated Wiki pages, Home/s
 - 2026-12-13: The submitted plan requires non-author deployed retests. Author/agent checks and human diff approval are useful evidence but do not silently satisfy that independent-retest requirement.
 - 2026-12-13: Use separate new pages/registers so the ongoing full-report and final-package PRs do not overlap. Parent report ownership and submission obligations remain intact.
 
-### Acceptance checklist
+### Acceptance checklist — approved first publication
 - [x] Complete bounded PR inventory and relevant issue register.
 - [x] Severity/status and deduplication are explicit, including unresolved and deferred findings.
 - [x] Significant fixes link reproduction, implementation, regression and deployment evidence.
@@ -42,8 +42,8 @@ Runtime code, production mutations, paid AI reruns, unrelated Wiki pages, Home/s
 - [x] Live and controlled images have accurate captions and no private data.
 - [x] English content, links and exact scope checked; all PDF pages rendered and inspected.
 - [x] AI first review completed; concrete findings corrected.
-- [ ] Human diff review and required checks recorded.
-- [ ] Approved merge and actual Wiki sync verified; PDF delivered.
+- [x] Human diff review and required checks recorded for the approved first publication.
+- [x] Approved first merge and actual Wiki sync verified; Section 4 PDFs delivered.
 
 ### Record
 - 2026-12-13: Read the one-page guideline, submitted 14-page Beta plan, I5 testing evidence and current full-report draft. Queried all 184 I5 issues and all 364 issues updated since 22 November (pagination exhausted); union is 364. Retrieved more than 90 detailed relevant records and reviewed their requirement/result passages with implementation evidence; queried discussions for 15 key readiness/AI/operations issues. Retrieved all 154 merged PRs since 22 November and confirmed all are ancestors of main; 39 are after the I5 snapshot before the final publication PR merges.
@@ -70,8 +70,15 @@ Runtime code, production mutations, paid AI reruns, unrelated Wiki pages, Home/s
 - The report issue continues for the newly requested full-report editorial revision. Existing Agent 2h / Tokens / Human 5h is the user’s report allocation, not a second allocation for this follow-up. Other parent report/submission obligations remain separate.
 
 ### Full-report revision checklist
-- [ ] First-page summary contains a connected five-sentence project account, a clear decision and essential evidence.
-- [ ] All five report sections lead with their main conclusion and retain supporting counts, sources and uncertainty.
-- [ ] Integrate the final regression candidate and approved evidence; correct superseded status statements without rewriting Beta measurements.
-- [ ] Review full-report content, links, scope and the complete PDF, including its first-page boundary.
+- [x] First-page summary contains a connected five-sentence project account, a clear decision and essential evidence.
+- [x] All five report sections lead with their main conclusion and retain supporting counts, sources and uncertainty.
+- [x] Integrate the final regression candidate and approved evidence; correct superseded status statements without rewriting Beta measurements.
+- [x] Review full-report content, links, scope and the complete PDF, including its first-page boundary.
 - [ ] AI review and human review of the new text recorded, required checks pass, merge and live Wiki publication verified.
+
+### Full-report revision result before human review
+- Follow-up PR #1138 owns only the full report, these task records and the evidence-writing decisions. All five guideline sections were revised. A 290-word opening summary connects Motivation, Problem, Challenges, Solution and Evaluation in one sentence each, then states the conditional release decision, key evidence and limits. Replaced the long seven-column telemetry table with narrower result/interpretation tables and moved detailed defect history to the already published linked registers.
+- Preserved Beta counts, sources, small samples, filters and original coverage. Updated the evaluated runtime to the already tested/deployed `7769c518` while retaining the historical `f19ecb89` assessment separately. Corrected superseded store-review status, final test/queue versus skipped CI-full wrapper wording and Sentry user-based ANR versus PostHog session-based freeze denominators. Later AI branch `6914ef9b` was committed at 20:31 KST and is explicitly separate from the 20:20 final runtime verification. No new product, telemetry or paid AI evaluation was run.
+- Content validation passed: all five numbered guideline sections lead with conclusions; the five summary statements are one sentence each and in the TA’s requested order; all local links resolve; all 22 distinct PR citations are in the retrieved inventory or the separately checked open AI fix. Key numeric/build/date invariants and absence of placeholders/private paths/removed supplementary-tool coverage claims were checked. `python3 /tmp/check-release-evidence.py`, `node scripts/ci/check-collaboration.mjs` and `git diff --check` passed.
+- Complete PDF: `output/pdf/release-readiness-report.pdf`, 13 nonblank pages, 53 link annotations, embedded fonts and bookmarks. The full 290-word summary fits page one and build details start page two. All 13 final rendered pages were visually inspected; no replacement glyphs, printed markup, clipped text or overlapping content found. Render log is empty. Earlier helper syntax error was corrected before rendering and is not a product/test failure.
+- AI first review of the final text found no remaining must/should issues after the corrections above. The new full-report diff needs its own human review before merge; previous approval covered the first publication only. Existing report allocation remains Agent 2h / Tokens / Human 5h with no duplicate record.
