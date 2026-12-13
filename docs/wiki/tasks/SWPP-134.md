@@ -36,7 +36,8 @@ Runtime code, production mutations, paid AI reruns, unrelated Wiki pages, the te
 - [x] Latest unit/integration/AI results identify build, source, counts, skips and limits.
 - [x] Live and controlled images have accurate captions and no private data.
 - [x] English content, links and exact scope checked; all PDF pages rendered and inspected.
-- [ ] AI first review, human review and required checks recorded.
+- [x] AI first review completed; concrete findings corrected.
+- [ ] Human diff review and required checks recorded.
 - [ ] Approved merge and actual Wiki sync verified; PDF delivered.
 
 ### Record
@@ -49,4 +50,6 @@ Runtime code, production mutations, paid AI reruns, unrelated Wiki pages, the te
 - 2026-12-13: Final audit includes exactly 40 post-I5 first-parent commits/PRs, 155 wider merged PRs with full Git-derived paths and 366 unique issue metadata records. All 184 I5 issues are included. The register retains 12 UAT rows, 14 Alpha findings, 19 Beta/store rows, 15 feedback tasks and 10 technical findings. Beta severity counts use 18 product families, excluding the store-availability record and avoiding duplicate sub-tasks.
 - 2026-12-13: `python3 /tmp/check-release-evidence.py` passed all inventory counts, source/image checksums, local links, register counts and placeholder checks. All 25 cited Linear issues and all 20 GitHub issue references matched the bounded metadata/cached issue attachments. All seven images were visually inspected; incomplete sheet-animation baselines were excluded.
 - 2026-12-13: PDF copies built with embedded fonts, clickable evidence links and bookmarks: main section nine pages/61 links; supporting registers 16 pages/192 links. All 25 final pages were rendered and visually inspected. Review found three unresolved hash placeholders in the inventory and narrow family labels; corrected the hashes and table layout, regenerated the supporting PDF and inspected every final page again. Text extraction confirms the exact evaluated SHA and no replacement glyphs/placeholders. No runtime files changed; no new paid-model evaluation or production mutation was performed.
-- Pending: finish AI first review/requirements mapping, push the completed review artifacts, obtain a person's review of this new documentation diff, pass the required checks and verify actual Wiki sync after the authorized publication merge. The parent report still owns its separate whole-report second-person review and eTL submission.
+- Pending: push the completed review artifacts, obtain a person's review of this new documentation diff, pass the required checks and verify actual Wiki sync after the authorized publication merge. The parent report still owns its separate whole-report second-person review and eTL submission.
+
+- AI first review: compared all 17 changed paths with this scope, evidence-writing decisions, guideline Section 4 and original-plan rules. Resolved the inventory hash placeholders, rejected incomplete baseline images, normalized CSV line endings/empty metadata and refreshed checksums. No remaining must/should findings; metadata ancestry/path checks passed for all 155 wider and 40 post-I5 PRs. Requirements mapping passed. Human review and publication remain pending.
