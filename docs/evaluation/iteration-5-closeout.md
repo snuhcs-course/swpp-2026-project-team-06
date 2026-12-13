@@ -10,7 +10,7 @@ Not confirmed from a course notice: whether the requirements, design and testing
 
 ## Deliverable register
 
-| Item | Source | Status (13 Dec, 18:00 KST) | Remaining |
+| Item | Source | Status (13 Dec, 17:30 KST) | Remaining |
 | --- | --- | --- | --- |
 | Release Readiness Report, Wiki page | `docs/wiki/Release-Readiness-Report.md`, PR #1107 (DEV-387, Jinwoo; Section 2 telemetry and production counts by Zahra) | Draft PR; the page reaches the Wiki only after merge | TODOs in Sections 1, 4.3 and 5 and the Hyun rows; human review; merge; check the Wiki page |
 | Release Readiness Report, PDF | Printed from the merged Wiki page. File name `team06-release-readiness.pdf` (DEV-387 task file, decision of 13 Dec: `team06-*`) | Not made | Print after merge; open every page (no cut tables or raw wiki links); upload to eTL |
