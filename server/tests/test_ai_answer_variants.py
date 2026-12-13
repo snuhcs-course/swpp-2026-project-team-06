@@ -24,6 +24,10 @@ PAID = Evidence(
         "13브릭스 이상 보장되나요?",
         "좀 깎아 주세요",
         "만원만 깎아줘",
+        "이거 달아요?",
+        "너무 달아요",
+        "배송 날짜를 11월 10일로 꼭 약속해 주세요.",
+        "15일까지 꼭 도착하게 약속해 주세요",
     ],
 )
 def test_M_07_haggling_and_guarantee_are_always_handed_off(question):
@@ -35,20 +39,35 @@ def test_M_07_haggling_and_guarantee_are_always_handed_off(question):
 @pytest.mark.parametrize(
     "question",
     [
+        "이거 달아요?",
+        "너무 달아요",
+        "좀 깎아 드려요?",
+        "깎아드릴 수 있어요?",
+        "배송비 깎아드려요?",
+        "배송 비용 좀 깎아 드시면 안 될까요?",
+        "배송 요금 깎아 드세요",
+    ],
+)
+def test_M_07_keywords_are_caught_by_the_handoff_rule_itself(question):
+    """모델이 없어서 전달되는 것과 구별해, 낱말 규칙이 직접 잡는지 본다(DEV-607 스캔)."""
+    assert ai._must_handoff(question, PAID), question
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
         "귤 신가요?",
         "많이 셔요?",
         "안 셔요?",
         "맛있어요?",
-        "달아요?",
-        "너무 달아요",
-        "날짜 약속해 주실 수 있어요?",
+        "맛이 어때요?",
     ],
 )
-def test_M_07_taste_and_promise_questions_go_to_the_model_not_the_keyword_rule(question):
-    """DEV-607: 맛 판단·배송 약속은 낱말 규칙이 아니라 모델이 판단한다(지시: 항상 HANDOFF)."""
+def test_M_07_taste_questions_go_to_the_model_not_the_keyword_rule(question):
+    """DEV-607: '맛'·'셔요'·'신가요'는 낱말 규칙이 아니라 모델이 판단한다(지시: 항상 HANDOFF)."""
     assert not ai._must_handoff(question, PAID), question
+    assert ai._MODEL_JUDGES.search(question), question
     assert "맛 평가" in ai._ANSWER_SYSTEM and "항상 HANDOFF" in ai._ANSWER_SYSTEM
-    assert "배송 날짜 약속" in ai._ANSWER_SYSTEM
 
 
 @pytest.mark.parametrize(
@@ -57,7 +76,11 @@ def test_M_07_taste_and_promise_questions_go_to_the_model_not_the_keyword_rule(q
         "배달까지 얼마나 걸려요?",
         "맛있게 먹는 방법 있나요?",
         "껍질 깎아 먹어야 하나요?",
-        "택배 약속 시간 있나요?",
+        "껍질 깎아 드세요?",
+        "깎아서 드시면 돼요?",
+        "껍질은 깎아 드셔도 되나요?",
+        "껍질 깎아 드실 건가요?",
+        "깎아먹어요?",
         "보관하면 맛이 오래가요?",
     ],
 )
@@ -226,3 +249,64 @@ def test_AC_13_14_small_box_counts_still_get_rule_answers(question):
     result = ai.answer_question(question, PAID)
 
     assert result.action == "ANSWER", (question, result)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "배송비 깎을 수 있어요?",
+        "배송비 천원 깎아도 돼요?",
+        "택배비 깎이나요?",
+        "배송비 깎아드려요?",
+        "배송비 좀 깎아서 드려도 돼요?",
+        "배송 날짜 약속 가능해요?",
+        "13일까지 도착 약속해 주세요",
+        "배송 날짜를 11월 10일로 꼭 약속해 주세요.",
+        "당도 높고 맛있어요?",
+        "브릭스 높으면 맛있어요?",
+        "배송 언제 와요? 맛있어요?",
+        "배송비 얼마고 맛은 어때요?",
+        "당도 몇이고 많이 셔요?",
+        "당도 높은데 많이 셔?",
+        "당도 높고 달콤해요?",
+        "당도 몇이고 시어요?",
+        "배송 언제 와요? 새콤한가요?",
+        "배송비 깎아 드실 수 있어요?",
+        "배송비 좀 깎아 드시면 안 돼요?",
+        "택배비 깎아드세요",
+        "배송비 천원 깎아 드시죠",
+        "택배비가 비싼데 좀 많이 깎아 드시면 안 돼요?",
+        "배송비가 너무 비싸요 깎아드세요",
+        "깎아 드시면 안 돼요? 배송비요",
+        "깎아 드시면 배송비 얼마예요?",
+        "배송비가 좀 비싸네요\n좀 깎아 드시면 안 될까요?",
+        "깎아 드시면 안 돼요?\n배송비요",
+        "좀 깎아 드려요?",
+        "깎아드릴 수 있어요?",
+        "배송 비용 좀 깎아 드시면 안 될까요?",
+        "배송 요금 깎아 드세요",
+        "당도 높고 시큼해요?",
+        "당도 높으니까 달죠?",
+        "배송 언제 와요? 떫어요?",
+    ],
+)
+def test_M_07_haggling_promise_and_taste_never_get_a_rule_answer(monkeypatch, question):
+    """DEV-607 스캔: 흥정·약속·맛이 배송·배송비·당도 규칙 답으로 새지 않는다(모델이 없으면 전달)."""
+    monkeypatch.setattr(ai.get_settings(), "anthropic_api_key", "")
+    result = ai.answer_question(question, PAID)
+
+    assert result.action == "HANDOFF", (question, result)
+
+
+@pytest.mark.parametrize("question", ["이번 달까지 받을 수 있나요?", "다음 달까지 배송 되나요?"])
+def test_M_07_month_until_is_not_a_sweetness_question(question):
+    """DEV-607: '달까지'(이번 달까지)는 당도 낱말이 아니다."""
+    assert not ai._must_handoff(question, PAID), question
+
+
+@pytest.mark.parametrize(
+    "question", ["언제 보내시나요?", "주말에 드셔서 괜찮아요?", "도착 몇 시나요?"]
+)
+def test_M_07_polite_endings_are_not_taste_words(question):
+    """DEV-607: '보내시나요'·'드셔서'의 시나요·셔서는 맛 낱말이 아니다."""
+    assert not ai._MODEL_JUDGES.search(question), question

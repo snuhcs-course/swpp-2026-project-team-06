@@ -215,17 +215,31 @@ def detail_draft(
 
 # 항상 농가에 넘기는 주제(M-07): 농약·재배, 환불·보상, 항의, 흥정, 배송 약속, 주관적 맛·품질·파손,
 # 보장 요구. "빼 주세요"(배송비 빼 달라)는 흥정이다. "냉장고에서 빼줘야"는 아니지만, 금액 낱말과
-# 함께면 "배송비 빼줘야지"도 흥정이다(DEV-607). "깎"은 "깎아 주세요"처럼 해 달라는 말일 때만
-# 흥정이다("껍질 깎아 먹어요"는 아니다).
-# 맛 판단(맛·달아요·셔요·신가요)과 배송 약속은 낱말로 맞추지 않고 모델이 판단한다(답 지시에
-# "맛 평가·배송 날짜 약속은 항상 HANDOFF"). 글자로 맞추면 "배달까지"(달까)·"맛있게 먹는 법"·
-# "계신가요"·"택배 약속 시간"까지 농가로 넘어갔다(DEV-607, 진우 12/13). "얼마나 달아요?"는
-# 당도 수치를 묻는 말이라 아래 규칙이 등록 당도로 답한다(DEV-265, PM 11/15).
+# 함께면 "배송비 빼줘야지"도 흥정이다(DEV-607). "깎"은 흥정이지만 "껍질 깎아 먹어요"·"깎아서
+# 드세요·드시면·드셔도·드실"은 아니다("깎아 드려요"는 흥정). 금액 낱말이 메시지 어디에든 있으면
+# "배송비 깎아 드실 수 있어요?"·"깎아 드시면 안 돼요? 배송비요"도 흥정이다
+# (앞뒤·거리·줄바꿈 무관). re.S는 목록 전체에 걸려 "날짜 …\n… 변경"도 넘긴다
+# (넘기는 쪽으로만 넓어짐).
+# 맛 판단 중 "맛"·"셔요"·"신가요"는 낱말로 맞추지 않고 모델이 판단한다(답 지시에 "맛 평가는 항상
+# HANDOFF"). 글자로 맞추면 "맛있게 먹는 법"·"계신가요"까지 농가로 넘어갔다(DEV-607, 진우 12/13).
+# "달아요?"는 남긴다: 실측·예상 당도가 함께 있으면 모델이 "더 달아요"라고 답했다(12/13 실제 모델
+# 확인). "배달까지"·"이번 달까지"(달까지)는 아니다. "얼마나 달아요?"는 당도 수치를 묻는 말이라
+# 아래 규칙이 등록 당도로 답한다(DEV-265, PM 11/15). "약속"도 남긴다: 빼면 배송 기간 규칙이
+# "꼭 약속해 주세요"에 먼저 답했다.
+_MONEY = r"(?:배송비|택배비|배송료|운임|가격|값|금액|비용|요금|\d[\d,]*\s*원|[천만]\s*원)"
 _HANDOFF = re.compile(
     r"농약|재배|유기농|환불|보상|항의|불만|흥정|할인|빼\s*(?:주|줘|줄|달|드)(?!야)"
-    r"|깎\s*(?:아|어)?\s*(?:주|줘|줄|달|드)"
-    r"|(?:배송비|택배비|배송료|운임|가격|값|금액|\d[\d,]*\s*원|[천만]\s*원).{0,8}빼\s*(?:주|줘|줄|달|드)|파손|상했|썩"
-    r"|보장|날짜.*변경|미뤄|당겨"
+    r"|깎(?!아\s*(?:서\s*)?(?:먹|드(?:세|시|셔|실)))"
+    rf"|{_MONEY}.{{0,8}}빼\s*(?:주|줘|줄|달|드)|{_MONEY}.*깎|깎.*{_MONEY}|파손|상했|썩"
+    r"|(?<!얼마나)(?<!얼마나\s)(?<!배)달(?:아|까(?!지))|보장|날짜.*변경|미뤄|당겨|약속",
+    re.S,
+)
+# 모델이 판단하는 맛 질문(DEV-607, 진우 12/13). 낱말 규칙으로 넘기지 않지만, 배송·배송비·당도
+# 규칙 답도 내지 않고 모델에 묻는다("당도 높고 맛있어요?"에 당도만 답하거나 "배송 언제 와요?
+# 맛있어요?"에 배송 기간만 답하면 맛 질문이 사라진다). 모델이 없거나 실패하면 전달한다.
+_MODEL_JUDGES = re.compile(
+    r"맛|달콤|새콤|달달|시큼|싱거|떫|달지\s*않|달죠|(?:(?<![가-힣])|안\s*|너무\s*)셔(?=\s*(?:요|\?|$))"
+    r"|(?<![가-힣])셔서|(?<![가-힣])(?<!몇\s)시(?:어|나)요|(?<![가-힣])신가"
 )
 # 대량 주문(M-07, DEV-542 PM 12/2): 한 주문은 10박스까지라(R-23) 11박스 이상·대량·단체·도매 주문은
 # 농가가 직접 답한다. AI가 "가능해요"라고 약속하지 않게 규칙 단계에서 넘긴다. "2박스"·"10kg"·
@@ -563,14 +577,14 @@ def _must_handoff(question: str, ev: Evidence) -> bool:
 def _history_payload(history: list[dict] | None, ev: Evidence) -> list[dict]:
     """모델에 보낼 앞선 대화 복사본. 개인정보를 지우고(M-18) 개수·길이를 자른다.
 
-    전달 주제(M-07)에 걸리는 글과 그 앞의 글은 보내지 않는다. "30박스 주문하고 싶어요" 뒤의
-    "그럼 가능한가요?"에 모델이 앞 글을 맥락 삼아 답하지 못하게 한다. 그 구간은 예전처럼
-    이번 질문만 본다.
+    전달 주제(M-07)에 걸리는 글·맛 질문(DEV-607)과 그 앞의 글은 보내지 않는다. "30박스 주문하고
+    싶어요" 뒤의 "그럼 가능한가요?"에 모델이 앞 글을 맥락 삼아 답하지 못하게 한다. 그 구간은
+    예전처럼 이번 질문만 본다.
     """
     kept: list[dict] = []
     for item in (history or [])[-HISTORY_MESSAGES:]:
         raw = str(item.get("text") or "")
-        if _must_handoff(raw, ev):
+        if _must_handoff(raw, ev) or _MODEL_JUDGES.search(raw):
             kept = []
             continue
         text = strip_personal_info(raw).strip()[:HISTORY_TEXT_LIMIT]
@@ -614,6 +628,8 @@ def _claude_answer(
     _record("ai_answer", message)
     raw = "".join(block.text for block in message.content if block.type == "text")
     data = json.loads(raw[raw.find("{") : raw.rfind("}") + 1])
+    # 원래 질문이나 모델이 다시 쓴 질문 중 하나라도 맛 질문이면 규칙 답·배송비 문장을 쓰지 않는다
+    judged = bool(_MODEL_JUDGES.search(question))
     if earlier:
         # 이어지는 질문("그럼 10kg는요?")은 모델이 다시 쓴 질문으로 전달 주제와 규칙 답을 한 번 더
         # 본다. 금액·날짜·당도는 모델 문장이 아니라 등록 값으로만 답하게 하기 위해서다(DEV-564)
@@ -624,7 +640,8 @@ def _claude_answer(
         if restated != question.strip():
             if _must_handoff(restated, ev):
                 return _handoff("농가가 직접 확인해야 하는 질문이에요")
-            ruled = _rule_answer(restated, ev)
+            judged = judged or bool(_MODEL_JUDGES.search(restated))
+            ruled = None if judged else _rule_answer(restated, ev)
             if ruled is not None:
                 if _may_owe_remote_fee(restated, ev, ruled):
                     # 받는 곳이 도서산간인지는 규칙이 모른다. 같은 응답에서 모델이 고른
@@ -634,6 +651,9 @@ def _claude_answer(
                 return ruled
     fee = _chosen_fee_answer(data, ev)
     if fee is not None:
+        if judged and fee.action == "ANSWER":
+            # 맛 질문에 배송비 사실만 고르면 맛 질문이 사라지므로 전달한다(DEV-607)
+            return _handoff("농가가 직접 확인해야 하는 질문이에요")
         return fee
     if data.get("action") == "ANSWER" and data.get("answer"):
         answer = strip_personal_info(str(data["answer"]))
@@ -665,7 +685,7 @@ def answer_question(
         return greeting
     if _must_handoff(question, ev):
         return _handoff("농가가 직접 확인해야 하는 질문이에요")
-    ruled = _rule_answer(question, ev)
+    ruled = None if _MODEL_JUDGES.search(question) else _rule_answer(question, ev)
     if ruled is not None:
         if _may_owe_remote_fee(question, ev, ruled):
             chosen = _model_answer(question, ev)
