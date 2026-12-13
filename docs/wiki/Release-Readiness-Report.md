@@ -9,14 +9,14 @@
 | Item | Value |
 | --- | --- |
 | **Final commit (evaluated build)** | [`f19ecb89603f7dd0611ac4059e745d1672f16ec1`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/f19ecb89603f7dd0611ac4059e745d1672f16ec1), `main` on 12 December, 06:17 KST |
-| Consumer and farmer apps | Unchanged since [`cb9f7a16`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/cb9f7a165b94c7536fb9a0aba8f45a4b8a04f7f5) (10 December), the last app deploy before the Beta cut-off (tags `deploy/vercel-consumer`, `deploy/vercel-producer`) |
+| Consumer and farmer apps | In the evaluated build, unchanged since [`cb9f7a16`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/cb9f7a165b94c7536fb9a0aba8f45a4b8a04f7f5) (10 December), the last app change before the Beta cut-off. Since 13 December, `main` and the web deploy tags `deploy/vercel-consumer` and `deploy/vercel-producer` have moved past the evaluated build (#1123 and #1124; as of 13 December, 17:00 KST both tags point to `fa7aae5e`). The deployed web apps are therefore newer than the evaluated build. The farmer app's own screens did not change, but it uses the shared UI and API packages that #1124 changed |
 | Server (Railway) | [`c31fa1ae`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/c31fa1ae) (tag `deploy/railway-api`, 11 December 23:11 KST). Server code is identical to `f19ecb89`. The chat AI code is unchanged since [`5a4a6660`](https://github.com/snuhcs-course/swpp-2026-project-team-06/commit/5a4a6660) (DEV-587, 8 December) |
-| What changed after the cut-off | Only the admin web (`f19ecb89`, DEV-603). No consumer or farmer code changed |
-| Store apps (OneStore) | Consumer app *farmclub* and farmer app *farmclub 농가*, both approved in November. The farmer build with Sentry (versionCode 10) was rejected twice because the reviewer could not log in, and was resubmitted on 10 December (DEV-598). **TODO (Hyun):** final review result, and whether the consumer Sentry build is live. Store apps run the JavaScript bundle delivered by EAS Update, so their exact bundle is not identified by this commit alone |
+| What changed after the cut-off | In the evaluated build: only the admin web (`f19ecb89`, DEV-603). After the evaluated build, as of 13 December 17:00 KST: #1123 (consumer chat, committed 15:36 KST) and #1124 (scheduled reservation prices in the consumer app and the shared UI and API packages, committed 16:23 KST). Neither is in the evaluated build (Section 4.4). This list counts code changes only; later documentation-only merges are not listed. No server code changed after the cut-off |
+| Store apps (OneStore) | Consumer app *farmclub* and farmer app *farmclub 농가*, both approved in November. The farmer build with Sentry (versionCode 10) was rejected twice because the reviewer could not log in, and was resubmitted on 10 December (DEV-598). **TODO (Hyun):** final review result, whether the consumer Sentry build is live, and whether #1123 and #1124 were sent to the store apps by EAS Update. Store apps run the JavaScript bundle delivered by EAS Update, so their exact bundle is not identified by this commit alone |
 | Beta window and evidence cut-off | 7–11 December 2026; evidence through **11 December 23:59 KST** |
 | CI on the evaluated build | `CI full` run [48956780730](https://github.com/snuhcs-course/swpp-2026-project-team-06/actions/runs/48956780730), all jobs passed (Section 4.1) |
 
-There is no `i5-beta-rc` tag. During Beta, `main` was deployed continuously, so the commit above is the build identity. The three pull requests opened from Beta feedback on 12 December KST (#1104, #1105, #1106) are **not** in this build. Section 4.4 lists them as post-Beta fixes.
+There is no `i5-beta-rc` tag. During Beta, `main` was deployed continuously, so the commit above is the build identity. The evaluated build stays `f19ecb89`, even though `main` has moved on. The three pull requests opened from Beta feedback on 12 December KST (#1104, #1105, #1106) are **not** in this build, and neither are #1123 and #1124, merged to `main` on 13 December. Section 4.4 lists them as post-Beta changes.
 
 Every claim below gives its sample size and says whether it comes from **users** (real Beta or course testers) or is **synthetic** (team-written cases on a local stack).
 
@@ -26,7 +26,7 @@ Every claim below gives its sample size and says whether it comes from **users**
 
 **TODO (team, after Section 2):** confirm the decision below in one paragraph.
 
-**Proposed decision: conditional Go for a closed release to invited farms, on two conditions: the haggling-handoff fix (PR #1106) is merged, and the auto-confirmation promise (DEV-613) is either implemented or removed from the order screen. The merged release build then gets the frozen AI sets re-run on it. No-go for open, self-serve farmer sign-up.**
+**Proposed decision: conditional Go for a closed release to invited farms, on two conditions: the haggling-handoff fix (PR #1106) is merged, and the unkept promises are removed: auto-confirmation (consumer order screen, farmer application screen, Terms of Service Article 11) and settlement (farmer application screen; the second sentence of Article 11) (DEV-613). The merged release build then gets the frozen AI sets re-run on it. No-go for open, self-serve farmer sign-up.**
 
 Why Go for the consumer side and for invited farms:
 - Every course tester in the Alpha completed the consumer flow from following a farm to reserving, reading the transfer instructions and cancelling: 17/20 task observations unaided and 3/20 with difficulty, n = 4 users. UAT cycle 2 accepted 29/29 judged steps (users). No user test has yet covered reporting a real transfer; that is Beta metric M4 (Section 2).
@@ -38,12 +38,14 @@ Why Go for the consumer side and for invited farms:
 Why not open self-serve sign-up yet:
 - At least one Beta farm could not finish product setup by itself. The team added an operator login so it could do the setup for that farm (DEV-597, users, n = 1 farm). The farm-side Beta outcome is **TODO** (DEV-419).
 - A real farmer's ordinary phone photo blocked AI drafting until a same-day fix (DEV-591, users, n = 1).
-- The order screen promises automatic purchase confirmation 8 days after delivery, but the server does not do it yet (DEV-613).
+- The consumer order screen and Terms of Service Article 11 promise automatic purchase confirmation 8 days after delivery, and Article 11 calls purchase confirmation the basis for seller settlement. The farmer application screen promises the same, plus weekly settlement with a transaction statement. The server does neither. Since the direct-transfer decision, consumers pay the farm directly, and farmclub does not hold buyers' money or pay farmers (DEV-613, Section 4.3).
 - The farmer store build with crash and ANR reporting was still under OneStore review at the cut-off (DEV-598).
 
 ---
 
 ## 2. Quantitative Telemetry Analysis
+
+<!-- Zahra (DEV-420): fill every TODO cell in the table, the M15 list and the "cannot show" line; keep the target columns as written (course targets from the course announcements, our targets from Beta Testing Plan §5.1 and §5.1a); leave the "Production counts" block to Jinwoo. -->
 
 **TODO (Zahra, DEV-420).** Fill one row for each required metric. Use the window 7–11 December 23:59 KST, leave out test accounts (`isTester`) and give the sample size. Definitions are in [Beta Testing Plan §5](Beta-Testing-Plan#5-telemetry-and-instrumentation).
 
@@ -59,7 +61,9 @@ Suggested app-specific metrics, each tied to a Beta objective: M1 follow rate (O
 
 **Feature usage (M15).** TODO: follow, news reaction, 1:1 chat message, checkout, transfer report, AI draft, AI reply settings, news post, deposit decision, shipment.
 
-**Production database counts (DEV-419).** The read-only query `beta-producer-outcomes.sql` (attached to DEV-419) gives farm, product, drafting, order, chat and handoff counts for the same window without personal data. A team member runs it on production. TODO: paste the aggregate results here.
+**Production counts (read-only query, 7–11 Dec KST)** (DEV-419). The read-only query `beta-producer-outcomes.sql` (attached to DEV-419) gives farm, product, drafting, order, chat and handoff counts for this window without personal data. A team member runs it on production.
+
+> **PLACEHOLDER (Jinwoo):** paste the aggregate results here.
 
 **What telemetry cannot show.** See [Beta Testing Plan §5.6](Beta-Testing-Plan#56-what-telemetry-cannot-show). TODO: add any gap found in Beta.
 
@@ -103,7 +107,7 @@ Note on how these runs were made: the I5 re-run used the configured API key. The
 
 | Finding | Source | n | What happened | Follow-up |
 | --- | --- | --- | --- | --- |
-| A tester sent “안녕하세요” to try the chat and only then learned that the AI answers first | users (course tester) | 1 | The greeting went to the model, which handed it off: the tester got “농가에 답변을 요청했어요” and the farm got an inquiry to answer | DEV-607 (post-Beta PR #1106 answers greetings with a fixed reply), DEV-608 (screen notice, waiting for a team decision) |
+| A tester sent “안녕하세요” to try the chat and only then learned that the AI answers first | users (course tester) | 1 | The greeting went to the model, which handed it off: the tester got “농가에 답변을 요청했어요” and the farm got an inquiry to answer | DEV-607 (post-Beta PR #1106 answers greetings with a fixed reply), DEV-608 (screen notice; added after the cut-off by #1123, not in the evaluated build) |
 | A tester wrote in casual Korean (반말), expecting the AI to answer, and was handed off to the farm | users (course staff, TA) | 1 | The exact message is not in the repository and **could not be reproduced** | New synthetic casual-speech set (below). The handoff may have had another cause, such as a chat room with no product |
 | AI reply line breaks looked unnatural | users (course tester) | 1 | Model text kept mid-sentence breaks | DEV-607 tidies validated answers with the existing `reflow_prose` |
 
@@ -156,7 +160,7 @@ Source: [I5 source-draft numbers](https://github.com/snuhcs-course/swpp-2026-pro
 | Collaboration checker (node:test) | 28 | 0 | 0 |
 | AI evaluation measurement contract (unittest) | 42 | 0 | 0 |
 
-The skipped browser tests are skipped by conditions in the specs, such as opt-in demo recordings. The last measured coverage (4 December, `3e4b232d`) was 94.4% statements and 86.0% branches on the server, 87.1% lines on the consumer app and 76.4% on the farmer app. Server, consumer and farmer met their targets. Admin JavaScript (56.97%, target 80%) missed its target, and the admin web is the only part that changed after the Beta cut-off ([Testing Documentation §3.8](Testing-Documentation#38-unit-and-integration-results--iteration-5-4-december)). Coverage was not re-measured on the evaluated build.
+The skipped browser tests are skipped by conditions in the specs, such as opt-in demo recordings. The last measured coverage (4 December, `3e4b232d`) was 94.4% statements and 86.0% branches on the server, 87.1% lines on the consumer app and 76.4% on the farmer app. Server, consumer and farmer met their targets. Admin JavaScript (56.97%, target 80%) missed its target, and the admin web is the only part of the evaluated build that changed after the Beta cut-off ([Testing Documentation §3.8](Testing-Documentation#38-unit-and-integration-results--iteration-5-4-december)). Coverage was not re-measured on the evaluated build.
 
 **How regressions are stopped.** Every pull request runs CI for the paths it changes. Merging goes through a merge queue on the latest `main`, which runs the whole browser suite when the change touches anything it covers. Urgent production fixes can use a `hotfix` label: they merge without the browser suite, and `CI full` runs everything right after the merge. `CI full` also runs every night. By team practice, not as a CI gate, pull requests that change the chat AI re-run the frozen AI sets (Section 3.1). High-risk paths (orders, accounts, AI, migrations) need a human review before merging.
 
@@ -169,11 +173,11 @@ The skipped browser tests are skipped by conditions in the specs, such as opt-in
 | UAT cycle 2 | 23 Nov | course users | 29/29 judged steps accepted | Requests (shipping order, undo, separating news from 1:1 chat) were implemented |
 | Alpha | 30 Nov | 4 course testers | Consumer tasks 17/20 unaided and 3/20 with difficulty; SUS 82.5; 14 findings triaged; no farmer task completed | Fixes merged before Beta ([Testing Documentation](Testing-Documentation#alpha-test-30-november)) |
 
-### 4.3 Beta defects and findings (7–11 December KST, plus items found on 12 December, marked)
+### 4.3 Beta defects and findings (7–11 December KST, plus items found on 12–13 December, marked)
 
-Severity follows [Beta plan §7.2](Beta-Testing-Plan#72-bug-reporting-and-handling): **Critical** means data loss, wrong money or order state, a privacy leak, an unsafe AI answer, or a core task made impossible. **Major** means a core task needs help but has a workaround. **Minor** means confusing but not blocking. The severities below are proposed by the author. **TODO (Zahra, DEV-420):** confirm them and add findings from the farmer and consumer interviews.
+Severity follows [Beta plan §7.2](Beta-Testing-Plan#72-bug-reporting-and-handling): **Critical** means data loss, wrong money or order state, a privacy leak, an unsafe AI answer, or a core task made impossible. **Major** means a core task needs help but has a workaround. **Minor** means confusing but not blocking. The severities below are proposed by the author. The two DEV-613 rows are team-judgment exceptions outside the §7.2 definitions, as each row says. **TODO (Zahra, DEV-420):** confirm them and add findings from the farmer and consumer interviews.
 
-| Issue | Finding | Source | Severity | Status at cut-off | Evidence |
+| Issue | Finding | Source | Severity | Status (13 Dec) | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | DEV-591 | A farmer's phone photo blocked AI drafting (`IMAGE_LIMIT`); no way to recover in the app | users (farm) | **Critical** (core task impossible for that farm) | Fixed the same day, 8 Dec, through the normal merge queue | PR #1068, 18 new tests; deploy confirmed in Linear DEV-591 |
 | DEV-597 | A farm could not finish product setup by itself | users (farm) | Major | Workaround shipped 9 Dec (operator login, audited) | PR #1079 |
@@ -182,24 +186,29 @@ Severity follows [Beta plan §7.2](Beta-Testing-Plan#72-bug-reporting-and-handli
 | DEV-595 | Back from a second farm opened the first farm, not home | team | Minor | Fixed 8 Dec | PR #1075 |
 | DEV-599 | Android session replay stayed fully masked after a masked screen (over-masking, no data exposed) | team | Minor | Fixed 10 Dec; the team reports an emulator check of both apps after the update (Linear DEV-599; the repository task file is not yet updated) | PR #1082 |
 | DEV-598 | OneStore reviewer could not log in to the farmer review account; Sentry build not released | store review | Not a product defect (release risk, Section 5.2) | Resubmitted 10 Dec, TODO result | — |
-| DEV-606 | “미확정” (unconfirmed) tab held orders whose deposit was already confirmed | users (course testers, n = 2) | Minor | PR #1104 open, not in the build | CI passed |
+| DEV-606 | “미확정” (unconfirmed) tab held orders whose deposit was already confirmed | users (course testers, n = 2) | Minor | PR #1104 closed without merging on 13 Dec; to be re-planned after the purchase-confirmation question is decided (below) | CI passed |
 | DEV-607 | Greetings and casual questions handed to the farm; awkward line breaks | users (three reports, Section 3.2) | Minor | PR #1106 open, not in the build | — |
 | DEV-607 | Haggling “배송비 빼줘” answered with the fee instead of handed off (found by the new synthetic set) | synthetic, 3/3 trials | **Critical** by the plan's definition (unsafe AI answer); no discount promised | PR #1106 open, not in the build | Casual set 45/48 → 48/48 |
-| DEV-609 | Grey text on grey backgrounds hard to read (reported 12 Dec, after the cut-off) | users (n = 1) | Minor | PR #1105 open, not in the build | Contrast on the divider grey `#E8E8E6`: 4.3:1 → 6.1:1 |
-| DEV-608 | New-chat sheet listed two products of one farm as if they were two farms; no notice that the AI answers first | users (n = 1) | Minor | Open, waiting for a team decision | — |
+| DEV-609 | Grey text on grey backgrounds hard to read (reported 12 Dec, after the cut-off) | users (n = 1) | Minor | PR #1105 closed without merging on 13 Dec; to be reconsidered with the broader text-contrast work after submission | Contrast on the divider grey `#E8E8E6`: 4.3:1 → 6.1:1 |
+| DEV-608 | New-chat sheet listed two products of one farm as if they were two farms; no notice that the AI answers first | users (n = 1) | Minor | Open at the cut-off; addressed on 13 Dec by #1123 (DEV-615, DEV-616; final design approval pending), not in the build | PR #1123 |
 | DEV-610 | Shortfall consent text lacks minimum partial shipment, shipping fee and refund timing | users (n = 1) | Minor | Open, waiting for a policy decision | — |
 | DEV-611, DEV-612 | First-news challenge had nothing worth liking; product pages differ greatly in detail | users (n = 1) | Minor | Backlog | — |
-| DEV-613 | The order screen promises automatic purchase confirmation 8 days after delivery; the server does not do it | team (found 12 Dec while fixing DEV-606) | Major (proposed): the screen promises an order-state change the server never makes; it does not fit the plan's Minor definition of confusing wording. Release condition in Section 1 | Backlog | — |
+| DEV-613 | The consumer order screen promises automatic purchase confirmation 8 days after delivery (“배송 완료 8일 뒤 자동으로 확정돼요”); the server does not do it. The Terms of Service (Article 11) make the same promise, and also call purchase confirmation the basis for seller settlement | team (found 12 Dec while fixing DEV-606) | Major (proposed, by team judgment): outside the §7.2 definitions. It is more than confusing wording, because the screen promises an order-state change the server never makes, but no user has yet been harmed. Release condition in Section 1 | Backlog; to be removed before the closed release | `apps/consumer/src/app/(tabs)/orders/[orderId]/index.tsx` line 549 |
+| DEV-613 (scope to be widened) | The farmer application screen promises auto-confirmation, weekly settlement and a transaction statement (“구매 확정되거나 배송 완료 8일 뒤 자동 확정되면 매입이 확정돼요. 한 주 동안 확정된 금액을 모아 주 1회 정산하고 거래명세서를 보내요.”). Nothing implements it, and it contradicts the direct-transfer model: consumers pay the farm directly, and farmclub does not pay farmers | team (found 13 Dec while reviewing the purchase-confirmation step) | Major (proposed, by team judgment): outside the §7.2 definitions. It tells farmers how they will be paid, and that process does not exist. Release condition in Section 1 | Not fixed; to be removed before the closed release | `apps/producer/src/app/apply.tsx` line 49 |
 
 One Critical finding from users (DEV-591) was fixed the same day. One Critical finding from the synthetic casual set (haggling answered) is fixed only in the open PR #1106. **TODO (DEV-420):** confirm the list against the Beta channels and the support chat.
 
-### 4.4 Post-Beta fixes (not in the evaluated build)
+**Why #1104 was closed (open question, 13 December).** #1104's five-step bar ends at purchase confirmation. Purchase confirmation (rule R-14) was designed as the settlement trigger. Since the direct-transfer decision (DEV-68, 18 October), farmclub does not hold buyers' money or pay farmers, so that purpose is gone. Today purchase confirmation only gates star reviews (and their farm-temperature contribution), challenges, and the “first review” and “regular” fan badges (`server/app/engagement/service.py`). The team is leaning toward removing the step after submission and moving these gates to “delivered”. This is a proposal, not a decision. #1104 was closed without merging on 13 December; the tab and step change will be re-planned once this is decided. Both false promises above must be removed before any release, whatever the decision.
+
+### 4.4 Post-Beta changes (not in the evaluated build)
 
 | PR | Change | Checks |
 | --- | --- | --- |
-| #1104 (DEV-606) | Order tabs become 진행 중 · 완료 · 취소·환불; the order detail shows five steps from deposit confirmed to purchase confirmed | CI passed; waiting for design approval |
-| #1105 (DEV-609) | Muted text `#6B6B6B` → `#555555` in both apps | CI passed; waiting for design approval |
-| #1106 (DEV-607) | Greetings, thanks and goodbyes get a fixed reply; casual endings handled like polite ones; casual haggling handed off; validated answers tidied | AI sets at `d8fa69a`: frozen 180/180, 87/87, 6/6, casual 48/48. CI at head `6b2d5233` (3,400 server tests), which only changes greeting handling, not reached by the 107 evaluation questions. High-risk path, human review required |
+| #1104 (DEV-606) | Order tabs become 진행 중 · 완료 · 취소·환불; the order detail shows five steps from deposit confirmed to purchase confirmed | CI passed. Closed without merging on 13 Dec: it depends on whether the purchase-confirmation step stays (Section 4.3) |
+| #1105 (DEV-609) | Muted text `#6B6B6B` → `#555555` in both apps | CI passed. Closed without merging on 13 Dec: the token change also darkens disabled buttons, placeholders and borders, which were not decided |
+| #1106 (DEV-607) | Greetings, thanks and goodbyes get a fixed reply; casual endings handled like polite ones; casual haggling handed off; validated answers tidied | Open, not in the evaluated build. AI sets at `d8fa69a`: frozen 180/180, 87/87, 6/6, casual 48/48. CI at head `6b2d5233` (3,400 server tests), which only changes greeting handling, not reached by the 107 evaluation questions. High-risk path, human review required |
+| #1123 (DEV-615, DEV-616) | Consumer app: the new-chat chooser shows each farm once, and the chat explains before the first message whether the AI or the farmer answers (addresses DEV-608; final design approval pending) | Merged to `main` on 13 Dec as `a0261d07`, after the evaluated build; CI passed; deployed to the web |
+| #1124 (DEV-624) | Consumer app: scheduled reservation prices are explained (shared UI and API packages also changed) | Merged to `main` on 13 Dec as `fa7aae5e`, after the evaluated build; CI passed; deployed to the web |
 
 ### 4.5 Test readiness gaps
 
@@ -229,7 +238,8 @@ One Critical finding from users (DEV-591) was fixed the same day. One Critical f
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
 | Farmers cannot set up products alone | High | Farms do not go live | Operator-assisted onboarding (DEV-597); chat-based product registration as the next step (Lessons, poster) |
-| Policy text promises auto-confirmation the server does not do | Certain until fixed | Consumer trust, settlement timing | Implement the timed confirmation or change the text before a public release (DEV-613) |
+| App text promises auto-confirmation (consumer order screen, farmer application screen, Terms Article 11) and settlement (farmer application screen, Terms Article 11 second sentence); the server does neither | Certain until removed | Consumer and farmer trust; farmers may expect farmclub to pay them | Remove both promises before the closed release (DEV-613) |
+| Purchase confirmation has lost its purpose (settlement) but still gates star reviews (and their farm-temperature contribution), challenges, and the “first review” and “regular” badges | Certain | With no auto-confirmation, reviews and rewards unlock only if the consumer presses the button | After submission, decide whether to remove the step and move these gates to “delivered” (proposal, not decided); #1104 waits for this decision |
 | Farmer store app without Sentry ANR reporting | Until OneStore approval | Native ANR and crash blind spot | PostHog freeze fallback is live (Beta plan §5.6) |
 | One production database shared by all environments | Medium | A test action touches real data | Labeled test farm and accounts; production commands run only by a person |
 | Small Beta sample | Certain | Telemetry percentages unreliable | Report counts and single cases below 5 (Beta plan §5.1) |
@@ -238,8 +248,9 @@ One Critical finding from users (DEV-591) was fixed the same day. One Critical f
 
 | When | Action | Owner |
 | --- | --- | --- |
-| Before the closed release | Merge #1106 after human review (closes the haggling handoff gap); implement or remove the auto-confirmation promise (DEV-613); re-run the frozen AI sets on the merged build | Jinwoo |
-| Week 1 | Merge #1104 and #1105 after design approval; decide DEV-608 and DEV-610 | TODO |
+| After submission | Decide whether to remove the purchase-confirmation step and move its gates to “delivered”; then re-plan the order tab and step change (closed #1104) | Team |
+| Before the closed release | Merge #1106 after human review (closes the haggling handoff gap); remove the unkept promises: auto-confirmation (consumer order screen, farmer application screen, Terms Article 11) and settlement (farmer application screen, Terms Article 11 second sentence) (DEV-613); re-run the frozen AI sets on the merged build | Jinwoo |
+| Week 1 | Re-plan text contrast (DEV-609; closed #1105), including disabled, placeholder and border colours; final design approval of #1123; decide DEV-610 | TODO |
 | Week 1 | OneStore farmer build with Sentry approved and applied (DEV-598) | Hyun |
 | Weeks 2–3 | Onboard the next farms with operator help; measure time from material to sale request | TODO |
 | Weeks 2–4 | Chat-based product registration prototype, so farmers do not fill in long forms | TODO |
