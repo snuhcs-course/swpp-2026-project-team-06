@@ -144,5 +144,28 @@
   "linearIndexCaptureNote": "Two-page query completed at approximately 20:11 KST; publication-task completion metadata refreshed at 20:20 KST. Tracker labels are not independent release verdicts.",
   "excludedImages": [
     "Original before-chooser baselines were incomplete during sheet animation; not used as before-proof."
-  ]
+  ],
+  "coreApplicationCoverage": {
+    "measurementDateKst": "2026-12-04",
+    "source": "https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/dd92719d6a9bb1cba87de55fb272196e2c5d844d/docs/submission/evidence/iteration-5/client-coverage-summary.json",
+    "sourceSha256": "419b3505d647a5ab4cf7befd72ed4ddf33c8bd767f9acb73a894d75a0d726811",
+    "scopes": {
+      "consumer": {
+        "coveredLines": 11025,
+        "totalLines": 12653
+      },
+      "producer": {
+        "coveredLines": 15823,
+        "totalLines": 20706
+      }
+    },
+    "combinedCoveredLines": 26848,
+    "combinedTotalLines": 33359,
+    "combinedLinePercent": 80.48,
+    "calculation": "sum of covered lines / sum of total lines for apps/consumer/src/** and apps/producer/src/** from the same c8 report; no file exclusions within either app scope",
+    "releaseCoverageScope": "Consumer and producer applications and shared application code; temporary supplementary operator UI is outside this assessment",
+    "finalCandidateRemeasured": false,
+    "measurementBuildCommit": "3e4b232d23a9884aa07ead90d1a844f0e178e049",
+    "evidencePublicationCommit": "dd92719d6a9bb1cba87de55fb272196e2c5d844d"
+  }
 }
