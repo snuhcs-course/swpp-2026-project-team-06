@@ -378,3 +378,6 @@ New source-enabled products enter `/product-setup`: sources/pasted text and Sale
 
 ## AC-SRC-11 비활성 목록 상태 조회
 상품 목록의 페이지 상태 polling은 매번 `/api/source-analysis/config`를 먼저 읽는다. enabled가 true일 때만 workspace page-status를 조회한다. 비활성은 빈 상태 목록으로 기존 표식을 지우고 수동 경로를 유지한다. config 확인 실패 시 workspace를 호출하지 않고 기존 polling으로 재시도하며 상품 목록 자체는 계속 사용할 수 있다. 화면/계정 변경 중 늦은 응답은 적용하지 않고 config 대기 뒤 취소되면 workspace 요청도 보내지 않는다. Mock은 workspace 상태 조회를 생략한다.
+
+## 상품 정보 v1 (AC-04-10~15)
+승인 기준과 동작은 docs/spec/product-information.md를 따른다. publicationInformation JSON·서버 소유 policy/verified version·현재 사실 hash 확인을 사용한다. 기본 정보·private 초안·source apply·직접 fallback의 같은 검사를 유지한다. private 원문 날짜·미완성 입력을 보존하고 공개 실패는 원자적으로 거절한다. 설명/모듈에서 새 사실을 자동 추론하거나 기존 상품/주문을 보정하지 않는다. 구체 구현/검증 기록: tasks/DEV-620.md.

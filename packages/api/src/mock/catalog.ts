@@ -1,3 +1,4 @@
+import { INFORMATION_KEYS, publicationFactsKey, publicationInformationView, informationMutationErrors } from "../publicationInformation";
 import { validateDetail } from "./detailContent";
 import { salesState, validatePeriods, holdsStock } from "./sales";
 import { db, TODAY } from "./db";
@@ -88,6 +89,7 @@ export function myProduct(p: ProductRec): MyProduct {
     ...salesState(db(), p),
     productId: p.productId,
     name: p.name,
+    publicationInformation: publicationInformationView(p),
     farmId: p.farmId,
     photo: p.photos[0] ?? null,
     photos: p.photos,
@@ -304,6 +306,7 @@ register({
     const x = draft && !draft.failed ? draft.extracted : null;
     const f = ctx.db.farms[u.farmId];
     const p: ProductRec = {
+      publicationInformation: { requiresV1: true, contractVersion: 0, confirmed: false },
       productId: nextId("p"),
       farmId: u.farmId,
       name: x?.name ?? "",
@@ -411,6 +414,37 @@ register({
       ] as const)
         if (k in b) Object.assign(next, { [k]: b[k] });
       if (b.info) next.info = { ...next.info, ...b.info };
+      if (b.stages != null) next.stages = validatePeriods(ctx.db, next, b.stages);
+      for (const key of ["expectedBrix", "measuredBrix"] as const) {
+        const value = b[key];
+        if (value != null && (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 100))
+          invalid({ [key]: "당도는 0~100 사이의 숫자로 적어 주세요." });
+      }
+      if (b.publicationInformation) {
+        const given = b.publicationInformation;
+        const allowed: readonly string[] = [...INFORMATION_KEYS, "confirm"];
+        const unknown = Object.keys(given).filter(key => !allowed.includes(key));
+        if (unknown.length) invalid({ publicationInformation: "수정할 수 없는 정보예요." });
+        if (given.categoryCode != null && !["CITRUS", "SWEET_POTATO", "OTHER"].includes(given.categoryCode))
+          invalid({ "publicationInformation.categoryCode": "품목 분류를 선택해 주세요." });
+        for (const [field, maximum] of [["categoryOtherLabel", 100], ["qualitySummary", 1000], ["packagingSummary", 1000], ["measuredBrixOn", 10]] as const) {
+          const value = given[field];
+          if (value != null && (typeof value !== "string" || [...value].length > maximum))
+            invalid({ ["publicationInformation." + field]: maximum + "자 이내로 적어 주세요." });
+        }
+        next.publicationInformation = { requiresV1: false, contractVersion: 0, confirmed: false,
+          ...next.publicationInformation, ...Object.fromEntries(INFORMATION_KEYS.filter(key => key in given).map(key => [key, given[key]])) };
+        if (given.confirm != null && typeof given.confirm !== "boolean")
+          invalid({ "publicationInformation.confirm": "확인란을 선택해 주세요." });
+        if (given.confirm) next.publicationInformation.confirmationKey = publicationFactsKey(next);
+        else if ("confirm" in given) delete next.publicationInformation.confirmationKey;
+      }
+      if (["shippingFeeType", "shippingFee", "remoteAreaFee"].some(key => key in b)
+        && !Object.prototype.hasOwnProperty.call(b.publicationInformation ?? {}, "confirm")
+        && p.publicationInformation?.confirmationKey === publicationFactsKey(p)
+        && JSON.stringify(JSON.parse(publicationFactsKey(p)).slice(0, -3)) === JSON.stringify(JSON.parse(publicationFactsKey(next)).slice(0, -3))) {
+        next.publicationInformation = { ...next.publicationInformation!, confirmationKey: publicationFactsKey(next) };
+      }
       if (Array.isArray(b.photos) && b.photos.length > MAX_PRODUCT_PHOTOS)
         invalid({ photos: PHOTO_LIMIT_MESSAGE });
       for (const k of ["shippingFee", "remoteAreaFee"] as const)
@@ -423,6 +457,10 @@ register({
             Object.fromEntries(fields.map((f) => [f, "필수 항목이에요"])),
           );
         validatePeriods(ctx.db, next, next.stages);
+        const informationErrors = informationMutationErrors(next, p, TODAY);
+        if (Object.keys(informationErrors).length) invalid(informationErrors);
+        if (next.publicationInformation?.confirmationKey === publicationFactsKey(next))
+          next.publicationInformation = { ...next.publicationInformation, requiresV1: true, contractVersion: 1 };
       }
       if (
         b.deliveryWindow &&

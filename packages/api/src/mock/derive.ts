@@ -1,3 +1,4 @@
+import { publicationInformationView } from "../publicationInformation";
 import { holdsStock, salesState } from "./sales";
 import { availableOrderUndo } from "./orderUndo";
 // 저장 레코드 → API 응답 모양으로 바꾸는 함수들
@@ -192,6 +193,7 @@ export function productDetail(
     grade: p.grade,
     measuredBrix: p.measuredBrix,
     measuredBrixAt: p.measuredBrixAt,
+    publicationInformation: publicationInformationView(p),
     brixRecordCount: p.brixRecordCount,
     farmerNote: p.farmerNote,
     farmRegion: f?.region ?? "",

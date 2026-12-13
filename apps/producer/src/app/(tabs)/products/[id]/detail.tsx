@@ -21,7 +21,7 @@ import { useHideTabBar, useSession } from "../../../../lib/session";
  * `?terms=1`은 composer까지 넘겨 판매 조건 시트를 연다(C-13).
  */
 export default function ProductDetailEditor() {
-  const { id, terms } = useLocalSearchParams<{ id: string; terms?: string }>();
+  const { id, terms, information } = useLocalSearchParams<{ id: string; terms?: string; information?: string }>();
   const router = useRouter();
   const { user } = useSession();
   const [productOnly, setProductOnly] = useState(isMock);
@@ -73,6 +73,7 @@ export default function ProductDetailEditor() {
               composer: "1",
               ...(opened.notice ? { notice: opened.notice } : {}),
               ...(terms === "1" ? { terms: "1" } : {}),
+              ...(information === "1" ? { information: "1" } : {}),
               // 설정 답이 없어도 합친 편집기(DEV-543)
               from: "setup",
             },
@@ -86,7 +87,7 @@ export default function ProductDetailEditor() {
     return () => {
       alive = false;
     };
-  }, [id, attempt, router, productOnly, discard, terms]);
+  }, [id, attempt, router, productOnly, discard, terms, information]);
   if (productOnly && id) return <NewProductComposer key={`${user?.userId ?? ""}:${id}`} productId={id} />;
   return (
     <Opening

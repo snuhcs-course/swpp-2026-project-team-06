@@ -812,6 +812,10 @@ def apply(db, farm, pid, body):
     product, row = owned(db, farm, pid)
     s.version(row.version, body.version)
     s.version(product.version, row.base_product_version)
+    from app.catalog import publication_information as publication
+    from app.catalog import service as catalog
+
+    information_before = publication.snapshot(catalog.load_products(db, [product])[0], db)
     from app.source_analysis.page_review import refresh
 
     snap = refresh(row.snapshot)
@@ -880,6 +884,8 @@ def apply(db, farm, pid, body):
         }
     else:
         product.detail_content = deepcopy(snap["content"])
+    if product.status in ("PUBLISHED", "PENDING_APPROVAL"):
+        catalog.check_listed(db, product, before=information_before)
     product.version += 1
     product.updated_at = now()
     row.base_product_version = product.version

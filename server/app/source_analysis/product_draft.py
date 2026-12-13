@@ -15,13 +15,16 @@ from datetime import date
 from pydantic import Field, field_validator, model_validator
 from sqlalchemy import select
 
+from app.catalog import publication_information as publication
 from app.catalog import service as catalog
 from app.catalog.models import Product
 from app.catalog.schemas import (
     DateRange,
     ProductInfo,
+    ProductOptionInput,
     ProductPatch,
     ProductPhotos,
+    PublicationInformationInput,
     ShippingFeeType,
     StageInput,
 )
@@ -36,6 +39,7 @@ DRAFT_STATUSES = ("PUBLISHED", "PENDING_APPROVAL")
 INFO_KEYS = ("origin", "producer", "size", "packedAt", "storage", "contact")
 # Display order and labels of the confirmation sheet and the admin history.
 LABELS = {
+    "publicationInformation": "품목·품질·포장·사실 확인",
     "name": "상품명",
     "photos": "사진",
     "variety": "품종",
@@ -64,6 +68,9 @@ NEW_ORDERS = {"stages", "shippingFeeType", "shippingFee", "remoteAreaFee", "maxD
 
 
 class DraftOption(Input):
+    _finite_weight = field_validator("weight_kg", mode="before")(
+        ProductOptionInput.finite_weight.__func__
+    )
     # Required: a new option needs an id the drafted stages can refer to before it exists.
     option_id: str = Field(min_length=1, max_length=64)
     label: str = Field(min_length=1, max_length=50)
@@ -88,8 +95,16 @@ class DraftInfo(Input):
 
 
 class ProductDraftFields(Input):
+    publication_information: PublicationInformationInput | None = None
     """Fields of PATCH /api/products the composer drafts. Sales settings (max per order) stay
     immediate in 물량·판매 설정; the page itself is the composer batch draft."""
+
+    _finite_brix = field_validator("expected_brix", "measured_brix", mode="before")(
+        ProductPatch.finite_brix.__func__
+    )
+    _integer_fee = field_validator("shipping_fee", "remote_area_fee", mode="before")(
+        ProductPatch.integer_fee.__func__
+    )
 
     name: str | None = Field(default=None, max_length=200)
     variety: str | None = Field(default=None, max_length=100)
@@ -190,6 +205,10 @@ def current_values(item):
     p = item.product
     info = ProductInfo(**(p.info or {})).model_dump(by_alias=True)
     values = {
+        "publicationInformation": {
+            **{key: (p.publication_information or {}).get(key) for key in publication.EDITABLE},
+            "confirm": publication.confirmed(p),
+        },
         "name": p.name,
         "photos": list(p.photos or []),
         "variety": p.variety,
@@ -264,6 +283,20 @@ def day(value):
 def summary(key, value, labels):
     if value is None:
         return None
+    if key == "publicationInformation":
+        values = []
+        for field in publication.EDITABLE:
+            label = publication.LABELS[field]
+            content = value.get(field)
+            if field == "categoryCode":
+                content = {"CITRUS": "감귤류", "SWEET_POTATO": "고구마", "OTHER": "기타"}.get(
+                    content
+                )
+            if content:
+                values.append(f"{label}: {content}")
+        values.append("사실 확인" if value.get("confirm") else "사실 확인 전")
+        text = " · ".join(values)
+        return text if len(text) <= 160 else text[:160] + "…"
     if key == "photos":
         return f"{len(value)}장"
     if key == "options":
@@ -460,6 +493,7 @@ def apply_all(db, farm, actor_id, pid, body):
     if not values and body.page is None:
         raise invalid({"productDraft": "반영할 수정이 없어요."})
     item = catalog.load_products(db, [product])[0]
+    information_before = publication.snapshot(item, db)
     current = current_values(item)
     stale = conflicts(values, base, current)
     if stale:
@@ -505,9 +539,7 @@ def apply_all(db, farm, actor_id, pid, body):
                 [StageInput.model_validate(st) for st in values["stages"]],
             )
             db.flush()
-        if listed:
-            catalog.check_listed(db, product)  # PUBLISHED and PENDING_APPROVAL stay complete
-        elif product.status == "REJECTED":
+        if not listed and product.status == "REJECTED":
             product.status = "DRAFT"  # as a direct save (PATCH) of a rejected product
         product.version += 1
         product.updated_at = now()
@@ -535,6 +567,8 @@ def apply_all(db, farm, actor_id, pid, body):
         page_changed = (product.module_detail, product.detail_content) != story
         if page_changed:  # an untouched page draft is no change
             changes["now"].append(dict(PAGE_CHANGE))
+    if listed:
+        catalog.check_listed(db, product, before=information_before)
     # The cover may come from the page draft: report the photos as they end up.
     changes["now"] = [c for c in changes["now"] if c["field"] != "photos"]
     if list(product.photos or []) != photos_before:

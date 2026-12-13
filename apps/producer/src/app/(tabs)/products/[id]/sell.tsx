@@ -1,3 +1,4 @@
+import { publicationInformationErrors, INFORMATION_LABELS, serverNow } from "@farmclub/api";
 import { FieldFeedback, FieldFeedbackContext } from "../../../../lib/FieldFeedback";
 import { EditorActions } from "../../../../lib/EditorActions";
 // 새 상품 둘째 장: 판매·가격 → 미리보기 → 판매 시작 요청(DEV-184, FEAT-04/05, R-18·21·25).
@@ -217,9 +218,13 @@ export default function Sell() {
     setTerms(next);
   };
   const editable = p.status === "DRAFT" || p.status === "REJECTED";
-  const infoMissing = p.missingFields.filter((f) =>
-    PRODUCT_INFO_FIELDS.includes(f),
-  );
+  const informationIssues = publicationInformationErrors(p,
+    new Date(serverNow() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10));
+  const infoMissing = [...new Set([
+    ...p.missingFields.filter(f => PRODUCT_INFO_FIELDS.includes(f)),
+    ...Object.keys(informationIssues).filter(key => key.startsWith("publicationInformation.") || key === "info.storage")
+      .map(key => INFORMATION_LABELS[key] ?? "보관 방법"),
+  ])];
   // 서버 has_deposit_account와 같이 세 칸이 모두 있어야 한다.
   const hasAccount = !!(
     farm.bankName &&
@@ -249,11 +254,12 @@ export default function Sell() {
     }
     // 서버 메시지(예: '빠진 칸이 있어요: 품종, …')를 먼저, 칸별 사유는 이름과 함께 붙인다.
     if (e instanceof ApiError) {
+      if (Object.keys(e.details.fields ?? {}).some(key => key.startsWith("publicationInformation."))) setPreview(false);
       const aliases = SELL_FIELD_GROUPS;
       const invalid = Object.entries(e.details.fields ?? {}).find(([key]) => aliases[key]);
       if (invalid) { setPreview(false); setInvalidFields({ [aliases[invalid[0]]]: invalid[1] }); }
       const fields = Object.entries(e.details.fields ?? {}).map(
-        ([k, v]) => `${k}: ${v}`,
+        ([k, v]) => `${INFORMATION_LABELS[k] ?? k}: ${v}`,
       );
       // 서버 메시지에 칸 이름이 이미 있으면(예: 빠진 칸이 있어요: 품종) 칸별 사유를 다시 붙이지 않는다.
       const named = Object.keys(e.details.fields ?? {}).some((k) =>
@@ -316,7 +322,9 @@ export default function Sell() {
   const requestedGrams = Math.round((requestedKg ?? 0) * 1000);
   // 판매페이지(①)에서 '다음'으로 왔으면 뒤로(스택에 composer를 또 쌓지 않음), 아니면 상품 수정을 연다
   const toPage = () =>
-    (from === "source-page" || from === "recovered")
+    infoMissing.length
+      ? router.push({ pathname: "/products/[id]/detail", params: { id, information: "1" } })
+      : (from === "source-page" || from === "recovered")
       ? router.push({ pathname: "/source-page", params: { id } })
       : from === "composer" && router.canGoBack()
       ? router.back()

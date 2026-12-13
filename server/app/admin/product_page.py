@@ -77,7 +77,9 @@ class PageEditInput(CamelModel):
     clear_module_detail: StrictBool = False
     variety: str | None = Field(default=None, max_length=100)
     grade: str | None = Field(default=None, max_length=20)
-    expected_brix: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    expected_brix: float | None = Field(
+        default=None, ge=0, le=100, allow_inf_nan=False, strict=True
+    )
     info: ProductInfo | None = None
     farmer_note: str | None = Field(default=None, max_length=2000)
     clear_brix: StrictBool = False
@@ -200,6 +202,9 @@ def edit_page(db: Session, admin_id: str, product_id: str, body: PageEditInput, 
         if p.status == "CLOSED":
             raise conflict("INVALID_TRANSITION", "판매 종료 상품은 고칠 수 없어요.")
 
+        from app.catalog import publication_information as publication
+
+        information_before = publication.snapshot(item, db)
         sent = body.model_fields_set
         after: dict = {}
         if "name" in sent and body.name is not None:
@@ -279,9 +284,9 @@ def edit_page(db: Session, admin_id: str, product_id: str, body: PageEditInput, 
 
         change_id, notified = None, False
         if changed:
-            if p.status == "PUBLISHED":
+            if p.status in ("PUBLISHED", "PENDING_APPROVAL"):
                 db.flush()
-                catalog.check_listed(db, p)
+                catalog.check_listed(db, p, before=information_before)
             p.version += 1
             p.updated_at = now()
             db.flush()

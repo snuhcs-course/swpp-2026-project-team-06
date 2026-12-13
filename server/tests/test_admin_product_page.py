@@ -72,7 +72,13 @@ def test_AC_23_16_edits_text_photos_and_block_page(client, admin_headers):
     before = _product()
     block = {"id": "b1", "type": "text", "title": "황금향", "body": "달고 부드러워요"}
     blocks = {"blocks": [block]}
-    photos = ["/api/media/med-new.jpg", *before.photos]
+    uploaded = client.post(
+        "/admin/farms/f-kang/media",
+        headers=admin_headers | _key(),
+        files={"file": ("new.jpg", jpeg_with_exif(), "image/jpeg")},
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    photos = [uploaded.json()["url"], *before.photos]
     res = _edit(
         client,
         admin_headers,
