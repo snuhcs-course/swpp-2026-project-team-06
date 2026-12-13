@@ -16,6 +16,7 @@ import { goBackOr, useHardwareBack } from "../../../lib/nav";
 import { chatEntry, chatRequest, initialOrderId } from "../../../lib/orderChat";
 import { chatViewState } from "../../../lib/chatViewState";
 import { matchesChatIdentity } from "../../../lib/chatSession";
+import { chatResponseNotice, effectiveReplyMode } from "../../../lib/chatResponseMode";
 import { copyText } from "../../../lib/views";
 
 type Head = {
@@ -36,6 +37,7 @@ export default function Chat() {
   const [active, setActive] = useState(false);
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
+  const [responseFailed, setResponseFailed] = useState(false);
   const [head, setHead] = useState<Head | null>(null);
   const [page, setPage] = useState<ChatPage | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | undefined>();
@@ -43,6 +45,7 @@ export default function Chat() {
   const [composerBusy, setComposerBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   const focused = useRef(false), epoch = useRef(0);
+  const responseRequest = useRef(0);
   const startRequest = useRef<{ body: string; key: string } | null>(null);
   const currentUser = useRef(user?.userId);
   currentUser.current = user?.userId;
@@ -79,7 +82,7 @@ export default function Chat() {
     const body = JSON.stringify({ owner, authGeneration, farmId, orderId: requestedOrderId });
     if (startRequest.current?.body !== body)
       startRequest.current = { body, key: newIdempotencyKey() };
-    setPhase("loading"); setError(""); setHead(null); setPage(null);
+    setPhase("loading"); setError(""); setHead(null); setPage(null); setResponseFailed(false);
     setOrderSheet(false); setComposerBusy(false);
     void (async () => {
       try {
@@ -147,14 +150,22 @@ export default function Chat() {
   }, [assertVisit, denied]);
   const load = useCallback(async (cursor?: string) => {
     const visit = assertVisit();
-    const fresh = await withVisit(() => chatRequest(messaging.messages(farmId, { cursor })), true);
+    const responseSerial = cursor ? null : ++responseRequest.current;
+    let fresh: ChatPage;
+    try {
+      fresh = await withVisit(() => chatRequest(messaging.messages(farmId, { cursor })), true);
+    } catch (e) {
+      if (responseSerial === responseRequest.current && currentHead.current?.lease === visit.lease && chatViewState.isCurrentLease(visit.lease))
+        setResponseFailed(true);
+      throw e;
+    }
     if (!matchesChatIdentity(fresh.thread, visit.owner, farmId) ||
         fresh.thread.threadId !== visit.lease.threadId) {
       const error = new Error("대화가 바뀌었어요. 다시 시도해 주세요.");
       denied(error);
       throw error;
     }
-    if (!cursor) setPage(fresh);
+    if (responseSerial === responseRequest.current) { setPage(fresh); setResponseFailed(false); }
     return fresh;
   }, [farmId, assertVisit, withVisit, denied]);
   // Keep image loaders stable across polling/order-selection renders.
@@ -175,15 +186,13 @@ export default function Chat() {
   const ready = active && user && phase === "ready" && head?.owner === user.userId &&
     head.epoch === epoch.current && head.entry === entry && head.lease.farmId === farmId &&
     chatViewState.isCurrentLease(head.lease);
-  const replyMode = page?.farmReply?.mode ??
-    (page?.thread.aiMode === "HUMAN" ? "FARM" : "AI");
+  const replyMode = ready && !responseFailed ? effectiveReplyMode(page?.farmReply?.mode) : null;
   const replyTime = replyHoursLabel(page?.farmReply?.typicalReplyHours);
   const forwardStatus = `농가에 전달했어요 · ${replyTime ? `보통 ${replyTime} 안에 답해요` : "답이 오면 여기에 보여요"}`;
   const sendScope = JSON.stringify({ farmId, orderId: selected?.orderId, productId });
   const farmName = farm.data?.farmId === farmId ? farm.data.name : "농가";
   const farmPhoto = farm.data?.farmId === farmId ? farm.data.photo : undefined;
-  // AI가 답하는 방은 머리 이름 옆 ‘24시간 상담’ 칩 하나(DEV-518 보드, DEV-350 합침). 설명 문장은 두지 않는다.
-  // 대화를 불러오기 전에는 칩을 그리지 않는다(AI 방으로 잘못 보이지 않게). 개발 용어(Mock)는 Mock 환경에서만 맨 위 줄
+  // FEAT-13: 확인된 실효 모드만 표시한다. 공지·과거 AI 라벨·전달 상태와는 별개다.
   const aiBadge = page && replyMode === "AI" ? "24시간 상담" : undefined;
   const systemLine = isMock ? "Mock AI" : "";
   return (
@@ -200,6 +209,13 @@ export default function Chat() {
         }}
       />
       <View style={{ paddingHorizontal: 12, gap: 8 }}>
+        {ready ? (
+          <View testID="chat-response-notice" accessibilityLiveRegion="polite" style={{ paddingVertical: 8, gap: 4 }}>
+            <T>{chatResponseNotice(replyMode)}</T>
+            {!replyMode ? <Button label="응대 방식 다시 확인" variant="text"
+              onPress={() => { void load().catch(() => undefined); }} /> : null}
+          </View>
+        ) : null}
         {generalOrderEntry ? <T variant="caption" muted style={{ paddingTop: 8 }}>
           결제 확인 전에는 일반 대화로 물어봐요. 팔로우하지 않았다면 팔로우하고 대화를 시작해요.
         </T> : null}

@@ -302,3 +302,8 @@ The checkout uses a dedicated condition-change modal while preserving the existi
 - 캡션·문의 줄·합계 줄 문구는 `lib/quantityLimit.ts`의 순수 함수(`quantityCaption`, `sheetTotal`, `ASK_FARM_LINE`)가 만들고 `OptionSheet`(`lib/views.tsx`)는 그리기만 한다. 상한 값은 `ORDER_MAX_BOXES`를 넘긴다.
 - 최대에 닿으면 캡션을 진하게(semibold, 흐림 해제) 바꾸고, 캡션을 감싼 `View`가 `accessibilityLiveRegion="polite"`라 바뀐 이유를 읽는다. 문의 줄은 상한(남은 박스 > 10)일 때만.
 - 시트 합계는 배송비 별도(금액 > 0)면 배송비를 더한다(주문서 `total`에서 도서산간 추가 운임만 뺀 값). 로그인 관문 요약 카드는 그대로 ‘상품 금액’(AC-01-21).
+
+## DEV-615·DEV-616 농가별 문의와 실효 응대 안내
+- inquiryFarms 로더는 팔로우 cursor 중복을 farmId로 정리하고 상세를 5개씩 읽는다. 상세 농가명/실제 팔로우/상품 소유 농가를 검증하고 productId 중복을 제거한다. 부분 실패 수를 별도 표시한다(FEAT-12 AC-12-27).
+- 시트 데이터와 이동은 사용자/세션 generation에 묶고 중복 탭을 동기 잠금한다. 상품 선택은 기존 productId 경로와 서버 대화 유일성을 쓴다.
+- chatResponseMode는 farmReply.mode만 허용하고 누락을 AI로 추정하지 않는다. 최신 head 요청만 모드/실패를 갱신하고 이전 페이지는 모드를 바꾸지 않는다. 첫 입력 전부터 헤더 아래 안내한다(FEAT-13 AC-13-18).

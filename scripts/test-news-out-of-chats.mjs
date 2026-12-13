@@ -11,6 +11,7 @@ const room = read("apps/consumer/src/app/(tabs)/chats/[farmId].tsx");
 const support = read("apps/consumer/src/app/(tabs)/chats/support.tsx");
 const home = read("apps/consumer/src/app/(tabs)/index.tsx");
 const tabs = read("apps/consumer/src/app/(tabs)/_layout.tsx");
+const inquiry = read("apps/consumer/src/lib/inquiryFarms.ts");
 const sheet = read("apps/consumer/src/lib/InquiryStartSheet.tsx");
 const farmRoom = read("apps/consumer/src/lib/FarmRoom.tsx");
 const newsRoom = read("packages/ui/src/NewsRoom.tsx");
@@ -45,25 +46,16 @@ test("DEV-518 the news list reads the farm rooms and opens each room; the home t
 test("DEV-518 the chat header icon opens the product inquiry sheet for followed farms", () => {
   assert.match(chats, /icon="chatPlus" label="상품 문의 시작"/);
   assert.match(chats, /<InquiryStartSheet visible=\{starting\}/);
-  assert.match(sheet, /farms\.following/);
+  assert.match(inquiry, /api\.following/);
   assert.match(sheet, /어떤 상품을 물어볼까요\?/);
   // 상품 화면 ‘채팅하기’와 같은 경로
   assert.match(sheet, /pathname: "\/chats\/\[farmId\]", params: \{ farmId: p\.farmId, start: "1", productId: p\.productId \}/);
 });
 
-test("DEV-518 inquiry sheet filter matches product or farm name ignoring spaces", async () => {
-  // 시트 파일은 RN을 불러와 바로 import할 수 없다. 거르기 함수 본문만 떼어 돌린다
-  const body = sheet.slice(sheet.indexOf("export function filterProducts"), sheet.indexOf("export function InquiryStartSheet"));
-  const js = body.replace("export function", "function").replace(/: ProductCard\[\]/g, "").replace(/: string/g, "");
-  const filterProducts = new Function(`${js}; return filterProducts;`)();
-  const list = [
-    { name: "하우스 감귤 5kg", farmName: "강씨네 귤밭" },
-    { name: "노지 감귤 10kg", farmName: "한라네 과수원" },
-  ];
-  assert.equal(filterProducts(list, "").length, 2);
-  assert.deepEqual(filterProducts(list, "하우스감귤").map((p) => p.farmName), ["강씨네 귤밭"]);
-  assert.deepEqual(filterProducts(list, "한라네").map((p) => p.name), ["노지 감귤 10kg"]);
-  assert.equal(filterProducts(list, "한라봉").length, 0);
+test("FEAT-12 inquiry sheet delegates grouping and search to the runtime-tested loader", () => {
+  assert.match(sheet, /loadInquiryFarms\(farms\)/);
+  assert.match(sheet, /filterInquiryFarms\(data\?\.groups/);
+  assert.match(sheet, /key=\{group.farmId\}/);
 });
 
 test("DEV-518 consumer composers say who sees the message before sending", () => {
@@ -93,13 +85,9 @@ test("DEV-523 the consumer sale row is accent-tinted and the notice band is a mu
   assert.match(notice, /<T variant="caption" muted>\{CHAT_NOTICE_BAND\}<\/T>/);
 });
 
-test("DEV-518 the inquiry sheet reports a load failure instead of saying there are no followed farms", () => {
-  const sheet = readFileSync(new URL("../apps/consumer/src/lib/InquiryStartSheet.tsx", import.meta.url), "utf8");
-  // 팔로우 첫 페이지 최대 20곳만 읽는다
-  assert.match(sheet, /farms\.following\(\{ limit: FARM_LIMIT \}\)/);
-  // 상세를 하나도 못 읽으면 오류(다시 시도), 팔로우 0곳과 상품 0개 안내를 나눈다
-  assert.match(sheet, /details\.every\(\(d\) => d === null\)\) throw/);
-  assert.match(sheet, /farmCount === 0 \? "팔로우한 농가와 채팅할 수 있어요" : "팔로우한 농가에 아직 상품이 없어요"/);
-  // 닫으면 검색어를 비운다
-  assert.match(sheet, /if \(!visible\) setQuery\(""\)/);
+test("FEAT-12 inquiry loading distinguishes failure, partial failure and empty state", () => {
+  assert.match(inquiry, /failedCount === ids.length/);
+  assert.match(sheet, /data.failedCount > 0/);
+  assert.match(sheet, /data.farmCount === 0 \? "팔로우한 농가와 채팅할 수 있어요" : "팔로우한 농가에 아직 상품이 없어요"/);
+  assert.match(sheet, /setQuery\(""\)/);
 });
