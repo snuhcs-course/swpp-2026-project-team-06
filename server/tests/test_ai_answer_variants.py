@@ -22,28 +22,48 @@ PAID = Evidence(
         "택배비 빼주시면 안 돼요?",
         "배송비 좀 빼 주세요",
         "13브릭스 이상 보장되나요?",
-        "많이 셔요?",
-        "안 셔요?",
-        "맛있어요?",
-        "달고 맛있어요?",
-        "달아요?",
-        "너무 달아요",
-        "덜 달아요",
+        "좀 깎아 주세요",
+        "만원만 깎아줘",
     ],
 )
-def test_M_07_haggling_guarantee_and_taste_are_always_handed_off(question):
+def test_M_07_haggling_and_guarantee_are_always_handed_off(question):
     result = ai.answer_question(question, PAID)
 
     assert result.action == "HANDOFF", (question, result)
 
 
 @pytest.mark.parametrize(
-    "question", ["귤 신가요?", "신가요?", "많이 신가요", "안 신가요?", "너무 신가요"]
+    "question",
+    [
+        "귤 신가요?",
+        "많이 셔요?",
+        "안 셔요?",
+        "맛있어요?",
+        "달아요?",
+        "너무 달아요",
+        "날짜 약속해 주실 수 있어요?",
+    ],
 )
-def test_M_07_sourness_questions_go_to_the_model_not_the_keyword_rule(question):
-    """DEV-607: 신맛 질문은 낱말 규칙이 아니라 모델이 판단한다(지시: 맛 평가는 HANDOFF)."""
+def test_M_07_taste_and_promise_questions_go_to_the_model_not_the_keyword_rule(question):
+    """DEV-607: 맛 판단·배송 약속은 낱말 규칙이 아니라 모델이 판단한다(지시: 항상 HANDOFF)."""
     assert not ai._must_handoff(question, PAID), question
     assert "맛 평가" in ai._ANSWER_SYSTEM and "항상 HANDOFF" in ai._ANSWER_SYSTEM
+    assert "배송 날짜 약속" in ai._ANSWER_SYSTEM
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "배달까지 얼마나 걸려요?",
+        "맛있게 먹는 방법 있나요?",
+        "껍질 깎아 먹어야 하나요?",
+        "택배 약속 시간 있나요?",
+        "보관하면 맛이 오래가요?",
+    ],
+)
+def test_M_07_everyday_questions_with_former_keywords_are_not_forced_to_hand_off(question):
+    """DEV-607: 낱말만 같은 평범한 질문은 규칙으로 넘기지 않는다."""
+    assert not ai._must_handoff(question, PAID), question
 
 
 @pytest.mark.parametrize(
