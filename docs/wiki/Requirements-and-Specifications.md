@@ -779,6 +779,12 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **WHEN** I view the room
 - **THEN** it shows the dark poster with a dimmed play circle and no "watch on the web" caption, cannot be pressed, and screen readers hear "영상을 열 수 없어요"; openable videos still open in the device player
 
+**AC-12-27 (DEV-615): The new-inquiry sheet groups products by farm**
+- **GIVEN** a consumer follows several farms, two of which may share a name
+- **WHEN** they open the new-inquiry sheet in the chat tab
+- **THEN** it reads every page of their follows and shows one group per farm (by farm ID, under the farm's real name) with each product once; choosing a product keeps the product context and reuses the existing chat with that farm
+- **AND** farms with the same name are not merged, unfollowed farms and other farms' products are left out, at most five product detail requests run at once, and a full or partial failure is shown apart from an empty list with a retry that keeps the search text
+
 ### FEAT-13: Answers and handoff
 
 **As a** producer, **I want** routine questions answered for me and judgment calls passed to me, **so that** I only spend time where I am needed.
@@ -799,6 +805,17 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **WHEN** the consumer taps "Ask the farm to check" (답변 확인 요청)
 - **THEN** the question appears in the farm's 1:1 chat list (server needsReply state) (SCR-28) and the AI answer carries a check-request flag
 
+**AC-13-6: Producer takes over**
+- **GIVEN** automatic answering is on
+- **WHEN** the producer replies, or the AI settings change while an answer is being generated
+- **THEN** the producer takes over the chat and the AI's half-finished answer is thrown away
+- **AND** if the producer turns AI back on, it only answers new questions
+
+**AC-13-8: Taste, quality and damage**
+- **GIVEN** a measured value is on record
+- **WHEN** a consumer asks about subjective taste, quality or damage
+- **THEN** the question is passed to the producer instead of answered
+
 **AC-13-11 (DEV-296): Flag is visible to both sides**
 - **GIVEN** a consumer asked the farm to check an AI answer
 - **WHEN** either side opens the chat, or the producer opens the dashboard or chat list
@@ -810,6 +827,12 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **WHEN** the producer taps "The answer is right"
 - **THEN** the request closes without a reply (who and when are recorded; AI mode, thread version and messages are unchanged), `checkState` becomes `CONFIRMED`, and the consumer sees "the farm confirmed the answer"
 - **AND** tapping again returns the same result; a later producer reply quoting that AI answer is an ordinary reply and it stays `CONFIRMED`; another farm or an answer without a request gets 404, an already corrected answer gets 409 `ALREADY_CORRECTED`
+
+**AC-13-13 (DEV-296): Correct it**
+- **GIVEN** a check request is open
+- **WHEN** the producer replies quoting that AI answer, or answers the request from the question list
+- **THEN** the request closes as `CORRECTED`; the consumer sees the AI answer dimmed and struck through with a green "the farm corrected this" chip, and the farm's reply quotes the AI answer under "Correcting the AI answer"
+- **AND** a reply without a quote that closes exactly one request is stored quoting that AI answer; a plain reply, or one quoting the consumer's question, does not close the request
 
 **AC-13-14 (DEV-542): Bulk orders go to the farmer**
 - **GIVEN** the farm's AI is on and the room is AUTO
@@ -823,18 +846,6 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **THEN** the AI answers from the allowed page sections and records that section as the source (`product:{id}:page:{section}`); taste, quality-evidence and growing-process sections, photos, hidden sections and drafts are not evidence
 - **AND** it hands off when a number or date is not in the cited section, when the answer has a price or a forbidden topic, or when the section the question asks about disagrees with the registered product data (option weight, brix, shipping fee, delivery window); a question that matches no section is answered without the sections that disagree; sweetness is answered only from the registered value
 
-**AC-13-17 (DEV-587): Remote-area fee questions get the surcharge**
-- **GIVEN** the farm's AI is on, the room is AUTO, and the product charges shipping separately with a remote-area surcharge
-- **WHEN** a consumer asks about a remote area without the word "도서산간" ("제주 배송비 얼마예요?", "제주도에 사는데 추가 요금 있어요?")
-- **THEN** the AI answers "배송비는 ○원이에요. 도서산간은 추가 운임 ○원이 붙어요."; the model only picks the registered fee facts and the server writes the amounts
-- **AND** a fee question that names no place or a place that is not remote ("배송비 얼마예요?", "부산 사는데 추가 요금 있어요?") still gets the base fee only, and if the model is off or fails the rule answer stands
-
-**AC-13-13 (DEV-296): Correct it**
-- **GIVEN** a check request is open
-- **WHEN** the producer replies quoting that AI answer, or answers the request from the question list
-- **THEN** the request closes as `CORRECTED`; the consumer sees the AI answer dimmed and struck through with a green "the farm corrected this" chip, and the farm's reply quotes the AI answer under "Correcting the AI answer"
-- **AND** a reply without a quote that closes exactly one request is stored quoting that AI answer; a plain reply, or one quoting the consumer's question, does not close the request
-
 **AC-13-16 (DEV-564): Follow-up questions use the recent conversation**
 - **GIVEN** the farm's AI is on, the room is AUTO, and the thread has earlier messages
 - **WHEN** a consumer asks a follow-up ("그럼 10kg는요?", "냉장 보관은요?") that no handoff topic or rule decides
@@ -843,16 +854,18 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **AND** an earlier message on a handoff topic, and everything before it, is not sent to the model; an answer without the restated question is not used
 - **AND** a restated shipping-fee question that names a place hands off when the rule answer would give only the base fee of a product with a remote-area surcharge; earlier messages stop at an AI answer about another product
 
-**AC-13-8: Taste, quality and damage**
-- **GIVEN** a measured value is on record
-- **WHEN** a consumer asks about subjective taste, quality or damage
-- **THEN** the question is passed to the producer instead of answered
+**AC-13-17 (DEV-587): Remote-area fee questions get the surcharge**
+- **GIVEN** the farm's AI is on, the room is AUTO, and the product charges shipping separately with a remote-area surcharge
+- **WHEN** a consumer asks about a remote area without the word "도서산간" ("제주 배송비 얼마예요?", "제주도에 사는데 추가 요금 있어요?")
+- **THEN** the AI answers "배송비는 ○원이에요. 도서산간은 추가 운임 ○원이 붙어요."; the model only picks the registered fee facts and the server writes the amounts
+- **AND** a fee question that names no place or a place that is not remote ("배송비 얼마예요?", "부산 사는데 추가 요금 있어요?") still gets the base fee only, and if the model is off or fails the rule answer stands
 
-**AC-13-6: Producer takes over**
-- **GIVEN** automatic answering is on
-- **WHEN** the producer replies, or the AI settings change while an answer is being generated
-- **THEN** the producer takes over the chat and the AI's half-finished answer is thrown away
-- **AND** if the producer turns AI back on, it only answers new questions
+**AC-13-18 (DEV-616): The chat says who answers before the first message**
+- **GIVEN** a consumer opens a farm 1:1 chat
+- **WHEN** the chat loads, before they type anything, and after they send
+- **THEN** a line under the header explains the current reply mode: with `farmReply.mode` `AI`, registered product information answers first and other questions go to the farm; with `FARM`, the farm answers directly
+- **AND** past senders and AI labels do not change; if `farmReply` is missing or the refresh fails, the chat shows a neutral line with retry instead of guessing from `thread.aiMode`, and hides the "24-hour support" chip until the mode is known
+- **AND** only the latest refresh updates the mode (older pages and late responses do not), the draft, handoff status and order context are kept, and news rooms and the farmclub support room do not show this line
 
 ### FEAT-14: Producer dashboard
 
