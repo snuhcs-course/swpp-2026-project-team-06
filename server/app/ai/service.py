@@ -337,7 +337,7 @@ def _small_talk(question: str, ev: Evidence) -> AiAnswer | None:
             found.add(kind)
             left = pattern.sub("", left)
     # 인사를 지우고 남은 말에 M-07 주제·대량 주문이 있으면 인사로 보지 않는다.
-    # 인사를 먼저 지우는 까닭: "안녕하신가요"의 "신가"는 맛 질문이 아니다
+    # 인사를 먼저 지우는 까닭: 인사말 속 낱말이 M-07 주제로 잘못 걸리지 않게 한다
     if not found or _must_handoff(left, ev) or _SMALL_TALK_FILLER.sub("", left):
         return None  # 인사 말고 다른 말(질문)이 남았다
     if "thanks" in found:
