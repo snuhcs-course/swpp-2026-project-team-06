@@ -1,16 +1,16 @@
 # Testing Documentation
 
-**Team 6 — Farmclub | Iterations 2–5 testing record | Revised 4 December 2026**
+**Team 6 — Farmclub | Iterations 2–5 testing record | Revised 13 December 2026 (main `fa7aae5e`)**
 
 ## Overview
 
-**Iteration 5 (4 December).** The [I5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry) adds UAT cycle 2 (23 November, 29/29 judged steps accepted, both cycle-1 failures accepted on retest), the Alpha test (30 November, four testers, SUS 82.5, 14 findings triaged), a re-run of the frozen chat sets on the I5 build (180/180 and 87/87, no regression) and the Beta telemetry definitions. Beta is still a plan. Unit and integration tests and coverage were re-measured on the I5 build in [Section 3.8](#38-unit-and-integration-results--iteration-5-4-december).
+**Iteration 5 (4 December).** The [I5 record](#iteration-5--uat-cycle-2-alpha-and-telemetry) adds UAT cycle 2 (23 November, 29/29 judged steps accepted, both cycle-1 failures accepted on retest), the Alpha test (30 November, four testers, SUS 82.5, 14 findings triaged), a re-run of the frozen chat sets on the I5 build (180/180 and 87/87, no regression) and the Beta telemetry definitions. Beta is still a plan. Unit and integration tests and coverage were re-measured on the I5 build in [Section 3.8](#38-unit-and-integration-results--iteration-5-4-december). That section also lists the test counts of the nightly CI run on 13 December (`a0261d07`). Coverage was not measured again.
 
 **Iteration 2 internal test (17–19 October).** The final internal workbook contains **77 cases: 66 PASS, 6 FAIL, 3 BLOCKED, and 2 NOT READY**. Of these, 72 were executed: **93.5% execution** and **91.7% pass among executed cases**. The PM withheld full-scope GO for the planned 20 October user test. I-18 is PASS because the readiness review was completed; it is not a release approval.
 
 This report uses `SWPP_Internal_Testing_1_Final.xlsx` as the sole authority for these 77 outcomes. Prepared on 17 October, it records observations through **19 October 2026, 17:28 KST**. Separately verified GitHub logs supply historical automated-run evidence. A supplementary local execution on **22 October 2026**, explicitly requested for coverage measurement, uses product commit `691949e985080f372a45d54fa950191e88adb8ce`. Neither evidence set changes the workbook FAIL/BLOCKED states. Section 3.6 reports the new execution separately.
 
-**Coverage evidence added:** the 22 October supplementary plan and the separate producer-owner targets committed on 23 October are retained; actual per-component reports and genuine report screenshots now appear below. Server statement/branch coverage is **90.90% / 75.47%**. Some component targets remain unmet, including consumer lines and admin JavaScript. Historical environment/attachment gaps and deployed retests remain open; measurements are not release approval (Section 7).
+**Coverage evidence added:** the 22 October supplementary plan and the separate producer-owner targets committed on 23 October are retained; actual per-component reports and genuine report screenshots now appear below. Server statement/branch coverage on 22 October was **90.90% / 75.47%**. The I5 measurement (4 December, `3e4b232d`) is 94.41% / 85.98% (Section 3.8). Some component targets remain unmet, including consumer lines and admin JavaScript. Historical environment/attachment gaps and deployed retests remain open; measurements are not release approval (Section 7).
 
 
 **Iteration 3 chat follow-up (6 November):** the [consumer chat evaluation and defect-regression supplement](#iteration-3--consumer-chat-evaluation-and-defect-regression-minsun-6-november) records the original **2 PASS / 2 FAIL / 1 BLOCKED** five-row evaluation, the separate first-paid-order reproduction, the nine-task fix plan, every retained implementation test attempt, and the final 7-API/57-browser regression plus later CI correction. These dated functional results do not alter the 77-case workbook or the older coverage measurements. Human review, genuine native backgrounding and deployment limits remain explicit.
@@ -50,7 +50,7 @@ The workbook's “unit testing” means verification of an owner's functional ar
 
 **New-code policy:** the feature author writes/updates tests in the same PR, identifying relevant AC/story IDs. The component owner maintains them after merge. Defect fixes require regression cases. The [repository policy][policy] requires relevant server, Mock, type, and browser checks before code work is marked complete; documentation-only changes are excepted from application-test execution.
 
-**Execution/merge policy:** CI runs for PRs to `main` and pushes to `main`. At the tested commits, relevant `server` checks comprise Ruff, pytest, and Alembic upgrade/check; `apps` checks comprise shared/Mock checks, client typechecks, and web exports; `integration` runs local API and Chromium scenarios. Relevant checks must pass before code merges, with human approval under repository policy. Path filters may skip execution, so read individual steps as well as job status. No nightly schedule is established. The later `admin-web` job is a 22 October addition, not evidence for the earlier workbook runs. [Tested workflow][workflow]; [22 October workflow][workflow-current].
+**Execution/merge policy:** CI runs for PRs to `main` and pushes to `main`. At the tested commits, relevant `server` checks comprise Ruff, pytest, and Alembic upgrade/check; `apps` checks comprise shared/Mock checks, client typechecks, and web exports; `integration` runs local API and Chromium scenarios. Relevant checks must pass before code merges, with human approval under repository policy. Path filters may skip execution, so read individual steps as well as job status. Since DEV-234, PRs merge through a merge queue that runs the full integration suite on the latest `main` when a change affects it, and the `CI full` workflow runs every job on `main` each night ([CI guide](https://github.com/snuhcs-course/swpp-2026-project-team-06/blob/main/.github/CI.md)). The later `admin-web` job is a 22 October addition, not evidence for the earlier workbook runs. [Tested workflow][workflow]; [22 October workflow][workflow-current].
 
 | Timing | Planned activity | Actual record |
 | --- | --- | --- |
@@ -388,6 +388,24 @@ bash docs/submission/evidence/iteration-5/collect-coverage.sh
 | Chromium, the two failures re-run without coverage | 2 | 0 | 0 | `chat-replies` DEV-514 copy and `conversation-ui` AC-13-9 both timed out under coverage collection and pass alone |
 | Chromium, source analysis off (`source-disabled.spec.ts`) | 0 | 1 | 0 | See below |
 | TypeScript checks, Ruff, Alembic check | All pass | 0 | 0 | |
+
+**CI counts on 13 December.** The nightly `CI full` run [49081670446](https://github.com/snuhcs-course/swpp-2026-project-team-06/actions/runs/49081670446) on main `a0261d07` (13 December 2026, all jobs passed) ran the suites below without coverage. The table above stays as the 4 December record.
+
+| Suite (CI job) | Passed | Failed | Skipped | 4 December run above |
+| --- | ---: | ---: | ---: | --- |
+| pytest (`server`) | **3,319** | 0 | 1 | 3,038 passed, 1 skipped |
+| Mock contracts, `npm run test:mock` (`apps`) | 889 | 0 | 1 | 798 passed |
+| Admin Node suite (`admin-web`) | 50 | 0 | 0 | 38 passed |
+| Real API integration scenarios (`integration`, shard 1) | 7 | 0 | 0 | 7 passed |
+| Chromium, source analysis on, 3 shards (`integration`) | 404 | 0 | 14 | 380 passed, 2 failed, 14 skipped (with coverage) |
+| Collaboration page checker (`collaboration`) | 28 | 0 | 0 | Not in the 4 December run |
+| CI path classifier (`changes`) | 22 | 0 | 0 | Not in the 4 December run |
+| AI evaluation v2 scorer, `scripts/evals-v2/tests` (`changes`) | 42 | 0 | 0 | Not in the 4 December run |
+| TypeScript checks, Ruff, Alembic check | All pass | 0 | 0 | All pass |
+
+The 14 Chromium skips are 6, 4 and 4 per shard. CI retries a failed Playwright test once, and this run reported no flaky test. The reference commit `fa7aae5e` came after this run and adds Mock tests (`scripts/test-price-clarity.mjs`). Its `main` push ran no jobs, because the merge queue had already passed it.
+
+**Coverage below was measured on 4 December at `3e4b232d`.** CI does not measure coverage, so these figures were not updated on 13 December.
 
 **Server coverage** (statement = covered lines / statements; branch = covered branches / branches):
 
