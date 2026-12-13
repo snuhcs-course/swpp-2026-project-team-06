@@ -9,12 +9,12 @@ Consumers commit to produce before it is grown or harvested, and producers plan 
 
 ## Team 6
 
-| Name | Roles(I1) |
-| -- | -- |
-| Hyun Park | Project Management |
-| Minsun Kim | Frontend Development & Consumer Surveys |
-| Jinwoo Jang | Frontend Development & Producer Surveys |
-| Zahra | Backend Development & Database Design |
+| Name | Roles (I1) | Roles (I5) |
+| -- | -- | -- |
+| Hyun Park | Project Management | Store builds and OneStore releases, Sentry, admin web, server performance |
+| Minsun Kim | Frontend Development & Consumer Surveys | Consumer testing (UAT, Alpha, Beta), Testing Documentation, poster |
+| Jinwoo Jang | Frontend Development & Producer Surveys | Producer testing, builds and operations, Beta farms, Release Readiness Report |
+| Zahra | Backend Development & Database Design | Project management, AI evaluation, Beta plan and telemetry, final package |
 
 ## Documents
 
