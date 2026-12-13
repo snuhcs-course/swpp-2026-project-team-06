@@ -281,7 +281,7 @@ Order/deposit notifications are implemented with a bounded outbox, SENS adapter 
 
 | Timing | Action and exit evidence | Responsible role |
 | --- | --- | --- |
-| Before invited-farm release | Rerun all frozen sets on the merged AI handoff fix (61994420) and verify persisted handoff state. Reconcile every confirmation/settlement promise. Record non-author deployed retests of changed consumer and producer journeys. | AI/API and app owners; independent reviewer |
+| Before invited-farm release | Obtain a second-person review of the merged AI handoff fix (61994420, merged without one), rerun all frozen sets on that build and verify persisted handoff state. Reconcile every confirmation/settlement promise. Record non-author deployed retests of changed consumer and producer journeys. | AI/API and app owners; independent reviewer |
 | Before relying on automated alerts | After provider approval, configure notifications and have an operator verify real delivery. Keep manual contact as the interim process. | Operations and producer owner |
 | First week | Resolve purchase-confirmation/shortfall policy, then plan order tabs, contrast, consumer product presentation and first-news/greeting/search work from the register. Complete design synchronization without treating unmerged proposals as shipped. | Product/design and app owners |
 | Weeks 2–3 | Onboard the next farms with measured assistance; record material-to-sale-request time and where help was needed. | Producer owner and operations |
