@@ -579,7 +579,7 @@ _PRODUCT_LIST_QUESTION = re.compile(
     r"품목|상품\s*(?:명|이름|목록|리스트|종류)|(?:무슨|어떤|어느)\s*(?:상품|과일|귤|품종|종류)"
     r"|(?:뭐|뭘|무엇|무얼)\s*(?:을|를)?\s*(?:팔|파)|(?:파는|팔고\s*있는|파시는)\s*(?:상품|거|것|물건)"
     r"|(?:크기|사이즈|중량|무게|용량|옵션|규격)\s*(?:는|은|이|가|를|을)?\s*(?:좀\s*)?"
-    r"(?:뭐|무엇|어떻게|어떤|알려|있|몇|되)"
+    r"(?:뭐|무엇|어떻게|어떤|알려|있|몇|되나|돼요|되요|될까|되죠)"
     r"|몇\s*(?:kg|키로|킬로)\s*(?:짜리|이|인|있|로|예|에)",
     re.IGNORECASE,
 )
@@ -590,7 +590,7 @@ _NOT_A_LIST_QUESTION = re.compile(
     # 과수·입수(목록에 없는 사실)나 가격(M-07, 농가가 답함)을 함께 물어도 목록만 답하지 않는다
     r"|몇\s*(?:과|개)|개\s*들어|입수|얼마|가격|값|금액|\d[\d,]*\s*원|[천만]\s*원"
     # 추천·비교는 목록이 아니라 판단이다(모델이 보거나 전달)
-    r"|좋아|좋을|추천|어울|나아|낫"
+    r"|좋아|좋을|추천|어울|나아|낫|제철|커요|큰가|작은가|더\s*(?:크|커|작|달|좋|싸|비싸|맛)"
 )
 # 옵션 이름은 농가가 자유롭게 쓴다. 금액이 적힌 이름은 답·모델 근거에 넣지 않는다(M-07)
 _OPTION_PRICE = re.compile(r"\d[\d,]*\s*원|[천만]\s*원")
@@ -660,11 +660,9 @@ def _farm_products_answer(
         # 받는 곳이 도서산간인지 규칙이 모른다(AC-13-17). 상품을 모르면 모델도 서버가 쓸 배송비
         # 사실을 고를 수 없어 금액 없는 빈 답이 나가므로 바로 전달한다
         return _handoff("받는 곳의 추가 운임을 확인해야 해요")
+    more = ev.farm_products_truncated and not excluded
     if _list_question(question, ev):
-        kept = [p for p in products if p not in excluded]
-        if not kept:
-            return _handoff("등록된 정보로 확답하기 어려워요")
-        return _product_list_answer(kept, more=ev.farm_products_truncated and not excluded)
+        return _product_list_answer(products, more=more)
     answers: list[tuple[FarmProduct, AiAnswer | None]] = [
         (p, _rule_answer(question, _for_product(ev, p))) for p in products
     ]
@@ -675,13 +673,28 @@ def _farm_products_answer(
         return None
     texts = {a.answer for _, a in answered}
     used = list(dict.fromkeys(ref for _, a in answered for ref in a.source_refs))
-    if len(answered) == len(products) and len(texts) == 1:
+    farm_level = not any(ref.startswith("product:") for ref in used)
+    if len(answered) == len(products) and len(texts) == 1 and farm_level:
+        # 농가 원칙·FAQ처럼 상품과 무관한 같은 답은 한 번만 쓴다. 상품 사실은 늘 상품별 줄이다:
+        # 이름 없이 합치면 판매 목록에 없는 상품을 물었을 때 그 상품 값처럼 읽힌다
         return _answer(texts.pop(), answered[0][1].reason, used)
     lines = []
     for p, a in answers:
         said = a.answer if a is not None and a.action == "ANSWER" and a.answer else None
         lines.append(f"- {p.name}: {said or '등록된 정보가 없어요.'}")
+    if more:
+        lines.append("이 밖에도 판매 중인 상품이 더 있어요.")
     return _answer("\n".join(lines), "등록 상품 정보", used)
+
+
+def _with_product_name(result: AiAnswer, product: FarmProduct) -> AiAnswer:
+    """상품 없는 방에서 한 상품으로 좁힌 답 앞에 그 상품 이름을 붙인다(이미 있으면 그대로)."""
+    if result.action != "ANSWER" or not result.answer:
+        return result
+    compact = re.sub(r"\s+", "", result.answer)
+    if re.sub(r"\s+", "", product.name) in compact:
+        return result
+    return result.model_copy(update={"answer": f"{product.name}: {result.answer}"})
 
 
 def _history_payload(history: list[dict] | None, ev: Evidence) -> list[dict]:
@@ -802,11 +815,19 @@ def answer_question(
         if len(named) == 1:
             if not _MODEL_JUDGES.search(question) and _list_question(question, ev):
                 return _product_list_answer(named)
-            ev = _for_product(ev, named[0])
-        elif not _MODEL_JUDGES.search(question):
-            # 두 상품 이상을 말하면 그 상품들만, 아니면 뺀 상품을 뺀 판매 중 상품 모두에 답한다
-            scope = named or [p for p in ev.farm_products if p not in excluded]
-            listed = _farm_products_answer(question, ev, scope, excluded) if scope else None
+            # 상품 방과 같은 흐름으로 답하고, 답에 상품 이름이 없으면 앞에 붙인다. 판매 목록에 없는
+            # 다른 상품을 함께 말해도("레드향이랑 한라봉") 이 값이 어느 상품 것인지 보이게 한다
+            narrowed = answer_question(question, _for_product(ev, named[0]), enabled, history)
+            return _with_product_name(narrowed, named[0])
+        # 두 상품 이상을 말하면 그 상품들만, 아니면 뺀 상품을 뺀 판매 중 상품 모두가 대상이다
+        scope = named or [p for p in ev.farm_products if p not in excluded]
+        if not scope:
+            return _handoff("등록된 정보로 확답하기 어려워요")
+        if excluded or named:
+            # 모델에도 대상 상품만 근거로 보낸다(뺀 상품으로 답하지 않게)
+            ev = ev.model_copy(update={"farm_products": scope})
+        if not _MODEL_JUDGES.search(question):
+            listed = _farm_products_answer(question, ev, scope, excluded)
             if listed is not None:
                 return listed
     ruled = None if _MODEL_JUDGES.search(question) else _rule_answer(question, ev)

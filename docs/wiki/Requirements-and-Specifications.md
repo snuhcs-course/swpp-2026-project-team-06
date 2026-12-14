@@ -892,8 +892,8 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 **AC-13-22 (DEV-634): A chat without a product answers from every product on sale**
 - **GIVEN** the farm's AI is on, the room is AUTO, the chat has no order or product (opened from the chat list or farm news) and the farm has two or more products on sale
 - **WHEN** a consumer asks about the products ("판매 품목 알려주세요", "당도 알려줘", "귤 크기 알려주세요")
-- **THEN** the AI answers from every on-sale product's registered facts (name, options, Brix, shipping fee, delivery window; never the price): a list of products and options, or the same rule answer per product, in one sentence when they all match and one line per product when they differ
-- **AND** a question that names one product is answered for that product only; handoff topics, bulk orders, taste questions and fee questions that only name a place still go to the farm; a chat with a product and a farm with one product on sale work as before
+- **THEN** the AI answers from every on-sale product's registered facts (name, options, Brix, shipping fee, delivery window; never the price): a list of products and options, or the same rule answer per product, one line per product (a farm-level policy that is the same for all is said once)
+- **AND** a question that names one product is answered for that product only, starting with its name; handoff topics, bulk orders, taste questions and fee questions that only name a place still go to the farm; a chat with a product and a farm with one product on sale work as before
 
 ### FEAT-14: Producer dashboard
 

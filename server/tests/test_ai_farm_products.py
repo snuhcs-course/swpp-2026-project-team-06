@@ -87,12 +87,82 @@ def test_AC_13_22_brix_is_answered_per_product(no_model, text):
     assert result.source_refs == ["product:p-a", "product:p-b"]
 
 
-def test_AC_13_22_the_same_fact_on_every_product_is_one_sentence(no_model):
+def test_AC_13_22_product_facts_are_always_per_product_lines(no_model):
+    """같은 배송비여도 상품별 줄로 답한다. 이름 없이 합치면 목록에 없는 상품 값처럼 읽힌다(스캔)."""
     result = ai.answer_question("배송비 얼마예요?", FARM)
 
-    assert result.action == "ANSWER"
-    assert result.answer == "무료배송이에요. 도서산간은 추가 운임 3,000원이 붙어요."
+    assert result.answer.splitlines() == [
+        "- 시설하우스 황금향: 무료배송이에요. 도서산간은 추가 운임 3,000원이 붙어요.",
+        "- 황금향: 무료배송이에요. 도서산간은 추가 운임 3,000원이 붙어요.",
+    ]
     assert result.source_refs == ["product:p-a", "product:p-b"]
+
+
+def test_AC_13_22_farm_level_answers_are_said_once(no_model):
+    farm = FARM.model_copy(update={"small_order_policy": "1박스부터 주문할 수 있어요."})
+
+    result = ai.answer_question("소량 주문 되나요?", farm)
+
+    assert result.answer == "1박스부터 주문할 수 있어요."
+    assert result.source_refs == ["farm:smallOrderPolicy"]
+
+
+def test_AC_13_22_an_unlisted_product_name_gets_named_lines(no_model):
+    """판매 목록에 없는 상품("한라봉")을 물으면 판매 중 상품 이름이 붙은 줄로 답한다."""
+    result = ai.answer_question("한라봉 당도 알려줘", FARM)
+
+    assert result.answer.splitlines()[0].startswith("- 시설하우스 황금향:")
+
+
+def test_AC_13_22_a_narrowed_answer_names_its_product(no_model):
+    result = ai.answer_question("황금향이랑 한라봉 당도 알려줘", FARM)
+
+    assert result.answer == "황금향: 등록된 실측 당도는 12.0Brix예요."
+
+
+def test_AC_13_22_truncated_farms_say_more_products_are_on_sale(no_model):
+    farm = FARM.model_copy(update={"farm_products_truncated": True})
+
+    assert ai.answer_question("당도 알려줘", farm).answer.endswith(
+        "이 밖에도 판매 중인 상품이 더 있어요."
+    )
+
+
+def test_AC_13_22_excluding_every_product_hands_off_without_asking_the_model(claude):
+    claude.reply = {
+        "action": "ANSWER",
+        "answer": "시설하우스 황금향 3kg 가정용이 있어요.",
+        "reason": "옵션",
+        "sourceRefs": ["product:p-a"],
+        "facts": [],
+    }
+
+    result = ai.answer_question("시설하우스 황금향 말고 황금향 빼고 뭐 팔아요?", FARM)
+
+    assert result.action == "HANDOFF"
+    assert claude.calls == []
+
+
+def test_AC_13_22_excluded_products_are_not_sent_to_the_model(claude):
+    claude.reply = {
+        "action": "HANDOFF",
+        "answer": None,
+        "reason": "x",
+        "sourceRefs": [],
+        "facts": [],
+    }
+
+    ai.answer_question("황금향 말고 선물로 괜찮은 거 있어요?", FARM)
+
+    assert '"product:p-a"' in claude.calls[0]["content"]
+    assert '"product:p-b"' not in claude.calls[0]["content"]
+
+
+@pytest.mark.parametrize(
+    "text", ["어떤 과일이 제철이에요?", "어느 귤이 더 커요?", "크기 되게 커요?"]
+)
+def test_AC_13_22_judgement_questions_are_not_answered_with_the_list(no_model, text):
+    assert ai.answer_question(text, FARM).action == "HANDOFF"
 
 
 def test_AC_13_22_a_product_without_the_fact_says_so(no_model):
@@ -120,7 +190,7 @@ def test_AC_13_22_naming_a_product_answers_for_that_product_only(no_model, text,
     result = ai.answer_question(text, FARM)
 
     assert result.action == "ANSWER"
-    assert result.answer == f"등록된 실측 당도는 {brix}Brix예요."
+    assert result.answer.endswith(f": 등록된 실측 당도는 {brix}Brix예요.")
     assert len(result.source_refs) == 1
 
 
@@ -338,7 +408,7 @@ def test_AC_13_22_naming_both_overlapping_products_answers_both(no_model):
 def test_AC_13_22_excluding_one_and_naming_the_other_narrows(no_model):
     result = ai.answer_question("시설하우스 황금향 말고 황금향 당도는요?", FARM)
 
-    assert result.answer == "등록된 실측 당도는 12.0Brix예요."
+    assert result.answer == "황금향: 등록된 실측 당도는 12.0Brix예요."
     assert result.source_refs == ["product:p-b"]
 
 
