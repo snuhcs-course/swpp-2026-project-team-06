@@ -313,10 +313,15 @@ def test_AC_13_22_destination_fee_question_is_not_answered_per_product(no_model)
 
 
 def test_AC_13_22_excluding_a_product_does_not_narrow_to_it(no_model):
-    result = ai.answer_question("황금향 말고 뭐 팔아요?", FARM)
+    """'황금향 말고'는 제목에 황금향이 든 상품(시설하우스 황금향 포함)을 모두 뺀다. 남는 상품이
+    없으므로 전달한다(뺀 품종을 답하지 않는다)."""
+    assert ai.answer_question("황금향 말고 뭐 팔아요?", FARM).action == "HANDOFF"
 
-    assert result.answer == "농가에 등록된 상품이에요.\n- 시설하우스 황금향: 3kg 가정용, 5kg 선물용"
-    assert result.source_refs == ["product:p-a"]
+    third = FarmProduct(id="p-c", name="천혜향", options=["3kg"])
+    result = ai.answer_question(
+        "황금향 말고 뭐 팔아요?", Evidence(farm_products=[HOUSE, PLAIN, third])
+    )
+    assert result.answer == "농가에 등록된 상품이에요.\n- 천혜향: 3kg"
 
 
 def test_AC_13_22_farm_faq_answers_the_same_question_first(no_model):
@@ -820,3 +825,37 @@ def test_AC_13_22_a_unique_and_a_shared_name_answer_all_their_products(no_model)
     shown = [line[2:].split(":")[0] for line in answer.splitlines()]
 
     assert shown == ["레드향 3kg", "레드향 가정용 5kg", "천혜향 5kg"]
+
+
+# ---------------- 스무 번째 스캔: 뺀 품종이 든 상품은 모두 뺀다 ----------------
+
+
+@pytest.mark.parametrize(
+    ("names", "text", "left"),
+    [
+        (["레드향", "레드향 선물용", "천혜향"], "레드향 말고 당도 알려줘", ["천혜향"]),
+        (["레드향", "레드향 선물용", "천혜향"], "레드향 빼고 크기 알려주세요", ["천혜향"]),
+        (["천혜향", "레드향 천혜향 혼합세트", "황금향"], "천혜향 말고 당도 알려줘", ["황금향"]),
+        (
+            ["천혜향 3kg", "레드향/천혜향 혼합 5kg", "황금향 3kg"],
+            "천혜향 말고 당도 알려줘",
+            ["황금향 3kg"],
+        ),
+        (
+            ["천혜향 3kg", "레드향/천혜향 혼합 5kg", "황금향 3kg"],
+            "천혜향 빼고 판매 품목 알려주세요",
+            ["황금향 3kg"],
+        ),
+    ],
+)
+def test_AC_13_22_excluding_a_variety_drops_every_title_with_it(no_model, names, text, left):
+    farm = Evidence(
+        farm_products=[
+            FarmProduct(id=f"p-{i}", name=name, measured_brix=12.0, options=["2kg"])
+            for i, name in enumerate(names)
+        ]
+    )
+    answer = ai.answer_question(text, farm).answer
+    shown = [line[2:].split(":")[0] for line in answer.splitlines() if line.startswith("- ")]
+
+    assert shown == left

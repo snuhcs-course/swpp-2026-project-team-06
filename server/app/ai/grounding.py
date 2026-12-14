@@ -553,30 +553,34 @@ _VARIETY_NAMES = (
 )
 
 
-def _alias_table(products: list) -> list[tuple[str, list, bool]]:
-    """(이름, 그 이름을 가진 상품들, 여러 상품에 겹치는가). 판매 페이지 제목("[제주] 서귀포 레드향
-    3kg")은 그대로 말하지 않으므로 괄호·중량 꼬리를 뗀 이름("서귀포 레드향")과 제목에 든 품종
-    이름("레드향")도 쓴다. 같은 이름이 두 상품에 붙거나 다른 상품의 제목 안에 들어 있으면("레드향"
-    ⊂ "레드향 가정용 5kg") 겹치는 이름이다."""
+def _alias_table(products: list) -> list[tuple[str, list, bool, list]]:
+    """(이름, 그 이름으로 부른 상품들, 여러 상품에 겹치는가, 그 이름이 제목에 든 상품 모두).
+
+    판매 페이지 제목("[제주] 서귀포 레드향 3kg")은 그대로 말하지 않으므로 괄호·중량 꼬리를 뗀
+    이름("서귀포 레드향")과 제목에 든 품종 이름("레드향")도 쓴다. 같은 이름이 두 상품에 붙거나 다른
+    상품의 제목 안에 들어 있으면("레드향" ⊂ "레드향 가정용 5kg") 겹치는 이름이다. 마지막 값은
+    'OO 말고'로 뺄 상품이다. 제목이 이름과 똑같은 상품이 있어도, "/" 뒤에 적혀 있어도("레드향/
+    천혜향 혼합") 그 이름이 든 상품은 모두 뺀다."""
     owners: dict[str, list] = {}
+    fulls = {item.id: _squash_spaces(_NAME_TAIL.sub(" ", item.name)) for item in products}
     cores = {
         item.id: _squash_spaces(_NAME_TAIL.sub(" ", item.name).split("/")[0]) for item in products
     }
     for item in products:
         names = {_squash_spaces(item.name), cores[item.id]}
-        names |= {v for v in _VARIETY_NAMES if v in cores[item.id]}
+        names |= {v for v in _VARIETY_NAMES if v in fulls[item.id]}
         for alias in names:
             if len(alias) >= 2 and item not in owners.setdefault(alias, []):
                 owners[alias].append(item)
-    table: list[tuple[str, list, bool]] = []
+    table: list[tuple[str, list, bool, list]] = []
     for alias, items in owners.items():
+        holders = [p for p in products if p in items or alias in fulls[p.id]]
         titled = [p for p in items if alias == _squash_spaces(p.name)]
         if titled:
             # 제목 그대로 부른 이름은 그 상품이다(제목이 같은 상품이 둘이면 좁히지 않는다)
-            table.append((alias, titled, len(titled) > 1))
+            table.append((alias, titled, len(titled) > 1, holders))
         else:
-            holders = [p for p in products if p in items or alias in cores[p.id]]
-            table.append((alias, holders, len(holders) > 1))
+            table.append((alias, holders, len(holders) > 1, holders))
     return table
 
 
@@ -584,7 +588,7 @@ def _name_aliases(products: list, keep_ambiguous: bool = False) -> dict[str, obj
     """소비자가 부를 법한 이름 → 상품(겹치는 이름은 keep_ambiguous일 때만)."""
     return {
         alias: items[0]
-        for alias, items, shared in _alias_table(products)
+        for alias, items, shared, _ in _alias_table(products)
         if keep_ambiguous or not shared
     }
 
@@ -599,13 +603,14 @@ def mentioned_names(text: str, products: list) -> tuple[list, list, list]:
     """
     compact = _squash_spaces(text)
     taken = [False] * len(compact)
-    matches: list[tuple[int, int, list, bool]] = []
-    for alias, items, shared in sorted(_alias_table(products), key=lambda row: -len(row[0])):
+    matches: list[tuple[int, int, list, bool, list]] = []
+    table = sorted(_alias_table(products), key=lambda row: -len(row[0]))
+    for alias, items, shared, holders in table:
         for match in re.finditer(re.escape(alias), compact):
             if any(taken[match.start() : match.end()]):
                 continue
             taken[match.start() : match.end()] = [True] * (match.end() - match.start())
-            matches.append((match.start(), match.end(), items, shared))
+            matches.append((match.start(), match.end(), items, shared, holders))
     matches.sort(key=lambda m: m[0])
     # 뒤에서부터 본다. 이름 뒤에 빼는 말이 오거나, 접속("이랑·하고·, ")으로 이어진 다음 이름이
     # 빠졌으면 이 이름도 뺀다("레드향이랑 천혜향 말고" → 둘 다 뺌)
@@ -616,23 +621,10 @@ def mentioned_names(text: str, products: list) -> tuple[list, list, list]:
             out[i] = True
         elif i + 1 < len(matches) and out[i + 1]:
             out[i] = bool(_JOINED.fullmatch(compact[end : matches[i + 1][0]]))
-    excluded_ids = {
-        p.id
-        for (_, _, items, _), dropped in zip(matches, out, strict=True)
-        if dropped
-        for p in items
-    }
-    named_ids = {
-        items[0].id
-        for (_, _, items, shared), dropped in zip(matches, out, strict=True)
-        if not dropped and not shared
-    }
-    shared_ids = {
-        p.id
-        for (_, _, items, shared), dropped in zip(matches, out, strict=True)
-        if not dropped and shared
-        for p in items
-    }
+    rows = list(zip(matches, out, strict=True))
+    excluded_ids = {p.id for (*_, holders), dropped in rows if dropped for p in holders}
+    named_ids = {m[2][0].id for m, dropped in rows if not dropped and not m[3]}
+    shared_ids = {p.id for m, dropped in rows if not dropped and m[3] for p in m[2]}
 
     def pick(ids: set[str]) -> list:
         return [p for p in products if p.id in ids]
