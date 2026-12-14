@@ -304,3 +304,63 @@ def test_AC_13_22_farm_faq_answers_the_same_question_first(no_model):
     )
 
     assert ai.answer_question("배송 언제 와요?", farm).answer == "주문 후 3일 안에 보내드려요."
+
+
+# ---------------- 세 번째 스캔: 겹치는 이름 ----------------
+
+
+@pytest.mark.parametrize(
+    "text", ["시설하우스 황금향 말고 뭐 팔아요?", "시설하우스황금향 말고 뭐 팔아요?"]
+)
+def test_AC_13_22_excluding_the_longer_name_keeps_the_shorter_one(no_model, text):
+    result = ai.answer_question(text, FARM)
+
+    assert result.answer == "지금 판매 중인 상품이에요.\n- 황금향: 5kg"
+    assert result.source_refs == ["product:p-b"]
+
+
+def test_AC_13_22_excluding_every_product_hands_off(no_model):
+    assert (
+        ai.answer_question("시설하우스 황금향 말고 황금향 빼고 뭐 팔아요?", FARM).action
+        == "HANDOFF"
+    )
+
+
+def test_AC_13_22_naming_both_overlapping_products_answers_both(no_model):
+    result = ai.answer_question("시설하우스 황금향이랑 황금향 당도 알려줘", FARM)
+
+    assert result.answer.splitlines() == [
+        "- 시설하우스 황금향: 등록된 실측 당도는 12.5Brix예요.",
+        "- 황금향: 등록된 실측 당도는 12.0Brix예요.",
+    ]
+
+
+def test_AC_13_22_excluding_one_and_naming_the_other_narrows(no_model):
+    result = ai.answer_question("시설하우스 황금향 말고 황금향 당도는요?", FARM)
+
+    assert result.answer == "등록된 실측 당도는 12.0Brix예요."
+    assert result.source_refs == ["product:p-b"]
+
+
+def test_AC_13_22_model_answer_may_not_name_an_uncited_product():
+    farm = Evidence(farm_products=[HOUSE, PLAIN.model_copy(update={"name": "한라봉"})])
+    _, sources = grounding.evidence_payload(farm, ai.strip_personal_info)
+
+    assert not grounding.validate_model_answer(
+        "한라봉 실측 당도는 12.5 Brix예요.", ["product:p-a"], sources, farm
+    )
+    assert grounding.validate_model_answer(
+        "시설하우스 황금향 실측 당도는 12.5 Brix예요.", ["product:p-a"], sources, farm
+    )
+
+
+def test_AC_13_22_recommendations_are_not_answered_with_the_list(no_model):
+    assert ai.answer_question("어떤 상품이 선물용으로 좋아요?", FARM).action == "HANDOFF"
+
+
+def test_AC_13_22_list_says_when_more_products_are_on_sale(no_model):
+    farm = FARM.model_copy(update={"farm_products_truncated": True})
+
+    assert ai.answer_question("판매 품목 알려주세요", farm).answer.endswith(
+        "이 밖에도 판매 중인 상품이 더 있어요."
+    )

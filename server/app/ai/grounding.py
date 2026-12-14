@@ -554,6 +554,36 @@ def evidence_payload(
     return payload, texts
 
 
+# 이름 바로 뒤에 오면 그 상품을 빼라는 말("감귤 말고", 공백을 지운 글에서 본다)
+_EXCLUDING_AFTER = re.compile(r"(?:은|는|이|가)?(?:말고|빼고|외에|이외|제외)")
+
+
+def mentioned_products(text: str, products: list) -> tuple[list, list]:
+    """글에 이름이 나온 상품(DEV-634)과 그중 'OO 말고'로 뺀 상품.
+
+    공백을 지우고 긴 이름부터 찾아, 긴 이름이 차지한 자리 안의 짧은 이름("황금향" ⊂
+    "시설하우스 황금향")은 세지 않는다. 다른 자리에 따로 나오면 센다("하우스 황금향이랑 황금향").
+    """
+    compact = re.sub(r"\s+", "", text)
+    taken = [False] * len(compact)
+    named: list = []
+    excluded: list = []
+    for item in sorted(products, key=lambda p: -len(re.sub(r"\s+", "", p.name))):
+        key = re.sub(r"\s+", "", item.name)
+        if len(key) < 2:
+            continue
+        for match in re.finditer(re.escape(key), compact):
+            if any(taken[match.start() : match.end()]):
+                continue
+            taken[match.start() : match.end()] = [True] * (match.end() - match.start())
+            bucket = excluded if _EXCLUDING_AFTER.match(compact, match.end()) else named
+            if item not in bucket:
+                bucket.append(item)
+    order = {p.id: i for i, p in enumerate(products)}
+    named = sorted((p for p in named if p not in excluded), key=lambda p: order[p.id])
+    return named, sorted(excluded, key=lambda p: order[p.id])
+
+
 def is_non_answer(answer: str) -> bool:
     """모델이 ANSWER로 냈지만 실제로는 근거가 없다는 답이면 True."""
     return bool(_NON_ANSWER.search(answer))
@@ -579,6 +609,10 @@ def validate_model_answer(
         if len(cited) > 1:
             return False
         item = next((p for p in ev.farm_products if f"product:{p.id}" in cited), None)
+        others, _ = mentioned_products(answer, ev.farm_products)
+        if any(p is not item for p in others):
+            # 인용하지 않은 다른 상품 이름이 답에 나오면 그 상품 이야기에 숫자를 붙인 것일 수 있다
+            return False
         if (
             item is not None
             and item.expected_brix is not None

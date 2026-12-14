@@ -1660,6 +1660,7 @@ def build_evidence(
         page_modules=page_modules,
         option_weights=option_weights,
         farm_products=farm_products,
+        farm_products_truncated=len(farm_products) < len(published) and bool(farm_products),
     )
 
 

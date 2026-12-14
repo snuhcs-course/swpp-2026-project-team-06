@@ -589,9 +589,9 @@ _NOT_A_LIST_QUESTION = re.compile(
     r"|받은|주문한|주문했|균일|고르게"
     # 과수·입수(목록에 없는 사실)나 가격(M-07, 농가가 답함)을 함께 물어도 목록만 답하지 않는다
     r"|몇\s*(?:과|개)|개\s*들어|입수|얼마|가격|값|금액|\d[\d,]*\s*원|[천만]\s*원"
+    # 추천·비교는 목록이 아니라 판단이다(모델이 보거나 전달)
+    r"|좋아|좋을|추천|어울|나아|낫"
 )
-# "감귤 말고 뭐 팔아요?": 이름 뒤에 오면 그 상품을 빼라는 말이다
-_EXCLUDING = r"\s*(?:은|는|이|가)?\s*(?:말고|빼고|외에|이외|제외)"
 # 옵션 이름은 농가가 자유롭게 쓴다. 금액이 적힌 이름은 답·모델 근거에 넣지 않는다(M-07)
 _OPTION_PRICE = re.compile(r"\d[\d,]*\s*원|[천만]\s*원")
 
@@ -611,31 +611,16 @@ def _list_question(question: str, ev: Evidence) -> bool:
     return not any(str(faq.get("question") or "").strip() == q for faq in ev.faqs)
 
 
-def _product_list_answer(products: list[FarmProduct]) -> AiAnswer:
+def _product_list_answer(products: list[FarmProduct], more: bool = False) -> AiAnswer:
     lines = []
     for p in products:
         options = safe_option_labels(p.options)
         lines.append(f"- {p.name}" + (f": {', '.join(options)}" if options else ""))
     refs = [f"product:{p.id}" for p in products]
-    return _answer("지금 판매 중인 상품이에요.\n" + "\n".join(lines), "판매 중인 상품", refs)
-
-
-def _named_products(question: str, products: list[FarmProduct]) -> list[FarmProduct]:
-    """질문에 이름이 나온 상품. 다른 이름에 포함된 짧은 이름("황금향" ⊂ "하우스 황금향")은 뺀다."""
-    q = re.sub(r"\s+", "", question)
-    named = [p for p in products if len(p.name.strip()) >= 2 and re.sub(r"\s+", "", p.name) in q]
-    named = [p for p in named if not _excluded(question, p)]
-    keys = [re.sub(r"\s+", "", p.name) for p in named]
-    return [
-        p
-        for p, key in zip(named, keys, strict=True)
-        if not any(key != other and key in other for other in keys)
-    ]
-
-
-def _excluded(question: str, product: FarmProduct) -> bool:
-    """질문이 이 상품을 빼라고 하는가("감귤 말고")."""
-    return bool(re.search(re.escape(product.name.strip()) + _EXCLUDING, question))
+    tail = "\n이 밖에도 판매 중인 상품이 더 있어요." if more else ""
+    return _answer(
+        "지금 판매 중인 상품이에요.\n" + "\n".join(lines) + tail, "판매 중인 상품", refs
+    )
 
 
 def _for_product(ev: Evidence, product: FarmProduct) -> Evidence:
@@ -657,14 +642,15 @@ def _for_product(ev: Evidence, product: FarmProduct) -> Evidence:
     )
 
 
-def _farm_products_answer(question: str, ev: Evidence) -> AiAnswer | None:
+def _farm_products_answer(
+    question: str, ev: Evidence, products: list[FarmProduct], excluded: list[FarmProduct]
+) -> AiAnswer | None:
     """상품이 정해지지 않은 방에서 판매 중 상품마다 등록 값으로 답한다(DEV-634, AC-13-22).
 
     판매 품목·크기 질문은 상품 이름과 옵션 목록으로 답한다. 배송비·받는 시기·당도 질문은 상품마다
     같은 규칙 답(_rule_answer)을 내고, 모두 같으면 한 문장, 다르면 상품별 줄로 답한다. 어느 상품도
     규칙으로 답하지 못하면 None(모델로), 등록 정보가 서로 다르면 전달한다.
     """
-    products = ev.farm_products
     q = question.strip()
     if any(str(faq.get("question") or "").strip() == q for faq in ev.faqs):
         # 같은 질문의 농가 FAQ가 있으면 상품 없는 방의 예전 흐름대로 FAQ로 답한다
@@ -675,8 +661,10 @@ def _farm_products_answer(question: str, ev: Evidence) -> AiAnswer | None:
         # 사실을 고를 수 없어 금액 없는 빈 답이 나가므로 바로 전달한다
         return _handoff("받는 곳의 추가 운임을 확인해야 해요")
     if _list_question(question, ev):
-        kept = [p for p in products if not _excluded(question, p)]
-        return _product_list_answer(kept or products)
+        kept = [p for p in products if p not in excluded]
+        if not kept:
+            return _handoff("등록된 정보로 확답하기 어려워요")
+        return _product_list_answer(kept, more=ev.farm_products_truncated and not excluded)
     answers: list[tuple[FarmProduct, AiAnswer | None]] = [
         (p, _rule_answer(question, _for_product(ev, p))) for p in products
     ]
@@ -810,13 +798,15 @@ def answer_question(
     if ev.farm_products and not ev.product_id and not ev.order_id:
         # 상품이 정해지지 않은 방(DEV-634): 질문에 상품 이름이 하나 나오면 그 상품으로 좁혀
         # 지금 흐름대로 답하고, 아니면 판매 중 상품마다 등록 값으로 답한다
-        named = _named_products(question, ev.farm_products)
+        named, excluded = grounding.mentioned_products(question, ev.farm_products)
         if len(named) == 1:
             if not _MODEL_JUDGES.search(question) and _list_question(question, ev):
                 return _product_list_answer(named)
             ev = _for_product(ev, named[0])
         elif not _MODEL_JUDGES.search(question):
-            listed = _farm_products_answer(question, ev)
+            # 두 상품 이상을 말하면 그 상품들만, 아니면 뺀 상품을 뺀 판매 중 상품 모두에 답한다
+            scope = named or [p for p in ev.farm_products if p not in excluded]
+            listed = _farm_products_answer(question, ev, scope, excluded) if scope else None
             if listed is not None:
                 return listed
     ruled = None if _MODEL_JUDGES.search(question) else _rule_answer(question, ev)

@@ -59,6 +59,8 @@ class Evidence(BaseModel):
     option_weights: list[float] = Field(default_factory=list)
     # 주문·상품이 정해지지 않았고 판매 중 상품이 2개 이상일 때만 채운다(DEV-634)
     farm_products: list[FarmProduct] = Field(default_factory=list)
+    # 판매 중 상품이 상한(10개)보다 많아 일부만 담았는가
+    farm_products_truncated: bool = False
 
 
 class AiAnswer(BaseModel):
