@@ -714,3 +714,33 @@ def test_AC_13_22_anything_but_a_short_fact_question_takes_the_old_flow(no_model
 )
 def test_AC_13_22_short_fact_questions_are_answered_per_product(no_model, text):
     assert ai.answer_question(text, FARM).action == "ANSWER"
+
+
+# ---------------- 열여섯 번째 스캔: 이어서 뺀 상품들 ----------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "시설하우스 황금향이랑 황금향 말고 당도 알려줘",
+        "시설하우스 황금향이랑 황금향 말고 뭐 팔아요?",
+        "시설하우스 황금향, 황금향 말고 뭐 팔아요?",
+        "시설하우스 황금향하고 황금향 빼고 뭐 팔아요?",
+        "시설하우스 황금향 황금향 외에 뭐 팔아요?",
+    ],
+)
+def test_AC_13_22_names_joined_before_an_exclusion_are_all_excluded(no_model, text):
+    assert ai.answer_question(text, FARM).action == "HANDOFF"
+
+
+def test_AC_13_22_joined_exclusion_keeps_the_remaining_product():
+    third = FarmProduct(id="p-c", name="천혜향", measured_brix=13.0)
+    farm = Evidence(farm_products=[HOUSE, PLAIN, third])
+
+    named, excluded = grounding.mentioned_products(
+        "시설하우스 황금향이랑 황금향 말고 뭐 팔아요?", farm.farm_products
+    )
+
+    assert named == [] and excluded == [HOUSE, PLAIN]
+    answer = ai.answer_question("시설하우스 황금향이랑 황금향 말고 뭐 팔아요?", farm).answer
+    assert answer.splitlines()[1:] == ["- 천혜향"]

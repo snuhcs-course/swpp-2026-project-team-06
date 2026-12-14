@@ -530,6 +530,8 @@ def evidence_payload(
 
 
 # 이름 바로 뒤에 오면 그 상품을 빼라는 말("감귤 말고", 공백을 지운 글에서 본다)
+# 두 상품 이름 사이의 접속("레드향이랑 천혜향", "레드향, 천혜향", 공백을 지운 "레드향천혜향")
+_JOINED = re.compile(r"(?:이랑|랑|하고|과|와|및|그리고|,|/|、)?")
 _EXCLUDING_AFTER = re.compile(r"(?:은|는|이|가|을|를)?(?:말고|빼고|외에|이외|제외)")
 
 
@@ -589,18 +591,30 @@ def mentioned_products(text: str, products: list) -> tuple[list, list]:
     """
     compact = _squash_spaces(text)
     taken = [False] * len(compact)
-    named: list = []
-    excluded: list = []
+    matches: list[tuple[int, int, object]] = []
     aliases = _name_aliases(products)
     for alias in sorted(aliases, key=len, reverse=True):
-        item = aliases[alias]
         for match in re.finditer(re.escape(alias), compact):
             if any(taken[match.start() : match.end()]):
                 continue
             taken[match.start() : match.end()] = [True] * (match.end() - match.start())
-            bucket = excluded if _EXCLUDING_AFTER.match(compact, match.end()) else named
-            if item not in bucket:
-                bucket.append(item)
+            matches.append((match.start(), match.end(), aliases[alias]))
+    matches.sort(key=lambda m: m[0])
+    # 뒤에서부터 본다. 이름 뒤에 빼는 말이 오거나, 접속("이랑·하고·, ")으로 이어진 다음 이름이
+    # 빠졌으면 이 이름도 뺀다("레드향이랑 천혜향 말고" → 둘 다 뺌)
+    out = [False] * len(matches)
+    for i in range(len(matches) - 1, -1, -1):
+        _, end, _ = matches[i]
+        if _EXCLUDING_AFTER.match(compact, end):
+            out[i] = True
+        elif i + 1 < len(matches) and out[i + 1]:
+            out[i] = bool(_JOINED.fullmatch(compact[end : matches[i + 1][0]]))
+    named: list = []
+    excluded: list = []
+    for (_, _, item), dropped in zip(matches, out, strict=True):
+        bucket = excluded if dropped else named
+        if item not in bucket:
+            bucket.append(item)
     order = {p.id: i for i, p in enumerate(products)}
     named = sorted((p for p in named if p not in excluded), key=lambda p: order[p.id])
     return named, sorted(excluded, key=lambda p: order[p.id])
