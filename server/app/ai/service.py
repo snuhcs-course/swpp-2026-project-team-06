@@ -677,7 +677,8 @@ def _list_question(question: str, ev: Evidence, excluded: list | None = None) ->
 def _product_list_answer(
     products: list[FarmProduct], more: bool = False, kind: str = "list"
 ) -> AiAnswer | None:
-    """판매 중 상품과 옵션 목록. 크기 질문인데 보여 줄 옵션이 없으면 None(목록 답 안 함)."""
+    """등록된(게시·숨김 아님) 상품과 옵션 목록. 판매 종료·품절일 수 있어 "지금 판매 중"이라
+    하지 않는다. 크기 질문인데 보여 줄 옵션이 없으면 None(목록 답 안 함)."""
     if kind == "size" and not any(safe_option_labels(p.options) for p in products):
         return None
     lines = []
@@ -688,9 +689,9 @@ def _product_list_answer(
         else:
             lines.append(f"- {p.name}" + (": 등록된 정보가 없어요." if kind == "size" else ""))
     refs = [f"product:{p.id}" for p in products]
-    tail = "\n이 밖에도 판매 중인 상품이 더 있어요." if more else ""
+    tail = "\n이 밖에도 등록된 상품이 더 있어요." if more else ""
     return _answer(
-        "지금 판매 중인 상품이에요.\n" + "\n".join(lines) + tail, "판매 중인 상품", refs
+        "농가에 등록된 상품이에요.\n" + "\n".join(lines) + tail, "등록된 상품", refs
     )
 
 
@@ -753,7 +754,7 @@ def _farm_products_answer(
         said = a.answer if a is not None and a.action == "ANSWER" and a.answer else None
         lines.append(f"- {p.name}: {said or '등록된 정보가 없어요.'}")
     if more:
-        lines.append("이 밖에도 판매 중인 상품이 더 있어요.")
+        lines.append("이 밖에도 등록된 상품이 더 있어요.")
     return _answer("\n".join(lines), "등록 상품 정보", used)
 
 

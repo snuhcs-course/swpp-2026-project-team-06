@@ -124,7 +124,7 @@ def test_AC_13_22_truncated_farms_say_more_products_are_on_sale(no_model):
     farm = FARM.model_copy(update={"farm_products_truncated": True})
 
     assert ai.answer_question("당도 알려줘", farm).answer.endswith(
-        "이 밖에도 판매 중인 상품이 더 있어요."
+        "이 밖에도 등록된 상품이 더 있어요."
     )
 
 
@@ -315,7 +315,7 @@ def test_AC_13_22_complaints_and_changes_are_not_answered_with_the_list(no_model
 def test_AC_13_22_naming_a_product_lists_that_products_options(no_model):
     result = ai.answer_question("황금향 크기 알려주세요", FARM)
 
-    assert result.answer == "지금 판매 중인 상품이에요.\n- 황금향: 5kg"
+    assert result.answer == "농가에 등록된 상품이에요.\n- 황금향: 5kg"
     assert result.source_refs == ["product:p-b"]
 
 
@@ -374,7 +374,7 @@ def test_AC_13_22_excluding_a_product_does_not_narrow_to_it(no_model):
     result = ai.answer_question("황금향 말고 뭐 팔아요?", FARM)
 
     assert (
-        result.answer == "지금 판매 중인 상품이에요.\n- 시설하우스 황금향: 3kg 가정용, 5kg 선물용"
+        result.answer == "농가에 등록된 상품이에요.\n- 시설하우스 황금향: 3kg 가정용, 5kg 선물용"
     )
     assert result.source_refs == ["product:p-a"]
 
@@ -402,7 +402,7 @@ def test_AC_13_22_farm_faq_answers_the_same_question_first(no_model):
 def test_AC_13_22_excluding_the_longer_name_keeps_the_shorter_one(no_model, text):
     result = ai.answer_question(text, FARM)
 
-    assert result.answer == "지금 판매 중인 상품이에요.\n- 황금향: 5kg"
+    assert result.answer == "농가에 등록된 상품이에요.\n- 황금향: 5kg"
     assert result.source_refs == ["product:p-b"]
 
 
@@ -449,7 +449,7 @@ def test_AC_13_22_list_says_when_more_products_are_on_sale(no_model):
     farm = FARM.model_copy(update={"farm_products_truncated": True})
 
     assert ai.answer_question("판매 품목 알려주세요", farm).answer.endswith(
-        "이 밖에도 판매 중인 상품이 더 있어요."
+        "이 밖에도 등록된 상품이 더 있어요."
     )
 
 
@@ -529,7 +529,7 @@ def test_AC_13_22_other_questions_are_not_answered_with_the_list(no_model, text)
     ["판매 품목 알려주세요", "상품명 달려주세요", "무슨 상품 팔아요?", "뭐 파세요?", "상품 목록"],
 )
 def test_AC_13_22_short_list_questions_get_the_list(no_model, text):
-    assert ai.answer_question(text, FARM).answer.startswith("지금 판매 중인 상품이에요.")
+    assert ai.answer_question(text, FARM).answer.startswith("농가에 등록된 상품이에요.")
 
 
 PRICED = FarmProduct(id="p-c", name="레드향", options=["3kg 32,000원", "5kg 50,000원"])
