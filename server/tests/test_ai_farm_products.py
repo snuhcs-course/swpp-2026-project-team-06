@@ -725,7 +725,30 @@ def test_AC_13_22_draft_option_and_variety_checks_still_normalize():
         ("천혜향 5kg (35,000)", "천혜향 5kg"),
         ("한라봉 3만원 특가", "한라봉 특가"),
         ("[제주] 서귀포 레드향 3kg", "[제주] 서귀포 레드향 3kg"),
+        ("[특가 19900] 레드향 3kg", "레드향 3kg"),
+        ("천혜향 5kg 32900", "천혜향 5kg"),
+        ("레드향 3kg 3만", "레드향 3kg"),
+        ("레드향 3kg 이만구천원", "레드향 3kg"),
+        ("레드향 3kg 2.9만원", "레드향 3kg"),
+        ("레드향 3kg (2만원대)", "레드향 3kg"),
+        ("노지감귤 3kg(15~20과)", "노지감귤 3kg(15~20과)"),
     ],
 )
 def test_AC_13_22_prices_in_titles_are_not_shown(title, shown):
     assert ai.safe_product_name(title) == shown
+
+
+# ---------------- 열한 번째 스캔: 상품을 인용한 답의 FAQ 예외 ----------------
+
+
+def test_AC_13_22_product_citing_answer_may_not_name_another_product_from_the_faq(claude):
+    farm = Evidence(
+        farm_products=[
+            FarmProduct(id="p-a", name="레드향 3kg", options=["3kg"]),
+            FarmProduct(id="p-b", name="천혜향 5kg", options=["5kg"]),
+        ],
+        faqs=[{"question": "수확 언제예요?", "answer": "레드향은 12월, 천혜향은 1월이에요."}],
+    )
+    claude.reply = _reply("천혜향은 3kg이에요.", ["product:p-a", "farm:faq"])
+
+    assert ai.answer_question("옵션 몇 kg짜리예요? 씨는요?", farm).action == "HANDOFF"

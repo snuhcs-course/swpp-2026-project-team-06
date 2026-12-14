@@ -620,15 +620,20 @@ _OPTION_UNITS = re.compile(
 )
 
 
-_NAME_PRICE = re.compile(
-    r"\(?\s*\d[\d,]*\s*(?:[천만]\s*)?(?:\d+\s*천\s*)?원\s*\)?|\(?\s*\d{1,3}(?:,\d{3})+\s*\)?"
-)
+_NAME_GROUP = re.compile(r"\[[^\]]*\]|\([^)]*\)|\S+")
+
+
+def _has_amount(text: str) -> bool:
+    """무게·개수 단위가 붙은 숫자를 지운 뒤 숫자나 '원'·'만'·'천' 금액 꼴이 남는가."""
+    rest = _OPTION_UNITS.sub("", text)
+    return bool(re.search(r"\d|원|₩|[일이삼사오육칠팔구십백]*[만천]\s*원?$", rest))
 
 
 def safe_product_name(name: str) -> str:
-    """답·근거에 쓸 상품 이름. 판매 페이지 제목에 적힌 금액("29,900원")은 지운다(M-07)."""
-    cleaned = re.sub(r"\s{2,}", " ", _NAME_PRICE.sub(" ", name)).strip()
-    return cleaned or name
+    """답·근거에 쓸 상품 이름. 판매 페이지 제목에서 금액일 수 있는 낱말·괄호를 지운다(허용 목록,
+    M-07): 무게·개수 단위가 붙은 숫자만 남기고 다른 숫자·'원'이 든 낱말과 괄호는 뺀다."""
+    kept = [part for part in _NAME_GROUP.findall(name) if not _has_amount(part)]
+    return " ".join(kept) or "상품"
 
 
 def safe_option_labels(labels: list[str]) -> list[str]:

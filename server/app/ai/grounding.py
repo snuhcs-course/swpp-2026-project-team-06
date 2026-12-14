@@ -570,9 +570,9 @@ _NAME_TAIL = re.compile(
 
 # 제목에서 소비자가 짧게 부를 품종 이름(허용 목록). 판매 문구·지명·택배는 이름으로 쓰지 않는다
 _VARIETY_NAMES = (
-    "레드향", "천혜향", "한라봉", "황금향", "카라향", "진지향", "하귀향", "청견", "금감", "낑깡",
+    "레드향", "천혜향", "한라봉", "황금향", "카라향", "진지향", "하귀향", "청견", "낑깡",
     "노지감귤", "하우스감귤", "조생감귤", "극조생감귤", "비가림감귤", "감귤", "타이벡감귤",
-    "레몬", "자몽", "오렌지", "만감",
+    "레몬", "자몽", "오렌지",
 )
 
 
@@ -666,11 +666,16 @@ def validate_model_answer(
             return False
         item = next((p for p in ev.farm_products if f"product:{p.id}" in cited), None)
         others, _ = mentioned_products(answer, ev.farm_products)
-        # 인용한 농가 FAQ·원칙 글이 이미 말하는 상품 이름은 그 글을 옮긴 것이다
+        # 상품을 인용하지 않고 농가 FAQ·원칙만 인용한 답은 그 글이 말하는 상품 이름을 옮겨도 된다.
+        # 상품을 인용한 답에는 이 예외가 없다(그 상품의 숫자를 다른 상품 이야기에 붙일 수 있다)
         farm_text = "\n".join(
             text for ref in refs if not ref.startswith("product:") for text in source_texts[ref]
         )
-        quoted = {p.id for group in mentioned_products(farm_text, ev.farm_products) for p in group}
+        quoted = (
+            {p.id for group in mentioned_products(farm_text, ev.farm_products) for p in group}
+            if item is None
+            else set()
+        )
         if any(p is not item and p.id not in quoted for p in others):
             # 인용하지 않은 다른 상품 이름이 답에 나오면 그 상품 이야기에 숫자를 붙인 것일 수 있다
             return False
