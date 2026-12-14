@@ -589,54 +589,65 @@ def _name_aliases(products: list, keep_ambiguous: bool = False) -> dict[str, obj
     }
 
 
-def shared_name_products(text: str, products: list) -> list:
-    """글에 나온 겹치는 이름("레드향 3kg"·"레드향 가정용 5kg"의 "레드향")을 가진 상품들. 하나로
-    좁히지는 않지만 그 이름이 없는 상품(천혜향)은 답에서 뺄 때 쓴다."""
-    compact = _squash_spaces(text)
-    found = {
-        p.id
-        for alias, items, shared in _alias_table(products)
-        if shared and alias in compact
-        for p in items
-    }
-    return [p for p in products if p.id in found]
-
-
-def mentioned_products(text: str, products: list) -> tuple[list, list]:
-    """글에 이름이 나온 상품(DEV-634)과 그중 'OO 말고'로 뺀 상품.
+def mentioned_names(text: str, products: list) -> tuple[list, list, list]:
+    """글에 나온 상품(DEV-634): (하나로 정해진 이름의 상품, 'OO 말고'로 뺀 상품, 여러 상품에 겹치는
+    이름("레드향" ⊂ "레드향 3kg"·"레드향 가정용 5kg")의 상품).
 
     공백을 지우고 긴 이름부터 찾아, 긴 이름이 차지한 자리 안의 짧은 이름("황금향" ⊂
     "시설하우스 황금향")은 세지 않는다. 다른 자리에 따로 나오면 센다("하우스 황금향이랑 황금향").
+    겹치는 이름도 같은 자리 판정을 거쳐, 뒤에 빼는 말이 오면 그 이름이 든 상품을 모두 뺀다.
     """
     compact = _squash_spaces(text)
     taken = [False] * len(compact)
-    matches: list[tuple[int, int, object]] = []
-    aliases = _name_aliases(products)
-    for alias in sorted(aliases, key=len, reverse=True):
+    matches: list[tuple[int, int, list, bool]] = []
+    for alias, items, shared in sorted(_alias_table(products), key=lambda row: -len(row[0])):
         for match in re.finditer(re.escape(alias), compact):
             if any(taken[match.start() : match.end()]):
                 continue
             taken[match.start() : match.end()] = [True] * (match.end() - match.start())
-            matches.append((match.start(), match.end(), aliases[alias]))
+            matches.append((match.start(), match.end(), items, shared))
     matches.sort(key=lambda m: m[0])
     # 뒤에서부터 본다. 이름 뒤에 빼는 말이 오거나, 접속("이랑·하고·, ")으로 이어진 다음 이름이
     # 빠졌으면 이 이름도 뺀다("레드향이랑 천혜향 말고" → 둘 다 뺌)
     out = [False] * len(matches)
     for i in range(len(matches) - 1, -1, -1):
-        _, end, _ = matches[i]
+        end = matches[i][1]
         if _EXCLUDING_AFTER.match(compact, end):
             out[i] = True
         elif i + 1 < len(matches) and out[i + 1]:
             out[i] = bool(_JOINED.fullmatch(compact[end : matches[i + 1][0]]))
-    named: list = []
-    excluded: list = []
-    for (_, _, item), dropped in zip(matches, out, strict=True):
-        bucket = excluded if dropped else named
-        if item not in bucket:
-            bucket.append(item)
-    order = {p.id: i for i, p in enumerate(products)}
-    named = sorted((p for p in named if p not in excluded), key=lambda p: order[p.id])
-    return named, sorted(excluded, key=lambda p: order[p.id])
+    excluded_ids = {
+        p.id
+        for (_, _, items, _), dropped in zip(matches, out, strict=True)
+        if dropped
+        for p in items
+    }
+    named_ids = {
+        items[0].id
+        for (_, _, items, shared), dropped in zip(matches, out, strict=True)
+        if not dropped and not shared
+    }
+    shared_ids = {
+        p.id
+        for (_, _, items, shared), dropped in zip(matches, out, strict=True)
+        if not dropped and shared
+        for p in items
+    }
+
+    def pick(ids: set[str]) -> list:
+        return [p for p in products if p.id in ids]
+
+    return (
+        pick(named_ids - excluded_ids),
+        pick(excluded_ids),
+        pick(shared_ids - excluded_ids - named_ids),
+    )
+
+
+def mentioned_products(text: str, products: list) -> tuple[list, list]:
+    """글에 이름이 나온 상품과 그중 'OO 말고'로 뺀 상품(겹치는 이름은 mentioned_names)."""
+    named, excluded, _ = mentioned_names(text, products)
+    return named, excluded
 
 
 def without_product_names(text: str, products: list) -> str:

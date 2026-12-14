@@ -927,7 +927,7 @@ def answer_question(
         # 상품이 정해지지 않은 방(DEV-634). 상품별로 답하는 것은 메시지 전체가 짧은 판매 품목·크기·
         # 당도·배송비 질문일 때뿐이다(허용 목록). 같은 질문의 농가 FAQ, 맛 질문, 받은 주문
         # 이야기, 그 밖의 말은 상품 근거를 빼고 예전 흐름으로 간다
-        named, excluded = grounding.mentioned_products(question, ev.farm_products)
+        named, excluded, shared = grounding.mentioned_names(question, ev.farm_products)
         kind = (
             None
             if faq_asked or _MODEL_JUDGES.search(question) or _ORDER_ISSUE.search(question)
@@ -938,7 +938,7 @@ def answer_question(
     if ev.farm_products and not ev.product_id and not ev.order_id:
         # 질문에 상품 이름이 하나 나오면 그 상품으로 좁혀 상품 방 흐름대로 답하고, 아니면 대상
         # 상품마다 등록 값으로 답한다
-        if len(named) == 1:
+        if len(named) == 1 and not shared:
             listed = (
                 _product_list_answer(named, kind=kind) if kind in ("list", "size") else None
             )
@@ -948,23 +948,13 @@ def answer_question(
             # 다른 상품을 함께 말해도("레드향이랑 한라봉") 이 값이 어느 상품 것인지 보이게 한다
             narrowed = answer_question(question, _for_product(ev, named[0]), enabled, history)
             return _with_product_name(narrowed, named[0])
-        # 두 상품 이상을 말하면 그 상품들만, 아니면 뺀 상품을 뺀 판매 중 상품 모두가 대상이다
-        # 겹치는 이름("레드향" ⊂ 두 상품 제목)으로 물었으면 그 이름이 든 상품들만 답한다
-        shared = (
-            []
-            if named
-            else [
-                p
-                for p in grounding.shared_name_products(question, ev.farm_products)
-                if p not in excluded
-            ]
-        )
-        scope = named or shared or [p for p in ev.farm_products if p not in excluded]
+        # 이름으로 고른 상품(겹치는 이름이면 그 이름이 든 상품들)만, 아니면 뺀 상품을 뺀 상품 모두
+        chosen = [*named, *shared]
+        scope = [p for p in ev.farm_products if (p in chosen if chosen else p not in excluded)]
         if not scope:
             return _handoff("등록된 정보로 확답하기 어려워요")
         if excluded or named or shared:
-            # 모델에도 대상 상품만 근거로 보낸다(뺀 상품으로 답하지 않게). 이름으로 고른 상품만
-            # 답하면 '더 있어요'를 붙이지 않는다
+            # 대상 상품만 남긴다. 이름으로 고른 상품만 답하면 '더 있어요'를 붙이지 않는다
             update: dict = {"farm_products": scope}
             if named or shared:
                 update["farm_products_truncated"] = False

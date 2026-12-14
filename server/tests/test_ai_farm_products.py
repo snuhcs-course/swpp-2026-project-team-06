@@ -776,3 +776,46 @@ def test_AC_13_22_a_shared_variety_name_leaves_other_varieties_out(no_model):
 
     assert "천혜향" not in brix and "레드향 3kg" in brix and "레드향 가정용 5kg" in brix
     assert "천혜향" not in sizes
+
+
+# ---------------- 열여덟 번째 스캔: 겹치는 이름을 뺄 때 ----------------
+
+CITRUS = Evidence(
+    farm_products=[
+        FarmProduct(id="p-1", name="노지감귤 5kg", measured_brix=11.0, options=["5kg"]),
+        FarmProduct(id="p-2", name="하우스감귤 3kg", measured_brix=12.0, options=["3kg"]),
+        FarmProduct(id="p-3", name="레드향 3kg", measured_brix=13.0, options=["3kg"]),
+    ]
+)
+REDS = Evidence(
+    farm_products=[
+        FarmProduct(id="p-1", name="레드향 3kg", measured_brix=10.0, options=["3kg"]),
+        FarmProduct(id="p-2", name="레드향 가정용 5kg", measured_brix=11.0, options=["5kg"]),
+        FarmProduct(id="p-3", name="천혜향 5kg", measured_brix=11.5, options=["5kg"]),
+    ]
+)
+
+
+@pytest.mark.parametrize(
+    ("farm", "text", "left"),
+    [
+        (CITRUS, "감귤 말고 당도 알려줘", ["레드향 3kg"]),
+        (CITRUS, "감귤 빼고 상품 뭐 있어요?", ["레드향 3kg"]),
+        (CITRUS, "감귤 외에 크기 알려주세요", ["레드향 3kg"]),
+        (REDS, "레드향 말고 당도 알려줘", ["천혜향 5kg"]),
+        (REDS, "레드향은 말고 크기 알려주세요", ["천혜향 5kg"]),
+        (REDS, "레드향 3kg 말고 당도 알려줘", ["레드향 가정용 5kg", "천혜향 5kg"]),
+    ],
+)
+def test_AC_13_22_excluding_a_shared_name_drops_every_product_with_it(no_model, farm, text, left):
+    answer = ai.answer_question(text, farm).answer
+    shown = [line[2:].split(":")[0] for line in answer.splitlines() if line.startswith("- ")]
+
+    assert shown == left
+
+
+def test_AC_13_22_a_unique_and_a_shared_name_answer_all_their_products(no_model):
+    answer = ai.answer_question("천혜향이랑 레드향 당도 알려줘", REDS).answer
+    shown = [line[2:].split(":")[0] for line in answer.splitlines()]
+
+    assert shown == ["레드향 3kg", "레드향 가정용 5kg", "천혜향 5kg"]
