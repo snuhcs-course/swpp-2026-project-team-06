@@ -576,22 +576,39 @@ def _must_handoff(question: str, ev: Evidence) -> bool:
 # 상품이 정해지지 않은 방(DEV-634): 판매 품목·상품명·크기·옵션을 묻는 말
 # 크기·옵션 낱말은 "크기 알려주세요", "옵션 뭐 있어요?"처럼 무엇이 있는지 묻는 꼴일 때만 본다
 _FARM_ROOM_FEE = re.compile(r"배송비|택배비|배송료|운임|도서\s*산간")
-_PRODUCT_LIST_QUESTION = re.compile(
-    r"품목|상품\s*(?:명|이름|목록|리스트|종류)|(?:무슨|어떤|어느)\s*(?:상품|과일|귤|품종|종류)"
-    r"|(?:뭐|뭘|무엇|무얼)\s*(?:을|를)?\s*(?:팔|파)|(?:파는|팔고\s*있는|파시는)\s*(?:상품|거|것|물건)"
-    r"|(?:크기|사이즈|중량|무게|용량|옵션|규격)\s*(?:는|은|이|가|를|을)?\s*(?:좀\s*)?"
-    r"(?:뭐|무엇|어떻게|어떤|알려|있|몇|되나|돼요|되요|될까|되죠)"
-    r"|몇\s*(?:kg|키로|킬로)\s*(?:짜리|이|인|있|로|예|에)",
+# 목록 답은 메시지 전체가 "무엇을 파는지 / 크기·옵션이 무엇인지"만 묻는 짧은 말일 때만(fullmatch).
+# 다른 사실(씨·껍질·보관·가격·불만…)이 조금이라도 섞이면 목록으로 답하지 않고 규칙·모델·전달로 간다
+_ASK_END = (
+    r"(?:있어요|있나요|있어|있음|있을까요|예요|에요|이에요|인가요|야|팔아요|파세요|팔아|파나요"
+    r"|판매하세요|판매해요|판매하나요|돼요|되나요|되요|되죠|"
+    r"(?:알|달)려\s*(?:주세요|줘요|줘|주실래요|주실\s*수\s*있나요|주세여|주세용)|보여\s*주세요)"
+)
+_LEAD = r"(?:(?:혹시|지금|요즘|그럼|저기|사장님|농부님|여기|농장|농가)\s*(?:에서|은|는)?\s*)*"
+_LIST_FORMS = re.compile(
+    _LEAD
+    + r"(?:"
+    r"(?:판매\s*(?:중인|하는)?\s*)?(?:품목|상품\s*(?:명|이름|목록|리스트|종류)|상품들?|종류)"
+    r"\s*(?:이|은|는|을|를|가|좀)?\s*(?:뭐|뭐가|뭐뭐|무엇|어떤\s*거)?\s*" + _ASK_END + r"?"
+    r"|(?:무슨|어떤|어느)\s*(?:상품|과일|귤|품종|종류|거)\s*(?:을|를|이|가|들)?\s*"
+    r"(?:팔아요|파세요|팔아|파나요|판매하세요|판매해요|판매하나요|있어요|있나요)"
+    r"|(?:뭐|뭘|무엇|무얼)\s*(?:을|를)?\s*(?:팔아요|파세요|팔아|파나요|판매하세요|판매해요|판매하나요)"
+    r"|(?:파는|판매\s*중인|팔고\s*있는|파시는)\s*(?:상품|거|것|물건|과일)\s*(?:이|은|는|을|를)?\s*"
+    r"(?:뭐|뭐예요|뭐에요|" + _ASK_END + r")?"
+    r")",
     re.IGNORECASE,
 )
-# 받은 상품·주문을 두고 하는 말(불만·교환·변경)은 목록으로 답하지 않는다. 모델이 보거나 전달한다
-_NOT_A_LIST_QUESTION = re.compile(
-    r"바꾸|바꿔|바꿀|변경|교환|잘못|모자라|부족|작아|작은데|커서|틀리|틀려|다르|왔는데|받았는데"
-    r"|받은|주문한|주문했|균일|고르게"
-    # 과수·입수(목록에 없는 사실)나 가격(M-07, 농가가 답함)을 함께 물어도 목록만 답하지 않는다
-    r"|몇\s*(?:과|개)|개\s*들어|입수|얼마|가격|값|금액|\d[\d,]*\s*원|[천만]\s*원"
-    # 추천·비교는 목록이 아니라 판단이다(모델이 보거나 전달)
-    r"|좋아|좋을|추천|어울|나아|낫|제철|커요|큰가|작은가|더\s*(?:크|커|작|달|좋|싸|비싸|맛)"
+_SIZE_FORMS = re.compile(
+    _LEAD
+    + r"(?:(?:상품|과일|귤)\s*)?(?:"
+    r"(?:크기|사이즈|중량|무게|용량|옵션|규격)\s*(?:는|은|이|가|를|을)?\s*(?:좀\s*)?"
+    r"(?:뭐|뭐가|뭐뭐|무엇|어떻게|어떤\s*거)?\s*" + _ASK_END
+    + r"|몇\s*(?:kg|키로|킬로)\s*(?:짜리)?\s*(?:가|이)?\s*"
+    r"(?:있어요|있나요|팔아요|파세요|예요|에요|인가요)"
+    r")",
+    re.IGNORECASE,
+)
+_LIST_NOISE = re.compile(
+    r"[\s.,!?~^*ㅎㅋㅠㅜ:;()\-♡♥❤]+|[\u2600-\u27bf\U0001f300-\U0001faff\ufe0f]"
 )
 # 옵션 이름은 농가가 자유롭게 쓴다. 금액이 적힌 이름은 답·모델 근거에 넣지 않는다(M-07)
 _OPTION_PRICE = re.compile(r"\d[\d,]*\s*원|[천만]\s*원")
@@ -602,21 +619,43 @@ def safe_option_labels(labels: list[str]) -> list[str]:
     return [label for label in labels if label and not _OPTION_PRICE.search(label)]
 
 
-def _list_question(question: str, ev: Evidence) -> bool:
-    """판매 품목·상품명·크기·옵션 목록을 묻는가. 같은 질문의 농가 FAQ가 있으면 FAQ가 먼저다."""
+def _list_question(question: str, ev: Evidence, excluded: list | None = None) -> str | None:
+    """메시지 전체가 판매 품목·상품명을 묻는 말이면 "list", 크기·옵션을 묻는 말이면 "size".
+
+    질문 속 상품 이름("황금향 크기 알려주세요")은 지우고 본다. 같은 질문의 농가 FAQ가 먼저다.
+    """
     q = question.strip()
-    if not _PRODUCT_LIST_QUESTION.search(q) or _NOT_A_LIST_QUESTION.search(q):
-        return False
-    if _FEE_QUESTION.search(q) or _DELIVERY_QUESTION.search(q) or _BRIX_QUESTION.search(q):
-        return False
-    return not any(str(faq.get("question") or "").strip() == q for faq in ev.faqs)
+    if any(str(faq.get("question") or "").strip() == q for faq in ev.faqs):
+        return None
+    rest = grounding.without_product_names(q, [*ev.farm_products, *(excluded or [])])
+    rest = _LIST_NOISE.sub(" ", rest).strip()
+    # "황금향 말고 (다른 거) 뭐 팔아요?": 뺄 상품 이름을 지운 뒤 남는 앞말
+    rest = re.sub(
+        r"^(?:(?:은|는|이|가|랑|이랑|하고|과|와)\s*)*(?:말고|빼고|외에|이외에?|제외하고)\s*"
+        r"(?:다른\s*(?:거|것|상품)?\s*(?:은|는)?\s*)?",
+        "",
+        rest,
+    )
+    if _SIZE_FORMS.fullmatch(rest):
+        return "size"
+    if _LIST_FORMS.fullmatch(rest):
+        return "list"
+    return None
 
 
-def _product_list_answer(products: list[FarmProduct], more: bool = False) -> AiAnswer:
+def _product_list_answer(
+    products: list[FarmProduct], more: bool = False, kind: str = "list"
+) -> AiAnswer | None:
+    """판매 중 상품과 옵션 목록. 크기 질문인데 보여 줄 옵션이 없으면 None(목록 답 안 함)."""
+    if kind == "size" and not any(safe_option_labels(p.options) for p in products):
+        return None
     lines = []
     for p in products:
         options = safe_option_labels(p.options)
-        lines.append(f"- {p.name}" + (f": {', '.join(options)}" if options else ""))
+        if options:
+            lines.append(f"- {p.name}: {', '.join(options)}")
+        else:
+            lines.append(f"- {p.name}" + (": 등록된 정보가 없어요." if kind == "size" else ""))
     refs = [f"product:{p.id}" for p in products]
     tail = "\n이 밖에도 판매 중인 상품이 더 있어요." if more else ""
     return _answer(
@@ -662,8 +701,11 @@ def _farm_products_answer(
         # 사실을 고를 수 없어 금액 없는 빈 답이 나가므로 바로 전달한다
         return _handoff("받는 곳의 추가 운임을 확인해야 해요")
     more = ev.farm_products_truncated and not excluded
-    if _list_question(question, ev):
-        return _product_list_answer(products, more=more)
+    kind = _list_question(question, ev, excluded)
+    if kind:
+        listed = _product_list_answer(products, more=more, kind=kind)
+        if listed is not None:
+            return listed
     answers: list[tuple[FarmProduct, AiAnswer | None]] = [
         (p, _rule_answer(question, _for_product(ev, p))) for p in products
     ]
@@ -834,8 +876,10 @@ def answer_question(
         # 지금 흐름대로 답하고, 아니면 판매 중 상품마다 등록 값으로 답한다
         named, excluded = grounding.mentioned_products(question, ev.farm_products)
         if len(named) == 1:
-            if not _MODEL_JUDGES.search(question) and _list_question(question, ev):
-                return _product_list_answer(named)
+            kind = None if _MODEL_JUDGES.search(question) else _list_question(question, ev)
+            listed = _product_list_answer(named, kind=kind) if kind else None
+            if listed is not None:
+                return listed
             # 상품 방과 같은 흐름으로 답하고, 답에 상품 이름이 없으면 앞에 붙인다. 판매 목록에 없는
             # 다른 상품을 함께 말해도("레드향이랑 한라봉") 이 값이 어느 상품 것인지 보이게 한다
             narrowed = answer_question(question, _for_product(ev, named[0]), enabled, history)

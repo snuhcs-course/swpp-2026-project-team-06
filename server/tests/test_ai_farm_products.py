@@ -486,3 +486,70 @@ def test_AC_13_22_named_products_do_not_say_more_are_on_sale(no_model):
     result = ai.answer_question("시설하우스 황금향이랑 황금향 당도 알려줘", farm)
 
     assert "더 있어요" not in result.answer
+
+
+# ---------------- 여섯 번째 스캔: 목록은 목록만 묻는 말에 ----------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "어떤 귤이 씨가 없어요?",
+        "어떤 상품이 껍질이 얇아요?",
+        "어떤 과일 보관 방법 알려주세요",
+        "무슨 품종이 수확 언제 해요?",
+        "어떤 귤이 껍질 잘 까져요?",
+        "무슨 상품이 선물용이에요?",
+        "상품명 알려주시고 보관법도 알려주세요",
+    ],
+)
+def test_AC_13_22_other_questions_are_not_answered_with_the_list(no_model, text):
+    assert ai.answer_question(text, FARM).action == "HANDOFF"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["판매 품목 알려주세요", "상품명 달려주세요", "무슨 상품 팔아요?", "뭐 파세요?", "상품 목록"],
+)
+def test_AC_13_22_short_list_questions_get_the_list(no_model, text):
+    assert ai.answer_question(text, FARM).answer.startswith("지금 판매 중인 상품이에요.")
+
+
+PRICED = FarmProduct(id="p-c", name="레드향", options=["3kg 32,000원", "5kg 50,000원"])
+
+
+def test_AC_13_22_size_question_without_usable_options_is_not_listed(no_model):
+    """옵션 이름에 금액만 있으면 크기로 보여 줄 게 없다. 이름만 답하지 않고 넘긴다."""
+    assert (
+        ai.answer_question("레드향 크기 알려주세요", Evidence(farm_products=[HOUSE, PRICED])).action
+        == "HANDOFF"
+    )
+
+    result = ai.answer_question("귤 크기 알려주세요", Evidence(farm_products=[HOUSE, PRICED]))
+
+    assert "- 레드향: 등록된 정보가 없어요." in result.answer.splitlines()
+
+
+TITLED = Evidence(
+    farm_products=[
+        FarmProduct(id="p-r", name="[제주] 서귀포 레드향 3kg", measured_brix=13.0, options=["3kg"]),
+        FarmProduct(id="p-h", name="하우스 한라봉 5kg / 10kg", measured_brix=12.0, options=["5kg"]),
+        FarmProduct(id="p-j", name="조생 감귤 5kg", measured_brix=11.0),
+        FarmProduct(id="p-k", name="하우스 감귤 5kg", measured_brix=11.5),
+    ]
+)
+
+
+def test_AC_13_22_short_names_match_sales_page_titles(no_model):
+    assert ai.answer_question("레드향 당도 알려줘", TITLED).answer == (
+        "[제주] 서귀포 레드향 3kg: 등록된 실측 당도는 13.0Brix예요."
+    )
+    listed = ai.answer_question("레드향 말고 뭐 팔아요?", TITLED).answer
+    assert "레드향" not in listed and "한라봉" in listed
+
+
+def test_AC_13_22_a_short_name_shared_by_two_titles_does_not_narrow(no_model):
+    """'감귤'은 두 제목에 겹쳐 어느 상품인지 모르므로 좁히지 않는다."""
+    lines = ai.answer_question("감귤 당도 알려줘", TITLED).answer.splitlines()
+
+    assert len(lines) == 4

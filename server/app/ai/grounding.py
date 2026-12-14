@@ -558,21 +558,54 @@ def evidence_payload(
 _EXCLUDING_AFTER = re.compile(r"(?:은|는|이|가)?(?:말고|빼고|외에|이외|제외)")
 
 
+def _compact(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+_NAME_TAIL = re.compile(
+    r"\[[^\]]*\]|\([^)]*\)|\d+(?:\.\d+)?\s*(?:kg|g|키로|킬로|과|개|입|박스|상자|브릭스|brix)",
+    re.IGNORECASE,
+)
+
+
+def _name_aliases(products: list) -> dict[str, object]:
+    """소비자가 부를 법한 이름 → 상품. 판매 페이지 제목("[제주] 서귀포 레드향 3kg")은 그대로 말하지
+    않으므로 괄호·중량 꼬리를 뗀 이름("서귀포 레드향")과 그 마지막 낱말("레드향")도 쓴다.
+    다른 상품의 제목 전체와 같은 별칭이나 두 상품에 겹치는 별칭은 쓰지 않는다."""
+    aliases: dict[str, object] = {}
+    for item in products:
+        full = _compact(item.name)
+        if len(full) >= 2:
+            aliases[full] = item
+    ambiguous: set[str] = set()
+    extra: dict[str, object] = {}
+    for item in products:
+        core = _NAME_TAIL.sub(" ", item.name).split("/")[0]
+        words = core.split()
+        for alias in {_compact(core), words[-1] if words else ""}:
+            if len(alias) < 2 or alias in aliases:
+                continue
+            if alias in extra and extra[alias] is not item:
+                ambiguous.add(alias)
+            extra[alias] = item
+    aliases.update({k: v for k, v in extra.items() if k not in ambiguous})
+    return aliases
+
+
 def mentioned_products(text: str, products: list) -> tuple[list, list]:
     """글에 이름이 나온 상품(DEV-634)과 그중 'OO 말고'로 뺀 상품.
 
     공백을 지우고 긴 이름부터 찾아, 긴 이름이 차지한 자리 안의 짧은 이름("황금향" ⊂
     "시설하우스 황금향")은 세지 않는다. 다른 자리에 따로 나오면 센다("하우스 황금향이랑 황금향").
     """
-    compact = re.sub(r"\s+", "", text)
+    compact = _compact(text)
     taken = [False] * len(compact)
     named: list = []
     excluded: list = []
-    for item in sorted(products, key=lambda p: -len(re.sub(r"\s+", "", p.name))):
-        key = re.sub(r"\s+", "", item.name)
-        if len(key) < 2:
-            continue
-        for match in re.finditer(re.escape(key), compact):
+    aliases = _name_aliases(products)
+    for alias in sorted(aliases, key=len, reverse=True):
+        item = aliases[alias]
+        for match in re.finditer(re.escape(alias), compact):
             if any(taken[match.start() : match.end()]):
                 continue
             taken[match.start() : match.end()] = [True] * (match.end() - match.start())
@@ -582,6 +615,15 @@ def mentioned_products(text: str, products: list) -> tuple[list, list]:
     order = {p.id: i for i, p in enumerate(products)}
     named = sorted((p for p in named if p not in excluded), key=lambda p: order[p.id])
     return named, sorted(excluded, key=lambda p: order[p.id])
+
+
+def without_product_names(text: str, products: list) -> str:
+    """글에서 상품 이름(별칭 포함)을 지운다. 목록 질문 꼴을 볼 때 쓴다."""
+    out = text
+    for alias in sorted(_name_aliases(products), key=len, reverse=True):
+        spaced = r"\s*".join(re.escape(ch) for ch in alias)
+        out = re.sub(spaced, " ", out)
+    return out
 
 
 def is_non_answer(answer: str) -> bool:
