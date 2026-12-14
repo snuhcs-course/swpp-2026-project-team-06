@@ -1558,6 +1558,10 @@ def bind_attachments(
     return found
 
 
+# 상품이 정해지지 않은 방에서 AI 근거로 담는 판매 중 상품 수 상한(DEV-634)
+FARM_PRODUCTS_LIMIT = 10
+
+
 def build_evidence(
     db: Session,
     farm_id: str,
@@ -1571,9 +1575,10 @@ def build_evidence(
     """AI 근거(M-18: 개인정보 없음). 주문 > 지정 상품 > 판매 중 상품이 하나뿐이면 그 상품.
 
     그 상품이 공개 중(게시·숨김 아님)이면 공개 판매 페이지의 허용 섹션 글도 담는다(DEV-510).
+    상품을 정하지 못했고 판매 중 상품이 2개 이상이면 그 상품들의 등록 사실을 모두 담는다(DEV-634).
     """
     from app.ai import grounding
-    from app.ai.schemas import Evidence
+    from app.ai.schemas import Evidence, FarmProduct
     from app.catalog import service as catalog
     from app.catalog.models import ProductOption
     from app.orders import service as orders
@@ -1603,6 +1608,34 @@ def build_evidence(
             # 옵션 이름("가정용 소과")에는 중량이 없을 수 있어 등록 중량 칸을 쓴다
             weights = select(ProductOption.weight_kg).where(ProductOption.product_id == product.id)
             option_weights = list(db.scalars(weights))
+    farm_products: list[FarmProduct] = []
+    if product is None and order is None and len(published) > 1:
+        ids = [item.id for item in published[:FARM_PRODUCTS_LIMIT]]
+        labels: dict[str, list[str]] = {}
+        rows = db.execute(
+            select(ProductOption.product_id, ProductOption.label)
+            .where(ProductOption.product_id.in_(ids))
+            .order_by(ProductOption.product_id, ProductOption.sort_order)
+        )
+        for product_key, label in rows:
+            labels.setdefault(product_key, []).append(label)
+        for item in published[:FARM_PRODUCTS_LIMIT]:
+            delivery = None
+            if item.delivery_start and item.delivery_end:
+                delivery = (item.delivery_start.isoformat(), item.delivery_end.isoformat())
+            farm_products.append(
+                FarmProduct(
+                    id=item.id,
+                    name=item.name,
+                    shipping_fee_type=item.shipping_fee_type,
+                    shipping_fee=item.shipping_fee,
+                    remote_area_fee=item.remote_area_fee,
+                    delivery_window=delivery,
+                    measured_brix=item.measured_brix,
+                    expected_brix=item.expected_brix,
+                    options=labels.get(item.id, []),
+                )
+            )
     return Evidence(
         product_id=product.id if product else None,
         product_name=product.name if product else None,
@@ -1621,6 +1654,7 @@ def build_evidence(
         handoff_topics=handoff_topics,
         page_modules=page_modules,
         option_weights=option_weights,
+        farm_products=farm_products,
     )
 
 

@@ -188,8 +188,7 @@ def _dates_supported(answer: str, evidence: str) -> bool:
     for match in _VAGUE_DATE.finditer(answer):
         month = int(match.group("month"))
         if any(
-            int(source.group("month")) == month
-            and source.group("bucket") == match.group("bucket")
+            int(source.group("month")) == month and source.group("bucket") == match.group("bucket")
             for source in _VAGUE_DATE.finditer(evidence)
         ):
             continue
@@ -500,6 +499,31 @@ def evidence_payload(
                 page_ref(ev.product_id, key),
                 {"section": PAGE_MODULES.get(key, key), "text": text},
                 [text],
+            )
+    if not ev.product_id:
+        # 상품이 정해지지 않은 방의 판매 중 상품들(DEV-634). 가격은 넣지 않는다
+        for item in ev.farm_products:
+            add(
+                f"product:{item.id}",
+                {
+                    "name": item.name,
+                    "options": item.options,
+                    "shippingFeeType": item.shipping_fee_type,
+                    "shippingFee": item.shipping_fee,
+                    "remoteAreaFee": item.remote_area_fee,
+                    "deliveryWindow": item.delivery_window,
+                    "measuredBrix": item.measured_brix,
+                    "expectedBrix": item.expected_brix,
+                },
+                [
+                    item.name,
+                    *item.options,
+                    f"{item.shipping_fee}원" if item.shipping_fee is not None else "",
+                    f"{item.remote_area_fee}원" if item.remote_area_fee is not None else "",
+                    " ".join(item.delivery_window or ()),
+                    f"{item.measured_brix} Brix" if item.measured_brix is not None else "",
+                    f"예상 {item.expected_brix} Brix" if item.expected_brix is not None else "",
+                ],
             )
     if ev.order_id:
         add(

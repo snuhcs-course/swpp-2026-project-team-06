@@ -4,7 +4,7 @@ import json
 import re
 
 from app.ai import grounding
-from app.ai.schemas import AiAnswer, DraftExtraction, Evidence
+from app.ai.schemas import AiAnswer, DraftExtraction, Evidence, FarmProduct
 from app.core import masking
 from app.core.config import get_settings
 from app.core.detail import (
@@ -37,9 +37,7 @@ _DETAIL_SYSTEM = """너는 농가·상품 소개 상세를 정리하는 도우�
 {"id", "type":"image", "uri", "alt"} 형식이고 최대 30개다.
 입력 JSON에 있는 사실과 사진 주소만 사용한다. 가격, 할인, 무료배송, 날짜는 쓰지 않는다.
 연락처나 계좌 등 개인정보를 쓰지 않고, 없는 품질·재배·배송 정보를 지어내지 않는다."""
-_DETAIL_EXCLUDED = re.compile(
-    r"\d{1,2}월|\d{4}-\d{2}-\d{2}|무료\s*배송|할인", re.IGNORECASE
-)
+_DETAIL_EXCLUDED = re.compile(r"\d{1,2}월|\d{4}-\d{2}-\d{2}|무료\s*배송|할인", re.IGNORECASE)
 
 
 def strip_personal_info(text: str) -> str:
@@ -573,6 +571,85 @@ def _must_handoff(question: str, ev: Evidence) -> bool:
     )
 
 
+# 상품이 정해지지 않은 방(DEV-634): 판매 품목·상품명·크기·옵션을 묻는 말
+_PRODUCT_LIST_QUESTION = re.compile(
+    r"품목|상품\s*(?:명|이름|목록|리스트|종류)|(?:무슨|어떤|어느)\s*(?:상품|과일|귤|품종|종류)"
+    r"|(?:뭐|뭘|무엇|무얼)\s*(?:을|를)?\s*(?:팔|파)|(?:파는|팔고\s*있는|파시는)\s*(?:상품|거|것|물건)"
+    r"|크기|사이즈|중량|무게|용량|옵션|규격|과수|몇\s*(?:kg|키로|킬로|과)",
+    re.IGNORECASE,
+)
+
+
+def _named_products(question: str, products: list[FarmProduct]) -> list[FarmProduct]:
+    """질문에 이름이 나온 상품. 다른 이름에 포함된 짧은 이름("황금향" ⊂ "하우스 황금향")은 뺀다."""
+    q = re.sub(r"\s+", "", question)
+    named = [p for p in products if len(p.name.strip()) >= 2 and re.sub(r"\s+", "", p.name) in q]
+    keys = [re.sub(r"\s+", "", p.name) for p in named]
+    return [
+        p
+        for p, key in zip(named, keys, strict=True)
+        if not any(key != other and key in other for other in keys)
+    ]
+
+
+def _for_product(ev: Evidence, product: FarmProduct) -> Evidence:
+    """상품 하나로 좁힌 근거. 그 상품의 공개 페이지 글은 담지 않는다(등록 값으로만 답한다)."""
+    return ev.model_copy(
+        update={
+            "product_id": product.id,
+            "product_name": product.name,
+            "shipping_fee_type": product.shipping_fee_type,
+            "shipping_fee": product.shipping_fee,
+            "remote_area_fee": product.remote_area_fee,
+            "delivery_window": product.delivery_window,
+            "measured_brix": product.measured_brix,
+            "expected_brix": product.expected_brix,
+            "page_modules": {},
+            "option_weights": [],
+            "farm_products": [],
+        }
+    )
+
+
+def _farm_products_answer(question: str, ev: Evidence) -> AiAnswer | None:
+    """상품이 정해지지 않은 방에서 판매 중 상품마다 등록 값으로 답한다(DEV-634, AC-13-22).
+
+    판매 품목·크기 질문은 상품 이름과 옵션 목록으로 답한다. 배송비·받는 시기·당도 질문은 상품마다
+    같은 규칙 답(_rule_answer)을 내고, 모두 같으면 한 문장, 다르면 상품별 줄로 답한다. 어느 상품도
+    규칙으로 답하지 못하면 None(모델로), 등록 정보가 서로 다르면 전달한다.
+    """
+    products = ev.farm_products
+    refs = [f"product:{p.id}" for p in products]
+    fee_question = bool(_FEE_QUESTION.search(question))
+    if fee_question and _DESTINATION.search(question) and not _REMOTE_QUESTION.search(question):
+        # 받는 곳이 도서산간인지 규칙이 모른다(AC-13-17). 상품을 모르면 모델도 금액을 고를 수 없다
+        return None
+    asks_fact = (
+        fee_question or _DELIVERY_QUESTION.search(question) or _BRIX_QUESTION.search(question)
+    )
+    if _PRODUCT_LIST_QUESTION.search(question) and not asks_fact:
+        lines = [
+            f"- {p.name}" + (f": {', '.join(p.options)}" if p.options else "") for p in products
+        ]
+        return _answer("지금 판매 중인 상품이에요.\n" + "\n".join(lines), "판매 중인 상품", refs)
+    answers: list[tuple[FarmProduct, AiAnswer | None]] = [
+        (p, _rule_answer(question, _for_product(ev, p))) for p in products
+    ]
+    if any(a is not None and a.reason == CONFLICT_REASON for _, a in answers):
+        return _handoff(CONFLICT_REASON)
+    answered = [(p, a) for p, a in answers if a is not None and a.action == "ANSWER" and a.answer]
+    if not answered:
+        return None
+    texts = {a.answer for _, a in answered}
+    used = list(dict.fromkeys(ref for _, a in answered for ref in a.source_refs))
+    if len(answered) == len(products) and len(texts) == 1:
+        return _answer(texts.pop(), answered[0][1].reason, used)
+    lines = []
+    for p, a in answers:
+        said = a.answer if a is not None and a.action == "ANSWER" and a.answer else None
+        lines.append(f"- {p.name}: {said or '등록된 정보가 없어요.'}")
+    return _answer("\n".join(lines), "등록 상품 정보", used)
+
 
 def _history_payload(history: list[dict] | None, ev: Evidence) -> list[dict]:
     """모델에 보낼 앞선 대화 복사본. 개인정보를 지우고(M-18) 개수·길이를 자른다.
@@ -685,6 +762,16 @@ def answer_question(
         return greeting
     if _must_handoff(question, ev):
         return _handoff("농가가 직접 확인해야 하는 질문이에요")
+    if ev.farm_products and not ev.product_id and not ev.order_id:
+        # 상품이 정해지지 않은 방(DEV-634): 질문에 상품 이름이 하나 나오면 그 상품으로 좁혀
+        # 지금 흐름대로 답하고, 아니면 판매 중 상품마다 등록 값으로 답한다
+        named = _named_products(question, ev.farm_products)
+        if len(named) == 1:
+            ev = _for_product(ev, named[0])
+        elif not _MODEL_JUDGES.search(question):
+            listed = _farm_products_answer(question, ev)
+            if listed is not None:
+                return listed
     ruled = None if _MODEL_JUDGES.search(question) else _rule_answer(question, ev)
     if ruled is not None:
         if _may_owe_remote_fee(question, ev, ruled):

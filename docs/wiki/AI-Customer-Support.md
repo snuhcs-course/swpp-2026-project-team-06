@@ -32,7 +32,7 @@ Rules come before the model on purpose: the most common questions (when does it 
 
 ## 3. Evidence: what the model sees
 
-`build_evidence` collects facts for the question. The product is chosen as: the order's product if the message is about a paid order, else the product the chat was opened from (`productId`, sent with each message from the product page), else the single product on sale if the farm has exactly one. `productId` must be a published product of that farm, or the send returns 404 and the message is not saved. It is not stored on the conversation, so a chat reopened from the chat list falls back to the single-product rule (DEV-97).
+`build_evidence` collects facts for the question. The product is chosen as: the order's product if the message is about a paid order, else the product the chat was opened from (`productId`, sent with each message from the product page), else the single product on sale if the farm has exactly one. `productId` must be a published product of that farm, or the send returns 404 and the message is not saved. It is not stored on the conversation, so a chat reopened from the chat list falls back to the single-product rule (DEV-97). When none of these picks a product and the farm has two or more products on sale, the evidence lists every on-sale product (up to 10) with its name, option names, Brix, shipping fee and delivery window, never the price (DEV-634, AC-13-22). If the question names one of them, the answer narrows to that product and follows the usual steps. Otherwise questions about what is on sale, names, sizes or options get the list of products and their options, and Brix, fee and delivery questions get the same rule answer per product: one sentence when every product says the same, one line per product when they differ, with "등록된 정보가 없어요." for a product that has no value. If no product can be answered by a rule, the model gets all the products as evidence and the usual answer checks apply. Before this, a chat opened from the chat list on a farm with two products handed every product question to the farmer (Beta, 14 December).
 
 | `sourceRef` | Facts |
 | -- | -- |
@@ -87,6 +87,7 @@ The model's `ANSWER` is not trusted as is. It is stored only if all of these pas
 | Modes and concurrency | `test_AC_13_4_ai_reply_is_labeled`, `test_human_mode_has_no_ai_reply`, `test_AC_13_7_farm_ai_off_overrides_auto`, `test_AC_13_6_*` (4 tests) |
 | Direct-mode feedback (DEV-208) | `test_AC_13_9_*` (4 tests), `test_AC_13_10_*` (6 tests) |
 | Shipping-fee facts (DEV-587) | `test_AC_13_17_*` in `tests/test_ai_fee_facts.py` (16 tests, 33 cases; the model is a stub) |
+| Farms with several products and no product in the chat (DEV-634) | `test_AC_13_22_*` in `tests/test_ai_farm_products.py` (the model is a stub) |
 | Greetings, casual questions, line breaks (DEV-607) | `test_AC_13_19_*`, `test_AC_13_20_*`, `test_AC_13_21_*` in `tests/test_ai_small_talk.py` (the model is a stub) |
 | Reports and alerts | `test_AC_13_5_*` (5 tests), `test_M_07_*` (6 tests) |
 | Settings and preview | `test_AC_32_*` (5 tests), `test_preview_with_product_and_handoff_topic`, `test_saved_disabled_settings_stop_ai_replies` |

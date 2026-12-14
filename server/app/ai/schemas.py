@@ -15,6 +15,21 @@ class DraftExtraction(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
 
 
+class FarmProduct(BaseModel):
+    """방에 상품이 정해지지 않았을 때 근거로 쓰는 판매 중 상품 하나의 등록 사실(DEV-634)."""
+
+    id: str
+    name: str
+    shipping_fee_type: str | None = None
+    shipping_fee: int | None = None
+    remote_area_fee: int | None = None
+    delivery_window: tuple[str, str] | None = None
+    measured_brix: float | None = None
+    expected_brix: float | None = None
+    # 등록 옵션 이름(예: "5kg 로얄과"). 가격은 넣지 않는다
+    options: list[str] = Field(default_factory=list)
+
+
 class Evidence(BaseModel):
     """AI 응답 근거. 개인정보(연락처·주소·이름)는 넣지 않는다(M-18)."""
 
@@ -38,6 +53,8 @@ class Evidence(BaseModel):
     # 페이지 글과 견줄 등록 옵션 중량(kg, ProductOption.weight_kg).
     # 옵션 이름에 중량이 없어도 견준다. 모델에는 보내지 않는다
     option_weights: list[float] = Field(default_factory=list)
+    # 주문·상품이 정해지지 않았고 판매 중 상품이 2개 이상일 때만 채운다(DEV-634)
+    farm_products: list[FarmProduct] = Field(default_factory=list)
 
 
 class AiAnswer(BaseModel):

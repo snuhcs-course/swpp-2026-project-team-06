@@ -1,0 +1,203 @@
+"""DEV-634: a chat opened without a product (chat list, farm news) on a farm with two or more
+on-sale products answers from every on-sale product's registered facts (AC-13-22) instead of
+handing every product question to the farmer. The model is a stub here."""
+
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from app.ai import grounding
+from app.ai import service as ai
+from app.ai.schemas import Evidence, FarmProduct
+
+HOUSE = FarmProduct(
+    id="p-a",
+    name="시설하우스 황금향",
+    shipping_fee_type="FREE",
+    shipping_fee=0,
+    remote_area_fee=3000,
+    measured_brix=12.5,
+    expected_brix=12.5,
+    options=["3kg 가정용", "5kg 선물용"],
+)
+PLAIN = FarmProduct(
+    id="p-b",
+    name="황금향",
+    shipping_fee_type="FREE",
+    shipping_fee=0,
+    remote_area_fee=3000,
+    measured_brix=12.0,
+    expected_brix=12.0,
+    options=["5kg"],
+)
+FARM = Evidence(farm_products=[HOUSE, PLAIN])
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    """A stub model. Set `claude.reply` to a dict (sent as JSON)."""
+    state = SimpleNamespace(reply=None, calls=[])
+
+    class Messages:
+        def create(self, *, system, messages, **kwargs):
+            state.calls.append({"system": system, "content": messages[0]["content"]})
+            return SimpleNamespace(
+                content=[SimpleNamespace(type="text", text=json.dumps(state.reply))]
+            )
+
+    monkeypatch.setattr(ai, "_client", lambda timeout: SimpleNamespace(messages=Messages()))
+    monkeypatch.setattr(ai.get_settings(), "anthropic_api_key", "test-key")
+    return state
+
+
+@pytest.fixture
+def no_model(monkeypatch):
+    monkeypatch.setattr(ai.get_settings(), "anthropic_api_key", "")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "판매 품목 알려주세요",
+        "상품명 알려주세요",
+        "뭐 팔아요?",
+        "귤 크기 알려주세요",
+        "몇 kg짜리 있어요?",
+    ],
+)
+def test_AC_13_22_product_list_names_every_on_sale_product(no_model, text):
+    result = ai.answer_question(text, FARM)
+
+    assert result.action == "ANSWER"
+    assert "시설하우스 황금향: 3kg 가정용, 5kg 선물용" in result.answer
+    assert "황금향: 5kg" in result.answer
+    assert result.source_refs == ["product:p-a", "product:p-b"]
+
+
+@pytest.mark.parametrize("text", ["당도 알려줘", "당도가 얼마에요?", "얼마나 달아요?"])
+def test_AC_13_22_brix_is_answered_per_product(no_model, text):
+    result = ai.answer_question(text, FARM)
+
+    assert result.action == "ANSWER"
+    assert result.answer.splitlines() == [
+        "- 시설하우스 황금향: 등록된 실측 당도는 12.5Brix예요.",
+        "- 황금향: 등록된 실측 당도는 12.0Brix예요.",
+    ]
+    assert result.source_refs == ["product:p-a", "product:p-b"]
+
+
+def test_AC_13_22_the_same_fact_on_every_product_is_one_sentence(no_model):
+    result = ai.answer_question("배송비 얼마예요?", FARM)
+
+    assert result.action == "ANSWER"
+    assert result.answer == "무료배송이에요. 도서산간은 추가 운임 3,000원이 붙어요."
+    assert result.source_refs == ["product:p-a", "product:p-b"]
+
+
+def test_AC_13_22_a_product_without_the_fact_says_so(no_model):
+    farm = Evidence(
+        farm_products=[
+            HOUSE,
+            PLAIN.model_copy(update={"measured_brix": None, "expected_brix": None}),
+        ]
+    )
+
+    result = ai.answer_question("당도 알려줘", farm)
+
+    assert result.answer.splitlines() == [
+        "- 시설하우스 황금향: 등록된 실측 당도는 12.5Brix예요.",
+        "- 황금향: 등록된 정보가 없어요.",
+    ]
+    assert result.source_refs == ["product:p-a"]
+
+
+@pytest.mark.parametrize(
+    ("text", "brix"),
+    [("황금향 당도 알려줘", "12.0"), ("시설하우스 황금향 당도는요?", "12.5")],
+)
+def test_AC_13_22_naming_a_product_answers_for_that_product_only(no_model, text, brix):
+    result = ai.answer_question(text, FARM)
+
+    assert result.action == "ANSWER"
+    assert result.answer == f"등록된 실측 당도는 {brix}Brix예요."
+    assert len(result.source_refs) == 1
+
+
+@pytest.mark.parametrize("text", ["환불해 주세요", "배송비 좀 빼줘", "30박스 주문할게요"])
+def test_AC_13_22_handoff_topics_still_go_to_the_farmer(no_model, text):
+    assert ai.answer_question(text, FARM).action == "HANDOFF"
+
+
+def test_AC_13_22_taste_questions_are_not_answered_from_the_product_list(no_model):
+    """맛 질문은 상품 목록·당도 규칙 답을 내지 않는다(DEV-607). 모델이 없으면 전달한다."""
+    assert ai.answer_question("당도 높고 맛있어요?", FARM).action == "HANDOFF"
+
+
+def test_AC_13_22_destination_fee_questions_are_not_guessed(no_model):
+    """받는 곳만 말한 배송비 질문은 도서산간인지 모르므로 규칙 답을 내지 않는다(AC-13-17)."""
+    assert ai.answer_question("제주 배송비 얼마예요?", FARM).action == "HANDOFF"
+
+
+def test_AC_13_22_model_gets_every_product_and_its_answer_is_checked_against_them(claude):
+    claude.reply = {
+        "action": "ANSWER",
+        "answer": "시설하우스 황금향은 3kg 가정용과 5kg 선물용이 있어요.",
+        "reason": "등록 옵션",
+        "sourceRefs": ["product:p-a"],
+        "facts": [],
+    }
+
+    result = ai.answer_question("선물하기 좋은 게 뭐예요?", FARM)
+
+    assert result.action == "ANSWER"
+    assert '"product:p-a"' in claude.calls[0]["content"]
+    assert '"product:p-b"' in claude.calls[0]["content"]
+
+    payload, sources = grounding.evidence_payload(FARM, ai.strip_personal_info)
+    assert not grounding.validate_model_answer(
+        "시설하우스 황금향은 10kg도 있어요.", ["product:p-a"], sources, FARM
+    )
+
+
+def test_AC_13_22_a_single_product_room_is_unchanged(no_model):
+    """상품이 정해진 방은 farm_products가 비어 있고 지금처럼 그 상품으로만 답한다."""
+    one = Evidence(product_id="p-a", product_name="시설하우스 황금향", measured_brix=12.5)
+
+    assert ai.answer_question("당도 알려줘", one).answer == "등록된 실측 당도는 12.5Brix예요."
+    assert ai.answer_question("판매 품목 알려주세요", one).action == "HANDOFF"
+
+
+# ---------------- 근거 조립(build_evidence) ----------------
+
+
+def test_AC_13_22_evidence_lists_on_sale_products_only_when_no_product_is_chosen():
+    from app.catalog import service as catalog
+    from app.catalog.models import Product
+    from app.core.db import get_sessionmaker
+    from app.messaging import service as messaging
+
+    with get_sessionmaker()() as session:
+        published = catalog.published_products_of_farm(session, "f-kang")
+        assert len(published) > 1
+
+        def build(product_id=None):
+            return messaging.build_evidence(
+                session, "f-kang", None, "", "", [], [], product_id=product_id
+            )
+
+        room = build()
+        assert room.product_id is None
+        assert [p.id for p in room.farm_products] == [p.id for p in published][
+            : messaging.FARM_PRODUCTS_LIMIT
+        ]
+        house = next(p for p in room.farm_products if p.id == "p-house")
+        assert house.options and all(isinstance(label, str) for label in house.options)
+
+        assert build("p-house").farm_products == []
+
+        hidden = session.get(Product, "p-house")
+        hidden.is_hidden = True
+        session.flush()
+        assert "p-house" not in [p.id for p in build().farm_products]
+        session.rollback()

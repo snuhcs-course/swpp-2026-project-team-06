@@ -47,6 +47,7 @@ Implementation reference: [`fa7aae5e`](https://github.com/snuhcs-course/swpp-202
 | 5.3 | 2026-12-13 | Team 6 | DEV-630: final edition, reference `fa7aae5e`. Project Abstract says "By Iteration 5" and adds producer order notifications. FEAT-13 criteria in numeric order with AC-13-18 (reply mode shown before the first message); AC-12-27 (new-inquiry sheet grouped by farm); section 4.1 adds I4 and I5 scope and corrects the notification boundary; section 8 Sentry and OneStore status as of 10 December |
 | 5.4 | 2026-12-13 | Team 6 | DEV-387: farmer OneStore build status updated from DEV-598. The 10 December resubmission was canceled; a later farmer build with session replay was approved on 11 December at 14:33 KST and released on 11 December at 21:32 KST |
 | 5.5 | 2026-12-13 | Team 6 | DEV-607: FEAT-13 adds AC-13-19 to AC-13-21 (greetings get a fixed reply, casual questions are treated like polite ones, model answers get tidy line breaks) |
+| 5.6 | 2026-12-15 | Team 6 | DEV-634: FEAT-13 adds AC-13-22 (a chat with no product on a farm with several products on sale answers from every on-sale product's registered facts) |
 
 ## 1. Project Abstract
 
@@ -887,6 +888,12 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **GIVEN** a model answer passed every check
 - **WHEN** it has a line break in the middle of a sentence or several blank lines
 - **THEN** before it is stored, lines within a paragraph flow together with the same rule as the sales-page preview and blank lines collapse to one; label lines ("보관: …"), list items and number rows stay, and no characters change
+
+**AC-13-22 (DEV-634): A chat without a product answers from every product on sale**
+- **GIVEN** the farm's AI is on, the room is AUTO, the chat has no order or product (opened from the chat list or farm news) and the farm has two or more products on sale
+- **WHEN** a consumer asks about the products ("판매 품목 알려주세요", "당도 알려줘", "귤 크기 알려주세요")
+- **THEN** the AI answers from every on-sale product's registered facts (name, options, Brix, shipping fee, delivery window; never the price): a list of products and options, or the same rule answer per product, in one sentence when they all match and one line per product when they differ
+- **AND** a question that names one product is answered for that product only; handoff topics, bulk orders, taste questions and fee questions that only name a place still go to the farm; a chat with a product and a farm with one product on sale work as before
 
 ### FEAT-14: Producer dashboard
 
