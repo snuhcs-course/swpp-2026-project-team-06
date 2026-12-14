@@ -575,6 +575,7 @@ def _must_handoff(question: str, ev: Evidence) -> bool:
 
 # 상품이 정해지지 않은 방(DEV-634): 판매 품목·상품명·크기·옵션을 묻는 말
 # 크기·옵션 낱말은 "크기 알려주세요", "옵션 뭐 있어요?"처럼 무엇이 있는지 묻는 꼴일 때만 본다
+_FARM_ROOM_FEE = re.compile(r"배송비|택배비|배송료|운임|도서\s*산간")
 _PRODUCT_LIST_QUESTION = re.compile(
     r"품목|상품\s*(?:명|이름|목록|리스트|종류)|(?:무슨|어떤|어느)\s*(?:상품|과일|귤|품종|종류)"
     r"|(?:뭐|뭘|무엇|무얼)\s*(?:을|를)?\s*(?:팔|파)|(?:파는|팔고\s*있는|파시는)\s*(?:상품|거|것|물건)"
@@ -753,6 +754,7 @@ def _claude_answer(
     data = json.loads(raw[raw.find("{") : raw.rfind("}") + 1])
     # 원래 질문이나 모델이 다시 쓴 질문 중 하나라도 맛 질문이면 규칙 답·배송비 문장을 쓰지 않는다
     judged = bool(_MODEL_JUDGES.search(question))
+    restated = ""
     if earlier:
         # 이어지는 질문("그럼 10kg는요?")은 모델이 다시 쓴 질문으로 전달 주제와 규칙 답을 한 번 더
         # 본다. 금액·날짜·당도는 모델 문장이 아니라 등록 값으로만 답하게 하기 위해서다(DEV-564)
@@ -772,6 +774,15 @@ def _claude_answer(
                     fee = _chosen_fee_answer(data, ev)
                     return fee or _handoff("받는 곳의 추가 운임을 확인해야 해요")
                 return ruled
+    farm_room = not ev.product_id and bool(ev.farm_products)
+    if farm_room and data.get("action") == "ANSWER":
+        # 상품 없는 방(DEV-634): 서버가 쓸 배송비 문장이 없다. 배송비 사실을 고르거나 배송비·운임을
+        # 묻는 말이면 모델의 금액 없는 글을 쓰지 않고 전달한다(규칙이 상품별로 답하지 못한 경우)
+        facts = data.get("facts") if isinstance(data.get("facts"), list) else []
+        if {f for f in facts if isinstance(f, str)} & FEE_FACTS or _FARM_ROOM_FEE.search(
+            f"{question}\n{restated}"
+        ):
+            return _handoff("상품을 정해야 배송비를 안내할 수 있어요")
     fee = _chosen_fee_answer(data, ev)
     if fee is not None:
         if judged and fee.action == "ANSWER":
@@ -788,7 +799,17 @@ def _claude_answer(
         if not grounding.validate_model_answer(answer, refs, source_texts, ev):
             return _handoff("등록된 근거로 답변 내용을 확인할 수 없어요")
         # 검증을 통과한 글의 줄바꿈만 정리한다(글자는 그대로, AC-13-21)
-        return _answer(tidy_answer(answer), str(data.get("reason") or "AI 안내"), refs)
+        result = _answer(tidy_answer(answer), str(data.get("reason") or "AI 안내"), refs)
+        if farm_room:
+            cited = [p for p in ev.farm_products if f"product:{p.id}" in refs]
+            asked, _ = grounding.mentioned_products(f"{question}\n{restated}", ev.farm_products)
+            if asked and not (cited and cited[0] in asked):
+                # 물은 상품과 다른 상품의 사실로 답했다
+                return _handoff("등록된 근거로 답변 내용을 확인할 수 없어요")
+            if cited:
+                # 어느 상품 이야기인지 보이게 이름을 붙인다(규칙 답의 상품별 줄과 같은 이유)
+                result = _with_product_name(result, cited[0])
+        return result
     return _handoff(str(data.get("reason") or "등록된 정보로 확답하기 어려워요"))
 
 
@@ -824,8 +845,12 @@ def answer_question(
         if not scope:
             return _handoff("등록된 정보로 확답하기 어려워요")
         if excluded or named:
-            # 모델에도 대상 상품만 근거로 보낸다(뺀 상품으로 답하지 않게)
-            ev = ev.model_copy(update={"farm_products": scope})
+            # 모델에도 대상 상품만 근거로 보낸다(뺀 상품으로 답하지 않게). 이름으로 고른 상품만
+            # 답하면 '더 있어요'를 붙이지 않는다
+            update: dict = {"farm_products": scope}
+            if named:
+                update["farm_products_truncated"] = False
+            ev = ev.model_copy(update=update)
         if not _MODEL_JUDGES.search(question):
             listed = _farm_products_answer(question, ev, scope, excluded)
             if listed is not None:

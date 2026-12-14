@@ -434,3 +434,55 @@ def test_AC_13_22_list_says_when_more_products_are_on_sale(no_model):
     assert ai.answer_question("판매 품목 알려주세요", farm).answer.endswith(
         "이 밖에도 판매 중인 상품이 더 있어요."
     )
+
+
+# ---------------- 다섯 번째 스캔: 모델 경로 ----------------
+
+
+def _reply(answer, refs, facts=(), question=None):
+    reply = {
+        "action": "ANSWER",
+        "answer": answer,
+        "reason": "근거",
+        "sourceRefs": list(refs),
+        "facts": list(facts),
+    }
+    if question:
+        reply["question"] = question
+    return reply
+
+
+@pytest.mark.parametrize(
+    ("text", "facts"),
+    [
+        ("제주도로 보내면 추가 운임 있어요?", []),
+        ("섬에도 보내 주세요?", ["shippingFee", "remoteAreaFee"]),
+    ],
+)
+def test_AC_13_22_model_fee_answers_hand_off_without_a_product(claude, text, facts):
+    claude.reply = _reply("제주는 도서산간 추가 운임이 붙어요.", ["product:p-a"], facts)
+
+    assert ai.answer_question(text, FARM).action == "HANDOFF"
+
+
+def test_AC_13_22_follow_up_about_another_product_hands_off(claude):
+    claude.reply = _reply("당도는 12.5 Brix예요.", ["product:p-a"], question="황금향 당도는요?")
+    history = [{"speaker": "소비자", "text": "시설하우스 황금향 좋네요"}]
+
+    assert ai.answer_question("그럼 그건요?", FARM, history=history).action == "HANDOFF"
+
+
+def test_AC_13_22_model_answers_start_with_the_cited_product(claude):
+    claude.reply = _reply("5kg 선물용 옵션이 있어요.", ["product:p-a"])
+
+    result = ai.answer_question("선물용으로 보낼 거 있어요?", FARM)
+
+    assert result.answer == "시설하우스 황금향: 5kg 선물용 옵션이 있어요."
+
+
+def test_AC_13_22_named_products_do_not_say_more_are_on_sale(no_model):
+    farm = FARM.model_copy(update={"farm_products_truncated": True})
+
+    result = ai.answer_question("시설하우스 황금향이랑 황금향 당도 알려줘", farm)
+
+    assert "더 있어요" not in result.answer
