@@ -665,7 +665,12 @@ def validate_model_answer(
             return False
         item = next((p for p in ev.farm_products if f"product:{p.id}" in cited), None)
         others, _ = mentioned_products(answer, ev.farm_products)
-        if any(p is not item for p in others):
+        # 인용한 농가 FAQ·원칙 글이 이미 말하는 상품 이름은 그 글을 옮긴 것이다
+        farm_text = "\n".join(
+            text for ref in refs if not ref.startswith("product:") for text in source_texts[ref]
+        )
+        quoted = {p.id for group in mentioned_products(farm_text, ev.farm_products) for p in group}
+        if any(p is not item and p.id not in quoted for p in others):
             # 인용하지 않은 다른 상품 이름이 답에 나오면 그 상품 이야기에 숫자를 붙인 것일 수 있다
             return False
         if (

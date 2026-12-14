@@ -611,3 +611,37 @@ def test_AC_13_22_unique_core_name_still_narrows(no_model):
     result = ai.answer_question("한라봉 당도 알려줘", Evidence(farm_products=products))
 
     assert result.answer == "한라봉 선물세트: 등록된 실측 당도는 13.0Brix예요."
+
+
+# ---------------- 여덟 번째 스캔: FAQ 속 상품 이름, 추가금 옵션 ----------------
+
+
+def test_AC_13_22_model_may_repeat_product_names_from_the_cited_faq(claude):
+    farm = Evidence(
+        farm_products=[
+            FarmProduct(id="p-r", name="[제주] 서귀포 레드향 3kg"),
+            FarmProduct(id="p-c", name="천혜향 5kg"),
+        ],
+        faqs=[
+            {
+                "question": "수확시기는 언제예요?",
+                "answer": "레드향은 12월, 천혜향은 1월에 수확해요.",
+            }
+        ],
+    )
+    claude.reply = _reply("레드향은 12월, 천혜향은 1월에 수확해요.", ["farm:faq"])
+
+    result = ai.answer_question("수확시기 알려주세요", farm)
+
+    assert result.action == "ANSWER"
+    assert result.answer == "레드향은 12월, 천혜향은 1월에 수확해요."
+
+
+@pytest.mark.parametrize("label", ["10kg 로얄과 (+5,000)", "5kg +3000", "3kg (29,000)"])
+def test_AC_13_22_surcharge_option_names_are_not_listed(no_model, label):
+    product = FarmProduct(id="p-g", name="노지 감귤 10kg", options=[label, "10kg 가정용"])
+
+    result = ai.answer_question("감귤 크기 알려주세요", Evidence(farm_products=[product, PLAIN]))
+
+    assert label not in result.answer
+    assert "- 노지 감귤 10kg: 10kg 가정용" in result.answer.splitlines()

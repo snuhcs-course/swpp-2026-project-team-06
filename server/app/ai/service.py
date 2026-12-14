@@ -611,7 +611,7 @@ _LIST_NOISE = re.compile(
     r"[\s.,!?~^*ㅎㅋㅠㅜ:;()\-♡♥❤]+|[\u2600-\u27bf\U0001f300-\U0001faff\ufe0f]"
 )
 # 옵션 이름은 농가가 자유롭게 쓴다. 금액이 적힌 이름은 답·모델 근거에 넣지 않는다(M-07)
-_OPTION_PRICE = re.compile(r"\d[\d,]*\s*원|[천만]\s*원")
+_OPTION_PRICE = re.compile(r"\d[\d,]*\s*원|[천만]\s*원|[+＋]\s*\d|\d{1,3}(?:,\d{3})+")
 
 
 def safe_option_labels(labels: list[str]) -> list[str]:
