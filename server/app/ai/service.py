@@ -37,7 +37,9 @@ _DETAIL_SYSTEM = """너는 농가·상품 소개 상세를 정리하는 도우�
 {"id", "type":"image", "uri", "alt"} 형식이고 최대 30개다.
 입력 JSON에 있는 사실과 사진 주소만 사용한다. 가격, 할인, 무료배송, 날짜는 쓰지 않는다.
 연락처나 계좌 등 개인정보를 쓰지 않고, 없는 품질·재배·배송 정보를 지어내지 않는다."""
-_DETAIL_EXCLUDED = re.compile(r"\d{1,2}월|\d{4}-\d{2}-\d{2}|무료\s*배송|할인", re.IGNORECASE)
+_DETAIL_EXCLUDED = re.compile(
+    r"\d{1,2}월|\d{4}-\d{2}-\d{2}|무료\s*배송|할인", re.IGNORECASE
+)
 
 
 def strip_personal_info(text: str) -> str:
@@ -572,12 +574,46 @@ def _must_handoff(question: str, ev: Evidence) -> bool:
 
 
 # 상품이 정해지지 않은 방(DEV-634): 판매 품목·상품명·크기·옵션을 묻는 말
+# 크기·옵션 낱말은 "크기 알려주세요", "옵션 뭐 있어요?"처럼 무엇이 있는지 묻는 꼴일 때만 본다
 _PRODUCT_LIST_QUESTION = re.compile(
     r"품목|상품\s*(?:명|이름|목록|리스트|종류)|(?:무슨|어떤|어느)\s*(?:상품|과일|귤|품종|종류)"
     r"|(?:뭐|뭘|무엇|무얼)\s*(?:을|를)?\s*(?:팔|파)|(?:파는|팔고\s*있는|파시는)\s*(?:상품|거|것|물건)"
-    r"|크기|사이즈|중량|무게|용량|옵션|규격|과수|몇\s*(?:kg|키로|킬로|과)",
+    r"|(?:크기|사이즈|중량|무게|용량|옵션|규격)\s*(?:는|은|이|가|를|을)?\s*(?:좀\s*)?"
+    r"(?:뭐|무엇|어떻게|어떤|알려|있|몇|되)"
+    r"|몇\s*(?:kg|키로|킬로)\s*(?:짜리|이|인|있|로|예|에)",
     re.IGNORECASE,
 )
+# 받은 상품·주문을 두고 하는 말(불만·교환·변경)은 목록으로 답하지 않는다. 모델이 보거나 전달한다
+_NOT_A_LIST_QUESTION = re.compile(
+    r"바꾸|바꿔|바꿀|변경|교환|잘못|모자라|부족|작아|작은데|커서|틀리|틀려|다르|왔는데|받았는데"
+    r"|받은|주문한|주문했|균일|고르게"
+)
+# 옵션 이름은 농가가 자유롭게 쓴다. 금액이 적힌 이름은 답·모델 근거에 넣지 않는다(M-07)
+_OPTION_PRICE = re.compile(r"\d[\d,]*\s*원|[천만]\s*원")
+
+
+def safe_option_labels(labels: list[str]) -> list[str]:
+    """답·근거에 쓸 수 있는 옵션 이름(금액이 적힌 이름은 뺀다)."""
+    return [label for label in labels if label and not _OPTION_PRICE.search(label)]
+
+
+def _list_question(question: str, ev: Evidence) -> bool:
+    """판매 품목·상품명·크기·옵션 목록을 묻는가. 같은 질문의 농가 FAQ가 있으면 FAQ가 먼저다."""
+    q = question.strip()
+    if not _PRODUCT_LIST_QUESTION.search(q) or _NOT_A_LIST_QUESTION.search(q):
+        return False
+    if _FEE_QUESTION.search(q) or _DELIVERY_QUESTION.search(q) or _BRIX_QUESTION.search(q):
+        return False
+    return not any(str(faq.get("question") or "").strip() == q for faq in ev.faqs)
+
+
+def _product_list_answer(products: list[FarmProduct]) -> AiAnswer:
+    lines = []
+    for p in products:
+        options = safe_option_labels(p.options)
+        lines.append(f"- {p.name}" + (f": {', '.join(options)}" if options else ""))
+    refs = [f"product:{p.id}" for p in products]
+    return _answer("지금 판매 중인 상품이에요.\n" + "\n".join(lines), "판매 중인 상품", refs)
 
 
 def _named_products(question: str, products: list[FarmProduct]) -> list[FarmProduct]:
@@ -593,7 +629,7 @@ def _named_products(question: str, products: list[FarmProduct]) -> list[FarmProd
 
 
 def _for_product(ev: Evidence, product: FarmProduct) -> Evidence:
-    """상품 하나로 좁힌 근거. 그 상품의 공개 페이지 글은 담지 않는다(등록 값으로만 답한다)."""
+    """상품 하나로 좁힌 근거. 상품 방과 같게 그 상품의 공개 페이지 글·옵션 중량도 담는다."""
     return ev.model_copy(
         update={
             "product_id": product.id,
@@ -604,8 +640,8 @@ def _for_product(ev: Evidence, product: FarmProduct) -> Evidence:
             "delivery_window": product.delivery_window,
             "measured_brix": product.measured_brix,
             "expected_brix": product.expected_brix,
-            "page_modules": {},
-            "option_weights": [],
+            "page_modules": product.page_modules,
+            "option_weights": product.option_weights,
             "farm_products": [],
         }
     )
@@ -619,19 +655,12 @@ def _farm_products_answer(question: str, ev: Evidence) -> AiAnswer | None:
     규칙으로 답하지 못하면 None(모델로), 등록 정보가 서로 다르면 전달한다.
     """
     products = ev.farm_products
-    refs = [f"product:{p.id}" for p in products]
     fee_question = bool(_FEE_QUESTION.search(question))
     if fee_question and _DESTINATION.search(question) and not _REMOTE_QUESTION.search(question):
         # 받는 곳이 도서산간인지 규칙이 모른다(AC-13-17). 상품을 모르면 모델도 금액을 고를 수 없다
         return None
-    asks_fact = (
-        fee_question or _DELIVERY_QUESTION.search(question) or _BRIX_QUESTION.search(question)
-    )
-    if _PRODUCT_LIST_QUESTION.search(question) and not asks_fact:
-        lines = [
-            f"- {p.name}" + (f": {', '.join(p.options)}" if p.options else "") for p in products
-        ]
-        return _answer("지금 판매 중인 상품이에요.\n" + "\n".join(lines), "판매 중인 상품", refs)
+    if _list_question(question, ev):
+        return _product_list_answer(products)
     answers: list[tuple[FarmProduct, AiAnswer | None]] = [
         (p, _rule_answer(question, _for_product(ev, p))) for p in products
     ]
@@ -767,6 +796,8 @@ def answer_question(
         # 지금 흐름대로 답하고, 아니면 판매 중 상품마다 등록 값으로 답한다
         named = _named_products(question, ev.farm_products)
         if len(named) == 1:
+            if not _MODEL_JUDGES.search(question) and _list_question(question, ev):
+                return _product_list_answer(named)
             ev = _for_product(ev, named[0])
         elif not _MODEL_JUDGES.search(question):
             listed = _farm_products_answer(question, ev)

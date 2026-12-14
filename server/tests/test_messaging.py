@@ -635,11 +635,33 @@ def test_AC_13_3_two_product_farm_answers_brix_from_given_product(client, login)
     assert "예상 당도는 13" in redhyang["reply"]["body"]
 
 
-def test_AC_13_3_two_product_farm_without_product_forwards(client, login):
+def test_AC_13_22_two_product_farm_without_product_answers_per_product(client, login):
+    """상품 없는 방도 판매 중 상품들의 등록 당도로 답한다(DEV-634, 예전엔 전달)."""
     auto_minji_kang(client, login)
     result = send(client, login("u-minji"), "f-kang", "당도가 몇이에요?").json()
 
-    assert result["reply"]["handoffStatus"] == "FORWARDED"
+    assert result["reply"]["handoffStatus"] is None
+    assert "Brix" in result["reply"]["body"]
+    refs = result["reply"]["sourceRefs"]
+    assert len(refs) > 1 and all(ref.startswith("product:") for ref in refs)
+
+
+def test_AC_13_22_product_hidden_during_ai_discards_the_per_product_reply(
+    client, login, monkeypatch
+):
+    """상품 없는 방의 답이 인용한 상품이 AI 호출 중 숨겨지면 답을 버린다(DEV-634)."""
+    from app.catalog.models import Product
+
+    auto_minji_kang(client, login)
+
+    def hide(session):
+        session.get(Product, "p-house").is_hidden = True
+
+    _during_ai_from_another_session(monkeypatch, hide)
+    result = send(client, login("u-minji"), "f-kang", "당도가 몇이에요?").json()
+
+    assert result["reply"] is None
+    assert result["message"]["needsHuman"] is True
 
 
 def test_AC_13_1_order_context_wins_over_product(client, login):

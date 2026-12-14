@@ -26,8 +26,12 @@ class FarmProduct(BaseModel):
     delivery_window: tuple[str, str] | None = None
     measured_brix: float | None = None
     expected_brix: float | None = None
-    # 등록 옵션 이름(예: "5kg 로얄과"). 가격은 넣지 않는다
+    # 등록 옵션 이름(예: "5kg 로얄과"). 금액이 적힌 이름은 답에 쓰지 않는다
     options: list[str] = Field(default_factory=list)
+    # 질문이 이 상품 이름을 말해 근거를 이 상품으로 좁힐 때만 쓴다(상품 방과 같은 근거).
+    # 좁히지 않은 방에서는 모델에 보내지 않는다
+    page_modules: dict[str, str] = Field(default_factory=dict)
+    option_weights: list[float] = Field(default_factory=list)
 
 
 class Evidence(BaseModel):

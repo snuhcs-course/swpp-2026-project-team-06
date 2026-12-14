@@ -201,3 +201,65 @@ def test_AC_13_22_evidence_lists_on_sale_products_only_when_no_product_is_chosen
         session.flush()
         assert "p-house" not in [p.id for p in build().farm_products]
         session.rollback()
+
+
+# ---------------- 리뷰 반영 ----------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "귤 크기가 너무 작아요 교환해주세요",
+        "받은 상자 무게가 2kg이나 모자라요",
+        "옵션 잘못 골랐는데 바꿔주세요",
+        "주문한 거 크기 바꿀 수 있나요?",
+        "5kg 몇 과 들어있어요?",
+        "크기가 균일한가요?",
+    ],
+)
+def test_AC_13_22_complaints_and_changes_are_not_answered_with_the_list(no_model, text):
+    assert ai.answer_question(text, FARM).action == "HANDOFF"
+
+
+def test_AC_13_22_naming_a_product_lists_that_products_options(no_model):
+    result = ai.answer_question("황금향 크기 알려주세요", FARM)
+
+    assert result.answer == "지금 판매 중인 상품이에요.\n- 황금향: 5kg"
+    assert result.source_refs == ["product:p-b"]
+
+
+def test_AC_13_22_farm_faq_wins_over_the_list(no_model):
+    farm = FARM.model_copy(
+        update={"faqs": [{"question": "어떤 상품 파세요?", "answer": "황금향만 키워요."}]}
+    )
+
+    assert ai.answer_question("어떤 상품 파세요?", farm).answer == "황금향만 키워요."
+
+
+def test_AC_13_22_option_labels_with_prices_are_left_out():
+    assert ai.safe_option_labels(["5kg (29,000원)", "3kg", "만원 특가", ""]) == ["3kg"]
+
+
+def test_AC_13_22_model_answer_may_cite_only_one_product():
+    _, sources = grounding.evidence_payload(FARM, ai.strip_personal_info)
+    both = ["product:p-a", "product:p-b"]
+
+    assert not grounding.validate_model_answer("황금향 당도는 12.5Brix예요.", both, sources, FARM)
+    assert grounding.validate_model_answer(
+        "황금향은 실측 당도 12.0 Brix예요.", ["product:p-b"], sources, FARM
+    )
+    assert not grounding.validate_model_answer(
+        "황금향은 실측 당도 12.5 Brix예요.", ["product:p-b"], sources, FARM
+    )
+
+
+def test_AC_13_22_expected_only_brix_must_say_expected():
+    farm = Evidence(farm_products=[HOUSE, PLAIN.model_copy(update={"measured_brix": None})])
+    _, sources = grounding.evidence_payload(farm, ai.strip_personal_info)
+
+    assert not grounding.validate_model_answer(
+        "황금향 당도는 12.0 Brix예요.", ["product:p-b"], sources, farm
+    )
+    assert grounding.validate_model_answer(
+        "황금향 예상 당도는 12.0 Brix예요.", ["product:p-b"], sources, farm
+    )

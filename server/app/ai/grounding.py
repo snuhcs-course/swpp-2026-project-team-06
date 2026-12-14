@@ -188,7 +188,8 @@ def _dates_supported(answer: str, evidence: str) -> bool:
     for match in _VAGUE_DATE.finditer(answer):
         month = int(match.group("month"))
         if any(
-            int(source.group("month")) == month and source.group("bucket") == match.group("bucket")
+            int(source.group("month")) == month
+            and source.group("bucket") == match.group("bucket")
             for source in _VAGUE_DATE.finditer(evidence)
         ):
             continue
@@ -517,7 +518,7 @@ def evidence_payload(
                 },
                 [
                     item.name,
-                    *item.options,
+                    *item.options,  # 금액이 적힌 이름은 build_evidence에서 뺐다
                     f"{item.shipping_fee}원" if item.shipping_fee is not None else "",
                     f"{item.remote_area_fee}원" if item.remote_area_fee is not None else "",
                     " ".join(item.delivery_window or ()),
@@ -571,6 +572,21 @@ def validate_model_answer(
     evidence = "\n".join(text for ref in refs for text in source_texts[ref])
     if not _facts_supported(answer, evidence):
         return False
+    if not ev.product_id and ev.farm_products:
+        # 상품 없는 방(DEV-634): 숫자 검증은 인용한 근거를 합쳐 보므로, 두 상품 이상을 인용하면
+        # 한 상품의 숫자를 다른 상품 이야기에 붙여도 통과한다. 상품은 하나만 인용하게 한다
+        cited = [ref for ref in refs if ref.startswith("product:")]
+        if len(cited) > 1:
+            return False
+        item = next((p for p in ev.farm_products if f"product:{p.id}" in cited), None)
+        if (
+            item is not None
+            and item.expected_brix is not None
+            and item.measured_brix is None
+            and re.search(r"당도|브릭스|brix", answer, re.IGNORECASE)
+            and "예상" not in answer
+        ):
+            return False
     product_ref = f"product:{ev.product_id}" if ev.product_id else None
     page_cited = any(":page:" in ref for ref in refs)
     said_brix = re.search(r"당도|브릭스|brix", answer, re.IGNORECASE)

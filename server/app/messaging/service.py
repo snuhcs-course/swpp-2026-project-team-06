@@ -1578,6 +1578,7 @@ def build_evidence(
     상품을 정하지 못했고 판매 중 상품이 2개 이상이면 그 상품들의 등록 사실을 모두 담는다(DEV-634).
     """
     from app.ai import grounding
+    from app.ai import service as ai
     from app.ai.schemas import Evidence, FarmProduct
     from app.catalog import service as catalog
     from app.catalog.models import ProductOption
@@ -1612,13 +1613,15 @@ def build_evidence(
     if product is None and order is None and len(published) > 1:
         ids = [item.id for item in published[:FARM_PRODUCTS_LIMIT]]
         labels: dict[str, list[str]] = {}
+        weights: dict[str, list[float]] = {}
         rows = db.execute(
-            select(ProductOption.product_id, ProductOption.label)
+            select(ProductOption.product_id, ProductOption.label, ProductOption.weight_kg)
             .where(ProductOption.product_id.in_(ids))
             .order_by(ProductOption.product_id, ProductOption.sort_order)
         )
-        for product_key, label in rows:
+        for product_key, label, weight in rows:
             labels.setdefault(product_key, []).append(label)
+            weights.setdefault(product_key, []).append(weight)
         for item in published[:FARM_PRODUCTS_LIMIT]:
             delivery = None
             if item.delivery_start and item.delivery_end:
@@ -1633,7 +1636,9 @@ def build_evidence(
                     delivery_window=delivery,
                     measured_brix=item.measured_brix,
                     expected_brix=item.expected_brix,
-                    options=labels.get(item.id, []),
+                    options=ai.safe_option_labels(labels.get(item.id, [])),
+                    page_modules=grounding.page_module_texts(item.module_detail),
+                    option_weights=weights.get(item.id, []),
                 )
             )
     return Evidence(
@@ -1783,6 +1788,20 @@ def consumer_send(db: Session, consumer, farm_id: str, body: SendInput) -> Consu
                 or latest_product.product.status != "PUBLISHED"
             ):
                 answer = None
+        elif not body.order_id and evidence.farm_products and answer is not None:
+            # 상품 없는 방(DEV-634): 답이 인용한 판매 중 상품마다 같은 검사를 한다
+            cited = sorted(
+                {ref.split(":")[1] for ref in answer.source_refs if ref.startswith("product:")}
+            )
+            for product_key in cited:
+                latest_product = catalog.load_product(db, product_key, for_update=True)
+                if (
+                    latest_product is None
+                    or latest_product.product.is_hidden
+                    or latest_product.product.status != "PUBLISHED"
+                ):
+                    answer = None
+                    break
     # 저장 직전: 대화 행을 잠그고 최신 모드·버전·설정을 다시 읽는다(직접 답변·모드 변경과 직렬화)
     thread = _consumer_thread(db, consumer.id, farm_id, lock=True)
     latest = farms.ai_settings(db, farm_id, fresh=True)
