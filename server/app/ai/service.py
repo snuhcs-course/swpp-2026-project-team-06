@@ -620,6 +620,17 @@ _OPTION_UNITS = re.compile(
 )
 
 
+_NAME_PRICE = re.compile(
+    r"\(?\s*\d[\d,]*\s*(?:[천만]\s*)?(?:\d+\s*천\s*)?원\s*\)?|\(?\s*\d{1,3}(?:,\d{3})+\s*\)?"
+)
+
+
+def safe_product_name(name: str) -> str:
+    """답·근거에 쓸 상품 이름. 판매 페이지 제목에 적힌 금액("29,900원")은 지운다(M-07)."""
+    cleaned = re.sub(r"\s{2,}", " ", _NAME_PRICE.sub(" ", name)).strip()
+    return cleaned or name
+
+
 def safe_option_labels(labels: list[str]) -> list[str]:
     """답·근거에 쓸 수 있는 옵션 이름. 무게·개수 단위가 붙은 숫자만 허용하고, 그 밖의 숫자가 남으면
     금액일 수 있으므로 뺀다(허용 목록, M-07: "29000", "1만9천", "+5,000")."""
@@ -635,11 +646,10 @@ def safe_option_labels(labels: list[str]) -> list[str]:
 def _list_question(question: str, ev: Evidence, excluded: list | None = None) -> str | None:
     """메시지 전체가 판매 품목·상품명을 묻는 말이면 "list", 크기·옵션을 묻는 말이면 "size".
 
-    질문 속 상품 이름("황금향 크기 알려주세요")은 지우고 본다. 같은 질문의 농가 FAQ가 먼저다.
+    질문 속 상품 이름("황금향 크기 알려주세요")은 지우고 본다. 같은 질문의 농가 FAQ는
+    answer_question이 먼저 예전 흐름으로 보낸다.
     """
     q = question.strip()
-    if any(str(faq.get("question") or "").strip() == q for faq in ev.faqs):
-        return None
     rest = grounding.without_product_names(q, [*ev.farm_products, *(excluded or [])])
     rest = _LIST_NOISE.sub(" ", rest).strip()
     # "황금향 말고 (다른 거) 뭐 팔아요?": 뺄 상품 이름을 지운 뒤 남는 앞말
@@ -704,10 +714,6 @@ def _farm_products_answer(
     같은 규칙 답(_rule_answer)을 내고 상품별 줄로 답한다(상품과 무관한 농가 원칙·FAQ만 한 문장).
     어느 상품도 규칙으로 답하지 못하면 None(모델로), 등록 정보가 서로 다르면 전달한다.
     """
-    q = question.strip()
-    if any(str(faq.get("question") or "").strip() == q for faq in ev.faqs):
-        # 같은 질문의 농가 FAQ가 있으면 상품 없는 방의 예전 흐름대로 FAQ로 답한다
-        return None
     fee_question = bool(_FEE_QUESTION.search(question))
     if fee_question and _DESTINATION.search(question) and not _REMOTE_QUESTION.search(question):
         # 받는 곳이 도서산간인지 규칙이 모른다(AC-13-17). 상품을 모르면 모델도 서버가 쓸 배송비

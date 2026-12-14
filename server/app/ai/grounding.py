@@ -558,7 +558,7 @@ def evidence_payload(
 _EXCLUDING_AFTER = re.compile(r"(?:은|는|이|가)?(?:말고|빼고|외에|이외|제외)")
 
 
-def _compact(text: str) -> str:
+def _squash_spaces(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
@@ -568,7 +568,6 @@ _NAME_TAIL = re.compile(
 )
 
 
-# 제목에 흔히 붙는 판매 문구. 이 낱말은 상품을 부르는 이름으로 쓰지 않는다
 # 제목에서 소비자가 짧게 부를 품종 이름(허용 목록). 판매 문구·지명·택배는 이름으로 쓰지 않는다
 _VARIETY_NAMES = (
     "레드향", "천혜향", "한라봉", "황금향", "카라향", "진지향", "하귀향", "청견", "금감", "낑깡",
@@ -583,16 +582,18 @@ def _name_aliases(products: list, keep_ambiguous: bool = False) -> dict[str, obj
     같은 이름이 두 상품에 붙거나 다른 상품의 제목 안에 들어 있으면("레드향" ⊂ "레드향 가정용 5kg")
     쓰지 않는다(그 낱말로 물으면 좁히지 않고 상품별 줄로 답한다)."""
     owners: dict[str, list] = {}
-    cores = {item.id: _compact(_NAME_TAIL.sub(" ", item.name).split("/")[0]) for item in products}
+    cores = {
+        item.id: _squash_spaces(_NAME_TAIL.sub(" ", item.name).split("/")[0]) for item in products
+    }
     for item in products:
-        names = {_compact(item.name), cores[item.id]}
+        names = {_squash_spaces(item.name), cores[item.id]}
         names |= {v for v in _VARIETY_NAMES if v in cores[item.id]}
         for alias in names:
             if len(alias) >= 2 and item not in owners.setdefault(alias, []):
                 owners[alias].append(item)
     aliases: dict[str, object] = {}
     for alias, items in owners.items():
-        titled = [p for p in items if alias == _compact(p.name)]
+        titled = [p for p in items if alias == _squash_spaces(p.name)]
         if titled:
             # 제목 그대로 부른 이름은 그 상품이다(제목이 같은 상품이 둘이면 좁히지 않는다)
             shared, items = len(titled) > 1, titled
@@ -611,7 +612,7 @@ def mentioned_products(text: str, products: list) -> tuple[list, list]:
     공백을 지우고 긴 이름부터 찾아, 긴 이름이 차지한 자리 안의 짧은 이름("황금향" ⊂
     "시설하우스 황금향")은 세지 않는다. 다른 자리에 따로 나오면 센다("하우스 황금향이랑 황금향").
     """
-    compact = _compact(text)
+    compact = _squash_spaces(text)
     taken = [False] * len(compact)
     named: list = []
     excluded: list = []

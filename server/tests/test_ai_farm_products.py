@@ -707,3 +707,25 @@ def test_AC_13_22_two_products_with_the_same_title_are_both_answered(no_model):
     answer = ai.answer_question("레드향 3kg 당도 알려줘", farm).answer
 
     assert "13.0" in answer and "11.0" in answer
+
+
+# ---------------- 열 번째 스캔: 초안 비교 함수, 제목 속 금액 ----------------
+
+
+def test_AC_13_22_draft_option_and_variety_checks_still_normalize():
+    """상품 이름 맞추기용 함수가 초안 근거 확인(grounding._compact)을 덮어쓰지 않는다."""
+    assert grounding._compact("가정용-소과") == grounding._compact("가정용 소과")
+    assert grounding._compact("Shine Muscat") == "shinemuscat"
+
+
+@pytest.mark.parametrize(
+    ("title", "shown"),
+    [
+        ("레드향 3kg 29,900원", "레드향 3kg"),
+        ("천혜향 5kg (35,000)", "천혜향 5kg"),
+        ("한라봉 3만원 특가", "한라봉 특가"),
+        ("[제주] 서귀포 레드향 3kg", "[제주] 서귀포 레드향 3kg"),
+    ],
+)
+def test_AC_13_22_prices_in_titles_are_not_shown(title, shown):
+    assert ai.safe_product_name(title) == shown

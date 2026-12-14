@@ -1629,7 +1629,7 @@ def build_evidence(
             farm_products.append(
                 FarmProduct(
                     id=item.id,
-                    name=item.name,
+                    name=ai.safe_product_name(item.name),
                     shipping_fee_type=item.shipping_fee_type,
                     shipping_fee=item.shipping_fee,
                     remote_area_fee=item.remote_area_fee,
