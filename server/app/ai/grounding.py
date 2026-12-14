@@ -555,7 +555,7 @@ def evidence_payload(
 
 
 # 이름 바로 뒤에 오면 그 상품을 빼라는 말("감귤 말고", 공백을 지운 글에서 본다)
-_EXCLUDING_AFTER = re.compile(r"(?:은|는|이|가)?(?:말고|빼고|외에|이외|제외)")
+_EXCLUDING_AFTER = re.compile(r"(?:은|는|이|가|을|를)?(?:말고|빼고|외에|이외|제외)")
 
 
 def _squash_spaces(text: str) -> str:

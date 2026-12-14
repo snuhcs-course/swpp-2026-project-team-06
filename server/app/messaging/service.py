@@ -1641,6 +1641,9 @@ def build_evidence(
                     option_weights=weights_by_product.get(item.id, []),
                 )
             )
+        if len({p.name for p in farm_products}) < len(farm_products):
+            # 금액을 지운 이름이 두 상품에 겹치면 상품별 줄을 구분할 수 없어 예전처럼 넣지 않는다
+            farm_products = []
     return Evidence(
         product_id=product.id if product else None,
         product_name=product.name if product else None,

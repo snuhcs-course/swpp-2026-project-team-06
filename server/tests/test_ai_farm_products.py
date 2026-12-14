@@ -273,6 +273,23 @@ def test_AC_13_22_evidence_lists_on_sale_products_only_when_no_product_is_chosen
         session.rollback()
 
 
+def test_AC_13_22_products_whose_cleaned_names_collide_are_not_listed():
+    """금액을 지운 이름이 겹치면 상품별 줄을 구분할 수 없으므로 예전처럼 근거에 넣지 않는다."""
+    from app.catalog import service as catalog
+    from app.core.db import get_sessionmaker
+    from app.messaging import service as messaging
+
+    with get_sessionmaker()() as session:
+        first, second = catalog.published_products_of_farm(session, "f-kang")[:2]
+        first.name, second.name = "레드향 3kg 29,900원", "레드향 3kg 25,000원"
+        session.flush()
+
+        room = messaging.build_evidence(session, "f-kang", None, "", "", [], [])
+
+        assert room.farm_products == []
+        session.rollback()
+
+
 # ---------------- 리뷰 반영 ----------------
 
 
@@ -752,3 +769,27 @@ def test_AC_13_22_product_citing_answer_may_not_name_another_product_from_the_fa
     claude.reply = _reply("천혜향은 3kg이에요.", ["product:p-a", "farm:faq"])
 
     assert ai.answer_question("옵션 몇 kg짜리예요? 씨는요?", farm).action == "HANDOFF"
+
+
+# ---------------- 열두 번째 스캔: 크기 등급 ----------------
+
+
+@pytest.mark.parametrize(
+    "title", ["노지감귤 5kg 2~3번과", "천혜향 3kg 2L", "레드향 3kg×2", "감귤 2S 5kg"]
+)
+def test_AC_13_22_size_grades_stay_in_product_names(title):
+    assert ai.safe_product_name(title) == title
+
+
+def test_AC_13_22_size_grade_options_are_listed():
+    assert ai.safe_option_labels(["2L 5kg", "5kg 1박스", "3kg x 2", "3kg x 29900"]) == [
+        "2L 5kg",
+        "5kg 1박스",
+        "3kg x 2",
+    ]
+
+
+def test_AC_13_22_excluding_with_object_particle(no_model):
+    answer = ai.answer_question("시설하우스 황금향을 빼고 뭐 팔아요?", FARM).answer
+
+    assert "시설하우스" not in answer and "- 황금향" in answer
