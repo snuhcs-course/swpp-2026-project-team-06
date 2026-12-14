@@ -645,3 +645,65 @@ def test_AC_13_22_surcharge_option_names_are_not_listed(no_model, label):
 
     assert label not in result.answer
     assert "- 노지 감귤 10kg: 10kg 가정용" in result.answer.splitlines()
+
+
+# ---------------- 아홉 번째 스캔: 허용 목록 ----------------
+
+
+@pytest.mark.parametrize("label", ["5kg (29000)", "3kg 1만9천", "10kg 2만원", "5kg 32,000"])
+def test_AC_13_22_option_names_with_any_other_number_are_not_shown(no_model, label):
+    product = FarmProduct(id="p-g", name="한라봉 5kg", options=[label, "3kg(15~20과)"])
+
+    assert ai.safe_option_labels(product.options) == ["3kg(15~20과)"]
+    answer = ai.answer_question(
+        "판매 품목 알려주세요", Evidence(farm_products=[product, PLAIN])
+    ).answer
+    assert label not in answer
+
+
+def test_AC_13_22_exact_faq_question_with_a_product_name_answers_from_the_faq(no_model):
+    farm = Evidence(
+        farm_products=[
+            FarmProduct(id="p-r", name="레드향", delivery_window=("2026-12-20", "2026-12-24")),
+            FarmProduct(id="p-c", name="천혜향", delivery_window=("2027-01-05", "2027-01-10")),
+        ],
+        faqs=[
+            {
+                "question": "천혜향 언제 받을 수 있어요?",
+                "answer": "1월 5일부터 10일 사이에 받으실 수 있어요.",
+            }
+        ],
+    )
+
+    result = ai.answer_question("천혜향 언제 받을 수 있어요?", farm)
+
+    assert result.answer == "1월 5일부터 10일 사이에 받으실 수 있어요."
+
+
+def test_AC_13_22_sales_words_in_titles_are_not_product_names(no_model):
+    farm = Evidence(
+        farm_products=[
+            FarmProduct(
+                id="p-r", name="레드향 3kg 택배", shipping_fee_type="PAID", shipping_fee=4000
+            ),
+            FarmProduct(id="p-c", name="천혜향 5kg", shipping_fee_type="FREE"),
+        ]
+    )
+
+    lines = ai.answer_question("택배비 얼마예요?", farm).answer.splitlines()
+
+    assert any(line.startswith("- 레드향 3kg 택배:") for line in lines)
+    assert any(line.startswith("- 천혜향 5kg:") for line in lines)
+
+
+def test_AC_13_22_two_products_with_the_same_title_are_both_answered(no_model):
+    farm = Evidence(
+        farm_products=[
+            FarmProduct(id="p-a", name="레드향 3kg", measured_brix=13.0),
+            FarmProduct(id="p-b", name="레드향 3kg", measured_brix=11.0),
+        ]
+    )
+
+    answer = ai.answer_question("레드향 3kg 당도 알려줘", farm).answer
+
+    assert "13.0" in answer and "11.0" in answer

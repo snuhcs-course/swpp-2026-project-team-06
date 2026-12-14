@@ -569,39 +569,39 @@ _NAME_TAIL = re.compile(
 
 
 # 제목에 흔히 붙는 판매 문구. 이 낱말은 상품을 부르는 이름으로 쓰지 않는다
-_GENERIC_TITLE_WORD = re.compile(
-    r"(?:무료|당일|산지|오늘)?(?:배송|발송|직송|출고)|무료|선물\s*세트|선물용?|가정용|세트|특대|특|대과|중과"
-    r"|소과|로얄과?|못난이|정품|특품|상품|햇|박스|한정|할인|특가|이벤트|제주|제주도|서귀포",
+# 제목에서 소비자가 짧게 부를 품종 이름(허용 목록). 판매 문구·지명·택배는 이름으로 쓰지 않는다
+_VARIETY_NAMES = (
+    "레드향", "천혜향", "한라봉", "황금향", "카라향", "진지향", "하귀향", "청견", "금감", "낑깡",
+    "노지감귤", "하우스감귤", "조생감귤", "극조생감귤", "비가림감귤", "감귤", "타이벡감귤",
+    "레몬", "자몽", "오렌지", "만감",
 )
 
 
 def _name_aliases(products: list, keep_ambiguous: bool = False) -> dict[str, object]:
     """소비자가 부를 법한 이름 → 상품. 판매 페이지 제목("[제주] 서귀포 레드향 3kg")은 그대로 말하지
-    않으므로 괄호·중량 꼬리를 뗀 이름("서귀포 레드향")과 그 마지막 낱말("레드향")도 쓴다.
-    판매 문구(무료배송·선물세트·특대…)와 지명은 별칭으로 쓰지 않고, 다른 상품의 제목 안에 들어 있는
-    별칭("레드향" ⊂ "레드향 가정용 5kg")이나 두 상품에 겹치는 별칭은 쓰지 않는다."""
+    않으므로 괄호·중량 꼬리를 뗀 이름("서귀포 레드향")과 제목에 든 품종 이름("레드향")도 쓴다.
+    같은 이름이 두 상품에 붙거나 다른 상품의 제목 안에 들어 있으면("레드향" ⊂ "레드향 가정용 5kg")
+    쓰지 않는다(그 낱말로 물으면 좁히지 않고 상품별 줄로 답한다)."""
+    owners: dict[str, list] = {}
+    cores = {item.id: _compact(_NAME_TAIL.sub(" ", item.name).split("/")[0]) for item in products}
+    for item in products:
+        names = {_compact(item.name), cores[item.id]}
+        names |= {v for v in _VARIETY_NAMES if v in cores[item.id]}
+        for alias in names:
+            if len(alias) >= 2 and item not in owners.setdefault(alias, []):
+                owners[alias].append(item)
     aliases: dict[str, object] = {}
-    for item in products:
-        full = _compact(item.name)
-        if len(full) >= 2:
-            aliases[full] = item
-    ambiguous: set[str] = set()
-    extra: dict[str, object] = {}
-    for item in products:
-        core = _NAME_TAIL.sub(" ", item.name).split("/")[0]
-        words = [w for w in core.split() if not _GENERIC_TITLE_WORD.fullmatch(w)]
-        for alias in {_compact(" ".join(words)), words[-1] if words else ""}:
-            if len(alias) < 2 or alias in aliases:
-                continue
-            if any(
-                other is not item and alias in _compact(_NAME_TAIL.sub(" ", other.name))
-                for other in products
-            ):
-                ambiguous.add(alias)
-            if alias in extra and extra[alias] is not item:
-                ambiguous.add(alias)
-            extra[alias] = item
-    aliases.update({k: v for k, v in extra.items() if keep_ambiguous or k not in ambiguous})
+    for alias, items in owners.items():
+        titled = [p for p in items if alias == _compact(p.name)]
+        if titled:
+            # 제목 그대로 부른 이름은 그 상품이다(제목이 같은 상품이 둘이면 좁히지 않는다)
+            shared, items = len(titled) > 1, titled
+        else:
+            shared = len(items) > 1 or any(
+                p not in items and alias in cores[p.id] for p in products
+            )
+        if keep_ambiguous or not shared:
+            aliases[alias] = items[0]
     return aliases
 
 

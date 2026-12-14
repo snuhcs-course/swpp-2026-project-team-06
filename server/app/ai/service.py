@@ -614,9 +614,22 @@ _LIST_NOISE = re.compile(
 _OPTION_PRICE = re.compile(r"\d[\d,]*\s*원|[천만]\s*원|[+＋]\s*\d|\d{1,3}(?:,\d{3})+")
 
 
+_OPTION_UNITS = re.compile(
+    r"\d+(?:\.\d+)?(?:\s*[~\-]\s*\d+(?:\.\d+)?)?\s*(?:kg|g|키로|킬로|과|개|입|알|브릭스|brix)",
+    re.IGNORECASE,
+)
+
+
 def safe_option_labels(labels: list[str]) -> list[str]:
-    """답·근거에 쓸 수 있는 옵션 이름(금액이 적힌 이름은 뺀다)."""
-    return [label for label in labels if label and not _OPTION_PRICE.search(label)]
+    """답·근거에 쓸 수 있는 옵션 이름. 무게·개수 단위가 붙은 숫자만 허용하고, 그 밖의 숫자가 남으면
+    금액일 수 있으므로 뺀다(허용 목록, M-07: "29000", "1만9천", "+5,000")."""
+    return [
+        label
+        for label in labels
+        if label
+        and not _OPTION_PRICE.search(label)
+        and not re.search(r"\d", _OPTION_UNITS.sub("", label))
+    ]
 
 
 def _list_question(question: str, ev: Evidence, excluded: list | None = None) -> str | None:
@@ -871,7 +884,9 @@ def answer_question(
         return greeting
     if _must_handoff(question, ev):
         return _handoff("농가가 직접 확인해야 하는 질문이에요")
-    if ev.farm_products and not ev.product_id and not ev.order_id:
+    faq_asked = any(str(f.get("question") or "").strip() == question.strip() for f in ev.faqs)
+    if ev.farm_products and not ev.product_id and not ev.order_id and not faq_asked:
+        # 같은 질문의 농가 FAQ가 있으면 예전 흐름(FAQ 답)으로 간다
         # 상품이 정해지지 않은 방(DEV-634): 질문에 상품 이름이 하나 나오면 그 상품으로 좁혀
         # 지금 흐름대로 답하고, 아니면 판매 중 상품마다 등록 값으로 답한다
         named, excluded = grounding.mentioned_products(question, ev.farm_products)
