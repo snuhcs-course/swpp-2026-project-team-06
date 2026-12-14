@@ -107,15 +107,13 @@ def test_AC_13_22_farm_level_answers_are_said_once(no_model):
     assert result.source_refs == ["farm:smallOrderPolicy"]
 
 
-def test_AC_13_22_an_unlisted_product_name_gets_named_lines(no_model):
-    """판매 목록에 없는 상품("한라봉")을 물으면 판매 중 상품 이름이 붙은 줄로 답한다."""
-    result = ai.answer_question("한라봉 당도 알려줘", FARM)
-
-    assert result.answer.splitlines()[0].startswith("- 시설하우스 황금향:")
+def test_AC_13_22_an_unlisted_product_name_is_not_answered_per_product(no_model):
+    """판매 목록에 없는 상품("한라봉")을 물으면 짧은 질문 꼴이 아니므로 예전 흐름(전달)이다."""
+    assert ai.answer_question("한라봉 당도 알려줘", FARM).action == "HANDOFF"
 
 
 def test_AC_13_22_a_narrowed_answer_names_its_product(no_model):
-    result = ai.answer_question("황금향이랑 한라봉 당도 알려줘", FARM)
+    result = ai.answer_question("황금향 당도 알려줘", FARM)
 
     assert result.answer == "황금향: 등록된 실측 당도는 12.0Brix예요."
 
@@ -129,21 +127,22 @@ def test_AC_13_22_truncated_farms_say_more_products_are_on_sale(no_model):
 
 
 def test_AC_13_22_excluding_every_product_hands_off_without_asking_the_model(claude):
-    claude.reply = {
-        "action": "ANSWER",
-        "answer": "시설하우스 황금향 3kg 가정용이 있어요.",
-        "reason": "옵션",
-        "sourceRefs": ["product:p-a"],
-        "facts": [],
-    }
-
     result = ai.answer_question("시설하우스 황금향 말고 황금향 빼고 뭐 팔아요?", FARM)
 
     assert result.action == "HANDOFF"
     assert claude.calls == []
 
 
-def test_AC_13_22_excluded_products_are_not_sent_to_the_model(claude):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "선물하기 좋은 게 뭐예요?",
+        "황금향 말고 선물로 괜찮은 거 있어요?",
+        "선물용으로 보낼 거 있어요?",
+    ],
+)
+def test_AC_13_22_other_questions_reach_the_model_without_product_facts(claude, text):
+    """짧은 질문 꼴이 아니면 예전 흐름이다. 모델은 여러 상품의 사실을 받지 않는다."""
     claude.reply = {
         "action": "HANDOFF",
         "answer": None,
@@ -152,10 +151,8 @@ def test_AC_13_22_excluded_products_are_not_sent_to_the_model(claude):
         "facts": [],
     }
 
-    ai.answer_question("황금향 말고 선물로 괜찮은 거 있어요?", FARM)
-
-    assert '"product:p-a"' in claude.calls[0]["content"]
-    assert '"product:p-b"' not in claude.calls[0]["content"]
+    assert ai.answer_question(text, FARM).action == "HANDOFF"
+    assert all('"product:' not in call["content"] for call in claude.calls)
 
 
 @pytest.mark.parametrize(
@@ -207,27 +204,6 @@ def test_AC_13_22_taste_questions_are_not_answered_from_the_product_list(no_mode
 def test_AC_13_22_destination_fee_questions_are_not_guessed(no_model):
     """받는 곳만 말한 배송비 질문은 도서산간인지 모르므로 규칙 답을 내지 않는다(AC-13-17)."""
     assert ai.answer_question("제주 배송비 얼마예요?", FARM).action == "HANDOFF"
-
-
-def test_AC_13_22_model_gets_every_product_and_its_answer_is_checked_against_them(claude):
-    claude.reply = {
-        "action": "ANSWER",
-        "answer": "시설하우스 황금향은 3kg 가정용과 5kg 선물용이 있어요.",
-        "reason": "등록 옵션",
-        "sourceRefs": ["product:p-a"],
-        "facts": [],
-    }
-
-    result = ai.answer_question("선물하기 좋은 게 뭐예요?", FARM)
-
-    assert result.action == "ANSWER"
-    assert '"product:p-a"' in claude.calls[0]["content"]
-    assert '"product:p-b"' in claude.calls[0]["content"]
-
-    payload, sources = grounding.evidence_payload(FARM, ai.strip_personal_info)
-    assert not grounding.validate_model_answer(
-        "시설하우스 황금향은 10kg도 있어요.", ["product:p-a"], sources, FARM
-    )
 
 
 def test_AC_13_22_a_single_product_room_is_unchanged(no_model):
@@ -331,43 +307,9 @@ def test_AC_13_22_option_labels_with_prices_are_left_out():
     assert ai.safe_option_labels(["5kg (29,000원)", "3kg", "만원 특가", ""]) == ["3kg"]
 
 
-def test_AC_13_22_model_answer_may_cite_only_one_product():
-    _, sources = grounding.evidence_payload(FARM, ai.strip_personal_info)
-    both = ["product:p-a", "product:p-b"]
-
-    assert not grounding.validate_model_answer("황금향 당도는 12.5Brix예요.", both, sources, FARM)
-    assert grounding.validate_model_answer(
-        "황금향은 실측 당도 12.0 Brix예요.", ["product:p-b"], sources, FARM
-    )
-    assert not grounding.validate_model_answer(
-        "황금향은 실측 당도 12.5 Brix예요.", ["product:p-b"], sources, FARM
-    )
-
-
-def test_AC_13_22_expected_only_brix_must_say_expected():
-    farm = Evidence(farm_products=[HOUSE, PLAIN.model_copy(update={"measured_brix": None})])
-    _, sources = grounding.evidence_payload(farm, ai.strip_personal_info)
-
-    assert not grounding.validate_model_answer(
-        "황금향 당도는 12.0 Brix예요.", ["product:p-b"], sources, farm
-    )
-    assert grounding.validate_model_answer(
-        "황금향 예상 당도는 12.0 Brix예요.", ["product:p-b"], sources, farm
-    )
-
-
-def test_AC_13_22_destination_fee_question_hands_off_even_with_a_model(claude):
-    """모델이 배송비 사실을 골라도 상품을 모르면 서버가 금액 문장을 쓸 수 없어 전달한다(스캔)."""
-    claude.reply = {
-        "action": "ANSWER",
-        "answer": "제주 지역도 배송돼요. 배송비를 안내해 드릴게요.",
-        "reason": "배송비",
-        "sourceRefs": ["product:p-a"],
-        "facts": ["shippingFee", "remoteAreaFee"],
-    }
-
+def test_AC_13_22_destination_fee_question_is_not_answered_per_product(no_model):
+    """받는 곳만 말한 배송비 질문은 상품을 모르면 추가 운임을 정할 수 없다(예전 흐름)."""
     assert ai.answer_question("제주 배송비 얼마예요?", FARM).action == "HANDOFF"
-    assert claude.calls == []
 
 
 def test_AC_13_22_excluding_a_product_does_not_narrow_to_it(no_model):
@@ -427,18 +369,6 @@ def test_AC_13_22_excluding_one_and_naming_the_other_narrows(no_model):
     assert result.source_refs == ["product:p-b"]
 
 
-def test_AC_13_22_model_answer_may_not_name_an_uncited_product():
-    farm = Evidence(farm_products=[HOUSE, PLAIN.model_copy(update={"name": "한라봉"})])
-    _, sources = grounding.evidence_payload(farm, ai.strip_personal_info)
-
-    assert not grounding.validate_model_answer(
-        "한라봉 실측 당도는 12.5 Brix예요.", ["product:p-a"], sources, farm
-    )
-    assert grounding.validate_model_answer(
-        "시설하우스 황금향 실측 당도는 12.5 Brix예요.", ["product:p-a"], sources, farm
-    )
-
-
 def test_AC_13_22_recommendations_are_not_answered_with_the_list(no_model):
     assert ai.answer_question("어떤 상품이 선물용으로 좋아요?", FARM).action == "HANDOFF"
 
@@ -465,34 +395,6 @@ def _reply(answer, refs, facts=(), question=None):
     if question:
         reply["question"] = question
     return reply
-
-
-@pytest.mark.parametrize(
-    ("text", "facts"),
-    [
-        ("제주도로 보내면 추가 운임 있어요?", []),
-        ("섬에도 보내 주세요?", ["shippingFee", "remoteAreaFee"]),
-    ],
-)
-def test_AC_13_22_model_fee_answers_hand_off_without_a_product(claude, text, facts):
-    claude.reply = _reply("제주는 도서산간 추가 운임이 붙어요.", ["product:p-a"], facts)
-
-    assert ai.answer_question(text, FARM).action == "HANDOFF"
-
-
-def test_AC_13_22_follow_up_about_another_product_hands_off(claude):
-    claude.reply = _reply("당도는 12.5 Brix예요.", ["product:p-a"], question="황금향 당도는요?")
-    history = [{"speaker": "소비자", "text": "시설하우스 황금향 좋네요"}]
-
-    assert ai.answer_question("그럼 그건요?", FARM, history=history).action == "HANDOFF"
-
-
-def test_AC_13_22_model_answers_start_with_the_cited_product(claude):
-    claude.reply = _reply("5kg 선물용 옵션이 있어요.", ["product:p-a"])
-
-    result = ai.answer_question("선물용으로 보낼 거 있어요?", FARM)
-
-    assert result.answer == "시설하우스 황금향: 5kg 선물용 옵션이 있어요."
 
 
 def test_AC_13_22_named_products_do_not_say_more_are_on_sale(no_model):
@@ -601,13 +503,6 @@ def test_AC_13_22_a_short_name_shared_by_two_titles_does_not_narrow(no_model):
             ],
             "레드향 크기 알려주세요",
         ),
-        (
-            [
-                FarmProduct(id="p-1", name="한라봉 선물세트", measured_brix=13.0),
-                FarmProduct(id="p-2", name="감귤 선물세트 특대", measured_brix=11.0),
-            ],
-            "선물세트 당도 알려줘",
-        ),
     ],
 )
 def test_AC_13_22_shared_words_do_not_narrow_to_one_product(no_model, products, text):
@@ -629,27 +524,6 @@ def test_AC_13_22_unique_core_name_still_narrows(no_model):
 
 
 # ---------------- 여덟 번째 스캔: FAQ 속 상품 이름, 추가금 옵션 ----------------
-
-
-def test_AC_13_22_model_may_repeat_product_names_from_the_cited_faq(claude):
-    farm = Evidence(
-        farm_products=[
-            FarmProduct(id="p-r", name="[제주] 서귀포 레드향 3kg"),
-            FarmProduct(id="p-c", name="천혜향 5kg"),
-        ],
-        faqs=[
-            {
-                "question": "수확시기는 언제예요?",
-                "answer": "레드향은 12월, 천혜향은 1월에 수확해요.",
-            }
-        ],
-    )
-    claude.reply = _reply("레드향은 12월, 천혜향은 1월에 수확해요.", ["farm:faq"])
-
-    result = ai.answer_question("수확시기 알려주세요", farm)
-
-    assert result.action == "ANSWER"
-    assert result.answer == "레드향은 12월, 천혜향은 1월에 수확해요."
 
 
 @pytest.mark.parametrize("label", ["10kg 로얄과 (+5,000)", "5kg +3000", "3kg (29,000)"])
@@ -756,19 +630,6 @@ def test_AC_13_22_prices_in_titles_are_not_shown(title, shown):
 # ---------------- 열한 번째 스캔: 상품을 인용한 답의 FAQ 예외 ----------------
 
 
-def test_AC_13_22_product_citing_answer_may_not_name_another_product_from_the_faq(claude):
-    farm = Evidence(
-        farm_products=[
-            FarmProduct(id="p-a", name="레드향 3kg", options=["3kg"]),
-            FarmProduct(id="p-b", name="천혜향 5kg", options=["5kg"]),
-        ],
-        faqs=[{"question": "수확 언제예요?", "answer": "레드향은 12월, 천혜향은 1월이에요."}],
-    )
-    claude.reply = _reply("천혜향은 3kg이에요.", ["product:p-a", "farm:faq"])
-
-    assert ai.answer_question("옵션 몇 kg짜리예요? 씨는요?", farm).action == "HANDOFF"
-
-
 # ---------------- 열두 번째 스캔: 크기 등급 ----------------
 
 
@@ -816,4 +677,40 @@ def test_AC_13_22_order_issues_are_not_answered_per_product(no_model, text):
 
 @pytest.mark.parametrize("text", ["당도 알려줘", "판매 품목 알려주세요", "배송비 얼마예요?"])
 def test_AC_13_22_plain_fact_questions_are_still_answered(no_model, text):
+    assert ai.answer_question(text, FARM).action == "ANSWER"
+
+
+# ---------------- 열다섯 번째 스캔: 짧은 질문 꼴만 상품별로 ----------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "레드향이 외관은 어때요? 당도는요?",
+        "시설하우스 황금향이 외관상 흠이 있어도 당도는 높나요?",
+        "황금향이 외국에도 배송되나요?",
+        "주문 넣었는데 언제 와요?",
+        "어제 샀는데 언제 와요?",
+        "입금했는데 언제 배송돼요?",
+        "배송 출발했나요?",
+        "당도가 표시된 거랑 다른 것 같은데요?",
+        "당도 13 맞아요? 하나도 안 단데",
+        "보내주신 귤 당도가 원래 이래요?",
+    ],
+)
+def test_AC_13_22_anything_but_a_short_fact_question_takes_the_old_flow(no_model, text):
+    assert ai.answer_question(text, FARM).action == "HANDOFF"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "귤 당도 알려줘",
+        "귤은 당도 어때요?",
+        "이 귤 당도 몇이에요?",
+        "배송비는요?",
+        "얼마나 달아요?",
+    ],
+)
+def test_AC_13_22_short_fact_questions_are_answered_per_product(no_model, text):
     assert ai.answer_question(text, FARM).action == "ANSWER"

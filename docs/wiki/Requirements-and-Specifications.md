@@ -889,11 +889,11 @@ The detailed missing-anchor, empty-history, failure and session-invalidation rul
 - **WHEN** it has a line break in the middle of a sentence or several blank lines
 - **THEN** before it is stored, lines within a paragraph flow together with the same rule as the sales-page preview and blank lines collapse to one; label lines ("보관: …"), list items and number rows stay, and no characters change
 
-**AC-13-22 (DEV-634): A chat without a product answers from every product on sale**
-- **GIVEN** the farm's AI is on, the room is AUTO, the chat has no order or product (opened from the chat list or farm news) and the farm has two or more products on sale
-- **WHEN** a consumer asks about the products ("판매 품목 알려주세요", "당도 알려줘", "귤 크기 알려주세요")
-- **THEN** the AI answers from every on-sale product's registered facts (name, options, Brix, shipping fee, delivery window; never the price): a list of products and options, or the same rule answer per product, one line per product (a farm-level policy that is the same for all is said once)
-- **AND** a question that names one product is answered for that product only, starting with its name; handoff topics, bulk orders, taste questions and fee questions that only name a place still go to the farm; a chat with a product and a farm with one product on sale work as before
+**AC-13-22 (DEV-634): A chat without a product answers short product questions from every product**
+- **GIVEN** the farm's AI is on, the room is AUTO, the chat has no order or product (opened from the chat list or farm news) and the farm has two or more published products
+- **WHEN** the whole message, apart from product names, is a short question about what is sold, names, sizes or options, Brix, shipping fee or delivery time ("판매 품목 알려주세요", "당도 알려줘", "귤 크기 알려주세요", "배송비 얼마예요?")
+- **THEN** the AI answers from each product's registered facts (never the price): a list headed "농가에 등록된 상품이에요." or the rule answer per product, one line per product, with a farm-level policy said once
+- **AND** a question that names one product is answered for that product only, starting with its name; any other message (an order already placed or received, questions about looks or gifts, mixed questions, an exact farm FAQ, handoff topics, bulk orders, taste) follows the old flow without product facts, and the model never gets several products' facts; a chat with a product and a farm with one product work as before
 
 ### FEAT-14: Producer dashboard
 

@@ -582,7 +582,6 @@ _ORDER_ISSUE = re.compile(
     r"|주문한|주문했|결제한|결제했|낮아|낮은데|달라|다르|틀리|틀려|잘못|모자라|부족|작아|작은데|상했|상한|썩|무르|물러|깨졌|터졌|멍"
     r"|환불|교환|반품|취소|불량|별로|실망"
 )
-_FARM_ROOM_FEE = re.compile(r"배송비|택배비|배송료|운임|도서\s*산간")
 # 목록 답은 메시지 전체가 "무엇을 파는지 / 크기·옵션이 무엇인지"만 묻는 짧은 말일 때만(fullmatch).
 # 다른 사실(씨·껍질·보관·가격·불만…)이 조금이라도 섞이면 목록으로 답하지 않고 규칙·모델·전달로 간다
 _ASK_END = (
@@ -590,7 +589,10 @@ _ASK_END = (
     r"|판매하세요|판매해요|판매하나요|돼요|되나요|되요|되죠|"
     r"(?:알|달)려\s*(?:주세요|줘요|줘|주실래요|주실\s*수\s*있나요|주세여|주세용)|보여\s*주세요)"
 )
-_LEAD = r"(?:(?:혹시|지금|요즘|그럼|저기|사장님|농부님|여기|농장|농가)\s*(?:에서|은|는)?\s*)*"
+_LEAD = (
+    r"(?:(?:혹시|지금|요즘|그럼|저기|사장님|농부님|여기|농장|농가|귤|감귤|과일|이\s*귤)"
+    r"\s*(?:에서|은|는|이|의)?\s*)*"
+)
 _LIST_FORMS = re.compile(
     _LEAD
     + r"(?:"
@@ -658,27 +660,71 @@ def safe_option_labels(labels: list[str]) -> list[str]:
     ]
 
 
-def _list_question(question: str, ev: Evidence, excluded: list | None = None) -> str | None:
-    """메시지 전체가 판매 품목·상품명을 묻는 말이면 "list", 크기·옵션을 묻는 말이면 "size".
+_BRIX_FORMS = re.compile(
+    _LEAD
+    + r"(?:(?:얼마나|몇)\s*달(?:아요|아|나요|까요)"
+    r"|(?:당도|브릭스|brix)\s*(?:는|은|가|이|도)?\s*요?\s*"
+    r"(?:좀\s*)?(?:몇|얼마|어느\s*정도|어떻게)?\s*"
+    r"(?:이에요|예요|에요|인가요|이야|야|돼요|되나요|되요|정도예요|나와요|나오나요|어때요|어떤가요|"
+    + _ASK_END
+    + r")?)",
+    re.IGNORECASE,
+)
+_FEE_FORMS = re.compile(
+    _LEAD
+    + r"(?:(?:배송비|택배비|배송료|택배\s*요금)\s*(?:는|은|가|이|도)?\s*요?\s*(?:좀\s*)?"
+    r"(?:얼마|어떻게|무료)?\s*(?:예요|에요|이에요|인가요|나요|돼요|되나요|" + _ASK_END + r")?"
+    r"|무료\s*배송\s*(?:이에요|인가요|이죠|돼요|되나요|해요|해\s*주나요)?)",
+)
+_DELIVERY_FORMS = re.compile(
+    _LEAD
+    + r"(?:(?:언제|며칠|몇\s*일)\s*(?:에|쯤|즈음)?\s*"
+    r"(?:받아요|받나요|받을\s*수\s*있(?:어요|나요)|받을까요"
+    r"|와요|오나요|도착해요|도착하나요|배송(?:돼요|되나요|해요|하나요)|발송(?:돼요|되나요|해요|하나요)"
+    r"|보내요|보내\s*주세요|보내\s*주시나요|출고(?:돼요|되나요))"
+    r"|(?:배송|발송|출고|수령)\s*(?:은|는|이|가)?\s*(?:일정|기간|날짜|예정일|시기)?\s*(?:은|는|이|가)?\s*"
+    r"(?:언제|며칠)\s*(?:쯤|즈음)?\s*(?:예요|에요|이에요|인가요|이죠|돼요|되나요|해요|하나요)?"
+    r"|(?:배송|발송|출고)\s*(?:일정|기간|날짜|예정일)\s*(?:좀\s*)?" + _ASK_END + r"?)",
+)
 
-    질문 속 상품 이름("황금향 크기 알려주세요")은 지우고 본다. 같은 질문의 농가 FAQ는
-    answer_question이 먼저 예전 흐름으로 보낸다.
-    """
-    q = question.strip()
-    rest = grounding.without_product_names(q, [*ev.farm_products, *(excluded or [])])
+
+def _question_rest(question: str, products: list) -> str:
+    """질문에서 상품 이름·문장부호·앞말("OO 말고")을 지운 나머지(질문 꼴 fullmatch용)."""
+    rest = grounding.without_product_names(question.strip(), products)
     rest = _LIST_NOISE.sub(" ", rest).strip()
-    # "황금향 말고 (다른 거) 뭐 팔아요?": 뺄 상품 이름을 지운 뒤 남는 앞말
-    rest = re.sub(
-        r"^(?:(?:은|는|이|가|을|를|랑|이랑|하고|과|와)\s*)*(?:말고|빼고|외에|이외에?|제외하고)\s*"
+    return re.sub(
+        # 상품 이름을 지운 자리에 남는 조사·접속("이랑", "을 빼고")만 지운다. 조사 뒤에는 빈칸이나
+        # 빼는 말이 와야 한다("가격"의 '가'는 지우지 않는다)
+        r"^(?:(?:은|는|이|가|을|를|도|랑|이랑|하고|과|와|및|그리고|의)"
+        r"(?:\s+|$|\s*(?=말고|빼고|외에|이외|제외))"
+        r"|(?:말고|빼고|외에|이외에?|제외하고)(?:\s+|$))*"
         r"(?:다른\s*(?:거|것|상품)?\s*(?:은|는)?\s*)?",
         "",
         rest,
-    )
-    if _SIZE_FORMS.fullmatch(rest):
-        return "size"
-    if _LIST_FORMS.fullmatch(rest):
-        return "list"
+    ).strip()
+
+
+def _farm_question_kind(question: str, ev: Evidence, excluded: list | None = None) -> str | None:
+    """상품 없는 방에서 상품별로 답할 질문 꼴(허용 목록). 메시지 전체가 짧은 판매 품목·크기·당도·
+    배송비·받는 시기 질문일 때만 그 종류를 돌려준다. 다른 말이 섞이면(받은 주문 이야기, 외관,
+    여러 질문…) None이고, 예전 흐름(상품 근거 없이 규칙·모델·전달)으로 간다."""
+    rest = _question_rest(question, [*ev.farm_products, *(excluded or [])])
+    for kind, forms in (
+        ("size", _SIZE_FORMS),
+        ("list", _LIST_FORMS),
+        ("brix", _BRIX_FORMS),
+        ("fee", _FEE_FORMS),
+        ("delivery", _DELIVERY_FORMS),
+    ):
+        if forms.fullmatch(rest):
+            return kind
     return None
+
+
+def _list_question(question: str, ev: Evidence, excluded: list | None = None) -> str | None:
+    """메시지 전체가 판매 품목·상품명을 묻는 말이면 "list", 크기·옵션을 묻는 말이면 "size"."""
+    kind = _farm_question_kind(question, ev, excluded)
+    return kind if kind in ("list", "size") else None
 
 
 def _product_list_answer(
@@ -831,7 +877,6 @@ def _claude_answer(
     data = json.loads(raw[raw.find("{") : raw.rfind("}") + 1])
     # 원래 질문이나 모델이 다시 쓴 질문 중 하나라도 맛 질문이면 규칙 답·배송비 문장을 쓰지 않는다
     judged = bool(_MODEL_JUDGES.search(question))
-    restated = ""
     if earlier:
         # 이어지는 질문("그럼 10kg는요?")은 모델이 다시 쓴 질문으로 전달 주제와 규칙 답을 한 번 더
         # 본다. 금액·날짜·당도는 모델 문장이 아니라 등록 값으로만 답하게 하기 위해서다(DEV-564)
@@ -851,15 +896,6 @@ def _claude_answer(
                     fee = _chosen_fee_answer(data, ev)
                     return fee or _handoff("받는 곳의 추가 운임을 확인해야 해요")
                 return ruled
-    farm_room = not ev.product_id and bool(ev.farm_products)
-    if farm_room and data.get("action") == "ANSWER":
-        # 상품 없는 방(DEV-634): 서버가 쓸 배송비 문장이 없다. 배송비 사실을 고르거나 배송비·운임을
-        # 묻는 말이면 모델의 금액 없는 글을 쓰지 않고 전달한다(규칙이 상품별로 답하지 못한 경우)
-        facts = data.get("facts") if isinstance(data.get("facts"), list) else []
-        if {f for f in facts if isinstance(f, str)} & FEE_FACTS or _FARM_ROOM_FEE.search(
-            f"{question}\n{restated}"
-        ):
-            return _handoff("상품을 정해야 배송비를 안내할 수 있어요")
     fee = _chosen_fee_answer(data, ev)
     if fee is not None:
         if judged and fee.action == "ANSWER":
@@ -876,17 +912,7 @@ def _claude_answer(
         if not grounding.validate_model_answer(answer, refs, source_texts, ev):
             return _handoff("등록된 근거로 답변 내용을 확인할 수 없어요")
         # 검증을 통과한 글의 줄바꿈만 정리한다(글자는 그대로, AC-13-21)
-        result = _answer(tidy_answer(answer), str(data.get("reason") or "AI 안내"), refs)
-        if farm_room:
-            cited = [p for p in ev.farm_products if f"product:{p.id}" in refs]
-            asked, _ = grounding.mentioned_products(f"{question}\n{restated}", ev.farm_products)
-            if asked and not (cited and cited[0] in asked):
-                # 물은 상품과 다른 상품의 사실로 답했다
-                return _handoff("등록된 근거로 답변 내용을 확인할 수 없어요")
-            if cited:
-                # 어느 상품 이야기인지 보이게 이름을 붙인다(규칙 답의 상품별 줄과 같은 이유)
-                result = _with_product_name(result, cited[0])
-        return result
+        return _answer(tidy_answer(answer), str(data.get("reason") or "AI 안내"), refs)
     return _handoff(str(data.get("reason") or "등록된 정보로 확답하기 어려워요"))
 
 
@@ -907,17 +933,25 @@ def answer_question(
     if _must_handoff(question, ev):
         return _handoff("농가가 직접 확인해야 하는 질문이에요")
     faq_asked = any(str(f.get("question") or "").strip() == question.strip() for f in ev.faqs)
-    if ev.farm_products and not ev.product_id and not ev.order_id and _ORDER_ISSUE.search(question):
-        # 받은 주문 이야기는 상품별 답을 하지 않는다(예전 흐름: 상품 근거 없이 판단·전달)
-        ev = ev.model_copy(update={"farm_products": [], "farm_products_truncated": False})
-    if ev.farm_products and not ev.product_id and not ev.order_id and not faq_asked:
-        # 같은 질문의 농가 FAQ가 있으면 예전 흐름(FAQ 답)으로 간다
-        # 상품이 정해지지 않은 방(DEV-634): 질문에 상품 이름이 하나 나오면 그 상품으로 좁혀
-        # 지금 흐름대로 답하고, 아니면 판매 중 상품마다 등록 값으로 답한다
+    if ev.farm_products and not ev.product_id and not ev.order_id:
+        # 상품이 정해지지 않은 방(DEV-634). 상품별로 답하는 것은 메시지 전체가 짧은 판매 품목·크기·
+        # 당도·배송비·받는 시기 질문일 때뿐이다(허용 목록). 같은 질문의 농가 FAQ, 맛 질문, 받은 주문
+        # 이야기, 그 밖의 말은 상품 근거를 빼고 예전 흐름으로 간다
         named, excluded = grounding.mentioned_products(question, ev.farm_products)
+        kind = (
+            None
+            if faq_asked or _MODEL_JUDGES.search(question) or _ORDER_ISSUE.search(question)
+            else _farm_question_kind(question, ev, excluded)
+        )
+        if kind is None:
+            ev = ev.model_copy(update={"farm_products": [], "farm_products_truncated": False})
+    if ev.farm_products and not ev.product_id and not ev.order_id:
+        # 질문에 상품 이름이 하나 나오면 그 상품으로 좁혀 상품 방 흐름대로 답하고, 아니면 대상
+        # 상품마다 등록 값으로 답한다
         if len(named) == 1:
-            kind = None if _MODEL_JUDGES.search(question) else _list_question(question, ev)
-            listed = _product_list_answer(named, kind=kind) if kind else None
+            listed = (
+                _product_list_answer(named, kind=kind) if kind in ("list", "size") else None
+            )
             if listed is not None:
                 return listed
             # 상품 방과 같은 흐름으로 답하고, 답에 상품 이름이 없으면 앞에 붙인다. 판매 목록에 없는
@@ -935,10 +969,11 @@ def answer_question(
             if named:
                 update["farm_products_truncated"] = False
             ev = ev.model_copy(update=update)
-        if not _MODEL_JUDGES.search(question):
-            listed = _farm_products_answer(question, ev, scope, excluded)
-            if listed is not None:
-                return listed
+        listed = _farm_products_answer(question, ev, scope, excluded)
+        if listed is not None:
+            return listed
+        # 상품별 규칙 답이 없으면 상품 근거를 빼고 예전 흐름으로 간다(모델에 여러 상품을 안 보냄)
+        ev = ev.model_copy(update={"farm_products": [], "farm_products_truncated": False})
     ruled = None if _MODEL_JUDGES.search(question) else _rule_answer(question, ev)
     if ruled is not None:
         if _may_owe_remote_fee(question, ev, ruled):

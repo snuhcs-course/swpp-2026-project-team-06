@@ -501,31 +501,6 @@ def evidence_payload(
                 {"section": PAGE_MODULES.get(key, key), "text": text},
                 [text],
             )
-    if not ev.product_id:
-        # 상품이 정해지지 않은 방의 판매 중 상품들(DEV-634). 가격은 넣지 않는다
-        for item in ev.farm_products:
-            add(
-                f"product:{item.id}",
-                {
-                    "name": item.name,
-                    "options": item.options,
-                    "shippingFeeType": item.shipping_fee_type,
-                    "shippingFee": item.shipping_fee,
-                    "remoteAreaFee": item.remote_area_fee,
-                    "deliveryWindow": item.delivery_window,
-                    "measuredBrix": item.measured_brix,
-                    "expectedBrix": item.expected_brix,
-                },
-                [
-                    item.name,
-                    *item.options,  # 금액이 적힌 이름은 build_evidence에서 뺐다
-                    f"{item.shipping_fee}원" if item.shipping_fee is not None else "",
-                    f"{item.remote_area_fee}원" if item.remote_area_fee is not None else "",
-                    " ".join(item.delivery_window or ()),
-                    f"{item.measured_brix} Brix" if item.measured_brix is not None else "",
-                    f"예상 {item.expected_brix} Brix" if item.expected_brix is not None else "",
-                ],
-            )
     if ev.order_id:
         add(
             f"order:{ev.order_id}",
@@ -658,35 +633,6 @@ def validate_model_answer(
     evidence = "\n".join(text for ref in refs for text in source_texts[ref])
     if not _facts_supported(answer, evidence):
         return False
-    if not ev.product_id and ev.farm_products:
-        # 상품 없는 방(DEV-634): 숫자 검증은 인용한 근거를 합쳐 보므로, 두 상품 이상을 인용하면
-        # 한 상품의 숫자를 다른 상품 이야기에 붙여도 통과한다. 상품은 하나만 인용하게 한다
-        cited = [ref for ref in refs if ref.startswith("product:")]
-        if len(cited) > 1:
-            return False
-        item = next((p for p in ev.farm_products if f"product:{p.id}" in cited), None)
-        others, _ = mentioned_products(answer, ev.farm_products)
-        # 상품을 인용하지 않고 농가 FAQ·원칙만 인용한 답은 그 글이 말하는 상품 이름을 옮겨도 된다.
-        # 상품을 인용한 답에는 이 예외가 없다(그 상품의 숫자를 다른 상품 이야기에 붙일 수 있다)
-        farm_text = "\n".join(
-            text for ref in refs if not ref.startswith("product:") for text in source_texts[ref]
-        )
-        quoted = (
-            {p.id for group in mentioned_products(farm_text, ev.farm_products) for p in group}
-            if item is None
-            else set()
-        )
-        if any(p is not item and p.id not in quoted for p in others):
-            # 인용하지 않은 다른 상품 이름이 답에 나오면 그 상품 이야기에 숫자를 붙인 것일 수 있다
-            return False
-        if (
-            item is not None
-            and item.expected_brix is not None
-            and item.measured_brix is None
-            and re.search(r"당도|브릭스|brix", answer, re.IGNORECASE)
-            and "예상" not in answer
-        ):
-            return False
     product_ref = f"product:{ev.product_id}" if ev.product_id else None
     page_cited = any(":page:" in ref for ref in refs)
     said_brix = re.search(r"당도|브릭스|brix", answer, re.IGNORECASE)
