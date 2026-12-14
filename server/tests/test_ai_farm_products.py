@@ -215,6 +215,10 @@ def test_AC_13_22_evidence_lists_on_sale_products_only_when_no_product_is_chosen
         "주문한 거 크기 바꿀 수 있나요?",
         "5kg 몇 과 들어있어요?",
         "크기가 균일한가요?",
+        "가격이랑 크기 알려주세요",
+        "몇 키로에 얼마예요?",
+        "옵션 뭐 있어요? 가격도요",
+        "크기는 어떻게 되나요? 몇 과 들어가요?",
     ],
 )
 def test_AC_13_22_complaints_and_changes_are_not_answered_with_the_list(no_model, text):
@@ -263,3 +267,40 @@ def test_AC_13_22_expected_only_brix_must_say_expected():
     assert grounding.validate_model_answer(
         "황금향 예상 당도는 12.0 Brix예요.", ["product:p-b"], sources, farm
     )
+
+
+def test_AC_13_22_destination_fee_question_hands_off_even_with_a_model(claude):
+    """모델이 배송비 사실을 골라도 상품을 모르면 서버가 금액 문장을 쓸 수 없어 전달한다(스캔)."""
+    claude.reply = {
+        "action": "ANSWER",
+        "answer": "제주 지역도 배송돼요. 배송비를 안내해 드릴게요.",
+        "reason": "배송비",
+        "sourceRefs": ["product:p-a"],
+        "facts": ["shippingFee", "remoteAreaFee"],
+    }
+
+    assert ai.answer_question("제주 배송비 얼마예요?", FARM).action == "HANDOFF"
+    assert claude.calls == []
+
+
+def test_AC_13_22_excluding_a_product_does_not_narrow_to_it(no_model):
+    result = ai.answer_question("황금향 말고 뭐 팔아요?", FARM)
+
+    assert (
+        result.answer == "지금 판매 중인 상품이에요.\n- 시설하우스 황금향: 3kg 가정용, 5kg 선물용"
+    )
+    assert result.source_refs == ["product:p-a"]
+
+
+def test_AC_13_22_farm_faq_answers_the_same_question_first(no_model):
+    """상품 없는 방에서 같은 질문의 FAQ는 예전처럼 FAQ로 답한다(상품별 규칙 답과 견주지 않음)."""
+    dated = [
+        p.model_copy(update={"delivery_window": ("2026-12-20", "2026-12-31")})
+        for p in FARM.farm_products
+    ]
+    farm = Evidence(
+        farm_products=dated,
+        faqs=[{"question": "배송 언제 와요?", "answer": "주문 후 3일 안에 보내드려요."}],
+    )
+
+    assert ai.answer_question("배송 언제 와요?", farm).answer == "주문 후 3일 안에 보내드려요."

@@ -587,7 +587,11 @@ _PRODUCT_LIST_QUESTION = re.compile(
 _NOT_A_LIST_QUESTION = re.compile(
     r"바꾸|바꿔|바꿀|변경|교환|잘못|모자라|부족|작아|작은데|커서|틀리|틀려|다르|왔는데|받았는데"
     r"|받은|주문한|주문했|균일|고르게"
+    # 과수·입수(목록에 없는 사실)나 가격(M-07, 농가가 답함)을 함께 물어도 목록만 답하지 않는다
+    r"|몇\s*(?:과|개)|개\s*들어|입수|얼마|가격|값|금액|\d[\d,]*\s*원|[천만]\s*원"
 )
+# "감귤 말고 뭐 팔아요?": 이름 뒤에 오면 그 상품을 빼라는 말이다
+_EXCLUDING = r"\s*(?:은|는|이|가)?\s*(?:말고|빼고|외에|이외|제외)"
 # 옵션 이름은 농가가 자유롭게 쓴다. 금액이 적힌 이름은 답·모델 근거에 넣지 않는다(M-07)
 _OPTION_PRICE = re.compile(r"\d[\d,]*\s*원|[천만]\s*원")
 
@@ -620,12 +624,18 @@ def _named_products(question: str, products: list[FarmProduct]) -> list[FarmProd
     """질문에 이름이 나온 상품. 다른 이름에 포함된 짧은 이름("황금향" ⊂ "하우스 황금향")은 뺀다."""
     q = re.sub(r"\s+", "", question)
     named = [p for p in products if len(p.name.strip()) >= 2 and re.sub(r"\s+", "", p.name) in q]
+    named = [p for p in named if not _excluded(question, p)]
     keys = [re.sub(r"\s+", "", p.name) for p in named]
     return [
         p
         for p, key in zip(named, keys, strict=True)
         if not any(key != other and key in other for other in keys)
     ]
+
+
+def _excluded(question: str, product: FarmProduct) -> bool:
+    """질문이 이 상품을 빼라고 하는가("감귤 말고")."""
+    return bool(re.search(re.escape(product.name.strip()) + _EXCLUDING, question))
 
 
 def _for_product(ev: Evidence, product: FarmProduct) -> Evidence:
@@ -655,12 +665,18 @@ def _farm_products_answer(question: str, ev: Evidence) -> AiAnswer | None:
     규칙으로 답하지 못하면 None(모델로), 등록 정보가 서로 다르면 전달한다.
     """
     products = ev.farm_products
+    q = question.strip()
+    if any(str(faq.get("question") or "").strip() == q for faq in ev.faqs):
+        # 같은 질문의 농가 FAQ가 있으면 상품 없는 방의 예전 흐름대로 FAQ로 답한다
+        return None
     fee_question = bool(_FEE_QUESTION.search(question))
     if fee_question and _DESTINATION.search(question) and not _REMOTE_QUESTION.search(question):
-        # 받는 곳이 도서산간인지 규칙이 모른다(AC-13-17). 상품을 모르면 모델도 금액을 고를 수 없다
-        return None
+        # 받는 곳이 도서산간인지 규칙이 모른다(AC-13-17). 상품을 모르면 모델도 서버가 쓸 배송비
+        # 사실을 고를 수 없어 금액 없는 빈 답이 나가므로 바로 전달한다
+        return _handoff("받는 곳의 추가 운임을 확인해야 해요")
     if _list_question(question, ev):
-        return _product_list_answer(products)
+        kept = [p for p in products if not _excluded(question, p)]
+        return _product_list_answer(kept or products)
     answers: list[tuple[FarmProduct, AiAnswer | None]] = [
         (p, _rule_answer(question, _for_product(ev, p))) for p in products
     ]

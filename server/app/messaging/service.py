@@ -1613,7 +1613,7 @@ def build_evidence(
     if product is None and order is None and len(published) > 1:
         ids = [item.id for item in published[:FARM_PRODUCTS_LIMIT]]
         labels: dict[str, list[str]] = {}
-        weights: dict[str, list[float]] = {}
+        weights_by_product: dict[str, list[float]] = {}
         rows = db.execute(
             select(ProductOption.product_id, ProductOption.label, ProductOption.weight_kg)
             .where(ProductOption.product_id.in_(ids))
@@ -1621,7 +1621,7 @@ def build_evidence(
         )
         for product_key, label, weight in rows:
             labels.setdefault(product_key, []).append(label)
-            weights.setdefault(product_key, []).append(weight)
+            weights_by_product.setdefault(product_key, []).append(weight)
         for item in published[:FARM_PRODUCTS_LIMIT]:
             delivery = None
             if item.delivery_start and item.delivery_end:
@@ -1638,7 +1638,7 @@ def build_evidence(
                     expected_brix=item.expected_brix,
                     options=ai.safe_option_labels(labels.get(item.id, [])),
                     page_modules=grounding.page_module_texts(item.module_detail),
-                    option_weights=weights.get(item.id, []),
+                    option_weights=weights_by_product.get(item.id, []),
                 )
             )
     return Evidence(
