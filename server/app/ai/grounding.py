@@ -553,11 +553,11 @@ _VARIETY_NAMES = (
 )
 
 
-def _name_aliases(products: list, keep_ambiguous: bool = False) -> dict[str, object]:
-    """소비자가 부를 법한 이름 → 상품. 판매 페이지 제목("[제주] 서귀포 레드향 3kg")은 그대로 말하지
-    않으므로 괄호·중량 꼬리를 뗀 이름("서귀포 레드향")과 제목에 든 품종 이름("레드향")도 쓴다.
-    같은 이름이 두 상품에 붙거나 다른 상품의 제목 안에 들어 있으면("레드향" ⊂ "레드향 가정용 5kg")
-    쓰지 않는다(그 낱말로 물으면 좁히지 않고 상품별 줄로 답한다)."""
+def _alias_table(products: list) -> list[tuple[str, list, bool]]:
+    """(이름, 그 이름을 가진 상품들, 여러 상품에 겹치는가). 판매 페이지 제목("[제주] 서귀포 레드향
+    3kg")은 그대로 말하지 않으므로 괄호·중량 꼬리를 뗀 이름("서귀포 레드향")과 제목에 든 품종
+    이름("레드향")도 쓴다. 같은 이름이 두 상품에 붙거나 다른 상품의 제목 안에 들어 있으면("레드향"
+    ⊂ "레드향 가정용 5kg") 겹치는 이름이다."""
     owners: dict[str, list] = {}
     cores = {
         item.id: _squash_spaces(_NAME_TAIL.sub(" ", item.name).split("/")[0]) for item in products
@@ -568,19 +568,38 @@ def _name_aliases(products: list, keep_ambiguous: bool = False) -> dict[str, obj
         for alias in names:
             if len(alias) >= 2 and item not in owners.setdefault(alias, []):
                 owners[alias].append(item)
-    aliases: dict[str, object] = {}
+    table: list[tuple[str, list, bool]] = []
     for alias, items in owners.items():
         titled = [p for p in items if alias == _squash_spaces(p.name)]
         if titled:
             # 제목 그대로 부른 이름은 그 상품이다(제목이 같은 상품이 둘이면 좁히지 않는다)
-            shared, items = len(titled) > 1, titled
+            table.append((alias, titled, len(titled) > 1))
         else:
-            shared = len(items) > 1 or any(
-                p not in items and alias in cores[p.id] for p in products
-            )
-        if keep_ambiguous or not shared:
-            aliases[alias] = items[0]
-    return aliases
+            holders = [p for p in products if p in items or alias in cores[p.id]]
+            table.append((alias, holders, len(holders) > 1))
+    return table
+
+
+def _name_aliases(products: list, keep_ambiguous: bool = False) -> dict[str, object]:
+    """소비자가 부를 법한 이름 → 상품(겹치는 이름은 keep_ambiguous일 때만)."""
+    return {
+        alias: items[0]
+        for alias, items, shared in _alias_table(products)
+        if keep_ambiguous or not shared
+    }
+
+
+def shared_name_products(text: str, products: list) -> list:
+    """글에 나온 겹치는 이름("레드향 3kg"·"레드향 가정용 5kg"의 "레드향")을 가진 상품들. 하나로
+    좁히지는 않지만 그 이름이 없는 상품(천혜향)은 답에서 뺄 때 쓴다."""
+    compact = _squash_spaces(text)
+    found = {
+        p.id
+        for alias, items, shared in _alias_table(products)
+        if shared and alias in compact
+        for p in items
+    }
+    return [p for p in products if p.id in found]
 
 
 def mentioned_products(text: str, products: list) -> tuple[list, list]:

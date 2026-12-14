@@ -466,10 +466,10 @@ def test_AC_13_22_short_names_match_sales_page_titles(no_model):
 
 
 def test_AC_13_22_a_short_name_shared_by_two_titles_does_not_narrow(no_model):
-    """'감귤'은 두 제목에 겹쳐 어느 상품인지 모르므로 좁히지 않는다."""
+    """'감귤'은 두 제목에 겹쳐 하나로 좁히지 않고, '감귤'이 든 두 상품만 답한다."""
     lines = ai.answer_question("감귤 당도 알려줘", TITLED).answer.splitlines()
 
-    assert len(lines) == 4
+    assert [line.split(":")[0] for line in lines] == ["- 조생 감귤 5kg", "- 하우스 감귤 5kg"]
 
 
 # ---------------- 일곱 번째 스캔: 다른 제목 안에 든 별칭 ----------------
@@ -744,3 +744,35 @@ def test_AC_13_22_joined_exclusion_keeps_the_remaining_product():
     assert named == [] and excluded == [HOUSE, PLAIN]
     answer = ai.answer_question("시설하우스 황금향이랑 황금향 말고 뭐 팔아요?", farm).answer
     assert answer.splitlines()[1:] == ["- 천혜향"]
+
+
+# ---------------- 열일곱 번째 스캔: 받는 시기, 겹치는 품종 ----------------
+
+
+@pytest.mark.parametrize("text", ["언제 와요?", "언제 보내 주세요?", "사장님 언제 보내 주시나요?"])
+def test_AC_13_22_delivery_time_is_not_answered_per_product(no_model, text):
+    """이미 주문한 사람의 받는 기간은 상품 등록 기간과 다를 수 있어 상품별로 답하지 않는다."""
+    farm = Evidence(
+        farm_products=[
+            HOUSE.model_copy(update={"delivery_window": ("2026-12-20", "2026-12-24")}),
+            PLAIN.model_copy(update={"delivery_window": ("2027-01-10", "2027-01-15")}),
+        ]
+    )
+
+    assert ai.answer_question(text, farm).action == "HANDOFF"
+
+
+def test_AC_13_22_a_shared_variety_name_leaves_other_varieties_out(no_model):
+    farm = Evidence(
+        farm_products=[
+            FarmProduct(id="p-1", name="레드향 3kg", measured_brix=10.0, options=["3kg"]),
+            FarmProduct(id="p-2", name="레드향 가정용 5kg", measured_brix=11.0, options=["5kg"]),
+            FarmProduct(id="p-3", name="천혜향 3kg", measured_brix=12.0, options=["3kg"]),
+        ]
+    )
+
+    brix = ai.answer_question("레드향 당도 알려줘", farm).answer
+    sizes = ai.answer_question("레드향 크기 알려주세요", farm).answer
+
+    assert "천혜향" not in brix and "레드향 3kg" in brix and "레드향 가정용 5kg" in brix
+    assert "천혜향" not in sizes

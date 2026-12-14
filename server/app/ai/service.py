@@ -676,16 +676,6 @@ _FEE_FORMS = re.compile(
     r"(?:얼마|어떻게|무료)?\s*(?:예요|에요|이에요|인가요|나요|돼요|되나요|" + _ASK_END + r")?"
     r"|무료\s*배송\s*(?:이에요|인가요|이죠|돼요|되나요|해요|해\s*주나요)?)",
 )
-_DELIVERY_FORMS = re.compile(
-    _LEAD
-    + r"(?:(?:언제|며칠|몇\s*일)\s*(?:에|쯤|즈음)?\s*"
-    r"(?:받아요|받나요|받을\s*수\s*있(?:어요|나요)|받을까요"
-    r"|와요|오나요|도착해요|도착하나요|배송(?:돼요|되나요|해요|하나요)|발송(?:돼요|되나요|해요|하나요)"
-    r"|보내요|보내\s*주세요|보내\s*주시나요|출고(?:돼요|되나요))"
-    r"|(?:배송|발송|출고|수령)\s*(?:은|는|이|가)?\s*(?:일정|기간|날짜|예정일|시기)?\s*(?:은|는|이|가)?\s*"
-    r"(?:언제|며칠)\s*(?:쯤|즈음)?\s*(?:예요|에요|이에요|인가요|이죠|돼요|되나요|해요|하나요)?"
-    r"|(?:배송|발송|출고)\s*(?:일정|기간|날짜|예정일)\s*(?:좀\s*)?" + _ASK_END + r"?)",
-)
 
 
 def _question_rest(question: str, products: list) -> str:
@@ -706,15 +696,15 @@ def _question_rest(question: str, products: list) -> str:
 
 def _farm_question_kind(question: str, ev: Evidence, excluded: list | None = None) -> str | None:
     """상품 없는 방에서 상품별로 답할 질문 꼴(허용 목록). 메시지 전체가 짧은 판매 품목·크기·당도·
-    배송비·받는 시기 질문일 때만 그 종류를 돌려준다. 다른 말이 섞이면(받은 주문 이야기, 외관,
-    여러 질문…) None이고, 예전 흐름(상품 근거 없이 규칙·모델·전달)으로 간다."""
+    배송비 질문일 때만 그 종류를 돌려준다(받는 시기는 이미 주문한 사람의 주문 기간과 다를 수 있어
+    넣지 않는다). 다른 말이 섞이면(받은 주문 이야기, 외관, 여러 질문…) None이고, 예전 흐름(상품
+    근거 없이 규칙·모델·전달)으로 간다."""
     rest = _question_rest(question, [*ev.farm_products, *(excluded or [])])
     for kind, forms in (
         ("size", _SIZE_FORMS),
         ("list", _LIST_FORMS),
         ("brix", _BRIX_FORMS),
         ("fee", _FEE_FORMS),
-        ("delivery", _DELIVERY_FORMS),
     ):
         if forms.fullmatch(rest):
             return kind
@@ -935,7 +925,7 @@ def answer_question(
     faq_asked = any(str(f.get("question") or "").strip() == question.strip() for f in ev.faqs)
     if ev.farm_products and not ev.product_id and not ev.order_id:
         # 상품이 정해지지 않은 방(DEV-634). 상품별로 답하는 것은 메시지 전체가 짧은 판매 품목·크기·
-        # 당도·배송비·받는 시기 질문일 때뿐이다(허용 목록). 같은 질문의 농가 FAQ, 맛 질문, 받은 주문
+        # 당도·배송비 질문일 때뿐이다(허용 목록). 같은 질문의 농가 FAQ, 맛 질문, 받은 주문
         # 이야기, 그 밖의 말은 상품 근거를 빼고 예전 흐름으로 간다
         named, excluded = grounding.mentioned_products(question, ev.farm_products)
         kind = (
@@ -959,14 +949,24 @@ def answer_question(
             narrowed = answer_question(question, _for_product(ev, named[0]), enabled, history)
             return _with_product_name(narrowed, named[0])
         # 두 상품 이상을 말하면 그 상품들만, 아니면 뺀 상품을 뺀 판매 중 상품 모두가 대상이다
-        scope = named or [p for p in ev.farm_products if p not in excluded]
+        # 겹치는 이름("레드향" ⊂ 두 상품 제목)으로 물었으면 그 이름이 든 상품들만 답한다
+        shared = (
+            []
+            if named
+            else [
+                p
+                for p in grounding.shared_name_products(question, ev.farm_products)
+                if p not in excluded
+            ]
+        )
+        scope = named or shared or [p for p in ev.farm_products if p not in excluded]
         if not scope:
             return _handoff("등록된 정보로 확답하기 어려워요")
-        if excluded or named:
+        if excluded or named or shared:
             # 모델에도 대상 상품만 근거로 보낸다(뺀 상품으로 답하지 않게). 이름으로 고른 상품만
             # 답하면 '더 있어요'를 붙이지 않는다
             update: dict = {"farm_products": scope}
-            if named:
+            if named or shared:
                 update["farm_products_truncated"] = False
             ev = ev.model_copy(update=update)
         listed = _farm_products_answer(question, ev, scope, excluded)
