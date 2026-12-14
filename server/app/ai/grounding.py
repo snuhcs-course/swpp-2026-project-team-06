@@ -562,7 +562,8 @@ def _alias_table(products: list) -> list[tuple[str, list, bool, list]]:
     'OO 말고'로 뺄 상품이다. 제목이 이름과 똑같은 상품이 있어도, "/" 뒤에 적혀 있어도("레드향/
     천혜향 혼합") 그 이름이 든 상품은 모두 뺀다."""
     owners: dict[str, list] = {}
-    fulls = {item.id: _squash_spaces(_NAME_TAIL.sub(" ", item.name)) for item in products}
+    # 뺄 상품·품종 이름은 괄호 안까지 본다("혼합세트 (레드향+천혜향)", "[레드향] 선물세트")
+    fulls = {item.id: _squash_spaces(item.name) for item in products}
     cores = {
         item.id: _squash_spaces(_NAME_TAIL.sub(" ", item.name).split("/")[0]) for item in products
     }
@@ -628,6 +629,12 @@ def mentioned_names(text: str, products: list) -> tuple[list, list, list]:
 
     def pick(ids: set[str]) -> list:
         return [p for p in products if p.id in ids]
+
+    asked = named_ids | shared_ids
+    if asked and asked <= excluded_ids:
+        # 물은 상품이 모두 빠졌다("천혜향 말고 레드향" ⊂ "레드향/천혜향 혼합"). 묻지 않은 상품으로
+        # 답하지 않도록 모두 뺀 것으로 돌려준다(호출부는 남는 상품이 없어 전달한다)
+        return [], list(products), []
 
     return (
         pick(named_ids - excluded_ids),

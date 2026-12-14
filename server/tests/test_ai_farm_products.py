@@ -859,3 +859,51 @@ def test_AC_13_22_excluding_a_variety_drops_every_title_with_it(no_model, names,
     shown = [line[2:].split(":")[0] for line in answer.splitlines() if line.startswith("- ")]
 
     assert shown == left
+
+
+# ---------------- 스물한 번째 스캔: 괄호 속 품종, 물은 상품이 모두 빠진 경우 ----------------
+
+
+@pytest.mark.parametrize(
+    ("names", "text", "left"),
+    [
+        (
+            ["천혜향 3kg", "만감류 혼합세트 (레드향+천혜향) 5kg", "노지감귤 10kg"],
+            "천혜향 말고 당도 알려줘",
+            ["노지감귤 10kg"],
+        ),
+        (
+            ["레드향 3kg", "레드향 선물세트 (천혜향 포함)", "천혜향 3kg"],
+            "천혜향 말고 당도 알려줘",
+            ["레드향 3kg"],
+        ),
+        (
+            ["레드향 3kg", "[레드향] 선물세트 5kg", "천혜향 3kg"],
+            "레드향 말고 당도 알려줘",
+            ["천혜향 3kg"],
+        ),
+    ],
+)
+def test_AC_13_22_excluding_a_variety_in_brackets_drops_the_set(no_model, names, text, left):
+    farm = Evidence(
+        farm_products=[
+            FarmProduct(id=f"p-{i}", name=name, measured_brix=12.0, options=["2kg"])
+            for i, name in enumerate(names)
+        ]
+    )
+    answer = ai.answer_question(text, farm).answer
+    shown = [line[2:].split(":")[0] for line in answer.splitlines() if line.startswith("- ")]
+
+    assert shown == left
+
+
+def test_AC_13_22_when_every_asked_product_is_excluded_it_hands_off(no_model):
+    farm = Evidence(
+        farm_products=[
+            FarmProduct(id="p-1", name="레드향/천혜향 혼합 5kg", measured_brix=12.0),
+            FarmProduct(id="p-2", name="천혜향", measured_brix=12.5),
+            FarmProduct(id="p-3", name="노지감귤 10kg", measured_brix=10.5),
+        ]
+    )
+
+    assert ai.answer_question("천혜향 말고 레드향 당도 알려줘", farm).action == "HANDOFF"
