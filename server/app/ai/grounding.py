@@ -568,10 +568,18 @@ _NAME_TAIL = re.compile(
 )
 
 
-def _name_aliases(products: list) -> dict[str, object]:
+# 제목에 흔히 붙는 판매 문구. 이 낱말은 상품을 부르는 이름으로 쓰지 않는다
+_GENERIC_TITLE_WORD = re.compile(
+    r"(?:무료|당일|산지|오늘)?(?:배송|발송|직송|출고)|무료|선물\s*세트|선물용?|가정용|세트|특대|특|대과|중과"
+    r"|소과|로얄과?|못난이|정품|특품|상품|햇|박스|한정|할인|특가|이벤트|제주|제주도|서귀포",
+)
+
+
+def _name_aliases(products: list, keep_ambiguous: bool = False) -> dict[str, object]:
     """소비자가 부를 법한 이름 → 상품. 판매 페이지 제목("[제주] 서귀포 레드향 3kg")은 그대로 말하지
     않으므로 괄호·중량 꼬리를 뗀 이름("서귀포 레드향")과 그 마지막 낱말("레드향")도 쓴다.
-    다른 상품의 제목 전체와 같은 별칭이나 두 상품에 겹치는 별칭은 쓰지 않는다."""
+    판매 문구(무료배송·선물세트·특대…)와 지명은 별칭으로 쓰지 않고, 다른 상품의 제목 안에 들어 있는
+    별칭("레드향" ⊂ "레드향 가정용 5kg")이나 두 상품에 겹치는 별칭은 쓰지 않는다."""
     aliases: dict[str, object] = {}
     for item in products:
         full = _compact(item.name)
@@ -581,14 +589,19 @@ def _name_aliases(products: list) -> dict[str, object]:
     extra: dict[str, object] = {}
     for item in products:
         core = _NAME_TAIL.sub(" ", item.name).split("/")[0]
-        words = core.split()
-        for alias in {_compact(core), words[-1] if words else ""}:
+        words = [w for w in core.split() if not _GENERIC_TITLE_WORD.fullmatch(w)]
+        for alias in {_compact(" ".join(words)), words[-1] if words else ""}:
             if len(alias) < 2 or alias in aliases:
                 continue
+            if any(
+                other is not item and alias in _compact(_NAME_TAIL.sub(" ", other.name))
+                for other in products
+            ):
+                ambiguous.add(alias)
             if alias in extra and extra[alias] is not item:
                 ambiguous.add(alias)
             extra[alias] = item
-    aliases.update({k: v for k, v in extra.items() if k not in ambiguous})
+    aliases.update({k: v for k, v in extra.items() if keep_ambiguous or k not in ambiguous})
     return aliases
 
 
@@ -618,9 +631,9 @@ def mentioned_products(text: str, products: list) -> tuple[list, list]:
 
 
 def without_product_names(text: str, products: list) -> str:
-    """글에서 상품 이름(별칭 포함)을 지운다. 목록 질문 꼴을 볼 때 쓴다."""
+    """글에서 상품 이름(겹치는 별칭 포함)을 지운다. 목록 질문 꼴을 볼 때 쓴다."""
     out = text
-    for alias in sorted(_name_aliases(products), key=len, reverse=True):
+    for alias in sorted(_name_aliases(products, keep_ambiguous=True), key=len, reverse=True):
         spaced = r"\s*".join(re.escape(ch) for ch in alias)
         out = re.sub(spaced, " ", out)
     return out

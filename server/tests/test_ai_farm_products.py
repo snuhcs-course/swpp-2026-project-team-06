@@ -553,3 +553,61 @@ def test_AC_13_22_a_short_name_shared_by_two_titles_does_not_narrow(no_model):
     lines = ai.answer_question("감귤 당도 알려줘", TITLED).answer.splitlines()
 
     assert len(lines) == 4
+
+
+# ---------------- 일곱 번째 스캔: 다른 제목 안에 든 별칭 ----------------
+
+
+@pytest.mark.parametrize(
+    ("products", "text"),
+    [
+        (
+            [
+                FarmProduct(id="p-1", name="제주 노지감귤 5kg 무료배송", shipping_fee_type="FREE"),
+                FarmProduct(
+                    id="p-2", name="서귀포 레드향 3kg", shipping_fee_type="PAID", shipping_fee=4000
+                ),
+            ],
+            "무료배송인가요?",
+        ),
+        (
+            [
+                FarmProduct(id="p-1", name="레드향 3kg", measured_brix=13.0, options=["3kg"]),
+                FarmProduct(
+                    id="p-2", name="레드향 가정용 5kg", measured_brix=11.5, options=["5kg"]
+                ),
+            ],
+            "레드향 당도 알려줘",
+        ),
+        (
+            [
+                FarmProduct(id="p-1", name="레드향 3kg", options=["3kg"]),
+                FarmProduct(id="p-2", name="레드향 가정용 5kg", options=["5kg"]),
+            ],
+            "레드향 크기 알려주세요",
+        ),
+        (
+            [
+                FarmProduct(id="p-1", name="한라봉 선물세트", measured_brix=13.0),
+                FarmProduct(id="p-2", name="감귤 선물세트 특대", measured_brix=11.0),
+            ],
+            "선물세트 당도 알려줘",
+        ),
+    ],
+)
+def test_AC_13_22_shared_words_do_not_narrow_to_one_product(no_model, products, text):
+    result = ai.answer_question(text, Evidence(farm_products=products))
+
+    assert result.action == "ANSWER"
+    assert all(p.name in result.answer for p in products)
+
+
+def test_AC_13_22_unique_core_name_still_narrows(no_model):
+    products = [
+        FarmProduct(id="p-1", name="한라봉 선물세트", measured_brix=13.0),
+        FarmProduct(id="p-2", name="감귤 선물세트 특대", measured_brix=11.0),
+    ]
+
+    result = ai.answer_question("한라봉 당도 알려줘", Evidence(farm_products=products))
+
+    assert result.answer == "한라봉 선물세트: 등록된 실측 당도는 13.0Brix예요."
