@@ -644,12 +644,6 @@ def mentioned_names(text: str, products: list) -> tuple[list, list, list]:
     )
 
 
-def mentioned_products(text: str, products: list) -> tuple[list, list]:
-    """글에 이름이 나온 상품과 그중 'OO 말고'로 뺀 상품(겹치는 이름은 mentioned_names)."""
-    named, excluded, _ = mentioned_names(text, products)
-    return named, excluded
-
-
 def without_product_names(text: str, products: list) -> str:
     """글에서 상품 이름(겹치는 별칭 포함)을 지운다. 목록 질문 꼴을 볼 때 쓴다."""
     out = text

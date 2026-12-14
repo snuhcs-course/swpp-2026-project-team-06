@@ -635,10 +635,14 @@ _OPTION_UNITS = re.compile(
 _NAME_GROUP = re.compile(r"\[[^\]]*\]|\([^)]*\)|\S+")
 
 
+# 숫자 없이 쓴 금액("만오천", "삼만", "원")
+_KOREAN_AMOUNT = re.compile(r"원|₩|[일이삼사오육칠팔구십백]*[만천]\s*원?$")
+
+
 def _has_amount(text: str) -> bool:
     """무게·개수 단위가 붙은 숫자를 지운 뒤 숫자나 '원'·'만'·'천' 금액 꼴이 남는가."""
     rest = _OPTION_UNITS.sub("", text)
-    return bool(re.search(r"\d|원|₩|[일이삼사오육칠팔구십백]*[만천]\s*원?$", rest))
+    return bool(re.search(r"\d", rest) or _KOREAN_AMOUNT.search(rest))
 
 
 def safe_product_name(name: str) -> str:
@@ -650,13 +654,14 @@ def safe_product_name(name: str) -> str:
 
 def safe_option_labels(labels: list[str]) -> list[str]:
     """답·근거에 쓸 수 있는 옵션 이름. 무게·개수 단위가 붙은 숫자만 허용하고, 그 밖의 숫자가 남으면
-    금액일 수 있으므로 뺀다(허용 목록, M-07: "29000", "1만9천", "+5,000")."""
+    금액일 수 있으므로 뺀다(허용 목록, M-07: "29000", "1만9천", "+5,000", "만오천")."""
     return [
         label
         for label in labels
         if label
         and not _OPTION_PRICE.search(label)
         and not re.search(r"\d", _OPTION_UNITS.sub("", label))
+        and not any(_KOREAN_AMOUNT.search(part) for part in label.split())
     ]
 
 

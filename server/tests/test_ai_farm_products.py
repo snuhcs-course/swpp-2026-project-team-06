@@ -641,6 +641,7 @@ def test_AC_13_22_size_grades_stay_in_product_names(title):
 
 
 def test_AC_13_22_size_grade_options_are_listed():
+    assert ai.safe_option_labels(["10kg 만오천", "로얄과 5kg 특가 삼만"]) == []
     assert ai.safe_option_labels(["2L 5kg", "5kg 1박스", "3kg x 2", "3kg x 29900"]) == [
         "2L 5kg",
         "5kg 1박스",
@@ -737,7 +738,7 @@ def test_AC_13_22_joined_exclusion_keeps_the_remaining_product():
     third = FarmProduct(id="p-c", name="천혜향", measured_brix=13.0)
     farm = Evidence(farm_products=[HOUSE, PLAIN, third])
 
-    named, excluded = grounding.mentioned_products(
+    named, excluded, _ = grounding.mentioned_names(
         "시설하우스 황금향이랑 황금향 말고 뭐 팔아요?", farm.farm_products
     )
 
