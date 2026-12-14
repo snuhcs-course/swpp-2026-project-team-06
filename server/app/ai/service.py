@@ -575,6 +575,13 @@ def _must_handoff(question: str, ev: Evidence) -> bool:
 
 # 상품이 정해지지 않은 방(DEV-634): 판매 품목·상품명·크기·옵션을 묻는 말
 # 크기·옵션 낱말은 "크기 알려주세요", "옵션 뭐 있어요?"처럼 무엇이 있는지 묻는 꼴일 때만 본다
+# 받은 상품·주문을 두고 하는 말(불만·지연·변경·교환). 상품 없는 방에서는 상품별 등록 값으로
+# 답하지 않고 예전 흐름(전달)으로 보낸다. 채팅 목록에서 연 방은 결제 뒤 문의가 들어오는 곳이다
+_ORDER_ISSUE = re.compile(
+    r"안\s*(?:왔|와|오|옴|온)|아직|늦|지연|변경|바꾸|바꿔|바꿀|바꿨|받은|받았"
+    r"|주문한|주문했|결제한|결제했|낮아|낮은데|달라|다르|틀리|틀려|잘못|모자라|부족|작아|작은데|상했|상한|썩|무르|물러|깨졌|터졌|멍"
+    r"|환불|교환|반품|취소|불량|별로|실망"
+)
 _FARM_ROOM_FEE = re.compile(r"배송비|택배비|배송료|운임|도서\s*산간")
 # 목록 답은 메시지 전체가 "무엇을 파는지 / 크기·옵션이 무엇인지"만 묻는 짧은 말일 때만(fullmatch).
 # 다른 사실(씨·껍질·보관·가격·불만…)이 조금이라도 섞이면 목록으로 답하지 않고 규칙·모델·전달로 간다
@@ -900,6 +907,9 @@ def answer_question(
     if _must_handoff(question, ev):
         return _handoff("농가가 직접 확인해야 하는 질문이에요")
     faq_asked = any(str(f.get("question") or "").strip() == question.strip() for f in ev.faqs)
+    if ev.farm_products and not ev.product_id and not ev.order_id and _ORDER_ISSUE.search(question):
+        # 받은 주문 이야기는 상품별 답을 하지 않는다(예전 흐름: 상품 근거 없이 판단·전달)
+        ev = ev.model_copy(update={"farm_products": [], "farm_products_truncated": False})
     if ev.farm_products and not ev.product_id and not ev.order_id and not faq_asked:
         # 같은 질문의 농가 FAQ가 있으면 예전 흐름(FAQ 답)으로 간다
         # 상품이 정해지지 않은 방(DEV-634): 질문에 상품 이름이 하나 나오면 그 상품으로 좁혀

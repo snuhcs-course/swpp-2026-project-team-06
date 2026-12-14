@@ -373,9 +373,7 @@ def test_AC_13_22_destination_fee_question_hands_off_even_with_a_model(claude):
 def test_AC_13_22_excluding_a_product_does_not_narrow_to_it(no_model):
     result = ai.answer_question("황금향 말고 뭐 팔아요?", FARM)
 
-    assert (
-        result.answer == "농가에 등록된 상품이에요.\n- 시설하우스 황금향: 3kg 가정용, 5kg 선물용"
-    )
+    assert result.answer == "농가에 등록된 상품이에요.\n- 시설하우스 황금향: 3kg 가정용, 5kg 선물용"
     assert result.source_refs == ["product:p-a"]
 
 
@@ -793,3 +791,29 @@ def test_AC_13_22_excluding_with_object_particle(no_model):
     answer = ai.answer_question("시설하우스 황금향을 빼고 뭐 팔아요?", FARM).answer
 
     assert "시설하우스" not in answer and "- 황금향" in answer
+
+
+# ---------------- 열네 번째 스캔: 받은 주문 이야기는 전달 ----------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "주문한 귤 배송이 아직 안 왔어요",
+        "어제 받은 귤 당도가 너무 낮아요",
+        "배송지 변경하고 싶어요",
+        "배송이 너무 늦어요",
+        "받는 사람 바꿔주세요",
+        "배송 날짜 바꿀 수 있나요?",
+        "당도가 표시랑 달라요",
+        "레드향 배송이 안 와요",
+        "시설하우스 황금향 상했어요",
+    ],
+)
+def test_AC_13_22_order_issues_are_not_answered_per_product(no_model, text):
+    assert ai.answer_question(text, FARM).action == "HANDOFF"
+
+
+@pytest.mark.parametrize("text", ["당도 알려줘", "판매 품목 알려주세요", "배송비 얼마예요?"])
+def test_AC_13_22_plain_fact_questions_are_still_answered(no_model, text):
+    assert ai.answer_question(text, FARM).action == "ANSWER"
